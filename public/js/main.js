@@ -170,7 +170,8 @@ async function showKidHome() {
     ul.replaceChildren(el("li", { className: "card empty", textContent: "Pas encore de mission. Demande à ton guide de t'en préparer une ! 🙂" }));
     return;
   }
-  ul.replaceChildren(...sessions.map((s) => {
+  // Moins de choix à l'écran : la mission du jour et celles à jouer ; les missions déjà faites sont repliées.
+  const card = (s) => {
     const n = s.word_count;
     const done = s.plays > 0;
     const meta = s.daily
@@ -185,7 +186,16 @@ async function showKidHome() {
         type: "button", className: "btn btn-go btn-play", textContent: "▶", "aria-label": "Jouer " + s.name,
         onclick: () => (location.hash = "#/kid/play/" + s.id),
       }));
-  }));
+  };
+  const todo = sessions.filter((s) => s.daily || !s.plays);
+  const done = sessions.filter((s) => !s.daily && s.plays);
+  const doneBox = done.length ? el("li", { className: "kid-done" },
+    el("details", {},
+      el("summary", { className: "btn btn-big btn-ghost", textContent: `✅ Missions déjà faites (${done.length})` }),
+      el("ul", { className: "kid-sessions" }, ...done.map(card)))) : null;
+  ul.replaceChildren(
+    ...(todo.length ? todo.map(card) : [el("li", { className: "card empty", textContent: "Tu as fait toutes tes missions ! 🎉 Tu peux en refaire une ci-dessous." })]),
+    doneBox);
 }
 
 /** Album d'autocollants : un par jour joué. */

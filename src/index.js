@@ -1250,9 +1250,20 @@ function isAdmin(env, parent) {
   return !!admin && String(parent.email || "").trim().toLowerCase() === admin;
 }
 
+const ADMIN_PAGE = 50;
 async function adminRoute(request, seg, m, env, admin) {
   const db = env.DB;
   if (seg[0] === "guides" && seg.length === 1 && m === "GET") {
+    // Par pages de 50, avec une recherche par e-mail ; les totaux portent sur tous les guides.
+    const url = new URL(request.url);
+    const q = String(url.searchParams.get("q") || "").trim().toLowerCase().slice(0, 100);
+    const like = "%" + q.replace(/[\\%_]/g, (c) => "\\" + c) + "%";
+    const total = (await db.prepare("SELECT COUNT(*) AS n FROM parents WHERE email LIKE ? ESCAPE '\\'").bind(like).first()).n;
+    const pages = Math.max(1, Math.ceil(total / ADMIN_PAGE));
+    const page = Math.min(pages, Math.max(1, Number(url.searchParams.get("page")) | 0 || 1));
+    const totals = await db.prepare(
+      `SELECT (SELECT COUNT(*) FROM parents) AS guides, (SELECT COUNT(*) FROM children) AS children,
+         (SELECT COUNT(*) FROM sessions) AS missions, (SELECT COUNT(*) FROM word_results) AS words_played`).first();
     const { results } = await db.prepare(
       `SELECT p.id, p.email, p.created_at, (p.recovery_hash IS NOT NULL) AS has_recovery,
          (SELECT COUNT(*) FROM children c WHERE c.parent_id = p.id) AS children,
@@ -1260,8 +1271,9 @@ async function adminRoute(request, seg, m, env, admin) {
          (SELECT COUNT(*) FROM passkeys k WHERE k.parent_id = p.id) AS passkeys,
          (SELECT COUNT(*) FROM word_results r JOIN children c ON c.id = r.child_id WHERE c.parent_id = p.id) AS words_played,
          (SELECT MAX(r.created_at) FROM word_results r JOIN children c ON c.id = r.child_id WHERE c.parent_id = p.id) AS last_played
-       FROM parents p ORDER BY p.created_at DESC`).all();
-    return json(results.map((g) => ({ ...g, has_recovery: !!g.has_recovery, is_admin: isAdmin(env, g) })));
+       FROM parents p WHERE p.email LIKE ? ESCAPE '\\' ORDER BY p.created_at DESC LIMIT ? OFFSET ?`)
+      .bind(like, ADMIN_PAGE, (page - 1) * ADMIN_PAGE).all();
+    return json({ guides: results.map((g) => ({ ...g, has_recovery: !!g.has_recovery, is_admin: isAdmin(env, g) })), total, page, pages, totals });
   }
   const guide = seg[0] === "guides" && seg[1] ? await db.prepare("SELECT id, email FROM parents WHERE id = ?").bind(seg[1]).first() : null;
   if (seg[0] === "guides" && !guide) fail(404, "Guide introuvable");

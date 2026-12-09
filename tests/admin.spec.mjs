@@ -17,6 +17,13 @@ test("le superadmin voit et gère les guides ; les autres non", async ({ page, b
   await expect(page.locator("#tab-admin")).toBeVisible();
   await page.click("#tab-admin");
   await expect(page.locator("#admin-body")).toContainText(otherEmail);
+  // Recherche par e-mail (côté serveur, par pages de 50).
+  await page.fill("#admin-q", otherEmail);
+  await expect(page.locator("#admin-count")).toHaveText("1 guide trouvé");
+  await expect(page.locator(".admin-guides .row")).toHaveCount(1);
+  const api = await (await page.request.get("/api/admin/guides?page=1")).json();
+  expect(api.guides.length).toBeLessThanOrEqual(50);
+  expect(api.totals.guides).toBeGreaterThanOrEqual(2);
   const row = page.locator(".admin-guides .row", { hasText: otherEmail });
   await row.locator("text=Nouveau code de secours").click();
   await expect(page.locator(".recovery-code")).toBeVisible();
