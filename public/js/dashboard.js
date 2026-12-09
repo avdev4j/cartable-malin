@@ -1,7 +1,7 @@
 /* Espace parent : sessions, mots tagués, enfants, statistiques. */
 import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
-import { $, el, isLetter, displayText, show, toast, FEELINGS } from "./util.js";
+import { $, el, isLetter, displayText, show, toast, FEELINGS, KINDS } from "./util.js";
 import { LEVELS_ORDER } from "./wordlists.js";
 import { recordWords } from "./recordall.js";
 import { learningCards } from "./learning.js";
@@ -444,23 +444,29 @@ function renderSessions() {
     return el("section", { className: "child-block" },
       el("h3", {}, el("span", { className: "row-avatar", textContent: c.avatar }), " ", c.name),
       mine.length ? el("ul", { className: "session-list" }, ...mine.map((s) => {
+        const mult = s.kind === "mult";
         const words = s.word_ids.map((id) => byId.get(id)).filter(Boolean);
         const preview = words.slice(0, 8).map((w) => w.text).join(" · ") + (words.length > 8 ? " …" : "");
+        const kind = KINDS[s.kind] || KINDS.spell;
+        const playable = mult || words.length;
         return el("li", { className: "session-card" + (s.plays ? " done" : "") },
           el("div", { className: "session-info" },
             el("strong", { textContent: s.name }),
             el("div", { className: "badges" },
+              el("span", { className: "badge", textContent: `${kind.icon} ${kind.label}` }),
               el("span", { className: "badge", textContent: s.mode === "continuous" ? "⏩ Continu" : "🎯 Correction immédiate" }),
-              el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }),
-              s.review ? el("span", { className: "badge", textContent: "🔁 Mots à revoir" }) : null,
+              ["spell", "missing"].includes(s.kind || "spell") ? el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }) : null,
+              s.review && !mult ? el("span", { className: "badge", textContent: "🔁 Mots à revoir" }) : null,
             ),
-            words.length
+            mult
+              ? el("span", { className: "row-meta", textContent: `Tables de ${(s.config.tables || []).join(", ")} · ${plural(s.config.count || 10, "calcul")}` })
+              : words.length
               ? el("span", { className: "row-meta", textContent: `${plural(words.length, "mot")} : ${preview}` })
               : el("span", { className: "row-meta warn", textContent: "⚠️ Aucun mot : modifie la mission pour en ajouter." }),
             el("span", { className: "row-meta", textContent: s.plays ? `Jouée ${s.plays} fois` : "Pas encore jouée" }),
           ),
           el("div", { className: "session-actions" },
-            el("button", { type: "button", className: "btn btn-go", textContent: "▶ Jouer", disabled: !words.length, onclick: () => (location.hash = "#/play/" + s.id) }),
+            el("button", { type: "button", className: "btn btn-go", textContent: "▶ Jouer", disabled: !playable, onclick: () => (location.hash = "#/play/" + s.id) }),
             el("button", {
               type: "button", className: "btn btn-icon btn-secondary", textContent: "✏️", "aria-label": "Modifier " + s.name,
               onclick: () => openDraft(s, false),
@@ -485,12 +491,13 @@ function renderSessions() {
 }
 
 function newDraft() {
-  return { child_id: state.children[0]?.id, mode: "immediate", level: "normal", review: true, article: false, word_ids: [], name: "", q: "", tags: [] };
+  return { child_id: state.children[0]?.id, kind: "spell", config: { tables: [2], count: 10 }, mode: "immediate", level: "normal", review: true, article: false, word_ids: [], name: "", q: "", tags: [] };
 }
 /** Ouvre le formulaire pour modifier une session, ou pour la dupliquer (nouvelle session pré-remplie). */
 function openDraft(s, copy) {
   state.draft = {
     id: copy ? undefined : s.id, child_id: s.child_id, mode: s.mode, level: s.level || "normal", review: !!s.review, article: !!s.article,
+    kind: s.kind || "spell", config: { tables: [2], count: 10, ...(s.config || {}) },
     word_ids: s.word_ids.slice(), name: copy ? `${s.name} (copie)` : s.name, q: "", tags: [],
   };
   renderSessionForm();
@@ -513,11 +520,35 @@ function renderSessionForm() {
   document.querySelectorAll('input[name="session-level"]').forEach((r) => (r.checked = r.value === d.level));
   $("session-review").checked = d.review;
   $("session-article").checked = !!d.article;
+  renderKind();
   renderWordPicker();
   if (d.scroll && !$("panel-sessions").classList.contains("hidden")) {
     d.scroll = false;
     setTimeout(() => $("session-form").scrollIntoView({ block: "start" }), 0);
   }
+}
+
+/** Type d'activité : montre seulement les réglages utiles. */
+function renderKind() {
+  const d = state.draft;
+  $("session-kinds").replaceChildren(...Object.entries(KINDS).map(([k, v]) => el("button", {
+    type: "button", role: "radio", "aria-checked": String(d.kind === k), className: "kind-choice" + (d.kind === k ? " active" : ""),
+    onclick: () => { d.kind = k; renderKind(); },
+  }, el("span", { className: "kind-icon", textContent: v.icon }), el("span", { textContent: v.label }))));
+  const mult = d.kind === "mult";
+  $("session-mult").classList.toggle("hidden", !mult);
+  $("session-words-field").classList.toggle("hidden", mult);
+  $("session-level-field").classList.toggle("hidden", mult || d.kind === "choose");
+  $("session-review-field").classList.toggle("hidden", mult);
+  $("session-article-field").classList.toggle("hidden", mult || d.kind === "choose");
+  $("session-tables").replaceChildren(...Array.from({ length: 10 }, (_, i) => i + 1).map((t) => {
+    const on = d.config.tables.includes(t);
+    return el("button", {
+      type: "button", className: "table-choice" + (on ? " active" : ""), "aria-pressed": String(on), textContent: `× ${t}`,
+      onclick: () => { d.config.tables = on ? d.config.tables.filter((x) => x !== t) : [...d.config.tables, t].sort((a, b) => a - b); renderKind(); },
+    });
+  }));
+  $("session-count").value = String(d.config.count || 10);
 }
 
 /** Choix des mots d'une session : recherche (auto-complétion), tags, création directe. */
@@ -789,6 +820,7 @@ function playItem(p, open) {
 
 function answerSpans(w) {
   if (!w.answer) return [el("span", { textContent: w.skipped ? "passé sans répondre" : w.success ? "juste" : "–" })];
+  if (w.item) return [el("span", { className: w.success ? "ok" : "err", textContent: w.answer })];
   const want = displayText(w.text);
   return Array.from(w.answer).map((ch, i) => el("span", { className: isLetter(ch) || ch === "?" ? (ch === want[i] ? "ok" : "err") : "", textContent: ch }));
 }
@@ -861,6 +893,7 @@ export function initDashboard() {
     r.addEventListener("change", () => { state.draft.level = r.value; }));
   $("session-review").addEventListener("change", (e) => { state.draft.review = e.target.checked; });
   $("session-article").addEventListener("change", (e) => { state.draft.article = e.target.checked; });
+  $("session-count").addEventListener("change", (e) => { state.draft.config.count = Number(e.target.value); });
   $("session-cancel").addEventListener("click", () => { state.draft = null; renderSessionForm(); });
   $("session-search").addEventListener("input", (e) => { state.draft.q = e.target.value; renderWordPicker(); });
   $("session-search").addEventListener("keydown", (e) => {
@@ -887,7 +920,7 @@ export function initDashboard() {
   $("session-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const d = state.draft;
-    const payload = { child_id: d.child_id, mode: d.mode, level: d.level, review: d.review, article: d.article, word_ids: d.word_ids, name: d.name };
+    const payload = { child_id: d.child_id, mode: d.mode, level: d.level, review: d.review, article: d.article, word_ids: d.word_ids, name: d.name, kind: d.kind, config: d.config };
     if (d.id) await run(() => api.patch(`/api/sessions/${d.id}`, payload));
     else await run(() => api.post("/api/sessions", payload));
     toast(d.id ? "Mission modifiée" : "Mission créée 🎉", "good");

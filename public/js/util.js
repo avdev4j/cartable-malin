@@ -151,3 +151,52 @@ export function articleLength(text) {
   // Ne pas traiter « la » seul ou un mot sans nom derrière.
   return Array.from(m[0]).length < Array.from(text.trim()).length ? Array.from(m[0]).length : 0;
 }
+
+// ---------------------------------------------------------------------------
+// « Bon mot parmi 3 » : des erreurs plausibles (jamais le bon mot)
+// ---------------------------------------------------------------------------
+const SOUND_SWAPS = [
+  ["an", "en"], ["en", "an"], ["ain", "in"], ["ein", "in"], ["in", "ain"], ["eau", "o"], ["au", "o"], ["o", "au"],
+  ["é", "er"], ["er", "é"], ["è", "ai"], ["ai", "è"], ["ê", "è"], ["ph", "f"], ["f", "ph"], ["ss", "s"], ["c", "k"],
+  ["qu", "k"], ["ge", "je"], ["g", "j"], ["j", "g"], ["m", "n"], ["n", "m"], ["t", "d"], ["d", "t"], ["f", "v"],
+  ["v", "f"], ["ç", "ss"], ["s", "z"], ["z", "s"], ["oi", "oa"], ["ou", "o"], ["gn", "ni"], ["ill", "y"], ["y", "ill"],
+];
+const MIRRORS = { b: "d", d: "b", p: "q", q: "p" };
+
+/** n variantes fautives d'un mot : son proche, lettre miroir, lettres inversées, lettre doublée ou oubliée. */
+export function wordDistractors(text, n) {
+  const art = articleLength(text);
+  const head = text.slice(0, art), noun = text.slice(art);
+  const out = new Set();
+  const add = (v) => { if (v && v !== noun && /\p{L}/u.test(v)) out.add(head + v); };
+  for (const [from, to] of SOUND_SWAPS) {
+    let i = noun.indexOf(from, 1);
+    if (i < 0 && from.length > 1) i = noun.indexOf(from);
+    if (i >= 0) add(noun.slice(0, i) + to + noun.slice(i + from.length));
+  }
+  Array.from(noun).forEach((ch, i) => { if (MIRRORS[ch]) add(noun.slice(0, i) + MIRRORS[ch] + noun.slice(i + 1)); });
+  for (let i = 1; i < noun.length - 1; i++) {
+    if (noun[i] !== noun[i + 1] && /\p{L}/u.test(noun[i]) && /\p{L}/u.test(noun[i + 1])) add(noun.slice(0, i) + noun[i + 1] + noun[i] + noun.slice(i + 2));
+  }
+  for (let i = 1; i < noun.length; i++) {
+    if (noun[i] === noun[i - 1]) add(noun.slice(0, i) + noun.slice(i + 1)); // « ballon » -> « balon »
+    else if (/[lmnrst]/.test(noun[i]) && /[aeiouéèy]/.test(noun[i - 1] || "")) add(noun.slice(0, i) + noun[i] + noun.slice(i)); // « tomate » -> « tommate »
+  }
+  if (/[dtsxpe]$/.test(noun) && noun.length > 3) add(noun.slice(0, -1)); // lettre muette finale oubliée
+  const pool = shuffle([...out]);
+  // Variété : au plus une variante de chaque longueur d'écart, puis le reste.
+  return pool.slice(0, n).length === n ? pool.slice(0, n) : [...pool, ...[noun + "e", noun + "s"].map((v) => head + v)].slice(0, n);
+}
+
+/** Autocollants : un par jour où l'enfant a joué (la régularité, sans note ni série perdue). */
+export const STICKERS = ["🦊", "🐼", "🦁", "🐸", "🐯", "🐨", "🦄", "🐙", "🐧", "🐶", "🐱", "🦖", "🐢", "🦋", "🐝", "🐬", "🦉", "🐰",
+  "🌈", "⭐", "🚀", "🎈", "🍓", "🍉", "🌻", "🍀", "⚽", "🎸", "🏰", "🚂", "🦒", "🐘", "🦔", "🐳", "🦜", "🌙", "🍩", "🎨", "🧸", "🏆"];
+export const stickerFor = (k) => STICKERS[k % STICKERS.length];
+
+/** Types de mission : icône et nom. */
+export const KINDS = {
+  spell: { icon: "🔤", label: "Recomposer le mot" },
+  missing: { icon: "🧩", label: "Lettres manquantes" },
+  choose: { icon: "👀", label: "Le bon mot parmi 3" },
+  mult: { icon: "✖️", label: "Tables de multiplication" },
+};

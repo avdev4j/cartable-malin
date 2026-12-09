@@ -18,6 +18,9 @@ Application ludique d'aide aux devoirs pour les enfants dys (dyslexie, dysgraphi
   1. *Correction immédiate* : les lettres fausses s'affichent en rouge, les bonnes restent en place ; l'enfant corrige avant de passer au mot suivant.
   2. *Continu* : l'enfant enchaîne les mots ; le résultat s'affiche à la fin de la série.
 
+- **Activités** (une par mission, jamais mélangées) : 🔤 *Recomposer le mot*, 🧩 *Lettres manquantes* (une partie des lettres est déjà posée, en priorité on fait trouver les lettres muettes), 👀 *Le bon mot parmi 3* (on écoute, on choisit l'orthographe juste parmi des erreurs plausibles : son proche, lettre miroir, lettres inversées, lettre muette oubliée), ✖️ *Tables de multiplication* (tables choisies, 10, 20 ou 30 calculs, 3 réponses proposées).
+- **📒 Autocollants** : un par jour où l'enfant joue. On récompense la régularité, sans note ni série perdue. L'album est sur l'écran de l'enfant et dans sa fiche.
+
 **Jeu de l'enfant** (▶ Jouer sur une mission, ou « Je suis un enfant » + code)
 - **⏭ Passer ce mot** si l'enfant n'y arrive pas : le mot est montré (correction immédiate), compté comme à revoir et marqué « passé » dans l'historique.
 - Le bouton **Aa** change pendant la séance la police, la taille des lettres, le fond et les aides (b d p q en couleur, syllabes en couleur, voir le mot avant, petits sons) ; les choix sont gardés pour les séances suivantes.
@@ -37,6 +40,8 @@ Voix utilisée : l'enregistrement du parent, sinon une voix serveur si `GOOGLE_T
 - La base D1 est créée automatiquement au premier déploiement (provisionnement automatique de Wrangler).
 - Sécurité : essais de connexion limités (parent, code enfant, code de secours ; 429 au-delà), en-têtes de sécurité (`public/_headers` pour l'app, CSP stricte), l'API n'accepte que du JSON.
 - Application installable (PWA) : `manifest.webmanifest`, `sw.js` (réseau d'abord, copie locale hors ligne), icônes dans `public/icons/`.
+- Schéma versionné (table `meta`, `schema_version`) : les migrations ne tournent qu'une fois. Journaux structurés (Workers Logs, gratuits) pour les erreurs et migrations.
+- Les enregistrements de voix restent dans D1 : R2 demanderait d'activer la facturation Cloudflare.
 - Tests de bout en bout Playwright dans `tests/` (`npm test`), lancés par GitHub Actions à chaque push.
 
 ```bash

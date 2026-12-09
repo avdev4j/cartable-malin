@@ -3,7 +3,7 @@
    Enfant : #/enfant (code), #/enfant/CODE (lien direct), #/kid (ses sessions), #/kid/play/:id */
 import { api } from "./api.js";
 import { speech } from "./audio.js";
-import { $, el, show, toast, applyChildSettings } from "./util.js";
+import { $, el, show, toast, applyChildSettings, stickerFor, KINDS } from "./util.js";
 import { initDashboard, showDashboard, showChildStats } from "./dashboard.js";
 import { initGame, startPlay } from "./game.js";
 import { renderAccount, showRecoveryCode } from "./account.js";
@@ -115,6 +115,7 @@ async function showKidHome() {
   const ul = $("kid-sessions");
   ul.replaceChildren(el("li", { className: "empty", textContent: "Chargement…" }));
   show("screen-kid");
+  renderAlbum();
   let sessions;
   try { sessions = await api.get("/api/kid/sessions"); } catch (_) { return; }
   if (!sessions.length) {
@@ -126,15 +127,32 @@ async function showKidHome() {
     const done = s.plays > 0;
     return el("li", { className: "card kid-session" + (done ? " done" : "") + (s.daily ? " daily" : "") },
       el("div", { className: "kid-session-info" },
-        el("span", { className: "kid-session-name", textContent: (s.daily ? "🌟 " : "") + s.name }),
+        el("span", { className: "kid-session-name", textContent: (s.daily ? "🌟 " : (KINDS[s.kind] || KINDS.spell).icon + " ") + s.name }),
         el("span", { className: "kid-session-meta", textContent: s.daily
           ? `${n} mot${n > 1 ? "s" : ""} à revoir aujourd'hui`
-          : `${n} mot${n > 1 ? "s" : ""}` + (s.plays ? ` · déjà jouée ${s.plays} fois` : "") })),
+          : `${n} ${s.kind === "mult" ? "calcul" : "mot"}${n > 1 ? "s" : ""}` + (s.plays ? ` · déjà jouée ${s.plays} fois` : "") })),
       el("button", {
         type: "button", className: "btn btn-go btn-play", textContent: "▶", "aria-label": "Jouer " + s.name,
         onclick: () => (location.hash = "#/kid/play/" + s.id),
       }));
   }));
+}
+
+/** Album d'autocollants : un par jour joué. */
+async function renderAlbum() {
+  const box = $("kid-album");
+  try { kid = { ...kid, ...(await api.get("/api/kid/me")) }; } catch (_) { /* garde l'ancien */ }
+  const st = kid.stickers || { days: 0 };
+  box.classList.remove("hidden");
+  box.replaceChildren(
+    el("h2", { textContent: "📒 Mon album" }),
+    st.days
+      ? el("p", { className: "hint", textContent: `${st.days} autocollant${st.days > 1 ? "s" : ""} : un pour chaque jour où tu as joué.` + (st.today ? " Celui d'aujourd'hui est gagné ! 🎉" : " Joue aujourd'hui pour gagner le suivant !") })
+      : el("p", { className: "hint", textContent: "Chaque jour où tu joues, tu gagnes un autocollant. Joue une mission pour avoir le premier !" }),
+    el("div", { className: "album-grid" },
+      ...Array.from({ length: st.days }, (_, k) => el("span", { className: "sticker", textContent: stickerFor(k) })),
+      st.today ? null : el("span", { className: "sticker next", textContent: "?" })),
+  );
 }
 
 $("kid-form").addEventListener("submit", async (e) => {
