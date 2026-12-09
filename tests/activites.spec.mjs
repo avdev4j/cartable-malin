@@ -71,14 +71,18 @@ test("tables : construire des groupes d'objets", async ({ page }) => {
     await expect(page.locator(".build-goal")).toContainText(/Fais \d+ \S+ de \d+/);
     for (let g = 0; g < Number(a); g++) {
       await page.locator(".group-add").click();
-      const plus = page.locator(".group-btn").nth(1);
+      const plus = page.locator(".item-pool .drag-item").first();
       if (i === 0 && g === 0) {
+        // Glisser-déposer : un objet de la réserve vers le groupe.
+        await plus.dragTo(page.locator(".group-drop"));
+        await expect(page.locator(".group-drop .drag-item")).toHaveCount(1);
         // Un de trop : on le dit, et le groupe reste ouvert.
-        for (let k = 0; k <= Number(b); k++) await plus.click();
+        for (let k = 1; k <= Number(b); k++) await plus.click();
         await page.locator(".group-ready").click();
         await expect(page.locator(".group-card.current")).toHaveClass(/wrong/);
         await expect(page.locator("#feedback")).toContainText(`Il faut ${b}`);
-        await page.locator(".group-btn").first().click();
+        await page.locator(".group-drop .drag-item").first().dragTo(page.locator(".item-pool"));
+        await expect(page.locator(".group-drop .drag-item")).toHaveCount(Number(b));
       } else for (let k = 0; k < Number(b); k++) await plus.click();
       await page.locator(".group-ready").click();
       await expect(page.locator(".groups-done .group-card.ok")).toHaveCount(g + 1);
