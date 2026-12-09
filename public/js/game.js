@@ -455,11 +455,11 @@ function renderBuild() {
     const n = r.current;
     parts.push(el("div", { className: "group-card current" + (r.wrongCount ? " wrong" : "") },
       el("div", { className: "group-head" }, el("span", { className: "group-icon", "aria-hidden": "true", textContent: t.boxIcon }), ` ${t.box[0]} ${r.groups.length + 1}`),
-      n ? itemsGrid(n, t.itemIcon) : el("p", { className: "group-empty", textContent: "Vide" }),
+      el("div", { className: "group-drop" + (n ? "" : " empty"), "aria-label": `Dans le ${t.box[0]}` },
+        ...(n ? Array.from({ length: n }, () => dragItem(t, "group")) : [el("span", { className: "group-empty", textContent: "Glisse les objets ici" })])),
       el("p", { className: "group-count", "aria-live": "polite", textContent: nounN(n, t.item) }),
-      el("div", { className: "group-controls" },
-        el("button", { type: "button", className: "btn group-btn", "aria-label": `Enlever ${t.itemF ? "une" : "un"} ${t.item[0]}`, disabled: n === 0, onclick: () => changeItems(-1) }, "➖ ", el("span", { "aria-hidden": "true", textContent: t.itemIcon })),
-        el("button", { type: "button", className: "btn group-btn", "aria-label": `Ajouter ${t.itemF ? "une" : "un"} ${t.item[0]}`, disabled: n >= MAX_ITEMS, onclick: () => changeItems(1) }, "➕ ", el("span", { "aria-hidden": "true", textContent: t.itemIcon }))),
+      el("div", { className: "item-pool", "aria-label": "Réserve" },
+        ...Array.from({ length: MAX_ITEMS - n }, () => dragItem(t, "pool"))),
       el("button", { type: "button", className: "btn btn-big btn-validate group-ready", onclick: validateGroup }, `✔ ${t.boxF ? "Cette" : "Ce"} ${t.box[0]} est ${t.boxF ? "prête" : "prêt"}`)));
   } else if (!r.done) {
     parts.push(el("button", { type: "button", className: "btn btn-big btn-go group-add", onclick: addGroup },
@@ -467,6 +467,63 @@ function renderBuild() {
   }
   if (r.done && r.summary) parts.push(el("p", { className: "build-summary", textContent: r.summary }));
   $("mult-play").replaceChildren(...parts);
+}
+
+/** Un objet qu'on glisse de la réserve vers le groupe (ou l'inverse). Toucher sans glisser marche aussi. */
+function dragItem(t, from) {
+  const un = t.itemF ? "une" : "un";
+  const b = el("button", { type: "button", className: "drag-item", "data-from": from,
+    "aria-label": from === "pool" ? `Mettre ${un} ${t.item[0]} dans le ${t.box[0]}` : `Enlever ${un} ${t.item[0]} du ${t.box[0]}`,
+    onclick: (e) => { if (e.detail === 0) changeItems(from === "pool" ? 1 : -1); } }, t.itemIcon); // clavier
+  b.addEventListener("pointerdown", onItemDown);
+  return b;
+}
+let itemDrag = null;
+function onItemDown(e) {
+  if (!round || round.done || (e.pointerType === "mouse" && e.button !== 0)) return;
+  e.preventDefault();
+  const r = e.currentTarget.getBoundingClientRect();
+  itemDrag = { el: e.currentTarget, from: e.currentTarget.dataset.from, x: e.clientX, y: e.clientY, offX: e.clientX - r.left, offY: e.clientY - r.top, ghost: null, hover: null, pointerId: e.pointerId };
+  window.addEventListener("pointermove", onItemMove, { passive: false });
+  window.addEventListener("pointerup", onItemUp);
+  window.addEventListener("pointercancel", endItemDrag);
+}
+function itemTargetAt(x, y) {
+  const t = document.elementFromPoint(x, y);
+  return t ? t.closest(".group-drop, .item-pool") : null;
+}
+function onItemMove(e) {
+  const d = itemDrag;
+  if (!d || e.pointerId !== d.pointerId) return;
+  e.preventDefault();
+  if (!d.ghost) {
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return;
+    d.ghost = d.el.cloneNode(true);
+    d.ghost.classList.add("drag-ghost");
+    document.body.appendChild(d.ghost);
+    d.el.classList.add("dragging-origin");
+  }
+  d.ghost.style.transform = `translate(${e.clientX - d.offX}px, ${e.clientY - d.offY}px) scale(1.2)`;
+  const target = itemTargetAt(e.clientX, e.clientY);
+  if (target !== d.hover) { d.hover?.classList.remove("hover"); target?.classList.add("hover"); d.hover = target; }
+}
+function endItemDrag() {
+  window.removeEventListener("pointermove", onItemMove);
+  window.removeEventListener("pointerup", onItemUp);
+  window.removeEventListener("pointercancel", endItemDrag);
+  if (itemDrag) { itemDrag.ghost?.remove(); itemDrag.hover?.classList.remove("hover"); itemDrag.el.classList.remove("dragging-origin"); }
+  itemDrag = null;
+}
+function onItemUp(e) {
+  const d = itemDrag;
+  if (!d || e.pointerId !== d.pointerId) return;
+  const target = d.ghost ? itemTargetAt(e.clientX, e.clientY) : null;
+  const tapped = !d.ghost;
+  endItemDrag();
+  const toGroup = target && target.classList.contains("group-drop");
+  if (tapped) changeItems(d.from === "pool" ? 1 : -1);
+  else if (d.from === "pool" && toGroup) changeItems(1);
+  else if (d.from === "group" && target && !toGroup) changeItems(-1);
 }
 
 function addGroup() {

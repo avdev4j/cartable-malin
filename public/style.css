@@ -907,7 +907,21 @@ body.modal-open { position: fixed; left: 0; right: 0; overflow: hidden; }
 .group-card.current .group-items { font-size: 34px; gap: 4px; }
 .group-empty { color: var(--muted); margin: 6px 0; }
 .group-count { margin: 0; font-size: 20px; font-weight: 600; }
-.group-controls { display: flex; gap: 14px; }
-.group-btn { min-width: 96px; min-height: 60px; font-size: 26px; background: #fff; border: 3px solid var(--purple); color: var(--ink); }
-.group-btn:disabled { opacity: .45; }
+.group-drop {
+  width: 100%; min-height: 120px; padding: 10px; border-radius: 16px; border: 3px dashed var(--purple); background: #f6f4ff;
+  display: grid; grid-template-columns: repeat(5, 52px); justify-content: center; align-content: center; gap: 6px; transition: background .15s;
+}
+.group-drop.empty { display: flex; align-items: center; justify-content: center; }
+.group-drop.hover, .item-pool.hover { background: #e6e1ff; border-style: solid; }
+.item-pool {
+  width: 100%; padding: 8px; border-radius: 16px; border: 2px solid #d8d4ee; background: #fffdf8;
+  display: grid; grid-template-columns: repeat(5, 52px); justify-content: center; gap: 6px;
+}
+.drag-item {
+  width: 52px; height: 52px; padding: 0; border: none; border-radius: 12px; background: transparent; font-size: 36px; line-height: 1;
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.drag-item:focus-visible { outline: 3px solid var(--purple); }
+.drag-item.dragging-origin { opacity: .25; }
+.drag-ghost.drag-item { background: transparent; box-shadow: none; }
 .build-summary { font-size: 22px; font-weight: 700; text-align: center; color: var(--green-dark); margin: 0; }
