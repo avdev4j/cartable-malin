@@ -28,7 +28,7 @@ Application ludique d'aide aux devoirs pour les enfants dys (dyslexie, dysgraphi
 - L'article est affiché tout fait (« La » + cases pour « girafe ») : l'enfant recompose le nom (sauf si la mission demande de recomposer l'article).
 - Au clavier (ordinateur) : taper une lettre la pose dans la première case libre, Retour arrière l'enlève, Entrée valide.
 - Les lettres fausses sont marquées ✗ (bord en pointillés) et les bonnes ✓, pas seulement par la couleur.
-- À la fin de chaque série : résumé, puis **Suite**, **Corriger les mots ratés** ou **Tout réessayer**.
+- À la fin de chaque série : résumé, puis **Série suivante**, **Corriger les mots ratés** ou **Tout réessayer**. À la fin de la mission, **Terminer** mène au ressenti ; les mots ratés lors des missions d'avant sont proposés (« Revoir aussi… ») sans être enchaînés d'office.
 - À la fin de la mission : auto-évaluation en 5 niveaux (très difficile → très facile).
 
 Voix utilisée : l'enregistrement du guide, sinon une voix serveur si `GOOGLE_TTS_API_KEY` est configuré, sinon la synthèse vocale du navigateur.

@@ -75,3 +75,32 @@ test("l'album d'autocollants de l'enfant", async ({ page, browser }) => {
   await expect(kid.locator("#kid-album")).toContainText("1 autocollant");
   await expect(kid.locator("#kid-album .sticker:not(.next)")).toHaveCount(1);
 });
+
+test("créer une mission de tables depuis le formulaire", async ({ page }) => {
+  await signup(page);
+  await page.request.post("/api/children", { data: { name: "Léo" } });
+  await page.goto("/#/sessions");
+  await page.click("#new-session-btn");
+  await page.click('.kind-choice:has-text("Tables")');
+  await page.click('.table-choice:has-text("× 7")');
+  await expect(page.locator("#session-create")).toBeEnabled();
+  await page.click("#session-create");
+  await expect(page.locator("#sessions-by-child")).toContainText("Tables de 2, 7");
+});
+
+test("fin de mission : les mots à revoir sont proposés, pas enchaînés", async ({ page }) => {
+  const { child, id } = await mission(page, { texts: ["le chat"], review: true, level: "help" });
+  const words = await (await page.request.get("/api/words")).json();
+  // Un mot raté avant, dans une autre mission : il sera « à revoir ».
+  const other = await (await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: [words.find((w) => w.text === "la girafe").id] } })).json();
+  await page.request.post(`/api/sessions/${other.id}/results`, { data: { list_id: "part-1", words: [{ word_id: words.find((w) => w.text === "la girafe").id, success: false, attempts: 2 }] } });
+  await page.goto(`/#/play/${id}`);
+  await page.click("#play-intro-start");
+  for (let i = 0; i < 8 && (await page.locator("#validate-btn").isDisabled()); i++) await page.click("#hint-btn");
+  await page.click("#validate-btn");
+  await expect(page.locator("#screen-results")).toBeVisible({ timeout: 5000 });
+  await expect(page.locator("#next-btn")).toHaveText("🏁 Terminer");
+  await expect(page.locator("#review-btn")).toContainText("Revoir aussi 1 mot");
+  await page.click("#next-btn");
+  await expect(page.locator("#screen-end")).toBeVisible();
+});
