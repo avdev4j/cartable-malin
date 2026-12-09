@@ -761,3 +761,11 @@ body.spacing-on .choice-answer { letter-spacing: .12em; }
 .table-choice.active { border-color: var(--purple); background: var(--purple); color: #fff; }
 .brand-qg { display: inline-block; margin-left: 6px; padding: 2px 10px; border-radius: 999px; background: var(--purple); color: #fff; font-size: 15px; vertical-align: middle; }
 .guide-intro { max-width: 440px; align-self: center; text-align: center; font-size: 15px; opacity: .8; margin: 0 auto 10px; }
+
+/* ===== Passe visuelle ===== */
+.me-mail { display: none; }
+@media (min-width: 700px) { .me-mail { display: inline; } .me-label { display: none; } }
+@media (max-width: 520px) { .kind-choices { grid-template-columns: 1fr; } }
+.kind-choice { hyphens: manual; }
+#auth-passkey { width: 100%; margin-top: 4px; }
+#auth-forgot { margin-bottom: 8px; }

@@ -602,7 +602,7 @@ async function childHistory(db, childId) {
     p.started_at = Math.min(p.started_at, r.created_at);
     p.ended_at = Math.max(p.ended_at, r.created_at);
     const gk = r.list_id;
-    if (!p.groups.has(gk)) p.groups.set(gk, { list_id: r.list_id, name: r.list_name || (r.list_id === "review" ? "Mots à revoir" : "Groupe"), words: [], at: r.created_at });
+    if (!p.groups.has(gk)) p.groups.set(gk, { list_id: r.list_id, name: r.list_name || (r.list_id === "review" ? "Mots à revoir" : "Série"), words: [], at: r.created_at });
     p.groups.get(gk).words.push({
       text: r.text || r.item || "(mot supprimé)", item: !!r.item, silent: JSON.parse(r.silent || "[]"), success: !!r.success,
       attempts: r.attempts, answer: r.answer, hints: r.hints || 0, skipped: !!r.skipped,
