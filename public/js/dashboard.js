@@ -105,7 +105,7 @@ function renderChildren() {
     const row = el("li", { className: "row" },
       el("span", { className: "row-avatar", textContent: c.avatar }),
       el("strong", { className: "row-title", textContent: c.name }),
-      el("span", { className: "row-meta", textContent: plural(state.sessions.filter((s) => s.child_id === c.id).length, "mission") }),
+      el("span", { className: "row-meta", textContent: (n => n ? plural(n, "mission") : "aucune mission")(state.sessions.filter((s) => s.child_id === c.id).length) }),
       el("button", { type: "button", className: "btn btn-small btn-go", textContent: "📊 Stats", onclick: () => (location.hash = "#/child/" + c.id) }),
       el("button", {
         type: "button", className: "btn btn-small btn-secondary", textContent: c.access_code ? "🔑 Accès enfant ✓" : "🔑 Accès enfant",
@@ -358,7 +358,7 @@ function renderTags() {
             el("span", { className: "row-avatar", textContent: "🏷" }),
             el("strong", { className: "row-title", textContent: tag }),
             el("span", { className: "row-meta", textContent: plural(n, "mot") }),
-            el("button", { type: "button", className: "btn btn-small btn-secondary", textContent: "✏️ Ouvrir", onclick: () => { tv.open = tag; tv.q = ""; renderTags(); } }),
+            el("button", { type: "button", className: "btn btn-small btn-secondary", textContent: "✏️ Ouvrir", onclick: () => { tv.open = tag; tv.q = ""; tv.all = false; renderTags(); } }),
           )))
         : el("p", { className: "empty", textContent: "Aucun tag pour l'instant." }));
     return;
@@ -406,14 +406,15 @@ function renderTags() {
     el("h3", { textContent: `🏷 ${tag}` }),
     rename,
     el("p", { className: "hint", textContent: mine.length ? `${plural(mine.length, "mot")} avec ce tag. × retire le tag du mot (le mot reste dans tes mots).` : "Aucun mot pour l'instant : ajoute-en ci-dessous." }),
-    el("div", { className: "picked-words" }, ...mine.map((w) => el("span", { className: "picked-word" }, displayText(w.text).join(""),
-      el("button", { type: "button", className: "tag-x", textContent: "×", "aria-label": `Retirer ${w.text} du tag`,
-        onclick: async () => { try { await changeTag([w], { remove: tag }); } catch (_) { return; } renderPanels(); } })))),
     mine.length ? el("button", { type: "button", className: "btn btn-go", textContent: `🎯 Créer une mission avec ces ${plural(mine.length, "mot")}`, onclick: () => {
       if (!state.children.length) { toast("Ajoute d'abord un enfant dans l'onglet Enfants.", "bad"); return; }
       state.draft = { ...newDraft(), word_ids: mine.map((w) => w.id), name: tag, scroll: true };
       location.hash = "#/sessions";
     } }) : null,
+    el("div", { className: "picked-words" }, ...(tv.all ? mine : mine.slice(0, 40)).map((w) => el("span", { className: "picked-word" }, displayText(w.text).join(""),
+      el("button", { type: "button", className: "tag-x", textContent: "×", "aria-label": `Retirer ${w.text} du tag`,
+        onclick: async () => { try { await changeTag([w], { remove: tag }); } catch (_) { return; } renderPanels(); } })))),
+    mine.length > 40 && !tv.all ? el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: `Voir les ${mine.length} mots`, onclick: () => { tv.all = true; renderTags(); } }) : null,
     el("div", { className: "word-picker" }, search, el("div", { className: "suggestions tag-results" }, ...results)),
     mine.length ? el("button", { type: "button", className: "btn btn-small btn-del-text", textContent: "🗑 Supprimer ce tag", onclick: async () => {
       if (!confirm(`Supprimer le tag « ${tag} » ? Il sera retiré de ${plural(mine.length, "mot")}. Les mots restent dans tes mots.`)) return;
