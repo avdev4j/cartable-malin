@@ -43,7 +43,7 @@
     <h1>Coucou !</h1>
     <p class="subtitle">Tape le code que ton parent t'a donné.</p>
     <form id="kid-form" class="card kid-card" autocomplete="off">
-      <input id="kid-code" class="kid-code" type="text" maxlength="8" autocapitalize="characters" spellcheck="false" aria-label="Code enfant" placeholder="CODE">
+      <input id="kid-code" class="kid-code" type="text" maxlength="20" autocapitalize="characters" spellcheck="false" aria-label="Code enfant" placeholder="CODE">
       <p id="kid-error" class="form-error" aria-live="polite"></p>
       <button id="kid-submit" type="submit" class="btn btn-giant btn-go">▶ Entrer</button>
     </form>
@@ -279,6 +279,7 @@
       <p id="feedback" class="feedback" aria-live="polite"></p>
       <div id="tray" class="tray" aria-label="Lettres disponibles"></div>
       <button id="validate-btn" class="btn btn-giant btn-validate" disabled>✔ Valider</button>
+      <button id="skip-btn" type="button" class="btn btn-small btn-ghost btn-skip">⏭ Passer ce mot</button>
     </div>
     <div id="cheer" class="cheer" aria-hidden="true"></div>
   </section>
