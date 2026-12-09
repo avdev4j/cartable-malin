@@ -102,6 +102,11 @@ async function ensureSchema(env) {
     `CREATE TABLE IF NOT EXISTS kid_sessions (
       token_hash TEXT PRIMARY KEY, child_id TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
     "ALTER TABLE parents ADD COLUMN recovery_hash TEXT",
+    "ALTER TABLE sessions ADD COLUMN article INTEGER NOT NULL DEFAULT 0",
+    // Boîtes de révision (Leitner) : un mot réussi monte d'une boîte et revient plus tard, un mot raté retourne en boîte 1.
+    `CREATE TABLE IF NOT EXISTS word_boxes (
+      child_id TEXT NOT NULL, word_id TEXT NOT NULL, box INTEGER NOT NULL, due_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+      PRIMARY KEY (child_id, word_id))`,
     // Essais de connexion ratés (clé = empreinte de l'adresse IP ou de l'e-mail).
     "CREATE TABLE IF NOT EXISTS attempts (key TEXT PRIMARY KEY, count INTEGER NOT NULL, reset_at INTEGER NOT NULL)",
   ]) {
@@ -199,6 +204,15 @@ async function route(request, url, env, ctx) {
         db.prepare("DELETE FROM results WHERE session_id IN (SELECT id FROM sessions WHERE child_id = ?)").bind(child.id),
       ]);
       return json({ ok: true });
+    }
+    if (seg[2] === "daily") {
+      // Mission du jour jouée depuis l'espace parent.
+      const child = await db.prepare("SELECT id, parent_id FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
+      if (!child) fail(404, "Enfant introuvable");
+      const s = await dailySession(db, child);
+      if (seg.length === 3 && m === "GET") return json(await sessionPayload(db, s));
+      if (seg[3] === "results" && m === "POST") return saveResults(db, s, await body(request));
+      if (seg[3] === "eval" && m === "POST") return saveEval(db, s, await body(request));
     }
     if (seg.length === 3 && seg[2] === "stats" && m === "GET") {
       const child = await db.prepare("SELECT id, name, avatar FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
@@ -326,7 +340,7 @@ async function route(request, url, env, ctx) {
   if (seg[0] === "sessions") {
     if (seg.length === 1 && m === "GET") {
       const { results } = await db.prepare(
-        `SELECT s.id, s.child_id, s.name, s.mode, s.level, s.review, s.word_ids, s.created_at,
+        `SELECT s.id, s.child_id, s.name, s.mode, s.level, s.review, s.article, s.word_ids, s.created_at,
            (SELECT COUNT(DISTINCT r.play_id) FROM word_results r WHERE r.session_id = s.id) AS plays
          FROM sessions s WHERE s.parent_id = ? ORDER BY s.created_at DESC`).bind(pid).all();
       const live = await liveWordIds(db, pid); // ignore les mots supprimés
@@ -335,8 +349,8 @@ async function route(request, url, env, ctx) {
     if (seg.length === 1 && m === "POST") {
       const v = await validSession(db, pid, await body(request));
       const id = crypto.randomUUID();
-      await db.prepare("INSERT INTO sessions (id, parent_id, child_id, name, mode, level, review, list_ids, word_ids, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)")
-        .bind(id, pid, v.child_id, v.name, v.mode, v.level, v.review, JSON.stringify(v.word_ids), Date.now()).run();
+      await db.prepare("INSERT INTO sessions (id, parent_id, child_id, name, mode, level, review, article, list_ids, word_ids, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)")
+        .bind(id, pid, v.child_id, v.name, v.mode, v.level, v.review, v.article, JSON.stringify(v.word_ids), Date.now()).run();
       return json({ id }, 201);
     }
     const s = await db.prepare("SELECT * FROM sessions WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
@@ -344,8 +358,8 @@ async function route(request, url, env, ctx) {
     if (seg.length === 2 && m === "GET") return json(await sessionPayload(db, s));
     if (seg.length === 2 && m === "PATCH") {
       const v = await validSession(db, pid, await body(request));
-      await db.prepare("UPDATE sessions SET child_id = ?, name = ?, mode = ?, level = ?, review = ?, word_ids = ? WHERE id = ?")
-        .bind(v.child_id, v.name, v.mode, v.level, v.review, JSON.stringify(v.word_ids), s.id).run();
+      await db.prepare("UPDATE sessions SET child_id = ?, name = ?, mode = ?, level = ?, review = ?, article = ?, word_ids = ? WHERE id = ?")
+        .bind(v.child_id, v.name, v.mode, v.level, v.review, v.article, JSON.stringify(v.word_ids), s.id).run();
       return json({ ok: true });
     }
     if (seg.length === 2 && m === "DELETE") {
@@ -393,7 +407,7 @@ async function sessionPayload(db, s, wordsBase = "/api/words") {
     lists.push({ id: `part-${k + 1}`, name: n > 1 ? `${s.name} · série ${k + 1}/${n}` : s.name, words: words.slice(from, to) });
   }
   // Répétition espacée : les mots ratés lors de la dernière tentative reviennent en fin de session.
-  if (s.review) {
+  if (s.review && !s.daily) {
     const inSession = new Set(lists.flatMap((l) => l.words.map((w) => w.id)));
     const { results } = await db.prepare(
       `SELECT w.id, w.text, w.silent, w.audio_v, (w.audio IS NOT NULL) AS has_audio
@@ -404,7 +418,7 @@ async function sessionPayload(db, s, wordsBase = "/api/words") {
     const review = results.map(wordOut).filter((w) => !inSession.has(w.id)).slice(0, 6);
     if (review.length) lists.push({ id: "review", name: "Mots à revoir", review: true, words: review });
   }
-  return { id: s.id, name: s.name, mode: s.mode, level: s.level, child: childRow ? childOut(childRow) : null, lists, words_base: wordsBase };
+  return { id: s.id, name: s.name, mode: s.mode, level: s.level, article: !!s.article, child: childRow ? childOut(childRow) : null, lists, words_base: wordsBase };
 }
 
 async function saveResults(db, s, b) {
@@ -427,8 +441,57 @@ async function saveResults(db, s, b) {
         Math.max(0, Math.min(99, Number(w.hints) | 0)), s.name, String(b.list_name || "").slice(0, 60), s.mode, s.level,
         w.skipped ? 1 : 0, String(w.word_id || ""), s.parent_id));
   });
+  ops.push(...(await boxUpdates(db, s.child_id, words, now)));
   await db.batch(ops);
   return json({ ok: true }, 201);
+}
+
+// ---------------------------------------------------------------------------
+// Boîtes de révision et mission du jour
+// ---------------------------------------------------------------------------
+/** Jours avant de revoir un mot, selon sa boîte (1 à 5). */
+const BOX_DAYS = [0, 1, 2, 4, 8, 16];
+const DAILY_MAX = 10;
+
+/** Réussi du premier coup sans aide : boîte suivante. Réussi avec de l'aide : même boîte. Raté ou passé : boîte 1. */
+async function boxUpdates(db, childId, words, now) {
+  const ids = [...new Set(words.map((w) => String(w.word_id || "")).filter(Boolean))].slice(0, 100);
+  if (!ids.length) return [];
+  const { results } = await db.prepare(`SELECT word_id, box FROM word_boxes WHERE child_id = ? AND word_id IN (${ids.map(() => "?").join(",")})`)
+    .bind(childId, ...ids).all();
+  const boxes = new Map(results.map((r) => [r.word_id, r.box]));
+  const startOfDay = (t) => { const d = new Date(t); d.setUTCHours(2, 0, 0, 0); return d.getTime(); }; // ~ minuit à Paris
+  return words.filter((w) => ids.includes(String(w.word_id))).map((w) => {
+    const id = String(w.word_id);
+    const before = boxes.get(id) || 1; // un nouveau mot part de la boîte 1
+    const clean = w.success && !w.skipped && (Number(w.attempts) | 0) <= 1 && !(Number(w.hints) | 0);
+    const box = !w.success || w.skipped ? 1 : clean ? Math.min(5, before + 1) : Math.max(1, before);
+    boxes.set(id, box);
+    return db.prepare(
+      `INSERT INTO word_boxes (child_id, word_id, box, due_at, updated_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(child_id, word_id) DO UPDATE SET box = excluded.box, due_at = excluded.due_at, updated_at = excluded.updated_at`)
+      .bind(childId, id, box, startOfDay(now) + BOX_DAYS[box] * 86400000, now);
+  });
+}
+
+/** Mots à revoir aujourd'hui pour un enfant (les plus fragiles d'abord). */
+async function dueWords(db, child, limit = DAILY_MAX) {
+  const { results } = await db.prepare(
+    `SELECT w.id, w.text, w.silent, w.audio_v, (w.audio IS NOT NULL) AS has_audio, b.box
+     FROM word_boxes b JOIN words w ON w.id = b.word_id
+     WHERE b.child_id = ? AND w.parent_id = ? AND b.due_at <= ? ORDER BY b.box, b.due_at LIMIT ?`)
+    .bind(child.id, child.parent_id, Date.now(), limit).all();
+  return results;
+}
+
+/** La mission du jour : une mission virtuelle, faite des mots à revoir aujourd'hui. */
+async function dailySession(db, child) {
+  const last = await db.prepare("SELECT level FROM sessions WHERE child_id = ? ORDER BY created_at DESC LIMIT 1").bind(child.id).first();
+  const words = await dueWords(db, child);
+  return {
+    id: "daily", daily: true, parent_id: child.parent_id, child_id: child.id, name: "Mission du jour", mode: "immediate",
+    level: last ? last.level : "normal", review: 0, article: 0, word_ids: JSON.stringify(words.map((w) => w.id)),
+  };
 }
 
 async function saveEval(db, s, b) {
@@ -524,6 +587,7 @@ const SETTINGS_DEFAULTS = {
   mirror_colors: true,     // b/d/p/q… en couleur
   syllables: true,         // syllabes colorées
   show_model: false,       // montrer le mot avant de le recomposer
+  spacing: false,          // lettres plus espacées
 };
 function cleanSettings(v) {
   const o = typeof v === "object" && v ? v : {};
@@ -537,6 +601,7 @@ function cleanSettings(v) {
     mirror_colors: bool("mirror_colors"),
     syllables: bool("syllables"),
     show_model: bool("show_model"),
+    spacing: bool("spacing"),
   };
 }
 function childOut(c) {
@@ -604,7 +669,8 @@ async function validSession(db, pid, b) {
   const name = (typeof b.name === "string" && b.name.trim()) ? cleanName(b.name, "Le nom") : "Mission du " + new Date().toLocaleDateString("fr-FR");
   const level = ["help", "normal", "advanced"].includes(b.level) ? b.level : "normal";
   const review = b.review === false || b.review === 0 ? 0 : 1;
-  return { child_id: child.id, mode, word_ids: ids, name, level, review };
+  const article = b.article === true || b.article === 1 ? 1 : 0;
+  return { child_id: child.id, mode, word_ids: ids, name, level, review, article };
 }
 
 async function childStats(db, child) {
@@ -635,6 +701,84 @@ async function childStats(db, child) {
     })),
     evals: evalCounts,
     eval_avg: nEvals ? Object.entries(evalCounts).reduce((a, [k, v]) => a + k * v, 0) / nEvals : null,
+    ...(await learningStats(db, child)),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Statistiques détaillées : types d'erreurs, réussite par tag et dans le temps, boîtes de révision
+// ---------------------------------------------------------------------------
+const MIRROR_PAIRS = ["bd", "bp", "bq", "dp", "dq", "pq", "un", "mn", "mw", "nu"];
+const SOUND_PAIRS = ["fv", "td", "pb", "kg", "cg", "sz", "ch", "cs", "jg", "ei", "eé", "eè", "éè", "aà", "ou", "ao", "ie", "iy", "lr", "mn"];
+const pairIn = (list, a, b) => list.includes(a + b) || list.includes(b + a);
+
+/** Classe une réponse fausse : ordre des lettres, lettres miroir, sons proches, autres lettres. */
+function errorKinds(want, got) {
+  const a = Array.from(want.toLocaleLowerCase("fr-FR")), b = Array.from(got.toLocaleLowerCase("fr-FR"));
+  if (a.length !== b.length) return [];
+  const diff = a.map((_, i) => i).filter((i) => a[i] !== b[i]);
+  if (!diff.length) return [];
+  const kinds = new Set();
+  const sorted = (arr) => arr.slice().sort().join("");
+  if (diff.length >= 2 && sorted(diff.map((i) => a[i])) === sorted(diff.map((i) => b[i]))) kinds.add("order");
+  else {
+    for (const i of diff) {
+      if (b[i] === "?") continue;
+      if (pairIn(MIRROR_PAIRS, a[i], b[i])) kinds.add("mirror");
+      else if (pairIn(SOUND_PAIRS, a[i], b[i])) kinds.add("sound");
+      else kinds.add("other");
+    }
+  }
+  return [...kinds];
+}
+
+async function learningStats(db, child) {
+  const { results } = await db.prepare(
+    `SELECT r.success, r.answer, r.skipped, r.created_at, w.text, w.tags FROM word_results r LEFT JOIN words w ON w.id = r.word_id
+     WHERE r.child_id = ? ORDER BY r.created_at DESC LIMIT 3000`).bind(child.id).all();
+  // Types d'erreurs (sur la première réponse de chaque mot raté).
+  const errors = { order: { n: 0, examples: [] }, mirror: { n: 0, examples: [] }, sound: { n: 0, examples: [] }, other: { n: 0, examples: [] } };
+  let analysed = 0;
+  // Réussite par tag, et semaine par semaine (8 dernières semaines).
+  const tags = new Map();
+  const weeks = new Map();
+  const weekStart = (t) => { const d = new Date(t); const day = (d.getUTCDay() + 6) % 7; d.setUTCHours(0, 0, 0, 0); return d.getTime() - day * 86400000; };
+  const oldest = weekStart(Date.now()) - 7 * 7 * 86400000;
+  for (const r of results) {
+    if (r.text && r.answer && !r.success) {
+      const want = Array.from(r.text.normalize("NFC")).map((c, i) => (i === 0 ? c.toLocaleUpperCase("fr-FR") : c)).join("");
+      const kinds = errorKinds(want, r.answer);
+      if (kinds.length) analysed++;
+      for (const k of kinds) {
+        errors[k].n++;
+        if (errors[k].examples.length < 3 && !errors[k].examples.some((e) => e.text === r.text)) errors[k].examples.push({ text: r.text, answer: r.answer });
+      }
+    }
+    for (const t of JSON.parse(r.tags || "[]")) {
+      const x = tags.get(t) || { tag: t, n: 0, ok: 0 };
+      x.n++; x.ok += r.success ? 1 : 0;
+      tags.set(t, x);
+    }
+    if (r.created_at >= oldest) {
+      const w = weekStart(r.created_at);
+      const x = weeks.get(w) || { week: w, n: 0, ok: 0 };
+      x.n++; x.ok += r.success ? 1 : 0;
+      weeks.set(w, x);
+    }
+  }
+  const timeline = [];
+  for (let k = 7; k >= 0; k--) {
+    const w = weekStart(Date.now()) - k * 7 * 86400000;
+    timeline.push(weeks.get(w) || { week: w, n: 0, ok: 0 });
+  }
+  const { results: boxRows } = await db.prepare(
+    `SELECT b.box, COUNT(*) AS n, SUM(CASE WHEN b.due_at <= ?2 THEN 1 ELSE 0 END) AS due
+     FROM word_boxes b JOIN words w ON w.id = b.word_id WHERE b.child_id = ?1 GROUP BY b.box`).bind(child.id, Date.now()).all();
+  const boxes = [1, 2, 3, 4, 5].map((box) => { const r = boxRows.find((x) => x.box === box); return { box, n: r ? r.n : 0, due: r ? r.due : 0 }; });
+  return {
+    errors, errors_analysed: analysed,
+    by_tag: [...tags.values()].filter((t) => t.n >= 3).sort((a, b) => a.ok / a.n - b.ok / b.n || b.n - a.n).slice(0, 12),
+    timeline, boxes, due_today: Math.min(DAILY_MAX, boxes.reduce((a, b) => a + b.due, 0)),
   };
 }
 
@@ -710,13 +854,16 @@ async function kidRoute(request, seg, m, env) {
          (SELECT COUNT(DISTINCT r.play_id) FROM word_results r WHERE r.session_id = s.id) AS plays
        FROM sessions s WHERE s.child_id = ? ORDER BY s.created_at DESC`).bind(kid.id).all();
     const live = await liveWordIds(db, kid.parent_id);
-    return json(results.map((s) => {
+    const due = (await dueWords(db, kid)).length;
+    const daily = due ? [{ id: "daily", daily: true, name: "Mission du jour", mode: "immediate", word_count: due, plays: 0 }] : [];
+    return json(daily.concat(results.map((s) => {
       const n = JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)).length;
       return { id: s.id, name: s.name, mode: s.mode, level: s.level, created_at: s.created_at, plays: s.plays, word_count: n };
-    }).filter((s) => s.word_count));
+    }).filter((s) => s.word_count)));
   }
   if (seg[0] === "sessions" && seg[1]) {
-    const s = await db.prepare("SELECT * FROM sessions WHERE id = ? AND child_id = ?").bind(seg[1], kid.id).first();
+    const s = seg[1] === "daily" ? await dailySession(db, kid)
+      : await db.prepare("SELECT * FROM sessions WHERE id = ? AND child_id = ?").bind(seg[1], kid.id).first();
     if (!s) fail(404, "Mission introuvable");
     if (seg.length === 2 && m === "GET") return json(await sessionPayload(db, s, "/api/kid/words"));
     if (seg[2] === "results" && m === "POST") return saveResults(db, s, await body(request));
