@@ -3,12 +3,13 @@ import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
 import { $, el, isLetter, displayText, show, toast, FEELINGS } from "./util.js";
 import { LEVELS_ORDER } from "./wordlists.js";
+import { recordWords } from "./recordall.js";
 
 /** Même règle que le serveur : un mot ne diffère pas d'un autre par les majuscules ou les espaces. */
 const wordKey = (t) => String(t || "").normalize("NFC").replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
 
 const AVATARS = ["🦊", "🐼", "🦁", "🐸", "🐯", "🐨", "🦄", "🐙", "🐧", "🐶", "🐱", "🦖"];
-const TABS = ["sessions", "words", "tags", "children"];
+const TABS = ["sessions", "words", "tags", "children", "account"];
 const LEVELS = { help: "💡 Avec aide", normal: "✏️ Normal", advanced: "🚀 Avancé" };
 const FONTS = [
   { v: "andika", label: "Andika", css: "Andika" },
@@ -259,6 +260,9 @@ function renderWordBank() {
   $("bank-tags").replaceChildren(tagBar(state.words, b.tags, (tags) => { b.tags = tags; b.shown = 40; renderWordBank(); }, "bank"));
   $("bank-count").textContent = filtered ? `${plural(list.length, "mot")} sur ${state.words.length}` : plural(state.words.length, "mot");
   $("bank-bulk").classList.toggle("hidden", !filtered || !list.length);
+  const novoice = list.filter((w) => !w.has_audio).length;
+  $("bank-record").classList.toggle("hidden", !filtered || !novoice || !recorder.supported);
+  $("bank-record").textContent = `🎙 Enregistrer ma voix pour ${novoice === 1 ? "le mot affiché sans voix" : `les ${novoice} mots affichés sans voix`}`;
   $("bank-bulk-btn").textContent = list.length === 1 ? "Ajouter ce tag au mot affiché" : `Ajouter ce tag aux ${list.length} mots affichés`;
   $("bank-create-hint").textContent = b.tags.length ? `Le nouveau mot recevra : ${b.tags.join(", ")}.` : "";
   $("all-tags").replaceChildren(...allTags(state.words).map(({ tag }) => el("option", { value: tag })));
@@ -518,6 +522,12 @@ function renderWordPicker() {
     el("button", { type: "button", className: "tag-x", textContent: "×", "aria-label": "Retirer " + byId.get(id).text,
       onclick: () => { d.word_ids = d.word_ids.filter((x) => x !== id); renderWordPicker(); } }))));
   $("session-clear").classList.toggle("hidden", d.word_ids.length < 2);
+  // Mots sans voix enregistrée : la voix de l'appareil sera utilisée (moins naturelle).
+  const novoice = d.word_ids.map((id) => byId.get(id)).filter((w) => !w.has_audio);
+  $("session-novoice").classList.toggle("hidden", !novoice.length || !recorder.supported);
+  $("session-novoice-text").textContent = novoice.length === d.word_ids.length
+    ? `🔈 ${novoice.length > 1 ? "Aucun de ces mots n'a" : "Ce mot n'a pas"} ta voix : la voix de l'appareil sera utilisée.`
+    : `🔈 ${plural(novoice.length, "mot")} sans ta voix : la voix de l'appareil sera utilisée.`;
 
   if (document.activeElement !== $("session-search")) $("session-search").value = d.q;
   $("session-tags").replaceChildren(tagBar(state.words, d.tags, (tags) => { d.tags = tags; renderWordPicker(); }, "session"));
@@ -852,6 +862,14 @@ export function initDashboard() {
     renderWordPicker();
   });
   $("session-clear").addEventListener("click", () => { state.draft.word_ids = []; renderWordPicker(); });
+  $("session-novoice-btn").addEventListener("click", () => {
+    const byId = new Map(state.words.map((w) => [w.id, w]));
+    recordWords(state.draft.word_ids.map((id) => byId.get(id)).filter((w) => w && !w.has_audio), () => { renderWordPicker(); renderWordBank(); });
+  });
+  $("bank-record").addEventListener("click", () => {
+    const list = filterWords(state.words, state.bank.q, state.bank.tags).filter((w) => !w.has_audio);
+    recordWords(list, (n) => { renderWordBank(); if (n) toast(`${plural(n, "mot")} enregistré${n > 1 ? "s" : ""} 🎙`, "good"); });
+  });
   $("session-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const d = state.draft;

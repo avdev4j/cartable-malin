@@ -101,6 +101,9 @@ async function ensureSchema(env) {
     "CREATE INDEX IF NOT EXISTS words_key ON words(parent_id, text_key)",
     `CREATE TABLE IF NOT EXISTS kid_sessions (
       token_hash TEXT PRIMARY KEY, child_id TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
+    "ALTER TABLE parents ADD COLUMN recovery_hash TEXT",
+    // Essais de connexion ratés (clé = empreinte de l'adresse IP ou de l'e-mail).
+    "CREATE TABLE IF NOT EXISTS attempts (key TEXT PRIMARY KEY, count INTEGER NOT NULL, reset_at INTEGER NOT NULL)",
   ]) {
     try { await env.DB.prepare(alter).run(); } catch (_) { /* colonne déjà là */ }
   }
@@ -127,6 +130,7 @@ async function route(request, url, env, ctx) {
   if (p === "/api/auth/signup" && m === "POST") return signup(request, env);
   if (p === "/api/auth/login" && m === "POST") return login(request, env);
   if (p === "/api/auth/logout" && m === "POST") return logout(request, env);
+  if (p === "/api/auth/recover" && m === "POST") return recover(request, env);
 
   // Accès enfant (cookie séparé, droits limités à ses propres sessions)
   if (p === "/api/kid/login" && m === "POST") return kidLogin(request, env);
@@ -141,8 +145,9 @@ async function route(request, url, env, ctx) {
   if (p === "/api/me" && m === "GET") {
     // Les mots intégrés sont mis à disposition de chaque parent (une fois par version du catalogue).
     if ((parent.catalog_v || 0) < CATALOG_VERSION) await seedCatalog(db, pid);
-    return json({ email: parent.email });
+    return json({ email: parent.email, has_recovery: !!parent.recovery_hash });
   }
+  if (seg[0] === "account") return accountRoute(request, seg.slice(1), m, env, parent);
 
   // Enfants
   if (seg[0] === "children") {
@@ -656,10 +661,12 @@ const normCode = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f
 
 async function kidLogin(request, env) {
   const b = await body(request);
+  const ipKey = await limitKey("kid", clientIp(request));
+  await checkLimit(env, ipKey, 10);
   const code = normCode(b.code);
-  if (code.length < 6 || code.length > 20) fail(400, "Code incorrect");
-  const child = await env.DB.prepare("SELECT id, name, avatar, settings FROM children WHERE access_code = ?").bind(code).first();
-  if (!child) fail(401, "Code incorrect");
+  const child = code.length >= 6 && code.length <= 20
+    ? await env.DB.prepare("SELECT id, name, avatar, settings FROM children WHERE access_code = ?").bind(code).first() : null;
+  if (!child) { await countFailure(env, ipKey); fail(401, "Code incorrect"); }
   const token = toHex(crypto.getRandomValues(new Uint8Array(32)));
   await env.DB.batch([
     env.DB.prepare("DELETE FROM kid_sessions WHERE expires_at < ?").bind(Date.now()),
@@ -730,25 +737,174 @@ async function kidRoute(request, seg, m, env) {
 // ---------------------------------------------------------------------------
 async function signup(request, env) {
   const b = await body(request);
+  const ipKey = await limitKey("signup", clientIp(request));
+  await checkLimit(env, ipKey, 10);
   const email = cleanEmail(b.email);
-  const password = String(b.password || "");
-  if (password.length < 8) fail(400, "Le mot de passe doit faire au moins 8 caractères");
+  const password = cleanPassword(b.password);
   const exists = await env.DB.prepare("SELECT id FROM parents WHERE email = ?").bind(email).first();
   if (exists) fail(409, "Un compte existe déjà avec cet e-mail");
+  await countFailure(env, ipKey, 60); // compte les créations, pas seulement les échecs
   const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
   const hash = await hashPassword(password, salt);
   const id = crypto.randomUUID();
-  await env.DB.prepare("INSERT INTO parents (id, email, pass_hash, salt, created_at) VALUES (?, ?, ?, ?, ?)").bind(id, email, hash, salt, Date.now()).run();
-  return startSession(env, id, email, request);
+  const recovery = newRecoveryCode();
+  await env.DB.prepare("INSERT INTO parents (id, email, pass_hash, salt, created_at, recovery_hash) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(id, email, hash, salt, Date.now(), await sha256(normCode(recovery))).run();
+  return startSession(env, id, email, request, { recovery_code: recovery });
 }
 
 async function login(request, env) {
   const b = await body(request);
   const email = cleanEmail(b.email);
+  const ipKey = await limitKey("login", clientIp(request));
+  const mailKey = await limitKey("login-mail", email);
+  await checkLimit(env, ipKey, 20);
+  await checkLimit(env, mailKey, 10);
   const row = await env.DB.prepare("SELECT id, pass_hash, salt FROM parents WHERE email = ?").bind(email).first();
   const hash = await hashPassword(String(b.password || ""), row ? row.salt : "00");
-  if (!row || !timingSafeEqual(hash, row.pass_hash)) fail(401, "E-mail ou mot de passe incorrect");
+  if (!row || !timingSafeEqual(hash, row.pass_hash)) {
+    await countFailure(env, ipKey);
+    await countFailure(env, mailKey);
+    fail(401, "E-mail ou mot de passe incorrect");
+  }
+  await env.DB.prepare("DELETE FROM attempts WHERE key = ?").bind(mailKey).run();
   return startSession(env, row.id, email, request);
+}
+
+/** Mot de passe oublié : le code de secours (donné à l'inscription) permet d'en choisir un nouveau. */
+async function recover(request, env) {
+  const b = await body(request);
+  const email = cleanEmail(b.email);
+  const ipKey = await limitKey("recover", clientIp(request));
+  const mailKey = await limitKey("recover-mail", email);
+  await checkLimit(env, ipKey, 5);
+  await checkLimit(env, mailKey, 5);
+  const password = cleanPassword(b.password);
+  const row = await env.DB.prepare("SELECT id, recovery_hash FROM parents WHERE email = ?").bind(email).first();
+  const given = await sha256(normCode(b.code));
+  if (!row || !row.recovery_hash || !timingSafeEqual(given, row.recovery_hash)) {
+    await countFailure(env, ipKey);
+    await countFailure(env, mailKey);
+    fail(401, "E-mail ou code de secours incorrect");
+  }
+  // Le code ne sert qu'une fois : on en donne un nouveau, et on déconnecte tous les appareils.
+  const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
+  const recovery = newRecoveryCode();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE parents SET pass_hash = ?, salt = ?, recovery_hash = ? WHERE id = ?")
+      .bind(await hashPassword(password, salt), salt, await sha256(normCode(recovery)), row.id),
+    env.DB.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(row.id),
+    env.DB.prepare("DELETE FROM attempts WHERE key = ?").bind(mailKey),
+  ]);
+  return startSession(env, row.id, email, request, { recovery_code: recovery });
+}
+
+/** Code de secours : 16 caractères faciles à recopier, par blocs de 4. */
+function newRecoveryCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const c = [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
+  return c.match(/.{4}/g).join("-");
+}
+
+function cleanPassword(v) {
+  const password = String(v || "");
+  if (password.length < 8) fail(400, "Le mot de passe doit faire au moins 8 caractères");
+  if (password.length > 200) fail(400, "Le mot de passe est trop long");
+  return password;
+}
+
+async function checkPassword(env, parentId, password) {
+  const row = await env.DB.prepare("SELECT pass_hash, salt FROM parents WHERE id = ?").bind(parentId).first();
+  const hash = await hashPassword(String(password || ""), row.salt);
+  if (!timingSafeEqual(hash, row.pass_hash)) fail(403, "Mot de passe incorrect");
+}
+
+// ---------------------------------------------------------------------------
+// Limite des essais (contre les attaques par force brute)
+// ---------------------------------------------------------------------------
+const LIMIT_WINDOW_MIN = 15;
+const clientIp = (request) => request.headers.get("CF-Connecting-IP") || "local";
+/** On ne garde pas l'IP ni l'e-mail en clair : seulement une empreinte. */
+const limitKey = async (kind, value) => kind + ":" + (await sha256(kind + "|" + value)).slice(0, 32);
+
+async function checkLimit(env, key, max) {
+  const row = await env.DB.prepare("SELECT count, reset_at FROM attempts WHERE key = ?").bind(key).first();
+  const now = Date.now();
+  if (row && row.reset_at > now && row.count >= max) {
+    const min = Math.max(1, Math.ceil((row.reset_at - now) / 60000));
+    fail(429, `Trop d'essais. Réessaie dans ${min} minute${min > 1 ? "s" : ""}.`);
+  }
+}
+
+async function countFailure(env, key, windowMin = LIMIT_WINDOW_MIN) {
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM attempts WHERE reset_at < ?").bind(now - 86400000),
+    env.DB.prepare(
+      `INSERT INTO attempts (key, count, reset_at) VALUES (?1, 1, ?2)
+       ON CONFLICT(key) DO UPDATE SET
+         count = CASE WHEN reset_at < ?3 THEN 1 ELSE count + 1 END,
+         reset_at = CASE WHEN reset_at < ?3 THEN ?2 ELSE reset_at END`).bind(key, now + windowMin * 60000, now),
+  ]);
+}
+
+// ---------------------------------------------------------------------------
+// Compte parent : code de secours, mot de passe, export et suppression (RGPD)
+// ---------------------------------------------------------------------------
+async function accountRoute(request, seg, m, env, parent) {
+  const db = env.DB;
+  const pid = parent.id;
+  if (seg[0] === "recovery" && m === "POST") {
+    const b = await body(request);
+    await checkPassword(env, pid, b.password);
+    const recovery = newRecoveryCode();
+    await db.prepare("UPDATE parents SET recovery_hash = ? WHERE id = ?").bind(await sha256(normCode(recovery)), pid).run();
+    return json({ recovery_code: recovery });
+  }
+  if (seg[0] === "password" && m === "POST") {
+    const b = await body(request);
+    await checkPassword(env, pid, b.password);
+    const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
+    await db.prepare("UPDATE parents SET pass_hash = ?, salt = ? WHERE id = ?").bind(await hashPassword(cleanPassword(b.new_password), salt), salt, pid).run();
+    return json({ ok: true });
+  }
+  if (seg[0] === "export" && m === "GET") {
+    const all = async (sql) => (await db.prepare(sql).bind(pid).all()).results;
+    const children = await all("SELECT id, name, avatar, settings, created_at FROM children WHERE parent_id = ?");
+    const data = {
+      exported_at: new Date().toISOString(),
+      account: { email: parent.email },
+      children: children.map((c) => ({ ...c, settings: JSON.parse(c.settings || "{}") })),
+      words: (await all("SELECT id, text, silent, tags, (audio IS NOT NULL) AS has_audio FROM words WHERE parent_id = ? ORDER BY text"))
+        .map((w) => ({ ...w, silent: JSON.parse(w.silent || "[]"), tags: JSON.parse(w.tags || "[]"), has_audio: !!w.has_audio })),
+      missions: (await all("SELECT id, child_id, name, mode, level, review, word_ids, created_at FROM sessions WHERE parent_id = ?"))
+        .map((s) => ({ ...s, word_ids: JSON.parse(s.word_ids || "[]") })),
+      results: await all(`SELECT r.child_id, r.session_name AS mission, r.word_id, r.success, r.attempts, r.hints, r.skipped, r.answer, r.created_at
+        FROM word_results r JOIN children c ON c.id = r.child_id WHERE c.parent_id = ? ORDER BY r.created_at`),
+      feelings: await all(`SELECT e.child_id, e.level, e.created_at FROM evals e JOIN children c ON c.id = e.child_id WHERE c.parent_id = ? ORDER BY e.created_at`),
+    };
+    return json(data, 200, { "Content-Disposition": `attachment; filename="cartable-malin-${new Date().toISOString().slice(0, 10)}.json"` });
+  }
+  if (seg.length === 0 && m === "DELETE") {
+    const b = await body(request);
+    await checkPassword(env, pid, b.password);
+    const kids = `SELECT id FROM children WHERE parent_id = ?1`;
+    await db.batch([
+      db.prepare(`DELETE FROM word_results WHERE child_id IN (${kids})`).bind(pid),
+      db.prepare(`DELETE FROM evals WHERE child_id IN (${kids})`).bind(pid),
+      db.prepare(`DELETE FROM kid_sessions WHERE child_id IN (${kids})`).bind(pid),
+      db.prepare("DELETE FROM results WHERE session_id IN (SELECT id FROM sessions WHERE parent_id = ?1)").bind(pid),
+      db.prepare("DELETE FROM sessions WHERE parent_id = ?").bind(pid),
+      db.prepare("DELETE FROM list_words WHERE list_id IN (SELECT id FROM lists WHERE parent_id = ?1)").bind(pid),
+      db.prepare("DELETE FROM lists WHERE parent_id = ?").bind(pid),
+      db.prepare("DELETE FROM words WHERE parent_id = ?").bind(pid),
+      db.prepare("DELETE FROM children WHERE parent_id = ?").bind(pid),
+      db.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(pid),
+      db.prepare("DELETE FROM parents WHERE id = ?").bind(pid),
+    ]);
+    return json({ ok: true }, 200, { "Set-Cookie": `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
+  }
+  fail(404, "Route inconnue");
 }
 
 async function logout(request, env) {
@@ -757,7 +913,7 @@ async function logout(request, env) {
   return json({ ok: true }, 200, { "Set-Cookie": `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
 }
 
-async function startSession(env, parentId, email, request) {
+async function startSession(env, parentId, email, request, extra = {}) {
   const token = toHex(crypto.getRandomValues(new Uint8Array(32)));
   const expires = Date.now() + SESSION_DAYS * 86400000;
   await env.DB.batch([
@@ -766,7 +922,7 @@ async function startSession(env, parentId, email, request) {
   ]);
   await seedCatalog(env.DB, parentId); // mots intégrés prêts dès la connexion
   const secure = new URL(request.url).protocol === "https:" ? " Secure;" : "";
-  return json({ email }, 200, {
+  return json({ email, ...extra }, 200, {
     "Set-Cookie": `${SESSION_COOKIE}=${token}; Path=/; HttpOnly;${secure} SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`,
   });
 }
@@ -775,7 +931,7 @@ async function currentParent(request, env) {
   const token = getCookie(request, SESSION_COOKIE);
   if (!token) return null;
   return env.DB.prepare(
-    `SELECT p.id, p.email, p.catalog_v FROM auth_sessions s JOIN parents p ON p.id = s.parent_id
+    `SELECT p.id, p.email, p.catalog_v, p.recovery_hash FROM auth_sessions s JOIN parents p ON p.id = s.parent_id
      WHERE s.token_hash = ? AND s.expires_at > ?`).bind(await sha256(token), Date.now()).first();
 }
 
@@ -810,6 +966,9 @@ function getCookie(request, name) {
 // Validation
 // ---------------------------------------------------------------------------
 async function body(request) {
+  // Seul du JSON est accepté (empêche un formulaire d'un autre site d'écrire ici).
+  const type = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+  if (type !== "application/json") fail(415, "Format de requête non pris en charge");
   try { return await request.json(); } catch (_) { fail(400, "Requête invalide"); }
 }
 function cleanEmail(v) {
@@ -876,9 +1035,15 @@ async function withRange(request, res) {
   return new Response(buf.slice(start, end + 1), { status: 206, headers });
 }
 
+const SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "same-origin",
+  "X-Frame-Options": "DENY",
+};
+
 function json(data, status = 200, extra = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...extra },
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...SECURITY_HEADERS, ...extra },
   });
 }

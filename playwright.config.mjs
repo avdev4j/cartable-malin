@@ -1,0 +1,22 @@
+// Tests de bout en bout : un Worker local (wrangler dev, base D1 vide à chaque lancement) et Chromium.
+import { defineConfig, devices } from "@playwright/test";
+
+const PORT = 8788;
+export default defineConfig({
+  testDir: "tests",
+  timeout: 60000,
+  workers: 1, // une seule base locale : les tests passent l'un après l'autre
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    ...devices["Pixel 7"],
+    trace: "off",
+    launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
+  },
+  webServer: {
+    command: `rm -rf .wrangler/e2e && npx wrangler dev --port ${PORT} --persist-to .wrangler/e2e`,
+    url: `http://localhost:${PORT}/`,
+    reuseExistingServer: false,
+    timeout: 60000,
+  },
+});

@@ -9,6 +9,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Cartable">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -27,12 +32,16 @@
       <label class="field">E-mail
         <input id="auth-email" type="email" required autocomplete="email" inputmode="email">
       </label>
-      <label class="field">Mot de passe
+      <label class="field"><span id="auth-password-label">Mot de passe</span>
         <input id="auth-password" type="password" required minlength="8" autocomplete="current-password">
+      </label>
+      <label id="auth-code-field" class="field hidden">Code de secours
+        <input id="auth-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX">
       </label>
       <p id="auth-hint" class="hint hidden">8 caractères minimum.</p>
       <p id="auth-error" class="form-error" aria-live="polite"></p>
       <button id="auth-submit" type="submit" class="btn btn-big btn-go">Se connecter</button>
+      <button id="auth-forgot" type="button" class="btn btn-small btn-ghost">Mot de passe oublié ?</button>
     </form>
     <a href="#/enfant" class="btn btn-big btn-kid-link">🧒 Je suis un enfant</a>
   </section>
@@ -68,7 +77,7 @@
   <section id="screen-dashboard" class="screen">
     <header class="topnav">
       <div class="brand"><span aria-hidden="true">🎒</span> Cartable Malin</div>
-      <div class="me"><span id="me-email"></span>
+      <div class="me"><a id="me-email" href="#/account" title="Mon compte"></a>
         <button id="logout-btn" type="button" class="btn btn-small btn-ghost">Déconnexion</button>
       </div>
     </header>
@@ -78,6 +87,7 @@
       <button type="button" class="tab" data-tab="tags" role="tab">🏷 Tags</button>
       <button type="button" class="tab" data-tab="children" role="tab">🧒 Enfants</button>
     </nav>
+    <p id="recovery-nudge" class="nudge hidden">🔑 Pense à créer ton code de secours, pour ne pas perdre ton compte si tu oublies ton mot de passe. <a href="#/account">Le créer</a></p>
 
     <div id="panel-sessions" class="panel">
       <div class="card">
@@ -97,6 +107,8 @@
           <div class="field word-picker">Mots
             <p id="session-chosen-title" class="hint"></p>
             <div id="session-chosen" class="picked-words"></div>
+            <p id="session-novoice" class="voice-flag hidden"><span id="session-novoice-text"></span>
+              <button id="session-novoice-btn" type="button" class="btn btn-small btn-secondary">🎙 Les enregistrer</button></p>
             <button id="session-clear" type="button" class="btn btn-small btn-ghost hidden">Tout retirer</button>
             <input id="session-search" type="search" placeholder="🔍 Chercher ou créer un mot (ex. la girafe)" autocapitalize="off" spellcheck="false" autocomplete="off">
             <div id="session-tags"></div>
@@ -188,12 +200,17 @@
         </form>
         <datalist id="all-tags"></datalist>
         <p id="bank-count" class="row-meta"></p>
+        <button id="bank-record" type="button" class="btn btn-small btn-secondary hidden">🎙 Enregistrer ma voix</button>
         <p class="hint mic-error hidden"></p>
         <ul id="bank-words" class="word-list"></ul>
         <button id="bank-more" type="button" class="btn btn-small btn-ghost hidden">Voir plus</button>
         <p id="bank-empty" class="empty hidden">Aucun mot pour l'instant.</p>
       </div>
     </div>
+    </div>
+
+    <div id="panel-account" class="panel hidden">
+      <div id="account-body"></div>
     </div>
 
     <div id="panel-children" class="panel hidden">
