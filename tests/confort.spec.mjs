@@ -137,7 +137,7 @@ test("ma voix pour les consignes : enregistrer une phrase, elle est jouée comme
   expect((await page.request.put("/api/phrases/inconnue/audio", { headers: { "Content-Type": "audio/wav" }, data: Buffer.from("x") })).status()).toBe(404);
   expect(await (await page.request.get("/api/phrases")).json()).toEqual({ instr_spell: 1 });
   await page.goto("/#/account");
-  await expect(page.locator("#phrases-count")).toHaveText("1 phrase enregistrée sur 15");
+  await expect(page.locator("#phrases-count")).toHaveText("1 phrase enregistrée sur 17");
 
   const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
   const words = await (await page.request.get("/api/words")).json();

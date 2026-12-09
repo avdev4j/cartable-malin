@@ -34,11 +34,14 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     missing: `${nWords} mot${s} à compléter : trouve les lettres qui manquent.`,
     choose: `${nWords} mot${s} : écoute, puis trouve le mot bien écrit parmi 3.`,
     mult: `${nWords} calcul${s} de tables de multiplication.`,
-  }[play.kind];
+  }[play.kind] + (data.kind === "mult" && data.mult_mode === "build" ? " Tu vas faire des groupes d'objets." : data.kind === "mult" && data.mult_mode === "type" ? " Tu écris toi-même le résultat." : "");
   $("play-intro-start").disabled = nWords === 0;
   $("skip-btn").textContent = play.kind === "mult" ? "⏭ Passer ce calcul" : "⏭ Passer ce mot";
-  $("instruction").textContent = INSTRUCTIONS[play.kind];
-  $("instruction").parentElement.querySelector(".btn-say").dataset.key = "instr_" + play.kind;
+  play.mult_mode = play.kind === "mult" ? data.mult_mode || "choose" : null;
+  const instrKey = play.mult_mode && play.mult_mode !== "choose" ? "instr_mult_" + play.mult_mode : "instr_" + play.kind;
+  play.instrKey = instrKey;
+  $("instruction").textContent = INSTRUCTIONS[instrKey.replace("instr_", "")];
+  $("instruction").parentElement.querySelector(".btn-say").dataset.key = instrKey;
   play.instructionSaid = false;
   // Une pause en cours sur cette mission ? On propose de reprendre là où l'enfant s'était arrêté.
   play.paused = loadPause();
@@ -106,6 +109,8 @@ const INSTRUCTIONS = {
   missing: "Écoute le mot, puis mets les lettres qui manquent.",
   choose: "Écoute le mot, puis touche celui qui est bien écrit.",
   mult: "Trouve le résultat du calcul.",
+  mult_type: "Écris le résultat du calcul avec les chiffres.",
+  mult_build: "Fais les groupes, puis mets le bon nombre d'objets dans chacun.",
 };
 
 // --- Pause : la série en cours est gardée sur l'appareil pour la reprendre plus tard ---
@@ -159,7 +164,7 @@ function readFeedback(text, key) {
 function sayFirst() {
   if (play.settings.read_aloud && !play.instructionSaid) {
     play.instructionSaid = true;
-    sayText(INSTRUCTIONS[play.kind], "instr_" + play.kind, () => setTimeout(sayWord, 200));
+    sayText(INSTRUCTIONS[play.instrKey.replace("instr_", "")], play.instrKey, () => setTimeout(sayWord, 200));
   } else sayWord();
 }
 
@@ -169,8 +174,11 @@ function startRound() {
   $("slots").classList.toggle("hidden", choiceKind);
   $("tray").classList.toggle("hidden", choiceKind);
   $("validate-btn").classList.toggle("hidden", choiceKind);
-  $("choices").classList.toggle("hidden", !choiceKind);
+  const multPlay = play.kind === "mult" && play.mult_mode !== "choose";
+  $("choices").classList.toggle("hidden", !choiceKind || multPlay);
+  $("mult-play").classList.toggle("hidden", !multPlay);
   $("prompt").classList.toggle("hidden", play.kind !== "mult");
+  if (multPlay) return play.mult_mode === "build" ? startBuildRound(word) : startTypeRound(word);
   if (choiceKind) return startChoiceRound(word);
   const chars = displayText(word.text);
   const fixedUpTo = play.article ? 0 : articleLength(word.text); // « la girafe » : l'article est affiché tout fait (sauf option)
@@ -309,6 +317,234 @@ function multOptions(w) {
   const near = [w.a * (w.b + 1), w.a * (w.b - 1), (w.a + 1) * w.b, (w.a - 1) * w.b, right + 1, right - 1, right + 10, right - 10]
     .filter((n) => n > 0 && n !== right);
   return [String(right), ...shuffle([...new Set(near)]).slice(0, 2).map(String)];
+}
+
+// --- Tables : écrire le résultat (pavé de chiffres) ou construire des groupes ---
+function beginMultRound(word, extra) {
+  round = { word, choice: true, multPlay: true, attempts: 0, hints: 0, firstAnswer: null, done: false, chars: displayText(word.text), fixedUpTo: 0, slots: [], ...extra };
+  renderProgress();
+  $("list-name").textContent = run.list.name;
+  $("prompt").textContent = `${word.prompt} = ?`;
+  setFeedback("");
+  $("skip-btn").disabled = false;
+  $("next-word-btn").classList.add("hidden");
+  $("clear-btn").classList.add("hidden");
+  $("model-again").classList.add("hidden");
+}
+
+/** Fin d'un calcul (juste, raté en mode continu, ou passé). */
+function finishMultRound(success, chosen) {
+  round.done = true;
+  run.results.push({ word: round.word, success, attempts: Math.max(1, round.attempts), hints: 0, firstAnswer: round.firstAnswer, chosen });
+}
+
+function startTypeRound(word) {
+  beginMultRound(word, { typed: true, entry: "" });
+  renderTyped();
+  setTimeout(sayFirst, 350);
+}
+
+function renderTyped() {
+  const r = round;
+  const key = (label, aria, onclick, cls = "") => el("button", { type: "button", className: "num-key " + cls, "aria-label": aria, disabled: r.done, onclick }, label);
+  $("mult-play").replaceChildren(
+    el("div", { className: "num-entry" + (r.wrong ? " wrong" : "") + (r.done && r.success ? " right" : ""), role: "status", "aria-label": r.entry ? `Ta réponse : ${r.entry}` : "Pas encore de réponse" },
+      r.entry || el("span", { className: "num-placeholder", "aria-hidden": "true", textContent: "?" })),
+    el("div", { className: "num-pad" },
+      ...["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => key(d, d, () => typeDigit(d))),
+      key("⌫", "Effacer le dernier chiffre", typeBack, "num-back"),
+      key("0", "0", () => typeDigit("0")),
+      key("✔", "Valider", checkTyped, "num-ok")),
+  );
+}
+function typeDigit(d) {
+  if (!round || !round.typed || round.done || round.entry.length >= 3) return;
+  if (round.entry === "0") round.entry = "";
+  round.entry += d;
+  round.wrong = false;
+  sfx.drop();
+  renderTyped();
+}
+function typeBack() {
+  if (!round || !round.typed || round.done || !round.entry) return;
+  round.entry = round.entry.slice(0, -1);
+  round.wrong = false;
+  renderTyped();
+}
+function checkTyped() {
+  if (!round || !round.typed || round.done) return;
+  if (!round.entry) {
+    setFeedback("Tape d'abord ta réponse avec les chiffres.", "");
+    return;
+  }
+  const answer = String(Number(round.entry));
+  round.attempts++;
+  if (round.firstAnswer == null) round.firstAnswer = answer;
+  const good = answer === round.word.text;
+  if (play.mode === "continuous") {
+    finishMultRound(good, answer);
+    sfx.drop();
+    renderTyped();
+    nextWord(400);
+    return;
+  }
+  if (good) {
+    finishMultRound(round.attempts === 1);
+    round.success = true;
+    $("prompt").textContent = `${round.word.prompt} = ${round.word.text}`;
+    renderTyped();
+    setFeedback(cheer(), "good");
+    sfx.good();
+    celebrate(24);
+    speech.say(`${round.word.say}, ${round.word.text}`);
+    nextWord(1600);
+  } else {
+    round.wrong = true;
+    round.entry = "";
+    renderTyped();
+    const msg = "Pas tout à fait ! Essaie une autre réponse.";
+    setFeedback(msg, "bad");
+    if (!calm()) sfx.bad();
+    readFeedback(msg, "try_other");
+  }
+}
+
+/** Groupes d'objets : un contenant et ce qu'on met dedans, toujours ensemble pour que ce soit logique. */
+const GROUP_THEMES = [
+  { box: ["sac", "sacs"], boxIcon: "🛍️", item: ["ballon", "ballons"], itemIcon: "⚽" },
+  { box: ["panier", "paniers"], boxIcon: "🧺", item: ["pomme", "pommes"], itemF: true, itemIcon: "🍎" },
+  { box: ["boîte", "boîtes"], boxF: true, boxIcon: "📦", item: ["gâteau", "gâteaux"], itemIcon: "🍪" },
+  { box: ["assiette", "assiettes"], boxF: true, boxIcon: "🍽️", item: ["fraise", "fraises"], itemF: true, itemIcon: "🍓" },
+  { box: ["nid", "nids"], boxIcon: "🪹", item: ["œuf", "œufs"], itemIcon: "🥚" },
+  { box: ["bouquet", "bouquets"], boxIcon: "💐", item: ["fleur", "fleurs"], itemF: true, itemIcon: "🌷" },
+  { box: ["seau", "seaux"], boxIcon: "🪣", item: ["coquillage", "coquillages"], itemIcon: "🐚" },
+  { box: ["trousse", "trousses"], boxF: true, boxIcon: "👝", item: ["crayon", "crayons"], itemIcon: "✏️" },
+];
+const nounN = (n, [one, many]) => `${n} ${n > 1 ? many : one}`;
+const MAX_ITEMS = 15;
+
+function startBuildRound(word) {
+  // Un thème au hasard, différent du calcul d'avant quand c'est possible.
+  const prev = round && round.theme;
+  const pool = GROUP_THEMES.filter((t) => t !== prev);
+  const theme = pool[Math.floor(Math.random() * pool.length)];
+  beginMultRound(word, { build: true, theme, groups: [], current: null, errors: 0 });
+  round.goal = `Fais ${nounN(word.a, theme.box)} de ${nounN(word.b, theme.item)}.`;
+  renderBuild();
+  setTimeout(() => {
+    if (!round || round.word !== word) return;
+    sayFirst();
+    if (play.settings.read_aloud) setTimeout(() => { if (round && round.word === word && !round.done) speech.say(round.goal); }, 1800);
+  }, 350);
+}
+
+function itemsGrid(n, icon) {
+  return el("div", { className: "group-items", "aria-hidden": "true" }, ...Array.from({ length: n }, () => el("span", { className: "group-item", textContent: icon })));
+}
+
+function renderBuild() {
+  const r = round, t = r.theme, w = r.word;
+  const card = (n, k, state) => el("div", { className: "group-card " + state, role: "img",
+    "aria-label": `${t.box[0]} ${k} : ${nounN(n, t.item)}` },
+    el("div", { className: "group-head" }, el("span", { className: "group-icon", "aria-hidden": "true", textContent: t.boxIcon }), ` ${t.box[0]} ${k}`),
+    itemsGrid(n, t.itemIcon));
+  const parts = [el("p", { className: "build-goal" }, r.goal, " ",
+    el("button", { type: "button", className: "btn-say", "aria-label": "Écouter", onclick: () => speech.say(r.goal) }, "🔈"))];
+  parts.push(el("div", { className: "groups-done" }, ...r.groups.map((n, i) => card(n, i + 1, n === w.b ? "ok" : "off"))));
+  if (r.current != null && !r.done) {
+    const n = r.current;
+    parts.push(el("div", { className: "group-card current" + (r.wrongCount ? " wrong" : "") },
+      el("div", { className: "group-head" }, el("span", { className: "group-icon", "aria-hidden": "true", textContent: t.boxIcon }), ` ${t.box[0]} ${r.groups.length + 1}`),
+      n ? itemsGrid(n, t.itemIcon) : el("p", { className: "group-empty", textContent: "Vide" }),
+      el("p", { className: "group-count", "aria-live": "polite", textContent: nounN(n, t.item) }),
+      el("div", { className: "group-controls" },
+        el("button", { type: "button", className: "btn group-btn", "aria-label": `Enlever ${t.itemF ? "une" : "un"} ${t.item[0]}`, disabled: n === 0, onclick: () => changeItems(-1) }, "➖ ", el("span", { "aria-hidden": "true", textContent: t.itemIcon })),
+        el("button", { type: "button", className: "btn group-btn", "aria-label": `Ajouter ${t.itemF ? "une" : "un"} ${t.item[0]}`, disabled: n >= MAX_ITEMS, onclick: () => changeItems(1) }, "➕ ", el("span", { "aria-hidden": "true", textContent: t.itemIcon }))),
+      el("button", { type: "button", className: "btn btn-big btn-validate group-ready", onclick: validateGroup }, `✔ ${t.boxF ? "Cette" : "Ce"} ${t.box[0]} est ${t.boxF ? "prête" : "prêt"}`)));
+  } else if (!r.done) {
+    parts.push(el("button", { type: "button", className: "btn btn-big btn-go group-add", onclick: addGroup },
+      `➕ Ajouter ${t.boxF ? "une" : "un"} `, t.box[0], " ", el("span", { "aria-hidden": "true", textContent: t.boxIcon })));
+  }
+  if (r.done && r.summary) parts.push(el("p", { className: "build-summary", textContent: r.summary }));
+  $("mult-play").replaceChildren(...parts);
+}
+
+function addGroup() {
+  if (!round || !round.build || round.done || round.current != null) return;
+  round.current = 0;
+  round.wrongCount = false;
+  sfx.drop();
+  renderBuild();
+}
+function changeItems(d) {
+  if (!round || !round.build || round.done || round.current == null) return;
+  round.current = Math.max(0, Math.min(MAX_ITEMS, round.current + d));
+  round.wrongCount = false;
+  sfx.drop();
+  renderBuild();
+}
+function validateGroup() {
+  const r = round;
+  if (!r || !r.build || r.done || r.current == null) return;
+  const t = r.theme, n = r.current, want = r.word.b;
+  r.attempts++;
+  if (n !== want) r.errors++;
+  if (n !== want && play.mode !== "continuous") {
+    // Correction tout de suite : on dit ce qui ne va pas, l'enfant corrige le même groupe.
+    r.wrongCount = true;
+    renderBuild();
+    const msg = `Il faut ${nounN(want, t.item)} dans chaque ${t.box[0]}. Là, il y en a ${n}.`;
+    setFeedback(msg, "bad");
+    if (!calm()) sfx.bad();
+    readFeedback(msg);
+    return;
+  }
+  r.groups.push(n);
+  r.current = null;
+  if (r.groups.length < r.word.a) {
+    setFeedback(play.mode === "continuous" ? "" : `${t.box[0][0].toUpperCase() + t.box[0].slice(1)} ${t.boxF ? "prête" : "prêt"} ! 👍`, play.mode === "continuous" ? "" : "good");
+    sfx.drop();
+    renderBuild();
+    return;
+  }
+  const total = r.groups.reduce((a, b) => a + b, 0);
+  const good = r.errors === 0;
+  r.firstAnswer = String(total);
+  finishMultRound(good, String(total));
+  if (play.mode === "continuous") {
+    renderBuild();
+    nextWord(400);
+    return;
+  }
+  r.summary = `${nounN(r.word.a, t.box)} de ${nounN(want, t.item)}, ça fait ${nounN(total, t.item)}.`;
+  $("prompt").textContent = `${r.word.prompt} = ${r.word.text}`;
+  renderBuild();
+  setFeedback(`${cheer()} Tu as fait ${t.boxF ? "toutes" : "tous"} les ${t.box[1]} !`, "good");
+  sfx.good();
+  celebrate(30);
+  speech.say(`${r.summary} ${r.word.say}, ${r.word.text}.`);
+  nextWord(4200);
+}
+
+function skipMultRound() {
+  const r = round;
+  run.results.push({ word: r.word, success: false, skipped: true, attempts: Math.max(1, r.attempts), hints: 0, firstAnswer: r.firstAnswer });
+  $("skip-btn").disabled = true;
+  $("prompt").textContent = `${r.word.prompt} = ${r.word.text}`;
+  if (r.build) {
+    // On montre les groupes complets pour que l'enfant voie à quoi ça ressemble.
+    r.groups = Array.from({ length: r.word.a }, () => r.word.b);
+    r.current = null;
+    r.summary = `${nounN(r.word.a, r.theme.box)} de ${nounN(r.word.b, r.theme.item)}, ça fait ${nounN(r.word.a * r.word.b, r.theme.item)}.`;
+    renderBuild();
+  } else {
+    r.entry = r.word.text;
+    r.success = true;
+    renderTyped();
+  }
+  setFeedback("Pas grave ! Voici la bonne réponse. 👀", "good");
+  speech.say(`${r.word.say}, ${r.word.text}`);
+  nextWord(r.build ? 4200 : 2600);
 }
 
 // --- Mot modèle : montré quelques secondes avant de le recomposer ------------
@@ -502,6 +738,13 @@ function tapTile(tileId) {
  * Retour arrière enlève la dernière lettre posée, Entrée valide.
  */
 function onKey(e) {
+  if (round && round.typed && !round.done && !e.ctrlKey && !e.metaKey && !e.altKey && $("screen-game").classList.contains("active")
+    && $("font-panel").classList.contains("hidden") && !(e.target.closest && e.target.closest("input, textarea, select"))) {
+    if (/^[0-9]$/.test(e.key)) { e.preventDefault(); typeDigit(e.key); }
+    else if (e.key === "Backspace") { e.preventDefault(); typeBack(); }
+    else if (e.key === "Enter") { e.preventDefault(); checkTyped(); }
+    return;
+  }
   if (!round || round.done || round.choice || e.ctrlKey || e.metaKey || e.altKey) return;
   if (!document.getElementById("screen-game").classList.contains("active")) return;
   if (!$("model-wrap").classList.contains("hidden") || !$("font-panel").classList.contains("hidden")) return;
@@ -696,6 +939,7 @@ function validate() {
 function skipWord() {
   if (!round || round.done) return;
   round.done = true;
+  if (round.multPlay) return skipMultRound();
   if (round.choice) {
     run.results.push({ word: round.word, success: false, skipped: true, attempts: Math.max(1, round.attempts), hints: 0, firstAnswer: round.firstAnswer });
     $("skip-btn").disabled = true;
