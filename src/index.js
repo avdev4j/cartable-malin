@@ -189,7 +189,11 @@ async function route(request, url, env, ctx) {
   if (p === "/api/me" && m === "GET") {
     // Les mots intégrés sont mis à disposition de chaque parent (une fois par version du catalogue).
     if ((parent.catalog_v || 0) < CATALOG_VERSION) await seedCatalog(db, pid);
-    return json({ email: parent.email, has_recovery: !!parent.recovery_hash });
+    return json({ email: parent.email, has_recovery: !!parent.recovery_hash, is_admin: isAdmin(env, parent) });
+  }
+  if (seg[0] === "admin") {
+    if (!isAdmin(env, parent)) fail(403, "Réservé à l'administrateur");
+    return adminRoute(request, seg.slice(1), m, env, parent);
   }
   if (seg[0] === "account") return accountRoute(request, seg.slice(1), m, env, parent);
 
@@ -243,6 +247,15 @@ async function route(request, url, env, ctx) {
         db.prepare("DELETE FROM word_boxes WHERE child_id = ?").bind(child.id),
       ]);
       return json({ ok: true });
+    }
+    if (seg.length === 3 && seg[2] === "advance" && m === "POST") {
+      // Pour tester la mission du jour : les révisions de l'enfant avancent d'un jour (ou plus).
+      const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
+      if (!child) fail(404, "Enfant introuvable");
+      const b = await body(request);
+      const days = Math.max(1, Math.min(30, Number(b.days) | 0 || 1));
+      await db.prepare("UPDATE word_boxes SET due_at = due_at - ? WHERE child_id = ?").bind(days * 86400000, child.id).run();
+      return json({ ok: true, days });
     }
     if (seg[2] === "daily") {
       // Mission du jour jouée depuis l'espace parent.
@@ -443,18 +456,7 @@ async function sessionPayload(db, s, wordsBase = "/api/words") {
     const from = Math.round((k * words.length) / n), to = Math.round(((k + 1) * words.length) / n);
     lists.push({ id: `part-${k + 1}`, name: n > 1 ? `${s.name} · série ${k + 1}/${n}` : s.name, words: words.slice(from, to) });
   }
-  // Répétition espacée : les mots ratés lors de la dernière tentative reviennent en fin de session.
-  if (s.review && !s.daily && kind !== "mult") {
-    const inSession = new Set(lists.flatMap((l) => l.words.map((w) => w.id)));
-    const { results } = await db.prepare(
-      `SELECT w.id, w.text, w.silent, w.audio_v, (w.audio IS NOT NULL) AS has_audio
-       FROM words w JOIN (
-         SELECT word_id, success, MAX(created_at) AS last FROM word_results WHERE child_id = ? GROUP BY word_id
-       ) r ON r.word_id = w.id
-       WHERE r.success = 0 AND w.parent_id = ? ORDER BY r.last DESC LIMIT 12`).bind(s.child_id, pid).all();
-    const review = results.map(wordOut).filter((w) => !inSession.has(w.id)).slice(0, 6);
-    if (review.length) lists.push({ id: "review", name: "Mots à revoir", review: true, words: review });
-  }
+  // Les mots ratés reviennent dans la « Mission du jour » (boîtes de révision), plus en fin de mission.
   return { id: s.id, name: s.name, mode: s.mode, level: s.level, kind, article: !!s.article, child: childRow ? childOut(childRow) : null, lists, words_base: wordsBase };
 }
 
@@ -751,9 +753,8 @@ async function validSession(db, pid, b) {
   }
   const name = (typeof b.name === "string" && b.name.trim()) ? cleanName(b.name, "Le nom") : "Mission du " + new Date().toLocaleDateString("fr-FR");
   const level = ["help", "normal", "advanced"].includes(b.level) ? b.level : "normal";
-  const review = b.review === false || b.review === 0 ? 0 : 1;
   const article = b.article === true || b.article === 1 ? 1 : 0;
-  return { child_id: child.id, mode, word_ids: ids, name, level, review: kind === "mult" ? 0 : review, article, kind, config };
+  return { child_id: child.id, mode, word_ids: ids, name, level, review: 0, article, kind, config };
 }
 
 async function childStats(db, child) {
@@ -1128,6 +1129,14 @@ async function accountRoute(request, seg, m, env, parent) {
   if (seg.length === 0 && m === "DELETE") {
     const b = await body(request);
     await checkPassword(env, pid, b.password);
+    await deleteGuide(db, pid);
+    return json({ ok: true }, 200, { "Set-Cookie": `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
+  }
+  fail(404, "Route inconnue");
+}
+
+/** Efface un guide et tout ce qui lui appartient (enfants, mots, missions, résultats, passkeys). */
+async function deleteGuide(db, pid) {
     const kids = `SELECT id FROM children WHERE parent_id = ?1`;
     await db.batch([
       db.prepare(`DELETE FROM word_results WHERE child_id IN (${kids})`).bind(pid),
@@ -1141,7 +1150,47 @@ async function accountRoute(request, seg, m, env, parent) {
       db.prepare("DELETE FROM passkeys WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM parents WHERE id = ?").bind(pid),
     ]);
-    return json({ ok: true }, 200, { "Set-Cookie": `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
+}
+
+// ---------------------------------------------------------------------------
+// Superadmin : un seul compte, celui dont l'e-mail est dans le secret Cloudflare SUPERADMIN_EMAIL.
+// Personne ne peut le devenir depuis l'app.
+// ---------------------------------------------------------------------------
+function isAdmin(env, parent) {
+  const admin = String(env.SUPERADMIN_EMAIL || "").trim().toLowerCase();
+  return !!admin && parent.email === admin;
+}
+
+async function adminRoute(request, seg, m, env, admin) {
+  const db = env.DB;
+  if (seg[0] === "guides" && seg.length === 1 && m === "GET") {
+    const { results } = await db.prepare(
+      `SELECT p.id, p.email, p.created_at, (p.recovery_hash IS NOT NULL) AS has_recovery,
+         (SELECT COUNT(*) FROM children c WHERE c.parent_id = p.id) AS children,
+         (SELECT COUNT(*) FROM sessions s WHERE s.parent_id = p.id) AS missions,
+         (SELECT COUNT(*) FROM passkeys k WHERE k.parent_id = p.id) AS passkeys,
+         (SELECT COUNT(*) FROM word_results r JOIN children c ON c.id = r.child_id WHERE c.parent_id = p.id) AS words_played,
+         (SELECT MAX(r.created_at) FROM word_results r JOIN children c ON c.id = r.child_id WHERE c.parent_id = p.id) AS last_played
+       FROM parents p ORDER BY p.created_at DESC`).all();
+    return json(results.map((g) => ({ ...g, has_recovery: !!g.has_recovery, is_admin: isAdmin(env, g) })));
+  }
+  const guide = seg[0] === "guides" && seg[1] ? await db.prepare("SELECT id, email FROM parents WHERE id = ?").bind(seg[1]).first() : null;
+  if (seg[0] === "guides" && !guide) fail(404, "Guide introuvable");
+  if (guide && seg[2] === "recovery" && m === "POST") {
+    // Guide bloqué : un nouveau code de secours, à lui transmettre ; ses appareils sont déconnectés.
+    const recovery = newRecoveryCode();
+    await db.batch([
+      db.prepare("UPDATE parents SET recovery_hash = ? WHERE id = ?").bind(await sha256(normCode(recovery)), guide.id),
+      db.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(guide.id),
+    ]);
+    log("admin_recovery", { guide: guide.id });
+    return json({ recovery_code: recovery });
+  }
+  if (guide && seg.length === 2 && m === "DELETE") {
+    if (guide.id === admin.id) fail(400, "Pour supprimer ton propre compte, passe par Mon compte");
+    await deleteGuide(db, guide.id);
+    log("admin_delete_guide", { guide: guide.id });
+    return json({ ok: true });
   }
   fail(404, "Route inconnue");
 }

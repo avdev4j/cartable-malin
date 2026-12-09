@@ -10,7 +10,7 @@ import { learningCards } from "./learning.js";
 const wordKey = (t) => String(t || "").normalize("NFC").replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
 
 const AVATARS = ["🦊", "🐼", "🦁", "🐸", "🐯", "🐨", "🦄", "🐙", "🐧", "🐶", "🐱", "🦖"];
-const TABS = ["sessions", "words", "tags", "children", "account"];
+const TABS = ["sessions", "words", "tags", "children", "account", "admin"];
 const LEVELS = { help: "💡 Avec aide", normal: "✏️ Normal", advanced: "🚀 Avancé" };
 const FONTS = [
   { v: "andika", label: "Andika", css: "Andika" },
@@ -457,7 +457,6 @@ function renderSessions() {
               el("span", { className: "badge", textContent: `${kind.icon} ${kind.label}` }),
               el("span", { className: "badge", textContent: s.mode === "continuous" ? "⏩ Continu" : "🎯 Correction immédiate" }),
               ["spell", "missing"].includes(s.kind || "spell") ? el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }) : null,
-              s.review && !mult ? el("span", { className: "badge", textContent: "🔁 Mots à revoir" }) : null,
             ),
             mult
               ? el("span", { className: "row-meta", textContent: `Tables de ${(s.config.tables || []).join(", ")} · ${plural(s.config.count || 10, "calcul")}` })
@@ -492,12 +491,12 @@ function renderSessions() {
 }
 
 function newDraft() {
-  return { child_id: state.children[0]?.id, kind: "spell", config: { tables: [2], count: 10 }, mode: "immediate", level: "normal", review: true, article: false, word_ids: [], name: "", q: "", tags: [] };
+  return { child_id: state.children[0]?.id, kind: "spell", config: { tables: [2], count: 10 }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
 }
 /** Ouvre le formulaire pour modifier une session, ou pour la dupliquer (nouvelle session pré-remplie). */
 function openDraft(s, copy) {
   state.draft = {
-    id: copy ? undefined : s.id, child_id: s.child_id, mode: s.mode, level: s.level || "normal", review: !!s.review, article: !!s.article,
+    id: copy ? undefined : s.id, child_id: s.child_id, mode: s.mode, level: s.level || "normal", article: !!s.article,
     kind: s.kind || "spell", config: { tables: [2], count: 10, ...(s.config || {}) },
     word_ids: s.word_ids.slice(), name: copy ? `${s.name} (copie)` : s.name, q: "", tags: [],
   };
@@ -519,7 +518,6 @@ function renderSessionForm() {
   sel.value = d.child_id || "";
   document.querySelectorAll('input[name="session-mode"]').forEach((r) => (r.checked = r.value === d.mode));
   document.querySelectorAll('input[name="session-level"]').forEach((r) => (r.checked = r.value === d.level));
-  $("session-review").checked = d.review;
   $("session-article").checked = !!d.article;
   renderKind();
   renderWordPicker();
@@ -547,7 +545,6 @@ function renderKind() {
   $("session-mult").classList.toggle("hidden", !mult);
   $("session-words-field").classList.toggle("hidden", mult);
   $("session-level-field").classList.toggle("hidden", mult || d.kind === "choose");
-  $("session-review-field").classList.toggle("hidden", mult);
   $("session-article-field").classList.toggle("hidden", mult || d.kind === "choose");
   $("session-tables").replaceChildren(...Array.from({ length: 10 }, (_, i) => i + 1).map((t) => {
     const on = d.config.tables.includes(t);
@@ -771,7 +768,14 @@ export async function showChildStats(id) {
         showChildStats(id);
       },
     }));
-  const learning = learningCards(st, { onPlayDaily: () => (location.hash = `#/daily/${id}`) });
+  const learning = learningCards(st, {
+    onPlayDaily: () => (location.hash = `#/daily/${id}`),
+    onAdvance: async () => {
+      try { await run(() => api.post(`/api/children/${id}/advance`, { days: 1 })); } catch (_) { return; }
+      toast("Un jour a passé pour les révisions ⏩", "good");
+      showChildStats(id);
+    },
+  });
   $("stats-body").replaceChildren(tiles, learning[0], history, ...learning.slice(1), hard, evalBars, reset);
   try {
     renderHistory(history, await api.get(`/api/children/${id}/history`));
@@ -900,7 +904,6 @@ export function initDashboard() {
     r.addEventListener("change", () => { state.draft.mode = r.value; }));
   document.querySelectorAll('input[name="session-level"]').forEach((r) =>
     r.addEventListener("change", () => { state.draft.level = r.value; }));
-  $("session-review").addEventListener("change", (e) => { state.draft.review = e.target.checked; });
   $("session-article").addEventListener("change", (e) => { state.draft.article = e.target.checked; });
   $("session-count").addEventListener("change", (e) => { state.draft.config.count = Number(e.target.value); });
   $("session-cancel").addEventListener("click", () => { state.draft = null; renderSessionForm(); });
@@ -929,7 +932,7 @@ export function initDashboard() {
   $("session-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const d = state.draft;
-    const payload = { child_id: d.child_id, mode: d.mode, level: d.level, review: d.review, article: d.article, word_ids: d.word_ids, name: d.name, kind: d.kind, config: d.config };
+    const payload = { child_id: d.child_id, mode: d.mode, level: d.level, article: d.article, word_ids: d.word_ids, name: d.name, kind: d.kind, config: d.config };
     if (d.id) await run(() => api.patch(`/api/sessions/${d.id}`, payload));
     else await run(() => api.post("/api/sessions", payload));
     toast(d.id ? "Mission modifiée" : "Mission créée 🎉", "good");

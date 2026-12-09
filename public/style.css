@@ -769,3 +769,7 @@ body.spacing-on .choice-answer { letter-spacing: .12em; }
 .kind-choice { hyphens: manual; }
 #auth-passkey { width: 100%; margin-top: 4px; }
 #auth-forgot { margin-bottom: 8px; }
+.advance-box { margin-top: 14px; padding-top: 10px; border-top: 2px dashed #e6e3f7; }
+.admin-guides .row { flex-wrap: wrap; }
+.admin-guides .row-meta { width: 100%; }
+.admin-actions { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; margin-top: 4px; }
