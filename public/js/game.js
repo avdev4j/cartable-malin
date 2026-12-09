@@ -1,7 +1,7 @@
 /* Jeu de l'enfant : recomposer les mots d'une session, groupe par groupe. */
 import { speech, sfx, confetti } from "./audio.js";
 import { api } from "./api.js";
-import { $, show, isLetter, displayText, shuffle } from "./util.js";
+import { $, el, show, isLetter, displayText, shuffle, FEELINGS } from "./util.js";
 
 let play = null;  // { id, name, mode, child, lists, listIndex, onExit }
 let run = null;   // groupe en cours : { list, words, index, results, firstRun }
@@ -395,7 +395,10 @@ function showListResults() {
   const stars = ratio === 1 ? 3 : ratio >= 0.6 ? 2 : ratio > 0 ? 1 : 0;
 
   if (run.firstRun) {
-    api.post(`/api/sessions/${play.id}/results`, { list_id: run.list.id, good, total }).catch(() => {});
+    api.post(`/api/sessions/${play.id}/results`, {
+      list_id: run.list.id,
+      words: run.results.map((r) => ({ word_id: r.word.id, success: r.success, attempts: r.attempts || 1 })),
+    }).catch(() => {});
   }
 
   $("result-group").textContent = run.list.name;
@@ -445,9 +448,31 @@ function showEnd() {
   round = null;
   $("end-avatar").textContent = play.child ? play.child.avatar : "🏆";
   $("end-title").textContent = play.child ? `Bravo ${play.child.name} !` : "Bravo !";
+  $("eval-box").classList.remove("hidden");
+  $("eval-thanks").classList.add("hidden");
+  $("end-back-btn").classList.add("hidden");
+  $("eval-choices").replaceChildren(...FEELINGS.map((f) => el("button", {
+    type: "button", className: "eval-choice", "aria-label": f.label,
+    onclick: (e) => chooseFeeling(f, e.currentTarget),
+  }, el("span", { textContent: f.emoji }), el("span", { textContent: f.label }))));
   show("screen-end");
   sfx.end();
   confetti(80);
+}
+
+/** Auto-évaluation : l'enfant dit comment il a trouvé la session. */
+function chooseFeeling(f, btn) {
+  if (!play) return;
+  document.querySelectorAll(".eval-choice").forEach((b) => b.classList.toggle("active", b === btn));
+  document.querySelectorAll(".eval-choice").forEach((b) => (b.disabled = true));
+  api.post(`/api/sessions/${play.id}/eval`, { level: f.level }).catch(() => {});
+  sfx.good();
+  setTimeout(() => {
+    $("eval-box").classList.add("hidden");
+    $("eval-thanks").textContent = `${f.emoji} Merci ! 💜`;
+    $("eval-thanks").classList.remove("hidden");
+    $("end-back-btn").classList.remove("hidden");
+  }, 500);
 }
 
 // ---------------------------------------------------------------------------

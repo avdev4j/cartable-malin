@@ -60,6 +60,22 @@ async function ensureSchema(env) {
       id TEXT PRIMARY KEY, session_id TEXT NOT NULL, list_id TEXT NOT NULL, good INTEGER NOT NULL,
       total INTEGER NOT NULL, created_at INTEGER NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS results_session ON results(session_id)`,
+    // Mots réutilisables : un mot appartient au parent, et peut être dans plusieurs groupes.
+    `CREATE TABLE IF NOT EXISTS list_words (
+      list_id TEXT NOT NULL, word_id TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY (list_id, word_id))`,
+    `CREATE INDEX IF NOT EXISTS list_words_word ON list_words(word_id)`,
+    // Reprise des mots créés avant (un mot = un groupe).
+    `INSERT OR IGNORE INTO list_words (list_id, word_id, position)
+      SELECT list_id, id, position FROM words WHERE list_id <> ''`,
+    `UPDATE words SET list_id = '' WHERE list_id <> ''`,
+    `CREATE TABLE IF NOT EXISTS word_results (
+      id TEXT PRIMARY KEY, session_id TEXT NOT NULL, child_id TEXT NOT NULL, list_id TEXT NOT NULL,
+      word_id TEXT NOT NULL, success INTEGER NOT NULL, attempts INTEGER NOT NULL, created_at INTEGER NOT NULL)`,
+    `CREATE INDEX IF NOT EXISTS word_results_child ON word_results(child_id)`,
+    `CREATE TABLE IF NOT EXISTS evals (
+      id TEXT PRIMARY KEY, session_id TEXT NOT NULL, child_id TEXT NOT NULL, level INTEGER NOT NULL,
+      created_at INTEGER NOT NULL)`,
+    `CREATE INDEX IF NOT EXISTS evals_child ON evals(child_id)`,
   ];
   await env.DB.batch(stmts.map((s) => env.DB.prepare(s)));
   schemaReady = true;
@@ -99,6 +115,11 @@ async function route(request, url, env, ctx) {
       await db.prepare("INSERT INTO children (id, parent_id, name, avatar, created_at) VALUES (?, ?, ?, ?, ?)").bind(id, pid, name, avatar, Date.now()).run();
       return json({ id, name, avatar }, 201);
     }
+    if (seg.length === 3 && seg[2] === "stats" && m === "GET") {
+      const child = await db.prepare("SELECT id, name, avatar FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
+      if (!child) fail(404, "Enfant introuvable");
+      return json(await childStats(db, child));
+    }
     if (seg.length === 2) {
       const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
       if (!child) fail(404, "Enfant introuvable");
@@ -112,6 +133,8 @@ async function route(request, url, env, ctx) {
         const sessions = await db.prepare("SELECT id FROM sessions WHERE child_id = ?").bind(seg[1]).all();
         const ops = sessions.results.map((s) => db.prepare("DELETE FROM results WHERE session_id = ?").bind(s.id));
         ops.push(db.prepare("DELETE FROM sessions WHERE child_id = ?").bind(seg[1]));
+        ops.push(db.prepare("DELETE FROM word_results WHERE child_id = ?").bind(seg[1]));
+        ops.push(db.prepare("DELETE FROM evals WHERE child_id = ?").bind(seg[1]));
         ops.push(db.prepare("DELETE FROM children WHERE id = ?").bind(seg[1]));
         await db.batch(ops);
         return json({ ok: true });
@@ -123,7 +146,7 @@ async function route(request, url, env, ctx) {
   if (seg[0] === "lists") {
     if (seg.length === 1 && m === "GET") {
       const { results } = await db.prepare(
-        `SELECT l.id, l.name, COUNT(w.id) AS word_count FROM lists l LEFT JOIN words w ON w.list_id = l.id
+        `SELECT l.id, l.name, COUNT(lw.word_id) AS word_count FROM lists l LEFT JOIN list_words lw ON lw.list_id = l.id
          WHERE l.parent_id = ? GROUP BY l.id ORDER BY l.created_at DESC`).bind(pid).all();
       return json(results);
     }
@@ -144,35 +167,59 @@ async function route(request, url, env, ctx) {
     }
     if (seg.length === 2 && m === "DELETE") {
       await db.batch([
-        db.prepare("DELETE FROM words WHERE list_id = ?").bind(list.id),
+        db.prepare("DELETE FROM list_words WHERE list_id = ?").bind(list.id),
         db.prepare("DELETE FROM lists WHERE id = ?").bind(list.id),
       ]);
       return json({ ok: true });
     }
     if (seg[2] === "words" && seg.length === 3 && m === "POST") {
+      // Ajoute un mot existant (word_id) ou en crée un (text) puis l'ajoute au groupe.
       const b = await body(request);
-      const text = cleanWord(b.text);
-      const max = await db.prepare("SELECT COALESCE(MAX(position), -1) AS p FROM words WHERE list_id = ?").bind(list.id).first();
-      const id = crypto.randomUUID();
-      await db.prepare("INSERT INTO words (id, list_id, parent_id, position, text, silent) VALUES (?, ?, ?, ?, ?, '[]')")
-        .bind(id, list.id, pid, max.p + 1, text).run();
-      return json({ id, text, silent: [], has_audio: false, audio_v: 0 }, 201);
+      let word;
+      if (b.word_id) {
+        word = await db.prepare("SELECT id FROM words WHERE id = ? AND parent_id = ?").bind(String(b.word_id), pid).first();
+        if (!word) fail(404, "Mot introuvable");
+      } else {
+        word = await findOrCreateWord(db, pid, b.text);
+      }
+      const max = await db.prepare("SELECT COALESCE(MAX(position), -1) AS p FROM list_words WHERE list_id = ?").bind(list.id).first();
+      await db.prepare("INSERT OR IGNORE INTO list_words (list_id, word_id, position) VALUES (?, ?, ?)").bind(list.id, word.id, max.p + 1).run();
+      return json(await getWord(db, word.id), 201);
+    }
+    if (seg[2] === "words" && seg.length === 4 && m === "DELETE") {
+      await db.prepare("DELETE FROM list_words WHERE list_id = ? AND word_id = ?").bind(list.id, seg[3]).run();
+      return json({ ok: true });
     }
     if (seg[2] === "order" && m === "PUT") {
       const b = await body(request);
       if (!Array.isArray(b.ids)) fail(400, "Ordre invalide");
-      await db.batch(b.ids.map((wid, i) => db.prepare("UPDATE words SET position = ? WHERE id = ? AND list_id = ?").bind(i, String(wid), list.id)));
+      await db.batch(b.ids.map((wid, i) => db.prepare("UPDATE list_words SET position = ? WHERE word_id = ? AND list_id = ?").bind(i, String(wid), list.id)));
       return json({ ok: true });
     }
   }
 
-  // Mots
+  // Mots (banque de mots du parent)
+  if (seg[0] === "words" && seg.length === 1 && m === "GET") {
+    const { results } = await db.prepare(
+      `SELECT w.id, w.text, w.silent, w.audio_v, (w.audio IS NOT NULL) AS has_audio,
+         (SELECT COUNT(*) FROM list_words lw WHERE lw.word_id = w.id) AS list_count
+       FROM words w WHERE w.parent_id = ? ORDER BY w.text COLLATE NOCASE`).bind(pid).all();
+    return json(results.map(wordOut));
+  }
+  if (seg[0] === "words" && seg.length === 1 && m === "POST") {
+    const b = await body(request);
+    const w = await findOrCreateWord(db, pid, b.text);
+    return json(await getWord(db, w.id), w.created ? 201 : 200);
+  }
   if (seg[0] === "words" && seg[1]) {
     const word = await db.prepare("SELECT id, audio_type, audio_v FROM words WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
     if (!word) fail(404, "Mot introuvable");
     if (seg.length === 2 && m === "PATCH") {
       const b = await body(request);
-      if (b.text !== undefined) await db.prepare("UPDATE words SET text = ? WHERE id = ?").bind(cleanWord(b.text), word.id).run();
+      if (b.text !== undefined) {
+        // Changer le texte décale les lettres : on efface les lettres muettes.
+        await db.prepare("UPDATE words SET text = ?, silent = '[]' WHERE id = ?").bind(cleanWord(b.text), word.id).run();
+      }
       if (b.silent !== undefined) {
         const silent = Array.isArray(b.silent) ? b.silent.filter((n) => Number.isInteger(n) && n >= 0 && n < 100) : [];
         await db.prepare("UPDATE words SET silent = ? WHERE id = ?").bind(JSON.stringify(silent), word.id).run();
@@ -180,7 +227,10 @@ async function route(request, url, env, ctx) {
       return json({ ok: true });
     }
     if (seg.length === 2 && m === "DELETE") {
-      await db.prepare("DELETE FROM words WHERE id = ?").bind(word.id).run();
+      await db.batch([
+        db.prepare("DELETE FROM list_words WHERE word_id = ?").bind(word.id),
+        db.prepare("DELETE FROM words WHERE id = ?").bind(word.id),
+      ]);
       return json({ ok: true });
     }
     if (seg[2] === "audio") {
@@ -218,18 +268,10 @@ async function route(request, url, env, ctx) {
       return json(results.map((s) => ({ ...s, list_ids: JSON.parse(s.list_ids) })));
     }
     if (seg.length === 1 && m === "POST") {
-      const b = await body(request);
-      const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(String(b.child_id || ""), pid).first();
-      if (!child) fail(400, "Choisis un enfant");
-      const mode = b.mode === "continuous" ? "continuous" : "immediate";
-      const ids = Array.isArray(b.list_ids) ? [...new Set(b.list_ids.map(String))] : [];
-      if (!ids.length) fail(400, "Choisis au moins un groupe de mots");
-      const owned = await db.prepare(`SELECT id FROM lists WHERE parent_id = ? AND id IN (${ids.map(() => "?").join(",")})`).bind(pid, ...ids).all();
-      if (owned.results.length !== ids.length) fail(400, "Groupe de mots introuvable");
-      const name = (typeof b.name === "string" && b.name.trim()) ? cleanName(b.name, "Le nom") : "Session du " + new Date().toLocaleDateString("fr-FR");
+      const v = await validSession(db, pid, await body(request));
       const id = crypto.randomUUID();
       await db.prepare("INSERT INTO sessions (id, parent_id, child_id, name, mode, list_ids, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .bind(id, pid, child.id, name, mode, JSON.stringify(ids), Date.now()).run();
+        .bind(id, pid, v.child_id, v.name, v.mode, JSON.stringify(v.list_ids), Date.now()).run();
       return json({ id }, 201);
     }
     const s = await db.prepare("SELECT * FROM sessions WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
@@ -244,7 +286,14 @@ async function route(request, url, env, ctx) {
       }
       return json({ id: s.id, name: s.name, mode: s.mode, child, lists });
     }
+    if (seg.length === 2 && m === "PATCH") {
+      const v = await validSession(db, pid, await body(request));
+      await db.prepare("UPDATE sessions SET child_id = ?, name = ?, mode = ?, list_ids = ? WHERE id = ?")
+        .bind(v.child_id, v.name, v.mode, JSON.stringify(v.list_ids), s.id).run();
+      return json({ ok: true });
+    }
     if (seg.length === 2 && m === "DELETE") {
+      // Les résultats par mot et les ressentis sont gardés pour les statistiques de l'enfant.
       await db.batch([
         db.prepare("DELETE FROM results WHERE session_id = ?").bind(s.id),
         db.prepare("DELETE FROM sessions WHERE id = ?").bind(s.id),
@@ -253,10 +302,29 @@ async function route(request, url, env, ctx) {
     }
     if (seg[2] === "results" && m === "POST") {
       const b = await body(request);
-      const total = Math.max(0, Math.min(1000, Number(b.total) | 0));
-      const good = Math.max(0, Math.min(total, Number(b.good) | 0));
-      await db.prepare("INSERT INTO results (id, session_id, list_id, good, total, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-        .bind(crypto.randomUUID(), s.id, String(b.list_id || ""), good, total, Date.now()).run();
+      const words = Array.isArray(b.words) ? b.words.slice(0, 200) : [];
+      const total = words.length || Math.max(0, Math.min(1000, Number(b.total) | 0));
+      const good = words.length ? words.filter((w) => w.success).length : Math.max(0, Math.min(total, Number(b.good) | 0));
+      const now = Date.now();
+      const listId = String(b.list_id || "");
+      const ops = [db.prepare("INSERT INTO results (id, session_id, list_id, good, total, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+        .bind(crypto.randomUUID(), s.id, listId, good, total, now)];
+      for (const w of words) {
+        ops.push(db.prepare(
+          `INSERT INTO word_results (id, session_id, child_id, list_id, word_id, success, attempts, created_at)
+           SELECT ?, ?, ?, ?, id, ?, ?, ? FROM words WHERE id = ? AND parent_id = ?`)
+          .bind(crypto.randomUUID(), s.id, s.child_id, listId, w.success ? 1 : 0,
+            Math.max(1, Math.min(99, Number(w.attempts) | 0)), now, String(w.word_id || ""), pid));
+      }
+      await db.batch(ops);
+      return json({ ok: true }, 201);
+    }
+    if (seg[2] === "eval" && m === "POST") {
+      const b = await body(request);
+      const level = Number(b.level);
+      if (!Number.isInteger(level) || level < 1 || level > 5) fail(400, "Niveau invalide");
+      await db.prepare("INSERT INTO evals (id, session_id, child_id, level, created_at) VALUES (?, ?, ?, ?, ?)")
+        .bind(crypto.randomUUID(), s.id, s.child_id, level, Date.now()).run();
       return json({ ok: true }, 201);
     }
   }
@@ -269,8 +337,76 @@ async function route(request, url, env, ctx) {
 
 async function listWords(db, listId) {
   const { results } = await db.prepare(
-    "SELECT id, text, silent, audio_v, (audio IS NOT NULL) AS has_audio FROM words WHERE list_id = ? ORDER BY position").bind(listId).all();
-  return results.map((w) => ({ id: w.id, text: w.text, silent: JSON.parse(w.silent || "[]"), has_audio: !!w.has_audio, audio_v: w.audio_v }));
+    `SELECT w.id, w.text, w.silent, w.audio_v, (w.audio IS NOT NULL) AS has_audio
+     FROM list_words lw JOIN words w ON w.id = lw.word_id WHERE lw.list_id = ? ORDER BY lw.position`).bind(listId).all();
+  return results.map(wordOut);
+}
+
+function wordOut(w) {
+  const out = { id: w.id, text: w.text, silent: JSON.parse(w.silent || "[]"), has_audio: !!w.has_audio, audio_v: w.audio_v };
+  if (w.list_count !== undefined) out.list_count = w.list_count;
+  return out;
+}
+
+async function getWord(db, id) {
+  const w = await db.prepare(
+    `SELECT id, text, silent, audio_v, (audio IS NOT NULL) AS has_audio,
+       (SELECT COUNT(*) FROM list_words lw WHERE lw.word_id = words.id) AS list_count
+     FROM words WHERE id = ?`).bind(id).first();
+  return wordOut(w);
+}
+
+/** Un même texte (sans tenir compte des majuscules) n'est créé qu'une fois. */
+async function findOrCreateWord(db, pid, rawText) {
+  const text = cleanWord(rawText);
+  const existing = await db.prepare("SELECT id FROM words WHERE parent_id = ? AND lower(text) = lower(?)").bind(pid, text).first();
+  if (existing) return { id: existing.id, created: false };
+  const id = crypto.randomUUID();
+  await db.prepare("INSERT INTO words (id, list_id, parent_id, position, text, silent) VALUES (?, '', ?, 0, ?, '[]')").bind(id, pid, text).run();
+  return { id, created: true };
+}
+
+async function validSession(db, pid, b) {
+  const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(String(b.child_id || ""), pid).first();
+  if (!child) fail(400, "Choisis un enfant");
+  const mode = b.mode === "continuous" ? "continuous" : "immediate";
+  const ids = Array.isArray(b.list_ids) ? [...new Set(b.list_ids.map(String))] : [];
+  if (!ids.length) fail(400, "Choisis au moins un groupe de mots");
+  const owned = await db.prepare(`SELECT id FROM lists WHERE parent_id = ? AND id IN (${ids.map(() => "?").join(",")})`).bind(pid, ...ids).all();
+  if (owned.results.length !== ids.length) fail(400, "Groupe de mots introuvable");
+  const name = (typeof b.name === "string" && b.name.trim()) ? cleanName(b.name, "Le nom") : "Session du " + new Date().toLocaleDateString("fr-FR");
+  return { child_id: child.id, mode, list_ids: ids, name };
+}
+
+async function childStats(db, child) {
+  const [sessions, played, totals, hardest, evals] = await db.batch([
+    db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE child_id = ?").bind(child.id),
+    db.prepare("SELECT COUNT(DISTINCT session_id) AS n FROM word_results WHERE child_id = ?").bind(child.id),
+    db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(success), 0) AS ok FROM word_results WHERE child_id = ?").bind(child.id),
+    db.prepare(
+      `SELECT w.id, w.text, w.silent, COUNT(*) AS tries, SUM(1 - r.success) AS fails, AVG(r.attempts) AS avg_attempts
+       FROM word_results r JOIN words w ON w.id = r.word_id
+       WHERE r.child_id = ? GROUP BY w.id HAVING fails > 0
+       ORDER BY (CAST(fails AS REAL) / tries) DESC, fails DESC, avg_attempts DESC LIMIT 8`).bind(child.id),
+    db.prepare("SELECT level, COUNT(*) AS n FROM evals WHERE child_id = ? GROUP BY level").bind(child.id),
+  ]);
+  const t = totals.results[0];
+  const evalCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  for (const e of evals.results) evalCounts[e.level] = e.n;
+  const nEvals = Object.values(evalCounts).reduce((a, b) => a + b, 0);
+  return {
+    child,
+    sessions_count: sessions.results[0].n,
+    sessions_played: played.results[0].n,
+    words_played: t.n,
+    success_rate: t.n ? t.ok / t.n : null,
+    hardest: hardest.results.map((h) => ({
+      id: h.id, text: h.text, silent: JSON.parse(h.silent || "[]"), tries: h.tries, fails: h.fails,
+      avg_attempts: Math.round(h.avg_attempts * 10) / 10,
+    })),
+    evals: evalCounts,
+    eval_avg: nEvals ? Object.entries(evalCounts).reduce((a, [k, v]) => a + k * v, 0) / nEvals : null,
+  };
 }
 
 // ---------------------------------------------------------------------------

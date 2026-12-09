@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { speech } from "./audio.js";
 import { $, show, toast } from "./util.js";
-import { initDashboard, showDashboard, showListEditor } from "./dashboard.js";
+import { initDashboard, showDashboard, showListEditor, showChildStats } from "./dashboard.js";
 import { initGame, startPlay } from "./game.js";
 
 let me = null;
@@ -20,6 +20,7 @@ async function route() {
     }
   }
   if (page === "list" && id) return showListEditor(id);
+  if (page === "child" && id) return showChildStats(id);
   if (page === "play" && id) {
     try {
       const data = await api.get(`/api/sessions/${id}`);
@@ -30,7 +31,7 @@ async function route() {
       return;
     }
   }
-  return showDashboard(["sessions", "lists", "children"].includes(page) ? page : "sessions");
+  return showDashboard(["sessions", "lists", "words", "children"].includes(page) ? page : "sessions");
 }
 
 api.onUnauthorized = () => { me = null; show("screen-login"); };
