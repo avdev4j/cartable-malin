@@ -1,6 +1,7 @@
 /* Mon compte : code de secours, mot de passe, export des données, suppression du compte. */
 import { api } from "./api.js";
 import { $, el, toast } from "./util.js";
+import { passkeySupported, addPasskey } from "./passkey.js";
 
 /** Affiche le code de secours une seule fois, avec un bouton pour le copier. */
 export function showRecoveryCode(code, onDone) {
@@ -75,6 +76,7 @@ export function renderAccount(me) {
         ? "Tu as un code de secours. Si tu l'as perdu, crée-en un nouveau : l'ancien ne marchera plus."
         : "Tu n'as pas encore de code de secours. Sans lui, un mot de passe oublié ne peut pas être retrouvé." }),
       recovery),
+    passkeyCard(),
     el("div", { className: "card" }, el("h2", { textContent: "Mot de passe" }), password),
     el("div", { className: "card" },
       el("h2", { textContent: "Mes données" }),
@@ -87,4 +89,35 @@ export function renderAccount(me) {
       el("p", { className: "hint", textContent: "Tout est effacé tout de suite, sans retour possible. Les codes des enfants ne marcheront plus." }),
       del),
   );
+}
+
+/** Passkeys : se connecter avec l'empreinte, le visage ou le code de l'appareil, sans mot de passe. */
+function passkeyCard() {
+  const card = el("div", { className: "card" }, el("h2", { textContent: "🔑 Passkeys" }), el("p", { className: "empty", textContent: "Chargement…" }));
+  const draw = async () => {
+    let keys = [];
+    try { keys = await api.get("/api/account/passkeys"); } catch (_) { /* liste vide */ }
+    const fmt = (t) => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+    const name = el("input", { type: "text", maxlength: "40", placeholder: "Nom (ex. iPhone, ordinateur du cabinet)", "aria-label": "Nom de la passkey" });
+    const add = el("form", { className: "add-row", autocomplete: "off" }, name,
+      el("button", { type: "submit", className: "btn btn-small btn-go", textContent: "Ajouter sur cet appareil" }));
+    add.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try { await addPasskey(name.value); toast("Passkey ajoutée 🔑", "good"); draw(); } catch (err) { toast(err.message, "bad"); }
+    });
+    card.replaceChildren(
+      el("h2", { textContent: "🔑 Passkeys" }),
+      el("p", { className: "hint", textContent: "Une passkey permet de te connecter avec l'empreinte, le visage ou le code de ton appareil, sans taper de mot de passe. Personne ne peut la deviner ni te la voler par un faux site." }),
+      keys.length ? el("ul", { className: "rows" }, ...keys.map((k) => el("li", { className: "row" },
+        el("strong", { className: "row-title", textContent: k.name }),
+        el("span", { className: "row-meta", textContent: `ajoutée le ${fmt(k.created_at)}` + (k.last_used_at ? ` · utilisée le ${fmt(k.last_used_at)}` : "") }),
+        el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: "Retirer", onclick: async () => {
+          if (!confirm(`Retirer la passkey « ${k.name} » ? Elle ne permettra plus de se connecter.`)) return;
+          try { await api.del(`/api/account/passkeys/${encodeURIComponent(k.id)}`); draw(); } catch (err) { toast(err.message, "bad"); }
+        } })))) : null,
+      passkeySupported() ? add : el("p", { className: "hint", textContent: "Ce navigateur ne gère pas les passkeys." }),
+    );
+  };
+  draw();
+  return card;
 }

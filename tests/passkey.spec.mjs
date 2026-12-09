@@ -1,0 +1,25 @@
+import { test, expect } from "@playwright/test";
+import { signup, trackErrors } from "./helpers.mjs";
+
+test("ajouter une passkey puis se connecter avec", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "authentificateur virtuel Chrome");
+  const errors = trackErrors(page);
+  // Authentificateur virtuel (comme l'empreinte d'un téléphone).
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", { options: {
+    protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true,
+  } });
+  const { email } = await signup(page);
+  await page.goto("/#/account");
+  await page.fill('input[aria-label="Nom de la passkey"]', "Téléphone de test");
+  await page.click("text=Ajouter sur cet appareil");
+  await expect(page.locator("#account-body")).toContainText("Téléphone de test");
+
+  await page.click("#logout-btn");
+  await expect(page.locator("#auth-passkey")).toBeVisible();
+  await page.click("#auth-passkey");
+  await expect(page.locator("#screen-dashboard")).toBeVisible();
+  await expect(page.locator("#me-email")).toContainText(email);
+  expect(errors).toEqual([]);
+});
