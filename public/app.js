@@ -74,6 +74,10 @@
     };
   })();
 
+  function setAudioSession(type) {
+    try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (_) { /* ignore */ }
+  }
+
   /** Micro : un toucher pour démarrer, un toucher pour arrêter (arrêt auto après 6 s). */
   const recorder = (() => {
     let active = null; // { mr, stream, key, timer, onDone }
@@ -85,19 +89,34 @@
       isRecording: (key) => !!active && (key == null || active.key === key),
       async start(key, onDone) {
         if (active) this.stop();
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        // iOS : la session audio est en « lecture seule » (playback) pour ignorer le mode silencieux ;
+        // il faut la passer en « play-and-record » sinon le micro est refusé.
+        setAudioSession("play-and-record");
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (err) {
+          setAudioSession("playback");
+          throw err;
+        }
         const type = pickType();
-        const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+        let mr;
+        try {
+          mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+        } catch (_) {
+          mr = new MediaRecorder(stream); // le navigateur choisit le format
+        }
         const chunks = [];
         mr.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
         mr.onstop = async () => {
           stream.getTracks().forEach((t) => t.stop());
+          setAudioSession("playback");
           const blob = new Blob(chunks, { type: mr.mimeType || type || "audio/mp4" });
           if (blob.size > 0) await recDB.put(key, blob);
           onDone && onDone();
         };
         active = { mr, stream, key, timer: setTimeout(() => this.stop(), 6000) };
-        mr.start();
+        mr.start(250);
       },
       stop() {
         if (!active) return;
@@ -144,7 +163,7 @@
     function unlock() {
       if (unlocked) return;
       unlocked = true;
-      try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (_) { /* ignore */ }
+      setAudioSession("playback");
       try {
         // Joue un son vide sur le lecteur partagé : iOS l'autorise ensuite à jouer sans geste.
         player.src = SILENT_WAV;
@@ -380,8 +399,8 @@
         try {
           await recorder.start(key, () => { renderParent(); speech.say(w.text); });
           renderParent();
-        } catch (_) {
-          alertMic();
+        } catch (err) {
+          alertMic(err);
         }
       });
       if (hasRec && !recording) {
@@ -852,10 +871,17 @@
   $("back-parent-btn").addEventListener("click", () => { renderParent(); show("screen-parent"); });
 
   // ---------------------------------------------------------------------------
-  function alertMic() {
+  function alertMic(err) {
     const p = $("mic-error");
+    const name = (err && err.name) || "Erreur";
+    const msg = (err && err.message) || String(err);
+    const help = name === "NotAllowedError"
+      ? "Le micro est refusé : autorise-le pour ce site dans les réglages du navigateur, puis recharge la page."
+      : name === "NotFoundError" ? "Aucun micro trouvé sur cet appareil." : "Le micro n'a pas pu démarrer.";
+    p.textContent = `${help} (${name} : ${msg})`;
     p.classList.remove("hidden");
-    setTimeout(() => p.classList.add("hidden"), 6000);
+    clearTimeout(alertMic.t);
+    alertMic.t = setTimeout(() => p.classList.add("hidden"), 15000);
   }
 
   renderParent();
