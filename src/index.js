@@ -176,6 +176,17 @@ async function route(request, url, env, ctx) {
       ]);
       return json({ access_code: code });
     }
+    if (seg.length === 3 && seg[2] === "stats" && m === "DELETE") {
+      // Remise à zéro : résultats, historique et ressentis. Les sessions, mots et réglages restent.
+      const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
+      if (!child) fail(404, "Enfant introuvable");
+      await db.batch([
+        db.prepare("DELETE FROM word_results WHERE child_id = ?").bind(child.id),
+        db.prepare("DELETE FROM evals WHERE child_id = ?").bind(child.id),
+        db.prepare("DELETE FROM results WHERE session_id IN (SELECT id FROM sessions WHERE child_id = ?)").bind(child.id),
+      ]);
+      return json({ ok: true });
+    }
     if (seg.length === 3 && seg[2] === "stats" && m === "GET") {
       const child = await db.prepare("SELECT id, name, avatar FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
       if (!child) fail(404, "Enfant introuvable");
