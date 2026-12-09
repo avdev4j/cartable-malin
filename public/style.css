@@ -615,3 +615,5 @@ body.syll-on .slot.syl-b { border-color: #f5a3bb; }
 .toggle-choice.on { border-color: var(--purple); background: #f1efff; }
 .toggle-choice.on .toggle-dot { background: var(--green, #2ecc71); }
 .toggle-choice.on .toggle-dot::after { transform: translateX(18px); }
+.btn-del-text { background: var(--red); color: #fff; box-shadow: 0 4px 0 #c0392b; align-self: flex-start; }
+.reset-card { display: flex; flex-direction: column; gap: 8px; }
