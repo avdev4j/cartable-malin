@@ -193,9 +193,15 @@ async function showKidHome() {
     el("details", {},
       el("summary", { className: "btn btn-big btn-ghost", textContent: `✅ Missions déjà faites (${done.length})` }),
       el("ul", { className: "kid-sessions" }, ...done.map(card)))) : null;
+  // La première mission à faire est mise en avant : l'enfant sait par où commencer.
+  const cards = todo.map(card);
+  if (cards.length) {
+    cards[0].classList.add("next");
+    cards[0].querySelector(".kid-session-info").prepend(el("span", { className: "kid-next-label", textContent: "👉 Commence par celle-ci" }));
+  }
   ul.replaceChildren(
-    ...(todo.length ? todo.map(card) : [el("li", { className: "card empty", textContent: "Tu as fait toutes tes missions ! 🎉 Tu peux en refaire une ci-dessous." })]),
-    doneBox);
+    ...(cards.length ? cards : [el("li", { className: "card empty", textContent: "Tu as fait toutes tes missions ! 🎉 Tu peux en refaire une ci-dessous." })]),
+    ...(doneBox ? [doneBox] : []));
 }
 
 /** Album d'autocollants : un par jour joué. */
