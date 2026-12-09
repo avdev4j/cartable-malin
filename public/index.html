@@ -162,6 +162,7 @@
           <input id="new-list-name" type="text" maxlength="60" placeholder="Nom du groupe (ex. Les sons « ch »)">
           <button type="submit" class="btn btn-primary">Créer</button>
         </form>
+        <div id="lists-ideas" class="ideas-slot"></div>
         <ul id="lists-list" class="rows"></ul>
         <p id="lists-empty" class="empty">Aucun groupe de mots pour l'instant.</p>
       </div>
@@ -175,6 +176,7 @@
           <input id="bank-input" type="text" maxlength="60" placeholder="Nouveau mot ou groupe de mots…" autocapitalize="off" spellcheck="false">
           <button type="submit" class="btn btn-primary">Créer</button>
         </form>
+        <div id="bank-ideas" class="ideas-slot"></div>
         <input id="bank-filter" class="filter" type="search" placeholder="🔍 Chercher un mot" autocapitalize="off" spellcheck="false">
         <p class="hint mic-error hidden"></p>
         <ul id="bank-words" class="word-list"></ul>
@@ -215,6 +217,7 @@
         <p id="suggest-title" class="suggest-title">Ajouter un mot déjà créé</p>
         <div id="suggestions" class="suggestions"></div>
       </div>
+      <div id="list-ideas" class="ideas-slot"></div>
       <p class="hint">Touche une lettre pour la marquer <span class="silent-demo">muette</span> (elle sera grisée pour l'enfant).<br>
         🎙 enregistre ta voix pour le mot (touche encore pour arrêter) : c'est elle que ton enfant entendra.<br>
         ✕ retire le mot du groupe, sans le supprimer de tes mots.</p>

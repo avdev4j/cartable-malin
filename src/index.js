@@ -93,12 +93,22 @@ async function ensureSchema(env) {
     "ALTER TABLE word_results ADD COLUMN level TEXT",
     "ALTER TABLE evals ADD COLUMN play_id TEXT",
     "ALTER TABLE word_results ADD COLUMN skipped INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE words ADD COLUMN text_key TEXT",
+    "CREATE INDEX IF NOT EXISTS words_key ON words(parent_id, text_key)",
     `CREATE TABLE IF NOT EXISTS kid_sessions (
       token_hash TEXT PRIMARY KEY, child_id TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
   ]) {
     try { await env.DB.prepare(alter).run(); } catch (_) { /* colonne déjà là */ }
   }
+  // Clé d'unicité des mots (minuscules avec accents, comme JavaScript : SQLite ne sait pas mettre « É » en minuscule).
+  const { results: nokey } = await env.DB.prepare("SELECT id, text FROM words WHERE text_key IS NULL LIMIT 500").all();
+  if (nokey.length) await env.DB.batch(nokey.map((w) => env.DB.prepare("UPDATE words SET text_key = ? WHERE id = ?").bind(wordKey(w.text), w.id)));
   schemaReady = true;
+}
+
+/** Deux mots sont le même mot s'ils ne diffèrent que par les majuscules, les espaces ou l'apostrophe. */
+function wordKey(text) {
+  return String(text || "").normalize("NFC").replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
 }
 
 // ---------------------------------------------------------------------------
@@ -238,7 +248,7 @@ async function route(request, url, env, ctx) {
         word = await db.prepare("SELECT id FROM words WHERE id = ? AND parent_id = ?").bind(String(b.word_id), pid).first();
         if (!word) fail(404, "Mot introuvable");
       } else {
-        word = await findOrCreateWord(db, pid, b.text);
+        word = await findOrCreateWord(db, pid, b.text, b.silent);
       }
       const max = await db.prepare("SELECT COALESCE(MAX(position), -1) AS p FROM list_words WHERE list_id = ?").bind(list.id).first();
       await db.prepare("INSERT OR IGNORE INTO list_words (list_id, word_id, position) VALUES (?, ?, ?)").bind(list.id, word.id, max.p + 1).run();
@@ -262,12 +272,15 @@ async function route(request, url, env, ctx) {
       `SELECT w.id, w.text, w.silent, w.audio_v, (w.audio IS NOT NULL) AS has_audio,
          (SELECT COUNT(*) FROM list_words lw WHERE lw.word_id = w.id) AS list_count
        FROM words w WHERE w.parent_id = ? ORDER BY w.text COLLATE NOCASE`).bind(pid).all();
-    return json(results.map(wordOut));
+    // Doublons créés avant la vérification d'unicité : signalés pour que le parent en supprime un.
+    const seen = new Map();
+    for (const w of results) { const k = wordKey(w.text); seen.set(k, (seen.get(k) || 0) + 1); }
+    return json(results.map((w) => ({ ...wordOut(w), duplicate: seen.get(wordKey(w.text)) > 1 })));
   }
   if (seg[0] === "words" && seg.length === 1 && m === "POST") {
     const b = await body(request);
-    const w = await findOrCreateWord(db, pid, b.text);
-    return json(await getWord(db, w.id), w.created ? 201 : 200);
+    const w = await findOrCreateWord(db, pid, b.text, b.silent);
+    return json({ ...(await getWord(db, w.id)), created: w.created }, w.created ? 201 : 200);
   }
   if (seg[0] === "words" && seg[1]) {
     const word = await db.prepare("SELECT id, audio_type, audio_v FROM words WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
@@ -276,7 +289,10 @@ async function route(request, url, env, ctx) {
       const b = await body(request);
       if (b.text !== undefined) {
         // Changer le texte décale les lettres : on efface les lettres muettes.
-        await db.prepare("UPDATE words SET text = ?, silent = '[]' WHERE id = ?").bind(cleanWord(b.text), word.id).run();
+        const text = cleanWord(b.text);
+        const dup = await db.prepare("SELECT text FROM words WHERE parent_id = ? AND text_key = ? AND id <> ?").bind(pid, wordKey(text), word.id).first();
+        if (dup) fail(409, `Le mot « ${dup.text} » existe déjà`);
+        await db.prepare("UPDATE words SET text = ?, text_key = ?, silent = '[]' WHERE id = ?").bind(text, wordKey(text), word.id).run();
       }
       if (b.silent !== undefined) {
         const silent = Array.isArray(b.silent) ? b.silent.filter((n) => Number.isInteger(n) && n >= 0 && n < 100) : [];
@@ -512,13 +528,17 @@ async function getWord(db, id) {
   return wordOut(w);
 }
 
-/** Un même texte (sans tenir compte des majuscules) n'est créé qu'une fois. */
-async function findOrCreateWord(db, pid, rawText) {
+/** Un même mot (sans tenir compte des majuscules ni des espaces) n'est créé qu'une fois. */
+async function findOrCreateWord(db, pid, rawText, rawSilent) {
   const text = cleanWord(rawText);
-  const existing = await db.prepare("SELECT id FROM words WHERE parent_id = ? AND lower(text) = lower(?)").bind(pid, text).first();
+  const key = wordKey(text);
+  const existing = await db.prepare("SELECT id FROM words WHERE parent_id = ? AND text_key = ?").bind(pid, key).first();
   if (existing) return { id: existing.id, created: false };
+  const n = Array.from(text).length;
+  const silent = Array.isArray(rawSilent) ? [...new Set(rawSilent.filter((i) => Number.isInteger(i) && i >= 0 && i < n))] : [];
   const id = crypto.randomUUID();
-  await db.prepare("INSERT INTO words (id, list_id, parent_id, position, text, silent) VALUES (?, '', ?, 0, ?, '[]')").bind(id, pid, text).run();
+  await db.prepare("INSERT INTO words (id, list_id, parent_id, position, text, silent, text_key) VALUES (?, '', ?, 0, ?, ?, ?)")
+    .bind(id, pid, text, JSON.stringify(silent), key).run();
   return { id, created: true };
 }
 
