@@ -97,6 +97,7 @@ function startRound() {
   $("progress-fill").style.width = (run.index / run.words.length) * 100 + "%";
   $("list-name").textContent = run.list.name;
   setFeedback("");
+  $("skip-btn").disabled = false;
   layoutSize();
   renderRound();
   if (play.settings.show_model) showModel();
@@ -418,6 +419,29 @@ function validate() {
   }
 }
 
+/** L'enfant n'y arrive pas : on passe au mot suivant (compté comme à revoir). */
+function skipWord() {
+  if (!round || round.done) return;
+  round.done = true;
+  const answer = round.placement.map((tid) => round.tiles.find((t) => t.id === tid) || null);
+  run.results.push({
+    word: round.word, success: false, skipped: true, attempts: Math.max(1, round.attempts), hints: round.hints,
+    firstAnswer: round.firstAnswer, answer, ok: checkRound(),
+  });
+  $("validate-btn").disabled = true;
+  $("skip-btn").disabled = true;
+  if (play.mode === "immediate") {
+    // On montre le bon mot avant de passer au suivant.
+    $("slots").replaceChildren(wordRow(round.chars, round.word, null, null, null));
+    $("tray").replaceChildren();
+    setFeedback("Pas grave ! Voici le mot. 👀", "good");
+    sayWord();
+    nextWord(2600);
+  } else {
+    nextWord(250);
+  }
+}
+
 function nextWord(delay) {
   const current = round;
   setTimeout(() => {
@@ -492,6 +516,7 @@ function showListResults() {
       play_id: play.playId,
       words: run.results.map((r) => ({
         word_id: r.word.id, success: r.success, attempts: r.attempts || 1, hints: r.hints || 0, answer: r.firstAnswer,
+        skipped: !!r.skipped,
       })),
     }).catch(() => {});
   }
@@ -508,10 +533,12 @@ function showListResults() {
     li.className = "result-item " + (r.success ? "ok" : "ko");
     const icon = document.createElement("span");
     icon.className = "result-icon";
-    icon.textContent = r.success ? "✅" : "🔁";
+    icon.textContent = r.success ? "✅" : r.skipped ? "⏭" : "🔁";
     li.appendChild(icon);
     const chars = displayText(r.word.text);
-    if (play.mode === "continuous" && !r.success) {
+    if (r.skipped) {
+      li.appendChild(wordRow(chars, r.word, null, null, "Mot passé"));
+    } else if (play.mode === "continuous" && !r.success) {
       li.appendChild(wordRow(chars, r.word, r.answer, r.ok, "Ta réponse"));
       li.appendChild(wordRow(chars, r.word, null, null, "La bonne réponse"));
     } else {
@@ -614,6 +641,7 @@ export function initGame() {
   $("hint-btn").addEventListener("click", giveHint);
   $("model-skip").addEventListener("click", hideModel);
   $("validate-btn").addEventListener("click", validate);
+  $("skip-btn").addEventListener("click", skipWord);
   $("font-btn").addEventListener("click", () => toggleFontPanel());
   $("font-close").addEventListener("click", () => toggleFontPanel(false));
   window.addEventListener("resize", layoutSize);

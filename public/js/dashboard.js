@@ -125,11 +125,22 @@ function renderChildren() {
 /** Accès enfant : un code (ou un lien) pour ouvrir ses sessions sans le compte parent. */
 function accessBox(c) {
   const link = c.access_code ? `${location.origin}/#/enfant/${c.access_code}` : null;
-  const setCode = async (method) => {
-    const r = await run(() => (method === "DELETE" ? api.del(`/api/children/${c.id}/access`) : api.post(`/api/children/${c.id}/access`)));
+  const setCode = async (method, code) => {
+    let r;
+    try { r = await run(() => (method === "DELETE" ? api.del(`/api/children/${c.id}/access`) : api.post(`/api/children/${c.id}/access`, code ? { code } : {}))); }
+    catch (_) { return; } // message déjà affiché
     c.access_code = r.access_code || null;
     renderChildren();
   };
+  // Code choisi à la main, plus facile à retenir.
+  const custom = el("input", { type: "text", maxlength: "20", placeholder: "ex. LEOFUSEE", "aria-label": "Code choisi", autocapitalize: "characters", spellcheck: "false" });
+  const customForm = el("form", { className: "add-row", onsubmit: (e) => {
+    e.preventDefault();
+    if (!custom.value.trim()) return;
+    if (c.access_code && !confirm("Changer le code déconnecte les appareils déjà ouverts. Continuer ?")) return;
+    setCode("POST", custom.value);
+  } }, custom, el("button", { type: "submit", className: "btn btn-small btn-secondary", textContent: "Choisir ce code" }));
+  const customHint = el("p", { className: "hint", textContent: "Ou choisis un code facile à retenir : 6 lettres ou chiffres au moins (les accents et espaces sont ignorés)." });
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); toast("Lien copié 👍"); } catch (_) { toast("Copie impossible : sélectionne le lien à la main", "bad"); }
   };
@@ -144,17 +155,19 @@ function accessBox(c) {
             el("div", { className: "form-actions" },
               el("button", { type: "button", className: "btn btn-small btn-go", textContent: "📋 Copier le lien", onclick: copy }),
               el("button", {
-                type: "button", className: "btn btn-small btn-secondary", textContent: "🔄 Nouveau code",
+                type: "button", className: "btn btn-small btn-secondary", textContent: "🔄 Code au hasard",
                 onclick: () => confirm("Un nouveau code déconnecte les appareils déjà ouverts. Continuer ?") && setCode("POST"),
               }),
               el("button", {
                 type: "button", className: "btn btn-small btn-ghost", textContent: "🚫 Retirer l'accès",
                 onclick: () => confirm(`Retirer l'accès de ${c.name} ? Ses appareils seront déconnectés.`) && setCode("DELETE"),
               }),
-            ))
+            ),
+            customHint, customForm)
         : el("div", { className: "access-inner" },
             el("p", { className: "hint", textContent: `Crée un code pour que ${c.name} retrouve toutes ses sessions sans passer par ton compte. Seules ses sessions sont visibles, sans rien pouvoir modifier.` }),
-            el("button", { type: "button", className: "btn btn-small btn-go", textContent: "Créer un code", onclick: () => setCode("POST") })),
+            el("button", { type: "button", className: "btn btn-small btn-go", textContent: "Créer un code au hasard", onclick: () => setCode("POST") }),
+            customHint, customForm),
     ));
 }
 
@@ -196,7 +209,9 @@ function renderLists() {
     el("button", {
       type: "button", className: "btn btn-icon btn-del", textContent: "🗑", "aria-label": "Supprimer " + l.name,
       onclick: async () => {
-        if (!confirm(`Supprimer le groupe « ${l.name} » ? Les mots restent dans l'onglet Mots.`)) return;
+        const n = state.sessions.filter((x) => x.list_ids.includes(l.id)).length;
+        const inSessions = n ? ` Il sera aussi retiré de ${plural(n, "session")}.` : "";
+        if (!confirm(`Supprimer le groupe « ${l.name} » ?${inSessions} Les mots restent dans l'onglet Mots.`)) return;
         await run(() => api.del(`/api/lists/${l.id}`));
         showDashboard();
       },
@@ -246,7 +261,7 @@ function renderSessions() {
       el("h3", {}, el("span", { className: "row-avatar", textContent: c.avatar }), " ", c.name),
       mine.length ? el("ul", { className: "session-list" }, ...mine.map((s) => {
         const done = Math.min(s.lists_done, s.list_ids.length);
-        return el("li", { className: "session-card" + (done >= s.list_ids.length ? " done" : "") },
+        return el("li", { className: "session-card" + (s.list_ids.length && done >= s.list_ids.length ? " done" : "") },
           el("div", { className: "session-info" },
             el("strong", { textContent: s.name }),
             el("div", { className: "badges" },
@@ -254,11 +269,13 @@ function renderSessions() {
               el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }),
               s.review ? el("span", { className: "badge", textContent: "🔁 Mots à revoir" }) : null,
             ),
-            el("span", { className: "row-meta", textContent: s.list_ids.map(listName).join(" · ") }),
-            el("span", { className: "row-meta", textContent: `${done}/${plural(s.list_ids.length, "groupe")} terminé${done > 1 ? "s" : ""}` }),
+            s.list_ids.length
+              ? el("span", { className: "row-meta", textContent: s.list_ids.map(listName).join(" · ") })
+              : el("span", { className: "row-meta warn", textContent: "⚠️ Plus aucun groupe de mots : modifie la session pour en ajouter." }),
+            s.list_ids.length ? el("span", { className: "row-meta", textContent: `${done}/${plural(s.list_ids.length, "groupe")} terminé${done > 1 ? "s" : ""}` }) : null,
           ),
           el("div", { className: "session-actions" },
-            el("button", { type: "button", className: "btn btn-go", textContent: "▶ Jouer", onclick: () => (location.hash = "#/play/" + s.id) }),
+            el("button", { type: "button", className: "btn btn-go", textContent: "▶ Jouer", disabled: !s.list_ids.length, onclick: () => (location.hash = "#/play/" + s.id) }),
             el("button", {
               type: "button", className: "btn btn-icon btn-secondary", textContent: "✏️", "aria-label": "Modifier " + s.name,
               onclick: () => {
@@ -553,7 +570,7 @@ function playItem(p, open) {
           el("th", { textContent: "" }), el("th", { textContent: "Mot" }), el("th", { textContent: "1re réponse" }),
           el("th", { textContent: "Essais" }), el("th", { textContent: "Aides 💡" }))),
         el("tbody", {}, ...g.words.map((w) => el("tr", {},
-          el("td", { textContent: w.success ? "✅" : "🔁" }),
+          el("td", { textContent: w.success ? "✅" : w.skipped ? "⏭" : "🔁", title: w.skipped ? "Mot passé" : "" }),
           el("td", { className: "hw-word" }, ...displayText(w.text).map((ch, ci) => el("span", { className: w.silent.includes(ci) ? "silent" : "", textContent: ch }))),
           el("td", { className: "hw-answer" }, ...answerSpans(w)),
           el("td", { textContent: String(w.attempts) }),
@@ -564,7 +581,7 @@ function playItem(p, open) {
 }
 
 function answerSpans(w) {
-  if (!w.answer) return [el("span", { textContent: w.success ? "juste" : "–" })];
+  if (!w.answer) return [el("span", { textContent: w.skipped ? "passé sans répondre" : w.success ? "juste" : "–" })];
   const want = displayText(w.text);
   return Array.from(w.answer).map((ch, i) => el("span", { className: isLetter(ch) || ch === "?" ? (ch === want[i] ? "ok" : "err") : "", textContent: ch }));
 }
