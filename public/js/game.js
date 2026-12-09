@@ -61,7 +61,7 @@ function exitPlay() {
 function startRound() {
   const word = run.words[run.index];
   const chars = displayText(word.text);
-  const fixedUpTo = articleLength(word.text); // « la girafe » : l'article est affiché tout fait
+  const fixedUpTo = play.article ? 0 : articleLength(word.text); // « la girafe » : l'article est affiché tout fait (sauf option)
   const slots = []; // { ci, expected, silent }
   chars.forEach((ch, ci) => {
     if (isLetter(ch) && ci >= fixedUpTo) slots.push({ ci, expected: ch, silent: word.silent.includes(ci) });
@@ -165,10 +165,11 @@ function layoutSize() {
   const avail = Math.min(window.innerWidth, 980) - 40;
   const longest = Math.max(...round.word.text.split(" ").map((w) => Array.from(w).length));
   const perRow = Math.max(longest, 5);
-  const size = Math.floor((avail - (perRow - 1) * 8) / perRow);
+  const gap = play && play.settings.spacing ? 16 : 8;
+  const size = Math.floor((avail - (perRow - 1) * gap) / perRow);
   const scale = { large: 1.15, xlarge: 1.3 }[play && play.settings.size] || 1;
   // Plus grand si demandé dans les réglages, mais sans dépasser la largeur de l'écran.
-  const fit = Math.floor((avail - (longest - 1) * 8) / Math.max(longest, 1));
+  const fit = Math.floor((avail - (longest - 1) * gap) / Math.max(longest, 1));
   const wanted = Math.max(44, Math.min(84, size)) * scale;
   document.documentElement.style.setProperty("--tile-size", Math.round(Math.max(40, Math.min(wanted, fit, 110))) + "px");
 }
@@ -266,6 +267,39 @@ function tapTile(tileId) {
   if (from != null) return moveTile(tileId, null);
   const free = round.placement.findIndex((x, i) => x == null && !round.locked[i]);
   if (free !== -1) moveTile(tileId, free);
+}
+
+/**
+ * Clavier (ordinateur) : taper une lettre la pose dans la première case libre,
+ * Retour arrière enlève la dernière lettre posée, Entrée valide.
+ */
+function onKey(e) {
+  if (!round || round.done || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!document.getElementById("screen-game").classList.contains("active")) return;
+  if (!$("model-wrap").classList.contains("hidden") || !$("font-panel").classList.contains("hidden")) return;
+  if (e.target.closest && e.target.closest("input, textarea, select")) return;
+  if (e.key === "Enter") {
+    if (!$("validate-btn").disabled) { e.preventDefault(); validate(); }
+    return;
+  }
+  if (e.key === "Backspace") {
+    e.preventDefault();
+    for (let i = round.placement.length - 1; i >= 0; i--) {
+      if (round.placement[i] != null && !round.locked[i]) { moveTile(round.placement[i], null); return; }
+    }
+    return;
+  }
+  if (Array.from(e.key).length !== 1 || !isLetter(e.key)) return;
+  const free = round.placement.findIndex((x, i) => x == null && !round.locked[i]);
+  if (free === -1) return;
+  const key = e.key.toLocaleLowerCase("fr-FR");
+  const placed = new Set(round.placement.filter((x) => x != null));
+  const candidates = round.tiles.filter((t) => !placed.has(t.id) && t.ch.toLocaleLowerCase("fr-FR") === key);
+  if (!candidates.length) return;
+  e.preventDefault();
+  // Au clavier, une lettre muette et la même lettre qui se prononce s'écrivent pareil : on prend celle qui va dans cette case.
+  const tile = candidates.find((t) => t.silent === round.slots[free].silent) || candidates[0];
+  moveTile(tile.id, free);
 }
 
 let drag = null;
@@ -417,7 +451,7 @@ function validate() {
       if (!good) document.querySelector(`.slot[data-slot="${i}"]`)?.classList.add("wrong");
     });
     const n = ok.filter((g) => !g).length;
-    setFeedback(n === 1 ? "Presque ! Regarde la lettre en rouge." : "Presque ! Regarde les lettres en rouge.", "bad");
+    setFeedback(n === 1 ? "Presque ! Change la lettre marquée ✗." : `Presque ! Change les ${n} lettres marquées ✗.`, "bad");
     sfx.bad();
     $("validate-btn").disabled = false;
   }
@@ -620,6 +654,7 @@ const PLAY_TOGGLES = [
   { k: "mirror_colors", label: "b d p q en couleur" },
   { k: "syllables", label: "Syllabes en couleur" },
   { k: "show_model", label: "Voir le mot avant" },
+  { k: "spacing", label: "Lettres espacées" },
   { k: "sounds", label: "Petits sons" },
 ];
 
@@ -671,6 +706,7 @@ export function initGame() {
   $("font-btn").addEventListener("click", () => toggleFontPanel());
   $("font-close").addEventListener("click", () => toggleFontPanel(false));
   window.addEventListener("resize", layoutSize);
+  document.addEventListener("keydown", onKey);
   $("play-intro-start").addEventListener("click", () => {
     const first = play.lists.findIndex((l) => l.words.length);
     if (first >= 0) startList(first, null, true);
