@@ -662,6 +662,10 @@ const SETTINGS_DEFAULTS = {
   syllables: true,         // syllabes colorées
   show_model: false,       // montrer le mot avant de le recomposer
   spacing: false,          // lettres plus espacées
+  pace: "auto",            // auto : mot suivant tout seul | manual : l'enfant touche « Mot suivant »
+  calm: false,             // mode calme : ni confettis, ni son d'erreur, moins d'animations
+  read_aloud: false,       // consignes et encouragements lus à voix haute
+  lowercase: false,        // mots tout en minuscules (pas de majuscule au début)
 };
 function cleanSettings(v) {
   const o = typeof v === "object" && v ? v : {};
@@ -676,6 +680,10 @@ function cleanSettings(v) {
     syllables: bool("syllables"),
     show_model: bool("show_model"),
     spacing: bool("spacing"),
+    pace: pick("pace", ["auto", "manual"]),
+    calm: bool("calm"),
+    read_aloud: bool("read_aloud"),
+    lowercase: bool("lowercase"),
   };
 }
 function childOut(c) {
@@ -1158,7 +1166,7 @@ async function deleteGuide(db, pid) {
 // ---------------------------------------------------------------------------
 function isAdmin(env, parent) {
   const admin = String(env.SUPERADMIN_EMAIL || "").trim().toLowerCase();
-  return !!admin && parent.email === admin;
+  return !!admin && String(parent.email || "").trim().toLowerCase() === admin;
 }
 
 async function adminRoute(request, seg, m, env, admin) {
