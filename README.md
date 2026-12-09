@@ -45,6 +45,7 @@ Voix utilisée : l'enregistrement du guide, sinon une voix serveur si `GOOGLE_TT
 - Application installable (PWA) : `manifest.webmanifest`, `sw.js` (réseau d'abord, copie locale hors ligne), icônes dans `public/icons/`.
 - Schéma versionné (table `meta`, `schema_version`) : les migrations ne tournent qu'une fois. Journaux structurés (Workers Logs, gratuits) pour les erreurs et migrations.
 - Les enregistrements de voix restent dans D1 : R2 demanderait d'activer la facturation Cloudflare.
+- Quotas gratuits Cloudflare (D1 : 5 millions de lignes lues et 100 000 écrites par jour) : chaque requête passe par un index, sans parcourir les données des autres guides. `bench/` mesure les lignes lues et écrites par appel (`npx wrangler dev -c bench/wrangler.jsonc --port 8799 --persist-to bench/state`, puis `node bench/run.mjs 20`).
 - Tests de bout en bout Playwright dans `tests/` (`npm test`), lancés par GitHub Actions à chaque push.
 
 ```bash
