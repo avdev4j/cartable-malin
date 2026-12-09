@@ -1,7 +1,7 @@
 /* Jeu de l'enfant : recomposer les mots d'une session, groupe par groupe. */
 import { speech, sfx, confetti, setSfx } from "./audio.js";
 import { api } from "./api.js";
-import { $, el, show, isLetter, displayText, shuffle, FEELINGS, syllableIndexes, mirrorClass, decoyLetters, applyChildSettings, articleLength } from "./util.js";
+import { $, el, show, isLetter, displayText, shuffle, FEELINGS, syllableIndexes, mirrorClass, decoyLetters, applyChildSettings, articleLength, wordDistractors, stickerFor } from "./util.js";
 
 let play = null;  // { id, name, mode, child, lists, listIndex, onExit }
 let run = null;   // groupe en cours : { list, words, index, results, firstRun }
@@ -19,11 +19,18 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   play.settings = { ...((data.child && data.child.settings) || {}) };
   applyChildSettings(play.settings);
   setSfx(play.settings.sounds !== false);
-  $("hint-btn").classList.toggle("hidden", data.level !== "help");
+  play.kind = data.kind || "spell";
+  $("hint-btn").classList.toggle("hidden", data.level !== "help" || !SLOT_KINDS.includes(play.kind));
   $("play-intro-avatar").textContent = data.child ? data.child.avatar : "🎒";
   $("play-intro-title").textContent = data.child ? `Salut ${data.child.name} !` : "C'est parti !";
   const nWords = data.lists.reduce((n, l) => n + l.words.length, 0);
-  $("play-intro-text").textContent = `${nWords} mot${nWords > 1 ? "s" : ""} à reconstruire.`;
+  const s = nWords > 1 ? "s" : "";
+  $("play-intro-text").textContent = {
+    spell: `${nWords} mot${s} à reconstruire.`,
+    missing: `${nWords} mot${s} à compléter : trouve les lettres qui manquent.`,
+    choose: `${nWords} mot${s} : écoute, puis trouve le mot bien écrit parmi 3.`,
+    mult: `${nWords} calcul${s} de tables de multiplication.`,
+  }[play.kind];
   $("play-intro-start").disabled = nWords === 0;
   show("screen-play-intro");
   speech.prefetch(data.lists.flatMap((l) => l.words.map(audioUrl).filter(Boolean)));
@@ -58,8 +65,18 @@ function exitPlay() {
   cb && cb();
 }
 
+/** Types de mission qui utilisent les cases et les tuiles ; les autres proposent 3 réponses. */
+const SLOT_KINDS = ["spell", "missing"];
+
 function startRound() {
   const word = run.words[run.index];
+  const choiceKind = !SLOT_KINDS.includes(play.kind);
+  $("slots").classList.toggle("hidden", choiceKind);
+  $("tray").classList.toggle("hidden", choiceKind);
+  $("validate-btn").classList.toggle("hidden", choiceKind);
+  $("choices").classList.toggle("hidden", !choiceKind);
+  $("prompt").classList.toggle("hidden", play.kind !== "mult");
+  if (choiceKind) return startChoiceRound(word);
   const chars = displayText(word.text);
   const fixedUpTo = play.article ? 0 : articleLength(word.text); // « la girafe » : l'article est affiché tout fait (sauf option)
   const slots = []; // { ci, expected, silent }
@@ -76,6 +93,20 @@ function startRound() {
   const same = (a) => slots.every((s, i) => a[i].ch === s.expected && a[i].silent === s.silent);
   let tries = 0;
   do { tiles = shuffle(tiles); } while (tiles.length > 1 && same(tiles) && ++tries < 20);
+  // Lettres manquantes : une partie des lettres est déjà posée, l'enfant place les autres.
+  const placement = new Array(slots.length).fill(null);
+  const locked = new Array(slots.length).fill(false);
+  const given = new Set();
+  if (play.kind === "missing" && slots.length > 1) {
+    const missing = missingSlots(slots);
+    slots.forEach((sl, i) => {
+      if (missing.has(i)) return;
+      const t = tiles.find((x) => !x.decoy && x.ch === sl.expected && x.silent === sl.silent && !placement.includes(x.id));
+      placement[i] = t.id;
+      locked[i] = true;
+      given.add(i);
+    });
+  }
 
   const syl = syllableIndexes(word.text);
   slots.forEach((s) => (s.syl = syl[s.ci]));
@@ -86,8 +117,9 @@ function startRound() {
     syl,
     slots,
     tiles,
-    placement: new Array(slots.length).fill(null), // slot -> tile id
-    locked: new Array(slots.length).fill(false),
+    placement, // slot -> tile id
+    locked,
+    given,
     attempts: 0,
     hints: 0,
     firstAnswer: null,
@@ -103,6 +135,77 @@ function startRound() {
   renderRound();
   if (play.settings.show_model) showModel();
   else setTimeout(() => sayWord(), 350);
+}
+
+/** Lettres à faire trouver : environ 40 %, en priorité les lettres muettes (au moins une, jamais toutes). */
+function missingSlots(slots) {
+  const n = Math.max(1, Math.min(slots.length - 1, Math.round(slots.length * 0.4)));
+  const order = shuffle(slots.map((_, i) => i)).sort((a, b) => Number(slots[b].silent) - Number(slots[a].silent));
+  return new Set(order.slice(0, n));
+}
+
+// --- Bon mot parmi 3, tables de multiplication -------------------------------
+function startChoiceRound(word) {
+  const options = play.kind === "mult" ? multOptions(word) : [word.text, ...wordDistractors(word.text, 2)];
+  round = { word, choice: true, options: shuffle(options.map((text) => ({ text, wrong: false }))), attempts: 0, hints: 0, firstAnswer: null, done: false, chars: displayText(word.text), fixedUpTo: 0, slots: [] };
+  $("progress-text").textContent = `${run.index + 1}/${run.words.length}`;
+  $("progress-fill").style.width = (run.index / run.words.length) * 100 + "%";
+  $("list-name").textContent = run.list.name;
+  $("prompt").textContent = play.kind === "mult" ? `${word.prompt} = ?` : "";
+  setFeedback("");
+  $("skip-btn").disabled = false;
+  renderChoices();
+  setTimeout(() => sayWord(), 350);
+}
+
+function renderChoices() {
+  const right = round.word.text;
+  $("choices").replaceChildren(...round.options.map((o) => el("button", {
+    type: "button",
+    className: "choice-answer" + (play.kind === "mult" ? " number" : "") + (o.wrong ? " wrong" : "") + (round.done && o.text === right ? " right" : ""),
+    disabled: round.done || o.wrong,
+    "aria-label": (o.wrong ? "Faux : " : "") + o.text,
+    onclick: () => pickChoice(o),
+  }, play.kind === "mult" ? o.text : displayText(o.text).join(""))));
+}
+
+function pickChoice(o) {
+  if (!round || round.done || o.wrong) return;
+  round.attempts++;
+  if (round.firstAnswer == null) round.firstAnswer = o.text;
+  const good = o.text === round.word.text;
+  if (play.mode === "continuous") {
+    round.done = true;
+    run.results.push({ word: round.word, success: good, attempts: 1, hints: 0, firstAnswer: round.firstAnswer, chosen: o.text });
+    sfx.drop();
+    renderChoices();
+    nextWord(400);
+    return;
+  }
+  if (good) {
+    round.done = true;
+    run.results.push({ word: round.word, success: round.attempts === 1, attempts: round.attempts, hints: 0, firstAnswer: round.firstAnswer });
+    renderChoices();
+    setFeedback(cheer(), "good");
+    cheerMascot();
+    sfx.good();
+    confetti(24);
+    if (play.kind === "mult") speech.say(`${round.word.say}, ${round.word.text}`);
+    nextWord(1600);
+  } else {
+    o.wrong = true;
+    renderChoices();
+    setFeedback("Pas tout à fait ! Essaie une autre réponse.", "bad");
+    sfx.bad();
+  }
+}
+
+/** Réponses proches pour une multiplication : la table d'à côté, le nombre d'à côté. */
+function multOptions(w) {
+  const right = w.a * w.b;
+  const near = [w.a * (w.b + 1), w.a * (w.b - 1), (w.a + 1) * w.b, (w.a - 1) * w.b, right + 1, right - 1, right + 10, right - 10]
+    .filter((n) => n > 0 && n !== right);
+  return [String(right), ...shuffle([...new Set(near)]).slice(0, 2).map(String)];
 }
 
 // --- Mot modèle : montré quelques secondes avant de le recomposer ------------
@@ -155,7 +258,7 @@ function sayWord() {
   if (!round) return;
   const btn = $("speak-btn");
   btn.classList.add("speaking");
-  speech.say(round.word.text, { audioUrl: audioUrl(round.word), onEnd: () => btn.classList.remove("speaking") });
+  speech.say(round.word.say || round.word.text, { audioUrl: audioUrl(round.word), onEnd: () => btn.classList.remove("speaking") });
   setTimeout(() => btn.classList.remove("speaking"), 4000);
 }
 
@@ -220,7 +323,7 @@ function renderRound() {
       slot.classList.add("filled");
       slot.appendChild(tileEl(round.tiles.find((t) => t.id === tid), idx));
     }
-    if (round.locked[idx]) slot.classList.add("right");
+    if (round.locked[idx]) slot.classList.add(round.given.has(idx) ? "given" : "right");
     group.appendChild(slot);
   });
   slotsBox.appendChild(group);
@@ -274,7 +377,7 @@ function tapTile(tileId) {
  * Retour arrière enlève la dernière lettre posée, Entrée valide.
  */
 function onKey(e) {
-  if (!round || round.done || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!round || round.done || round.choice || e.ctrlKey || e.metaKey || e.altKey) return;
   if (!document.getElementById("screen-game").classList.contains("active")) return;
   if (!$("model-wrap").classList.contains("hidden") || !$("font-panel").classList.contains("hidden")) return;
   if (e.target.closest && e.target.closest("input, textarea, select")) return;
@@ -461,6 +564,15 @@ function validate() {
 function skipWord() {
   if (!round || round.done) return;
   round.done = true;
+  if (round.choice) {
+    run.results.push({ word: round.word, success: false, skipped: true, attempts: Math.max(1, round.attempts), hints: 0, firstAnswer: round.firstAnswer });
+    $("skip-btn").disabled = true;
+    renderChoices(); // montre la bonne réponse
+    setFeedback("Pas grave ! Voici la bonne réponse. 👀", "good");
+    if (play.kind === "mult") speech.say(`${round.word.say}, ${round.word.text}`); else sayWord();
+    nextWord(2600);
+    return;
+  }
   const answer = round.placement.map((tid) => round.tiles.find((t) => t.id === tid) || null);
   run.results.push({
     word: round.word, success: false, skipped: true, attempts: Math.max(1, round.attempts), hints: round.hints,
@@ -558,9 +670,18 @@ function showListResults() {
         word_id: r.word.id, success: r.success, attempts: r.attempts || 1, hints: r.hints || 0, answer: r.firstAnswer,
         skipped: !!r.skipped,
       })),
+    }).then((res) => {
+      // Premier jeu de la journée : un nouvel autocollant pour l'album.
+      if (res && res.sticker && res.sticker.new && play && play.child) {
+        const box = $("sticker-new");
+        box.replaceChildren(el("span", { className: "sticker-big", textContent: stickerFor(res.sticker.days - 1) }),
+          el("span", { textContent: " Nouvel autocollant pour ton album !" }));
+        box.classList.remove("hidden");
+      }
     }).catch(() => {});
   }
 
+  $("sticker-new").classList.add("hidden");
   $("result-group").textContent = run.list.name;
   // Pas de note : un message d'encouragement, et la liste des mots pour revoir ensemble.
   $("result-title").textContent = ratio === 1 ? "Tout est juste !" : cheer();
@@ -576,6 +697,16 @@ function showListResults() {
     icon.textContent = r.success ? "✅" : r.skipped ? "⏭" : "🔁";
     li.appendChild(icon);
     const chars = displayText(r.word.text);
+    if (r.word.prompt || play.kind === "choose") {
+      // Tables et bon mot parmi 3 : l'énoncé, la bonne réponse et, si besoin, la réponse donnée.
+      const good = r.word.prompt ? `${r.word.prompt} = ${r.word.text}` : chars.join("");
+      li.appendChild(el("div", { className: "result-choice" },
+        el("span", { className: "result-choice-good", textContent: good }),
+        r.chosen && !r.success ? el("span", { className: "result-label" }, "Ta réponse : ", el("span", { className: "err-got", textContent: r.word.prompt ? r.chosen : displayText(r.chosen).join("") })) : null,
+        r.skipped ? el("span", { className: "result-label", textContent: "Passé" }) : null));
+      list.appendChild(li);
+      return;
+    }
     if (r.skipped) {
       li.appendChild(wordRow(chars, r.word, null, null, "Mot passé"));
     } else if (play.mode === "continuous" && !r.success) {

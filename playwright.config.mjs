@@ -14,7 +14,7 @@ export default defineConfig({
     launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
   },
   webServer: {
-    command: `rm -rf .wrangler/e2e && npx wrangler dev --port ${PORT} --persist-to .wrangler/e2e`,
+    command: `rm -rf .wrangler/e2e && npx wrangler dev --port ${PORT} --persist-to .wrangler/e2e --var SIGNUP_LIMIT:200`,
     url: `http://localhost:${PORT}/`,
     reuseExistingServer: false,
     timeout: 60000,
