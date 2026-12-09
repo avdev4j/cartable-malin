@@ -1,7 +1,7 @@
 /* Jeu de l'enfant : recomposer les mots d'une session, groupe par groupe. */
-import { speech, sfx, confetti } from "./audio.js";
+import { speech, sfx, confetti, setSfx } from "./audio.js";
 import { api } from "./api.js";
-import { $, el, show, isLetter, displayText, shuffle, FEELINGS } from "./util.js";
+import { $, el, show, isLetter, displayText, shuffle, FEELINGS, syllableIndexes, mirrorClass, decoyLetters, applyChildSettings } from "./util.js";
 
 let play = null;  // { id, name, mode, child, lists, listIndex, onExit }
 let run = null;   // groupe en cours : { list, words, index, results, firstRun }
@@ -12,6 +12,10 @@ const audioUrl = (w) => (w.has_audio ? `/api/words/${w.id}/audio?v=${w.audio_v}`
 /** Lance une session (données de GET /api/sessions/:id). */
 export function startPlay(data, { onExit }) {
   play = { ...data, listIndex: 0, onExit };
+  play.settings = (data.child && data.child.settings) || {};
+  applyChildSettings(play.settings);
+  setSfx(play.settings.sounds !== false);
+  $("hint-btn").classList.toggle("hidden", data.level !== "help");
   $("play-intro-avatar").textContent = data.child ? data.child.avatar : "🎒";
   $("play-intro-title").textContent = data.child ? `Salut ${data.child.name} !` : "C'est parti !";
   const nWords = data.lists.reduce((n, l) => n + l.words.length, 0);
@@ -40,6 +44,9 @@ function nextList() {
 
 function exitPlay() {
   speech.stop();
+  clearTimeout(modelTimer);
+  applyChildSettings(null);
+  setSfx(true);
   round = null;
   run = null;
   const cb = play && play.onExit;
@@ -56,13 +63,21 @@ function startRound() {
   });
   // On évite de proposer les lettres déjà dans le bon ordre (si possible).
   let tiles = slots.map((s, i) => ({ id: i, ch: s.expected, silent: s.silent }));
-  const same = (a) => a.every((t, i) => t.ch === slots[i].expected && t.silent === slots[i].silent);
+  // Niveau avancé : quelques lettres en plus, choisies au hasard (souvent des lettres qu'on confond).
+  if (play.level === "advanced") {
+    const extra = Math.max(2, Math.min(4, Math.round(slots.length * 0.4)));
+    decoyLetters(word.text, extra).forEach((ch, k) => tiles.push({ id: slots.length + k, ch, silent: false, decoy: true }));
+  }
+  const same = (a) => slots.every((s, i) => a[i].ch === s.expected && a[i].silent === s.silent);
   let tries = 0;
   do { tiles = shuffle(tiles); } while (tiles.length > 1 && same(tiles) && ++tries < 20);
 
+  const syl = syllableIndexes(word.text);
+  slots.forEach((s) => (s.syl = syl[s.ci]));
   round = {
     word,
     chars,
+    syl,
     slots,
     tiles,
     placement: new Array(slots.length).fill(null), // slot -> tile id
@@ -77,14 +92,60 @@ function startRound() {
   setFeedback("");
   layoutSize();
   renderRound();
-  setTimeout(() => sayWord(false), 350);
+  if (play.settings.show_model) showModel();
+  else setTimeout(() => sayWord(), 350);
 }
 
-function sayWord(slow) {
+// --- Mot modèle : montré quelques secondes avant de le recomposer ------------
+let modelTimer = null;
+function showModel() {
+  const box = $("model");
+  box.replaceChildren(wordRow(round.chars, round.word, null, null, null));
+  $("model-wrap").classList.remove("hidden");
+  $("game-area").classList.add("hidden");
+  sayWord();
+  const current = round;
+  clearTimeout(modelTimer);
+  modelTimer = setTimeout(() => { if (round === current) hideModel(); }, 4000);
+}
+function hideModel() {
+  clearTimeout(modelTimer);
+  $("model-wrap").classList.add("hidden");
+  $("game-area").classList.remove("hidden");
+}
+
+// --- Ampoule (niveau « avec aide ») : place la bonne lettre suivante ----------
+function giveHint() {
+  if (!round || round.done) return;
+  const i = round.slots.findIndex((s, k) => !round.locked[k] && !isRight(k));
+  if (i < 0) return;
+  const s = round.slots[i];
+  const good = (t) => !t.decoy && t.ch === s.expected && t.silent === s.silent;
+  // Une lettre qui convient et qui n'est pas déjà bien placée ailleurs.
+  const tile = round.tiles.find((t) => good(t) && !(slotOfTile(t.id) != null && isRight(slotOfTile(t.id))));
+  if (!tile) return;
+  const from = slotOfTile(tile.id);
+  if (from != null) round.placement[from] = null;
+  const occupant = round.placement[i];
+  round.placement[i] = tile.id;
+  if (occupant != null && from != null) round.placement[from] = occupant;
+  round.locked[i] = true;
+  clearMarks();
+  sfx.drop();
+  renderRound();
+  document.querySelector(`.slot[data-slot="${i}"]`)?.classList.add("hinted");
+}
+function isRight(k) {
+  const t = round.tiles.find((x) => x.id === round.placement[k]);
+  const s = round.slots[k];
+  return !!t && t.ch === s.expected && t.silent === s.silent;
+}
+
+function sayWord() {
   if (!round) return;
-  const btn = slow ? $("speak-slow-btn") : $("speak-btn");
+  const btn = $("speak-btn");
   btn.classList.add("speaking");
-  speech.say(round.word.text, { slow, audioUrl: audioUrl(round.word), onEnd: () => btn.classList.remove("speaking") });
+  speech.say(round.word.text, { audioUrl: audioUrl(round.word), onEnd: () => btn.classList.remove("speaking") });
   setTimeout(() => btn.classList.remove("speaking"), 4000);
 }
 
@@ -95,12 +156,16 @@ function layoutSize() {
   const longest = Math.max(...round.word.text.split(" ").map((w) => Array.from(w).length));
   const perRow = Math.max(longest, 5);
   const size = Math.floor((avail - (perRow - 1) * 8) / perRow);
-  document.documentElement.style.setProperty("--tile-size", Math.max(44, Math.min(84, size)) + "px");
+  const scale = { large: 1.15, xlarge: 1.3 }[play && play.settings.size] || 1;
+  // Plus grand si demandé dans les réglages, mais sans dépasser la largeur de l'écran.
+  const fit = Math.floor((avail - (longest - 1) * 8) / Math.max(longest, 1));
+  const wanted = Math.max(44, Math.min(84, size)) * scale;
+  document.documentElement.style.setProperty("--tile-size", Math.round(Math.max(40, Math.min(wanted, fit, 110))) + "px");
 }
 
 function tileEl(tile, slotIndex) {
   const el = document.createElement("div");
-  el.className = "tile" + (tile.silent ? " silent" : "");
+  el.className = "tile" + (tile.silent ? " silent" : "") + (mirrorClass(tile.ch) ? " " + mirrorClass(tile.ch) : "");
   el.textContent = tile.ch;
   el.dataset.tile = tile.id;
   el.setAttribute("role", "button");
@@ -133,6 +198,8 @@ function renderRound() {
     const idx = si++;
     const slot = document.createElement("div");
     slot.className = "slot";
+    // Niveau « avec aide » : les cases d'une même syllabe ont la même couleur de fond.
+    if (play.level === "help" && play.settings.syllables) slot.classList.add(round.slots[idx].syl % 2 ? "syl-b" : "syl-a");
     slot.dataset.slot = idx;
     const tid = round.placement[idx];
     if (tid != null) {
@@ -311,7 +378,8 @@ function validate() {
     document.querySelectorAll(".slot").forEach((s) => s.classList.add("right"));
     $("slots").classList.add("celebrate");
     setTimeout(() => $("slots").classList.remove("celebrate"), 700);
-    setFeedback(round.attempts === 1 ? "Bravo ! 🎉" : "Super, c'est corrigé ! 🌟", "good");
+    setFeedback(cheer(), "good");
+    cheerMascot();
     sfx.good();
     confetti(24);
     nextWord(1600);
@@ -323,7 +391,7 @@ function validate() {
       if (!good) document.querySelector(`.slot[data-slot="${i}"]`)?.classList.add("wrong");
     });
     const n = ok.filter((g) => !g).length;
-    setFeedback(n === 1 ? "Oups, une lettre n'est pas à sa place." : `Oups, ${n} lettres ne sont pas à leur place.`, "bad");
+    setFeedback(n === 1 ? "Presque ! Regarde la lettre en rouge." : "Presque ! Regarde les lettres en rouge.", "bad");
     sfx.bad();
     $("validate-btn").disabled = false;
   }
@@ -353,6 +421,7 @@ function wordRow(chars, word, answer, ok, label) {
   }
   const row = document.createElement("div");
   row.className = "result-word";
+  const syl = syllableIndexes(word.text);
   let si = 0;
   chars.forEach((ch, ci) => {
     if (ch === " ") {
@@ -370,10 +439,12 @@ function wordRow(chars, word, answer, ok, label) {
       if (answer) {
         const t = answer[i];
         m.textContent = t ? t.ch : "?";
-        m.className = "mini" + (t && t.silent ? " silent" : "") + (ok[i] ? "" : " err");
+        m.className = "mini" + (t && t.silent ? " silent" : "") + (ok[i] ? "" : " err") + (t && mirrorClass(t.ch) ? " " + mirrorClass(t.ch) : "");
       } else {
         m.textContent = ch;
-        m.className = "mini" + (word.silent.includes(ci) ? " silent" : "");
+        m.className = "mini" + (word.silent.includes(ci) ? " silent" : "") + (mirrorClass(ch) ? " " + mirrorClass(ch) : "");
+        // Syllabes colorées en alternance sur la bonne réponse et le mot modèle.
+        if (syl[ci] >= 0) m.classList.add(syl[ci] % 2 ? "syl-b" : "syl-a");
       }
       row.appendChild(m);
     }
@@ -392,7 +463,6 @@ function showListResults() {
   const total = run.results.length;
   const good = run.results.filter((r) => r.success).length;
   const ratio = total ? good / total : 0;
-  const stars = ratio === 1 ? 3 : ratio >= 0.6 ? 2 : ratio > 0 ? 1 : 0;
 
   if (run.firstRun) {
     api.post(`/api/sessions/${play.id}/results`, {
@@ -402,14 +472,10 @@ function showListResults() {
   }
 
   $("result-group").textContent = run.list.name;
-  $("result-title").textContent = ratio === 1 ? "Parfait !" : ratio >= 0.6 ? "Bravo !" : "Bien essayé !";
-  $("result-mascot").textContent = ratio === 1 ? "🏆" : ratio >= 0.6 ? "🦉" : "💪";
-  $("result-score").textContent =
-    play.mode === "continuous"
-      ? `${good} mot${good > 1 ? "s" : ""} juste${good > 1 ? "s" : ""} sur ${total}`
-      : `${good} mot${good > 1 ? "s" : ""} réussi${good > 1 ? "s" : ""} du premier coup sur ${total}`;
-  $("result-stars").textContent = "⭐".repeat(stars) + "☆".repeat(3 - stars);
-
+  // Pas de note : un message d'encouragement, et la liste des mots pour revoir ensemble.
+  $("result-title").textContent = ratio === 1 ? "Tout est juste !" : cheer();
+  $("result-mascot").textContent = ["🦉", "🏆", "🌈", "🚀", "💪", "🎉"][Math.floor(Math.random() * 6)];
+  $("result-score").textContent = ratio === 1 ? "Tu as reconstruit tous les mots. 🌟" : "Tu as bien travaillé. Regardons les mots ensemble.";
   const list = $("result-list");
   list.innerHTML = "";
   run.results.forEach((r) => {
@@ -417,7 +483,7 @@ function showListResults() {
     li.className = "result-item " + (r.success ? "ok" : "ko");
     const icon = document.createElement("span");
     icon.className = "result-icon";
-    icon.textContent = r.success ? "✅" : play.mode === "continuous" ? "❌" : "🔁";
+    icon.textContent = r.success ? "✅" : "🔁";
     li.appendChild(icon);
     const chars = displayText(r.word.text);
     if (play.mode === "continuous" && !r.success) {
@@ -425,12 +491,6 @@ function showListResults() {
       li.appendChild(wordRow(chars, r.word, null, null, "La bonne réponse"));
     } else {
       li.appendChild(wordRow(chars, r.word, null, null, null));
-      if (play.mode === "immediate" && r.attempts > 1) {
-        const lab = document.createElement("span");
-        lab.className = "result-label";
-        lab.textContent = `Réussi en ${r.attempts} essais`;
-        li.appendChild(lab);
-      }
     }
     list.appendChild(li);
   });
@@ -440,7 +500,7 @@ function showListResults() {
   $("next-btn").textContent = hasNext ? "➡ Groupe suivant" : "🏁 Terminer";
   show("screen-results");
   sfx.end();
-  if (ratio >= 0.6) confetti(60);
+  confetti(50);
 }
 
 function showEnd() {
@@ -458,6 +518,16 @@ function showEnd() {
   show("screen-end");
   sfx.end();
   confetti(80);
+}
+
+const CHEERS = ["Bravo !", "Super !", "Génial !", "Bien joué !", "Trop fort !", "Excellent !", "Tu y es arrivé !", "Champion !"];
+const cheer = () => CHEERS[Math.floor(Math.random() * CHEERS.length)] + " " + ["🎉", "🌟", "✨", "💪", "🚀"][Math.floor(Math.random() * 5)];
+function cheerMascot() {
+  const m = $("cheer");
+  m.textContent = ["🦉", "🐸", "🦄", "🐼", "🦊", "🐙"][Math.floor(Math.random() * 6)];
+  m.classList.remove("show");
+  void m.offsetWidth;
+  m.classList.add("show");
 }
 
 /** Auto-évaluation : l'enfant dit comment il a trouvé la session. */
@@ -479,8 +549,9 @@ function chooseFeeling(f, btn) {
 // Branchements
 // ---------------------------------------------------------------------------
 export function initGame() {
-  $("speak-btn").addEventListener("click", () => sayWord(false));
-  $("speak-slow-btn").addEventListener("click", () => sayWord(true));
+  $("speak-btn").addEventListener("click", () => sayWord());
+  $("hint-btn").addEventListener("click", giveHint);
+  $("model-skip").addEventListener("click", hideModel);
   $("validate-btn").addEventListener("click", validate);
   window.addEventListener("resize", layoutSize);
   $("play-intro-start").addEventListener("click", () => {
