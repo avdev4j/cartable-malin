@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signup, trackErrors } from "./helpers.mjs";
+import { signup, trackErrors, solveWithHints } from "./helpers.mjs";
 
 async function mission(page, data) {
   await signup(page);
@@ -59,8 +59,7 @@ test("lettres manquantes : une partie des lettres est déjà posée", async ({ p
   const given = await page.locator(".slot.given").count();
   expect(given).toBeGreaterThan(0);
   expect(await page.locator("#tray .tile").count()).toBe(6 - given);
-  for (let i = 0; i < 8 && (await page.locator("#validate-btn").isDisabled()); i++) await page.click("#hint-btn");
-  await page.click("#validate-btn");
+  await solveWithHints(page);
   await expect(page.locator("#feedback")).toHaveClass(/good/);
   expect(errors).toEqual([]);
 });
@@ -95,8 +94,7 @@ test("fin de mission : pas d'enchaînement, la mission du jour se teste depuis l
   await page.request.post(`/api/sessions/${other.id}/results`, { data: { list_id: "part-1", words: [{ word_id: words.find((w) => w.text === "la girafe").id, success: false, attempts: 2 }] } });
   await page.goto(`/#/play/${id}`);
   await page.click("#play-intro-start");
-  for (let i = 0; i < 8 && (await page.locator("#validate-btn").isDisabled()); i++) await page.click("#hint-btn");
-  await page.click("#validate-btn");
+  await solveWithHints(page);
   await expect(page.locator("#screen-results")).toBeVisible({ timeout: 5000 });
   await expect(page.locator("#next-btn")).toHaveText("🏁 Terminer");
   await page.click("#next-btn");
