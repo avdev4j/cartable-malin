@@ -154,7 +154,7 @@ function accessBox(c) {
   };
   return el("li", { className: "row row-edit" },
     el("div", { className: "access-box" },
-      el("h4", { textContent: `🔑 Accès de ${c.name}` }),
+      el("h3", { textContent: `🔑 Accès de ${c.name}` }),
       c.access_code
         ? el("div", { className: "access-inner" },
             el("p", { className: "hint", textContent: `${c.name} ouvre Cartable Malin, touche « Je suis un enfant » et tape ce code. Ou ouvre directement le lien sur sa tablette : l'appareil reste connecté.` }),
@@ -193,7 +193,7 @@ function settingsEditor(st, rerender) {
     el("span", { className: "preview-sep", textContent: "  " }),
     ...["d", "p", "q", "m"].map((c) => el("span", { className: `mini ${st.mirror_colors ? "mir-" + c : ""}`, textContent: c })));
   return el("div", { className: "settings" },
-    el("h4", { textContent: "⚙️ Confort de lecture" }),
+    el("h3", { textContent: "⚙️ Confort de lecture" }),
     sample,
     el("div", { className: "setting" }, el("span", { textContent: "Police" }),
       choice("font", FONTS, (o) => el("span", { style: `font-family:${o.css}`, textContent: o.label }))),
@@ -815,10 +815,10 @@ function playItem(p, open) {
         p.level ? el("span", { className: "badge", textContent: LEVEL_LABEL[p.level] || p.level }) : null),
       el("span", { className: "history-score", textContent: `${good}/${words.length} du premier coup${feel ? " · " + feel.emoji : ""}` })),
     ...p.groups.map((g) => el("div", { className: "history-group" },
-      el("h4", { textContent: g.name }),
+      el("h3", { textContent: g.name }),
       el("table", { className: "history-words" },
         el("thead", {}, el("tr", {},
-          el("th", { textContent: "" }), el("th", { textContent: "Mot" }), el("th", { textContent: "1re réponse" }),
+          el("th", {}, el("span", { className: "sr-only", textContent: "Résultat" })), el("th", { textContent: "Mot" }), el("th", { textContent: "1re réponse" }),
           el("th", { textContent: "Essais" }), el("th", { textContent: "Aides 💡" }))),
         el("tbody", {}, ...g.words.map((w) => el("tr", {},
           el("td", { textContent: w.success ? "✅" : w.skipped ? "⏭" : "🔁", title: w.skipped ? "Mot passé" : "" }),

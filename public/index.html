@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#6c5ce7">
   <title>Cartable Malin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<main id="app">
   <!-- ===== Connexion ===== -->
   <section id="screen-login" class="screen">
     <header class="hero">
@@ -26,9 +27,9 @@
     </header>
     <p class="guide-intro">Espace guide : parent, orthophoniste, enseignant… Tu prépares ici les missions des enfants que tu accompagnes.</p>
     <form id="auth-form" class="card auth-card" autocomplete="on">
-      <div class="auth-tabs" role="tablist">
-        <button type="button" class="auth-tab active" data-mode="login">Connexion</button>
-        <button type="button" class="auth-tab" data-mode="signup">Créer un compte</button>
+      <div class="auth-tabs" role="tablist" aria-label="Connexion ou création de compte">
+        <button type="button" class="auth-tab active" data-mode="login" role="tab" aria-selected="true">Connexion</button>
+        <button type="button" class="auth-tab" data-mode="signup" role="tab" aria-selected="false">Créer un compte</button>
       </div>
       <label class="field">E-mail
         <input id="auth-email" type="email" required autocomplete="email" inputmode="email">
@@ -79,12 +80,12 @@
   <!-- ===== QG du guide (tableau de bord) ===== -->
   <section id="screen-dashboard" class="screen">
     <header class="topnav">
-      <div class="brand"><span aria-hidden="true">🎒</span> Cartable Malin <span class="brand-qg">QG</span></div>
+      <h1 class="brand brand-h1"><span aria-hidden="true">🎒</span> Cartable Malin <span class="brand-qg">QG</span></h1>
       <div class="me"><a id="me-email" href="#/account" title="Mon compte"></a>
         <button id="logout-btn" type="button" class="btn btn-small btn-ghost">Déconnexion</button>
       </div>
     </header>
-    <nav class="tabs" role="tablist">
+    <nav class="tabs" role="tablist" aria-label="Sections du QG">
       <button type="button" class="tab" data-tab="sessions" role="tab">🎯 Missions</button>
       <button type="button" class="tab" data-tab="words" role="tab">🔤 Mots</button>
       <button type="button" class="tab" data-tab="tags" role="tab">🏷 Tags</button>
@@ -271,6 +272,7 @@
 
   <!-- ===== Séance ===== -->
   <section id="screen-game" class="screen">
+    <h1 class="sr-only">Mission en cours</h1>
     <div class="topbar">
       <button id="quit-btn" class="btn btn-small btn-ghost" aria-label="Quitter la séance">✕</button>
       <div class="progress"><div id="progress-fill" class="progress-fill"></div></div>
@@ -346,6 +348,7 @@
     <button id="end-back-btn" type="button" class="btn btn-giant btn-go hidden">🏠 Retour</button>
   </section>
 
+</main>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="confetti" class="confetti" aria-hidden="true"></div>
   <script type="module" src="/js/main.js"></script>

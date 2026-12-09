@@ -193,7 +193,7 @@ $("kid-logout").addEventListener("click", async () => {
 let authMode = "login";
 function setAuthMode(mode) {
   authMode = mode;
-  document.querySelectorAll(".auth-tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === mode));
+  document.querySelectorAll(".auth-tab").forEach((t) => { t.classList.toggle("active", t.dataset.mode === mode); t.setAttribute("aria-selected", String(t.dataset.mode === mode)); });
   $("auth-submit").textContent = { login: "Se connecter", signup: "Créer mon compte", recover: "Changer mon mot de passe" }[mode];
   $("auth-password").autocomplete = mode === "login" ? "current-password" : "new-password";
   $("auth-password-label").textContent = mode === "recover" ? "Nouveau mot de passe" : "Mot de passe";
