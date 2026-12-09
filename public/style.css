@@ -641,3 +641,36 @@ body.syll-on .slot.syl-b { border-color: #f5a3bb; }
 .tag-more { background: #fffbea; border-style: dashed; }
 #sessions-by-child { display: flex; flex-direction: column; gap: 18px; margin-top: 18px; }
 .tags-body { display: flex; flex-direction: column; gap: 10px; } .tags-body h3 { margin: 4px 0; } .tags-body > .btn-ghost { align-self: flex-start; }
+
+/* ===== Fenêtres (code de secours, enregistrement en série) ===== */
+.overlay {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(45, 48, 71, .55);
+}
+.record-box { width: min(520px, 100%); text-align: center; max-height: 100%; overflow: auto; }
+.record-head { display: flex; justify-content: space-between; align-items: center; }
+.record-word { font-family: var(--font-letters); font-size: clamp(34px, 9vw, 56px); margin: 18px 0 6px; word-break: break-word; }
+.record-actions { display: flex; justify-content: center; align-items: center; gap: 16px; margin: 14px 0; }
+.record-actions .btn-mic { width: 110px; height: 110px; border-radius: 50%; font-size: 48px; }
+.record-actions .btn-mic.recording { background: var(--red); animation: rec-pulse 1s infinite; }
+.record-nav { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.recovery-code {
+  font-family: ui-monospace, Menlo, Consolas, monospace; font-size: clamp(15px, 5vw, 26px); letter-spacing: 1px; white-space: nowrap;
+  background: #f3f0ff; border: 2px dashed var(--purple); border-radius: 12px; padding: 14px 8px; user-select: all;
+}
+@keyframes rec-pulse { 50% { box-shadow: 0 0 0 14px rgba(255, 94, 87, .25); } }
+
+/* ===== Compte ===== */
+#me-email { color: inherit; text-decoration: none; }
+#me-email:hover { text-decoration: underline; }
+.account-form { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.account-form .field { width: 100%; }
+.danger-zone { border: 2px solid #ffd0ce; }
+.nudge { margin: 0 auto 12px; max-width: 900px; padding: 10px 14px; border-radius: 12px; background: #fff3cd; font-size: 15px; }
+.nudge a { color: var(--purple-dark); font-weight: 700; }
+#auth-forgot { align-self: center; margin-top: 6px; }
+
+/* ===== Mots sans voix ===== */
+.voice-flag { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; background: #eef6ff; border-radius: 12px; padding: 8px 12px; margin: 8px 0; }
+.legal { max-width: 760px; margin: 24px auto; line-height: 1.55; }
+.legal h2 { margin-top: 22px; }

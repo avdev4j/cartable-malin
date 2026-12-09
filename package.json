@@ -5,9 +5,11 @@
   "description": "Application ludique d'aide aux devoirs pour enfants dys (dyslexie, dysgraphie)",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "test": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "wrangler": "^4"
   }
 }

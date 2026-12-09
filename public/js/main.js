@@ -6,6 +6,7 @@ import { speech } from "./audio.js";
 import { $, el, show, toast, applyChildSettings } from "./util.js";
 import { initDashboard, showDashboard, showChildStats } from "./dashboard.js";
 import { initGame, startPlay } from "./game.js";
+import { renderAccount, showRecoveryCode } from "./account.js";
 
 let me = null;
 let kid = null;
@@ -17,13 +18,15 @@ async function route() {
   if (!me) {
     try {
       me = await api.get("/api/me");
-      $("me-email").textContent = me.email;
+      $("me-email").textContent = "⚙️ " + me.email;
+      $("recovery-nudge").classList.toggle("hidden", !!me.has_recovery);
       speech.probeServer();
     } catch (_) {
       return show("screen-login");
     }
   }
   if (page === "child" && id) return showChildStats(id);
+  if (page === "account") { await showDashboard("account"); return renderAccount(me); }
   if (page === "play" && id) {
     try {
       const data = await api.get(`/api/sessions/${id}`);
@@ -145,11 +148,19 @@ let authMode = "login";
 function setAuthMode(mode) {
   authMode = mode;
   document.querySelectorAll(".auth-tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === mode));
-  $("auth-submit").textContent = mode === "login" ? "Se connecter" : "Créer mon compte";
+  $("auth-submit").textContent = { login: "Se connecter", signup: "Créer mon compte", recover: "Changer mon mot de passe" }[mode];
   $("auth-password").autocomplete = mode === "login" ? "current-password" : "new-password";
+  $("auth-password-label").textContent = mode === "recover" ? "Nouveau mot de passe" : "Mot de passe";
+  $("auth-code-field").classList.toggle("hidden", mode !== "recover");
+  $("auth-code").required = mode === "recover";
+  $("auth-forgot").classList.toggle("hidden", mode !== "login");
   $("auth-hint").classList.toggle("hidden", mode === "login");
+  $("auth-hint").textContent = mode === "recover"
+    ? "Le code de secours t'a été donné à la création du compte. 8 caractères minimum pour le mot de passe."
+    : "8 caractères minimum. Un code de secours te sera donné pour retrouver ton compte.";
   $("auth-error").textContent = "";
 }
+$("auth-forgot").addEventListener("click", () => setAuthMode("recover"));
 document.querySelectorAll(".auth-tab").forEach((t) => t.addEventListener("click", () => setAuthMode(t.dataset.mode)));
 
 $("auth-form").addEventListener("submit", async (e) => {
@@ -157,15 +168,22 @@ $("auth-form").addEventListener("submit", async (e) => {
   $("auth-error").textContent = "";
   $("auth-submit").disabled = true;
   try {
-    me = await api.post(authMode === "login" ? "/api/auth/login" : "/api/auth/signup", {
+    me = await api.post(`/api/auth/${authMode}`, {
       email: $("auth-email").value,
       password: $("auth-password").value,
+      code: authMode === "recover" ? $("auth-code").value : undefined,
     });
-    $("me-email").textContent = me.email;
+    me.has_recovery = true;
+    $("me-email").textContent = "⚙️ " + me.email;
+    $("recovery-nudge").classList.add("hidden");
     $("auth-password").value = "";
+    $("auth-code").value = "";
     speech.probeServer();
-    if (!location.hash || location.hash === "#/") route();
-    else route();
+    const code = me.recovery_code;
+    delete me.recovery_code;
+    setAuthMode("login");
+    route();
+    if (code) showRecoveryCode(code);
   } catch (err) {
     $("auth-error").textContent = err.message;
   } finally {
@@ -179,6 +197,10 @@ $("logout-btn").addEventListener("click", async () => {
   location.hash = "";
   show("screen-login");
 });
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
 
 initDashboard();
 initGame();

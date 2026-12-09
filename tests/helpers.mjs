@@ -1,0 +1,25 @@
+import { expect } from "@playwright/test";
+
+let n = 0;
+export const uniqueEmail = () => `test${Date.now()}${n++}@example.com`;
+export const PASSWORD = "motdepasse1";
+
+/** Crée un compte par l'API (le cookie est partagé avec la page). Renvoie { email, recovery_code }. */
+export async function signup(page) {
+  const email = uniqueEmail();
+  const res = await page.request.post("/api/auth/signup", { data: { email, password: PASSWORD } });
+  expect(res.ok()).toBeTruthy();
+  return { email, ...(await res.json()) };
+}
+
+/** Ignore les messages de confirmation (confirm). */
+export function acceptDialogs(page) {
+  page.on("dialog", (d) => d.accept());
+}
+
+/** Erreurs JavaScript de la page : le test échoue s'il y en a. */
+export function trackErrors(page) {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  return errors;
+}
