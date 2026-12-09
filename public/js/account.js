@@ -1,6 +1,6 @@
 /* Mon compte : code de secours, mot de passe, export des données, suppression du compte. */
 import { api } from "./api.js";
-import { $, el, toast } from "./util.js";
+import { $, el, toast, trapFocus } from "./util.js";
 import { passkeySupported, addPasskey } from "./passkey.js";
 import { PHRASES, phraseUrl } from "./say.js";
 import { recordWords } from "./recordall.js";
@@ -45,8 +45,9 @@ export function showRecoveryCode(code, onDone) {
     el("p", { className: "recovery-code", textContent: code }),
     el("div", { className: "record-nav" },
       copy,
-      el("button", { type: "button", className: "btn btn-go", textContent: "J'ai noté mon code", onclick: () => { overlay.remove(); onDone && onDone(); } }))));
+      el("button", { type: "button", className: "btn btn-go", textContent: "J'ai noté mon code", onclick: () => { release(); overlay.remove(); onDone && onDone(); } }))));
   document.body.append(overlay);
+  const release = trapFocus(overlay, copy);
 }
 
 function passwordForm({ id, button, danger, extra = [], onSubmit }) {
