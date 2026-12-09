@@ -9,7 +9,7 @@ import { initGame, startPlay } from "./game.js";
 import { renderAccount, showRecoveryCode } from "./account.js";
 import { passkeySupported, loginWithPasskey } from "./passkey.js";
 import { renderAdmin } from "./admin.js";
-import { initSayButtons, sayButton } from "./say.js";
+import { initSayButtons, sayButton, setPhrases } from "./say.js";
 
 let me = null;
 let kid = null;
@@ -192,6 +192,7 @@ async function showKidHome() {
 async function renderAlbum() {
   const box = $("kid-album");
   try { kid = { ...kid, ...(await api.get("/api/kid/me")) }; } catch (_) { /* garde l'ancien */ }
+  setPhrases(kid.phrases, "/api/kid/phrases");
   const st = kid.stickers || { days: 0 };
   box.classList.remove("hidden");
   box.replaceChildren(

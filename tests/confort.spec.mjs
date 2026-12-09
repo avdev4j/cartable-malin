@@ -128,3 +128,33 @@ test("profils : un clic change plusieurs réglages et montre le résumé ; séri
   await page.click("#play-intro-start");
   await expect(page.locator("#progress-dots span")).toHaveCount(4);
 });
+
+test("ma voix pour les consignes : enregistrer une phrase, elle est jouée comme fichier audio", async ({ page, browser }) => {
+  await signup(page);
+  // Une « voix » enregistrée (un petit fichier audio) pour la consigne de l'activité « reconstruire ».
+  const put = await page.request.put("/api/phrases/instr_spell/audio", { headers: { "Content-Type": "audio/wav" }, data: Buffer.from("RIFF0000WAVEfmt ") });
+  expect(put.ok()).toBeTruthy();
+  expect((await page.request.put("/api/phrases/inconnue/audio", { headers: { "Content-Type": "audio/wav" }, data: Buffer.from("x") })).status()).toBe(404);
+  expect(await (await page.request.get("/api/phrases")).json()).toEqual({ instr_spell: 1 });
+  await page.goto("/#/account");
+  await expect(page.locator("#phrases-count")).toHaveText("1 phrase enregistrée sur 15");
+
+  const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
+  const words = await (await page.request.get("/api/words")).json();
+  const s = await (await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: [words[0].id] } })).json();
+  const data = await (await page.request.get(`/api/sessions/${s.id}`)).json();
+  expect(data.phrases).toEqual({ instr_spell: 1 });
+  expect(data.phrases_base).toBe("/api/phrases");
+  // L'enfant y a accès avec son code, pas aux autres phrases.
+  const { access_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
+  const kid = await browser.newContext();
+  await kid.request.post(new URL("/api/kid/login", page.url()).href, { data: { code: access_code } });
+  expect((await kid.request.get(new URL("/api/kid/phrases/instr_spell/audio", page.url()).href)).status()).toBe(200);
+  expect((await kid.request.get(new URL("/api/kid/phrases/bravo/audio", page.url()).href)).status()).toBe(404);
+  // Pendant la mission, le bouton 🔈 de la consigne utilise cet enregistrement.
+  await page.goto(`/#/play/${s.id}`);
+  await page.click("#play-intro-start");
+  const audioReq = page.waitForRequest((r) => r.url().includes("/api/phrases/instr_spell/audio"));
+  await page.locator(".instruction .btn-say").click();
+  await audioReq;
+});

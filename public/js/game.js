@@ -2,7 +2,7 @@
 import { speech, sfx, confetti, setSfx } from "./audio.js";
 import { api } from "./api.js";
 import { $, el, show, isLetter, displayText, shuffle, FEELINGS, syllableIndexes, mirrorClass, decoyLetters, applyChildSettings, articleLength, wordDistractors, stickerFor, plainText } from "./util.js";
-import { sayText } from "./say.js";
+import { sayText, setPhrases } from "./say.js";
 
 let play = null;  // { id, name, mode, child, lists, listIndex, onExit }
 let run = null;   // groupe en cours : { list, words, index, results, firstRun }
@@ -20,6 +20,7 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   play.settings = { ...((data.child && data.child.settings) || {}) };
   // Séries courtes (réglage de l'enfant) : 5 mots par série, avec le résumé entre chaque.
   if (play.settings.short_series) play.lists = shortLists(data);
+  setPhrases(data.phrases, data.phrases_base);
   applyChildSettings(play.settings);
   setSfx(play.settings.sounds !== false);
   play.kind = data.kind || "spell";
@@ -37,6 +38,7 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   $("play-intro-start").disabled = nWords === 0;
   $("skip-btn").textContent = play.kind === "mult" ? "⏭ Passer ce calcul" : "⏭ Passer ce mot";
   $("instruction").textContent = INSTRUCTIONS[play.kind];
+  $("instruction").parentElement.querySelector(".btn-say").dataset.key = "instr_" + play.kind;
   play.instructionSaid = false;
   // Une pause en cours sur cette mission ? On propose de reprendre là où l'enfant s'était arrêté.
   play.paused = loadPause();
@@ -150,14 +152,14 @@ function celebrate(n) {
   cheerMascot();
   confetti(n);
 }
-function readFeedback(text) {
-  if (play && play.settings.read_aloud) sayText(text);
+function readFeedback(text, key) {
+  if (play && play.settings.read_aloud) sayText(text, key);
 }
 /** Premier mot : la consigne est lue avant le mot (si « lire à voix haute »). */
 function sayFirst() {
   if (play.settings.read_aloud && !play.instructionSaid) {
     play.instructionSaid = true;
-    speech.say(plainText(INSTRUCTIONS[play.kind]), { onEnd: () => setTimeout(sayWord, 200) });
+    sayText(INSTRUCTIONS[play.kind], "instr_" + play.kind, () => setTimeout(sayWord, 200));
   } else sayWord();
 }
 
@@ -289,7 +291,7 @@ function pickChoice(o) {
     sfx.good();
     celebrate(24);
     if (play.kind === "mult") speech.say(`${round.word.say}, ${round.word.text}`);
-    else readFeedback(c);
+    else readFeedback(c, "bravo");
     nextWord(1600);
   } else {
     o.wrong = true;
@@ -297,7 +299,7 @@ function pickChoice(o) {
     const msg = "Pas tout à fait ! Essaie une autre réponse.";
     setFeedback(msg, "bad");
     if (!calm()) sfx.bad();
-    readFeedback(msg);
+    readFeedback(msg, "try_other");
   }
 }
 
@@ -346,7 +348,7 @@ function giveHint() {
   if (!round.hintReady) {
     const msg = "Pose d'abord une lettre toi-même. Ensuite, l'ampoule pourra t'aider 💡";
     setFeedback(msg, "");
-    readFeedback(msg);
+    readFeedback(msg, "hint_wait");
     return;
   }
   const i = round.slots.findIndex((s, k) => !round.locked[k] && !isRight(k));
@@ -668,7 +670,7 @@ function validate() {
     setFeedback(c, "good");
     sfx.good();
     celebrate(24);
-    readFeedback(c);
+    readFeedback(c, "bravo");
     nextWord(1600);
   } else {
     // Les bonnes lettres restent en place (verrouillées), les fausses sont signalées.
@@ -685,7 +687,7 @@ function validate() {
       + (play.level === "help" && round.hintReady ? " L'ampoule peut t'aider 💡" : "");
     setFeedback(msg, "bad");
     if (!calm()) sfx.bad();
-    readFeedback(msg);
+    readFeedback(msg, "almost");
     $("validate-btn").disabled = false;
   }
 }
@@ -899,7 +901,7 @@ function showEnd() {
   show("screen-end");
   sfx.end();
   if (!calm()) confetti(40);
-  if (play.settings.read_aloud) setTimeout(() => sayText(`${$("end-title").textContent} ${$("end-sub").textContent} ${$("eval-q").textContent}`), 400);
+  if (play.settings.read_aloud) setTimeout(() => sayText(`${$("end-title").textContent} ${$("end-sub").textContent} ${$("eval-q").textContent}`, "end"), 400);
 }
 
 const CHEERS = ["Bravo !", "Super !", "Génial !", "Bien joué !", "Trop fort !", "Excellent !", "Tu y es arrivé !", "Champion !"];
@@ -918,7 +920,7 @@ function chooseFeeling(f, btn) {
   document.querySelectorAll(".eval-choice").forEach((b) => b.classList.toggle("active", b === btn));
   document.querySelectorAll(".eval-choice").forEach((b) => (b.disabled = true));
   api.post(`${play.apiBase}/${play.id}/eval`, { level: f.level, play_id: play.playId }).catch(() => {});
-  if (play.settings.read_aloud) sayText(f.say);
+  if (play.settings.read_aloud) sayText(f.say, "feel_" + f.level);
   sfx.good();
   setTimeout(() => {
     $("eval-box").classList.add("hidden");
