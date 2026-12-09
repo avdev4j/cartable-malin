@@ -13,6 +13,8 @@
   // Base D1 créée automatiquement au premier déploiement (sans database_id).
   "d1_databases": [{ "binding": "DB", "database_name": "cartable-malin" }],
   // Journaux du Worker (Workers Logs, inclus dans l'offre gratuite) : erreurs et migrations.
-  "observability": { "enabled": true, "head_sampling_rate": 1 }
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  // Garde les variables ajoutées dans le tableau de bord Cloudflare (ex. SUPERADMIN_EMAIL en texte) à chaque déploiement.
+  "keep_vars": true
   // Optionnel : secret GOOGLE_TTS_API_KEY pour une voix serveur.
 }
