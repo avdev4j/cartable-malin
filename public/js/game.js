@@ -930,13 +930,15 @@ const PLAY_THEMES = [
   { v: "cream", label: "Crème" }, { v: "pastel", label: "Pastel" },
   { v: "white", label: "Blanc" }, { v: "contrast", label: "Contraste" },
 ];
+const READ_TOGGLES = [
+  { k: "mirror_colors", label: "b d p q en couleur" },
+  { k: "syllables", label: "Syllabes en couleur" },
+  { k: "spacing", label: "Lettres espacées" },
+];
 const PLAY_TOGGLES = [
   { k: "read_aloud", label: "Lire les consignes" },
   { k: "pace", label: "Je passe moi-même au mot suivant", on: "manual", off: "auto" },
   { k: "calm", label: "Mode calme" },
-  { k: "mirror_colors", label: "b d p q en couleur" },
-  { k: "syllables", label: "Syllabes en couleur" },
-  { k: "spacing", label: "Lettres espacées" },
   { k: "sounds", label: "Petits sons" },
 ];
 
@@ -965,6 +967,11 @@ function renderFontPanel() {
     "aria-pressed": String(st.theme === t.v), textContent: t.label, onclick: () => pick("theme", t.v),
   })));
   const isOn = (t) => (t.on ? st[t.k] === t.on : !!st[t.k]);
+  const toggles = (list) => list.map((t) => el("button", {
+    type: "button", className: "toggle-choice" + (isOn(t) ? " on" : ""), role: "switch", "aria-checked": String(isOn(t)),
+    onclick: () => pick(t.k, t.on ? (isOn(t) ? t.off : t.on) : !st[t.k]),
+  }, el("span", { className: "toggle-dot", "aria-hidden": "true" }), el("span", { textContent: t.label })));
+  $("read-toggles").replaceChildren(...toggles(READ_TOGGLES));
   $("toggle-choices").replaceChildren(...PLAY_TOGGLES.map((t) => el("button", {
     type: "button", className: "toggle-choice" + (isOn(t) ? " on" : ""), role: "switch", "aria-checked": String(isOn(t)),
     onclick: () => pick(t.k, t.on ? (isOn(t) ? t.off : t.on) : !st[t.k]),
