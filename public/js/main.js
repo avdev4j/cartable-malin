@@ -7,6 +7,7 @@ import { $, el, show, toast, applyChildSettings, stickerFor, KINDS } from "./uti
 import { initDashboard, showDashboard, showChildStats } from "./dashboard.js";
 import { initGame, startPlay } from "./game.js";
 import { renderAccount, showRecoveryCode } from "./account.js";
+import { passkeySupported, loginWithPasskey } from "./passkey.js";
 
 let me = null;
 let kid = null;
@@ -190,6 +191,7 @@ function setAuthMode(mode) {
   $("auth-code-field").classList.toggle("hidden", mode !== "recover");
   $("auth-code").required = mode === "recover";
   $("auth-forgot").classList.toggle("hidden", mode !== "login");
+  $("auth-passkey").classList.toggle("hidden", mode !== "login" || !passkeySupported());
   $("auth-hint").classList.toggle("hidden", mode === "login");
   $("auth-hint").textContent = mode === "recover"
     ? "Le code de secours t'a été donné à la création du compte. 8 caractères minimum pour le mot de passe."
@@ -224,6 +226,21 @@ $("auth-form").addEventListener("submit", async (e) => {
     $("auth-error").textContent = err.message;
   } finally {
     $("auth-submit").disabled = false;
+  }
+});
+
+$("auth-passkey").addEventListener("click", async () => {
+  $("auth-error").textContent = "";
+  $("auth-passkey").disabled = true;
+  try {
+    me = await loginWithPasskey();
+    me.has_recovery = true; // le bandeau se mettra à jour au prochain chargement
+    $("me-email").textContent = "⚙️ " + me.email;
+    route();
+  } catch (err) {
+    $("auth-error").textContent = err.message;
+  } finally {
+    $("auth-passkey").disabled = false;
   }
 });
 

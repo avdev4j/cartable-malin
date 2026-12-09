@@ -11,5 +11,8 @@
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "wrangler": "^4"
+  },
+  "dependencies": {
+    "@simplewebauthn/server": "^14.2.0"
   }
 }

@@ -5,6 +5,9 @@
  * - Base Cloudflare D1 (binding DB), schéma créé automatiquement au premier appel.
  */
 import { catalogWords, CATALOG_VERSION } from "../public/js/wordlists.js";
+import {
+  generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse,
+} from "@simplewebauthn/server";
 
 const SESSION_COOKIE = "cm_session";
 const SESSION_DAYS = 90;
@@ -39,7 +42,7 @@ const fail = (status, message) => { throw new HttpError(status, message); };
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 async function ensureSchema(env) {
   if (schemaReady) return;
@@ -134,6 +137,17 @@ async function migrate(db, version) {
       "CREATE INDEX IF NOT EXISTS word_results_session ON word_results(session_id)",
     ]) await tryRun(sql);
   }
+  if (version < 4) {
+    for (const sql of [
+      // Passkeys du guide, et défis WebAuthn en attente (5 minutes).
+      `CREATE TABLE IF NOT EXISTS passkeys (
+        id TEXT PRIMARY KEY, parent_id TEXT NOT NULL, public_key TEXT NOT NULL, counter INTEGER NOT NULL DEFAULT 0,
+        transports TEXT NOT NULL DEFAULT '[]', name TEXT NOT NULL, created_at INTEGER NOT NULL, last_used_at INTEGER)`,
+      "CREATE INDEX IF NOT EXISTS passkeys_parent ON passkeys(parent_id)",
+      `CREATE TABLE IF NOT EXISTS webauthn_challenges (
+        id TEXT PRIMARY KEY, challenge TEXT NOT NULL, parent_id TEXT, expires_at INTEGER NOT NULL)`,
+    ]) await tryRun(sql);
+  }
 }
 
 /** Journal structuré (visible dans Workers Logs). Jamais de donnée personnelle. */
@@ -159,6 +173,8 @@ async function route(request, url, env, ctx) {
   if (p === "/api/auth/login" && m === "POST") return login(request, env);
   if (p === "/api/auth/logout" && m === "POST") return logout(request, env);
   if (p === "/api/auth/recover" && m === "POST") return recover(request, env);
+  if (p === "/api/auth/passkey/options" && m === "POST") return passkeyLoginOptions(request, env);
+  if (p === "/api/auth/passkey" && m === "POST") return passkeyLogin(request, env);
 
   // Accès enfant (cookie séparé, droits limités à ses propres sessions)
   if (p === "/api/kid/login" && m === "POST") return kidLogin(request, env);
@@ -1077,6 +1093,7 @@ async function countFailure(env, key, windowMin = LIMIT_WINDOW_MIN) {
 async function accountRoute(request, seg, m, env, parent) {
   const db = env.DB;
   const pid = parent.id;
+  if (seg[0] === "passkeys") return passkeyRoute(request, seg.slice(1), m, env, parent);
   if (seg[0] === "recovery" && m === "POST") {
     const b = await body(request);
     await checkPassword(env, pid, b.password);
@@ -1121,11 +1138,111 @@ async function accountRoute(request, seg, m, env, parent) {
       db.prepare("DELETE FROM words WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM children WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(pid),
+      db.prepare("DELETE FROM passkeys WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM parents WHERE id = ?").bind(pid),
     ]);
     return json({ ok: true }, 200, { "Set-Cookie": `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
   }
   fail(404, "Route inconnue");
+}
+
+// ---------------------------------------------------------------------------
+// Passkeys (WebAuthn) : se connecter sans mot de passe, avec l'empreinte, le visage ou le code de l'appareil
+// ---------------------------------------------------------------------------
+const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const fromB64url = (str) => Uint8Array.from(atob(str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4)), (c) => c.charCodeAt(0));
+const rp = (request) => { const u = new URL(request.url); return { id: u.hostname, origin: u.origin }; };
+
+async function saveChallenge(env, challenge, parentId) {
+  const id = crypto.randomUUID();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM webauthn_challenges WHERE expires_at < ?").bind(Date.now()),
+    env.DB.prepare("INSERT INTO webauthn_challenges (id, challenge, parent_id, expires_at) VALUES (?, ?, ?, ?)").bind(id, challenge, parentId, Date.now() + 5 * 60000),
+  ]);
+  return id;
+}
+/** Un défi ne sert qu'une fois. */
+async function takeChallenge(env, id, parentId) {
+  const row = await env.DB.prepare("SELECT challenge, parent_id, expires_at FROM webauthn_challenges WHERE id = ?").bind(String(id || "")).first();
+  if (row) await env.DB.prepare("DELETE FROM webauthn_challenges WHERE id = ?").bind(String(id)).run();
+  if (!row || row.expires_at < Date.now() || (row.parent_id || null) !== (parentId || null)) fail(400, "La demande a expiré, réessaie");
+  return row.challenge;
+}
+
+async function passkeyRoute(request, seg, m, env, parent) {
+  const db = env.DB;
+  if (seg.length === 0 && m === "GET") {
+    const { results } = await db.prepare("SELECT id, name, created_at, last_used_at FROM passkeys WHERE parent_id = ? ORDER BY created_at").bind(parent.id).all();
+    return json(results);
+  }
+  if (seg[0] === "options" && m === "POST") {
+    const { results } = await db.prepare("SELECT id, transports FROM passkeys WHERE parent_id = ?").bind(parent.id).all();
+    const { id: rpID } = rp(request);
+    const options = await generateRegistrationOptions({
+      rpName: "Cartable Malin", rpID, userName: parent.email, userDisplayName: parent.email,
+      userID: new TextEncoder().encode(parent.id), attestationType: "none",
+      excludeCredentials: results.map((k) => ({ id: k.id, transports: JSON.parse(k.transports || "[]") })),
+      authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
+    });
+    return json({ options, challenge_id: await saveChallenge(env, options.challenge, parent.id) });
+  }
+  if (seg.length === 0 && m === "POST") {
+    const b = await body(request);
+    const expectedChallenge = await takeChallenge(env, b.challenge_id, parent.id);
+    const { id: rpID, origin } = rp(request);
+    let v;
+    try {
+      v = await verifyRegistrationResponse({ response: b.response, expectedChallenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: false });
+    } catch (err) {
+      log("passkey_register_failed", { message: String(err && err.message) });
+      fail(400, "La passkey n'a pas pu être vérifiée");
+    }
+    if (!v.verified) fail(400, "La passkey n'a pas pu être vérifiée");
+    const c = v.registrationInfo.credential;
+    const name = String(b.name || "").trim().slice(0, 40) || "Passkey du " + new Date().toLocaleDateString("fr-FR");
+    await db.prepare("INSERT OR REPLACE INTO passkeys (id, parent_id, public_key, counter, transports, name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .bind(c.id, parent.id, b64url(c.publicKey), c.counter || 0, JSON.stringify(c.transports || []), name, Date.now()).run();
+    return json({ id: c.id, name }, 201);
+  }
+  if (seg[0] && seg.length === 1 && m === "DELETE") {
+    await db.prepare("DELETE FROM passkeys WHERE id = ? AND parent_id = ?").bind(seg[0], parent.id).run();
+    return json({ ok: true });
+  }
+  fail(404, "Route inconnue");
+}
+
+async function passkeyLoginOptions(request, env) {
+  const ipKey = await limitKey("login", clientIp(request));
+  await checkLimit(env, ipKey, 20);
+  const { id: rpID } = rp(request);
+  // Passkeys « découvrables » : l'appareil propose lui-même les comptes, pas besoin de taper l'e-mail.
+  const options = await generateAuthenticationOptions({ rpID, userVerification: "preferred" });
+  return json({ options, challenge_id: await saveChallenge(env, options.challenge, null) });
+}
+
+async function passkeyLogin(request, env) {
+  const b = await body(request);
+  const ipKey = await limitKey("login", clientIp(request));
+  await checkLimit(env, ipKey, 20);
+  const expectedChallenge = await takeChallenge(env, b.challenge_id, null);
+  const credId = String(b.response && b.response.id || "");
+  const key = await env.DB.prepare(
+    "SELECT k.id, k.public_key, k.counter, k.transports, k.parent_id, p.email FROM passkeys k JOIN parents p ON p.id = k.parent_id WHERE k.id = ?").bind(credId).first();
+  if (!key) { await countFailure(env, ipKey); fail(401, "Cette passkey n'est pas (ou plus) liée à un compte"); }
+  const { id: rpID, origin } = rp(request);
+  let v;
+  try {
+    v = await verifyAuthenticationResponse({
+      response: b.response, expectedChallenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: false,
+      credential: { id: key.id, publicKey: fromB64url(key.public_key), counter: key.counter, transports: JSON.parse(key.transports || "[]") },
+    });
+  } catch (err) {
+    log("passkey_login_failed", { message: String(err && err.message) });
+    v = { verified: false };
+  }
+  if (!v.verified) { await countFailure(env, ipKey); fail(401, "La passkey n'a pas pu être vérifiée"); }
+  await env.DB.prepare("UPDATE passkeys SET counter = ?, last_used_at = ? WHERE id = ?").bind(v.authenticationInfo.newCounter || 0, Date.now(), key.id).run();
+  return startSession(env, key.parent_id, key.email, request);
 }
 
 async function logout(request, env) {
