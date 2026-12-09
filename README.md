@@ -22,7 +22,9 @@ Application ludique d'aide aux devoirs pour les enfants dys (dyslexie, dysgraphi
 
 ## Technique
 
-Site statique sans dépendance (`public/` : HTML, CSS, JS) servi par un Worker Cloudflare (static assets).
+Site statique sans dépendance (`public/` : HTML, CSS, JS) servi par un Worker Cloudflare (`src/index.js`).
+
+La voix est générée côté serveur : `GET /api/tts?text=...` appelle Workers AI (modèle MeloTTS, français) et renvoie un MP3 mis en cache. Un fichier audio se lit sur iPhone même en mode silencieux et parle toujours français, quelle que soit la langue de l'appareil. Si le serveur ne répond pas, l'app se rabat sur la synthèse vocale du navigateur.
 
 ```bash
 npm install
