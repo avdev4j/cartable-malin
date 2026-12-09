@@ -12,6 +12,10 @@ import {
 const SESSION_COOKIE = "cm_session";
 const SESSION_DAYS = 90;
 const MAX_AUDIO_BYTES = 1024 * 1024; // 1 Mo par enregistrement
+const MAX_AUDIO_TOTAL = 60 * 1024 * 1024; // 60 Mo d'enregistrements par guide (environ 2 000 mots)
+const MAX_WORDS = 5000; // mots par guide (le catalogue en apporte un peu plus de 400)
+const MAX_CHILDREN = 60;
+const MAX_SESSIONS = 2000;
 const MAX_WORD_LEN = 60;
 
 export default {
@@ -19,6 +23,7 @@ export default {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     try {
+      if (crossSite(request, url)) fail(403, "Requête refusée");
       await ensureSchema(env);
       return await route(request, url, env, ctx);
     } catch (err) {
@@ -31,6 +36,18 @@ export default {
     }
   },
 };
+
+/**
+ * Une requête qui écrit (POST, PUT, PATCH, DELETE) doit venir de l'app elle-même.
+ * En plus du cookie SameSite=Lax et du JSON obligatoire : un autre site ne peut rien changer, même par un formulaire.
+ */
+function crossSite(request, url) {
+  if (request.method === "GET" || request.method === "HEAD") return false;
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== url.origin) return true;
+  const site = request.headers.get("Sec-Fetch-Site");
+  return site === "cross-site" || site === "same-site";
+}
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -169,7 +186,7 @@ async function phraseAudio(request, db, parentId, key) {
   const row = await db.prepare("SELECT audio, audio_type FROM phrases WHERE parent_id = ? AND key = ?").bind(parentId, key).first();
   if (!row) fail(404, "Pas d'enregistrement");
   return withRange(request, new Response(new Uint8Array(row.audio), {
-    headers: { "Content-Type": row.audio_type || "audio/mp4", "Cache-Control": "private, max-age=31536000, immutable", "Accept-Ranges": "bytes" },
+    headers: audioHeaders(row.audio_type),
   }));
 }
 
@@ -227,11 +244,7 @@ async function route(request, url, env, ctx) {
     if (!PHRASE_KEYS.includes(seg[1]) || seg[2] !== "audio") fail(404, "Phrase inconnue");
     if (m === "GET") return phraseAudio(request, db, pid, seg[1]);
     if (m === "PUT") {
-      const type = (request.headers.get("Content-Type") || "audio/mp4").split(";")[0].trim();
-      if (!type.startsWith("audio/")) fail(400, "Format audio invalide");
-      const buf = await request.arrayBuffer();
-      if (!buf.byteLength) fail(400, "Enregistrement vide");
-      if (buf.byteLength > MAX_AUDIO_BYTES) fail(413, "Enregistrement trop long");
+      const { buf, type } = await readAudio(request, db, pid, { phrase: seg[1] });
       const old = await db.prepare("SELECT v FROM phrases WHERE parent_id = ? AND key = ?").bind(pid, seg[1]).first();
       const v = (old ? old.v : 0) + 1;
       await db.prepare(`INSERT INTO phrases (parent_id, key, audio, audio_type, v) VALUES (?, ?, ?, ?, ?)
@@ -253,6 +266,7 @@ async function route(request, url, env, ctx) {
     }
     if (seg.length === 1 && m === "POST") {
       const b = await body(request);
+      await underQuota(db, "SELECT COUNT(*) AS n FROM children WHERE parent_id = ?", pid, MAX_CHILDREN, "Tu ne peux pas ajouter plus de 60 enfants");
       const name = cleanName(b.name, "Le prénom");
       const avatar = cleanAvatar(b.avatar);
       const id = crypto.randomUUID();
@@ -423,15 +437,11 @@ async function route(request, url, env, ctx) {
         const row = await db.prepare("SELECT audio, audio_type FROM words WHERE id = ?").bind(word.id).first();
         if (!row || !row.audio) fail(404, "Pas d'enregistrement");
         return withRange(request, new Response(new Uint8Array(row.audio), {
-          headers: { "Content-Type": row.audio_type || "audio/mp4", "Cache-Control": "private, max-age=31536000, immutable", "Accept-Ranges": "bytes" },
+          headers: audioHeaders(row.audio_type),
         }));
       }
       if (m === "PUT") {
-        const type = (request.headers.get("Content-Type") || "audio/mp4").split(";")[0].trim();
-        if (!type.startsWith("audio/")) fail(400, "Format audio invalide");
-        const buf = await request.arrayBuffer();
-        if (!buf.byteLength) fail(400, "Enregistrement vide");
-        if (buf.byteLength > MAX_AUDIO_BYTES) fail(413, "Enregistrement trop long");
+        const { buf, type } = await readAudio(request, db, pid, { word: word.id });
         const v = (word.audio_v || 0) + 1;
         await db.prepare("UPDATE words SET audio = ?, audio_type = ?, audio_v = ? WHERE id = ?").bind(buf, type, v, word.id).run();
         return json({ ok: true, audio_v: v });
@@ -455,6 +465,7 @@ async function route(request, url, env, ctx) {
     }
     if (seg.length === 1 && m === "POST") {
       const v = await validSession(db, pid, await body(request));
+      await underQuota(db, "SELECT COUNT(*) AS n FROM sessions WHERE parent_id = ?", pid, MAX_SESSIONS, "Tu as déjà 2 000 missions : supprime les anciennes pour en créer");
       const id = crypto.randomUUID();
       await db.prepare("INSERT INTO sessions (id, parent_id, child_id, name, mode, level, review, article, kind, config, word_ids, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
         .bind(id, pid, v.child_id, v.name, v.mode, v.level, v.review, v.article, v.kind, JSON.stringify(v.config), JSON.stringify(v.word_ids), Date.now()).run();
@@ -795,6 +806,7 @@ async function findOrCreateWord(db, pid, rawText, rawSilent, rawTags) {
   const key = wordKey(text);
   const tags = cleanTags(rawTags);
   const existing = await db.prepare("SELECT id, tags FROM words WHERE parent_id = ? AND text_key = ?").bind(pid, key).first();
+  if (!existing) await underQuota(db, "SELECT COUNT(*) AS n FROM words WHERE parent_id = ?", pid, MAX_WORDS, "Tu ne peux pas avoir plus de 5 000 mots");
   if (existing) {
     // Mot déjà là : on lui ajoute seulement les nouveaux tags.
     if (tags.length) {
@@ -809,6 +821,12 @@ async function findOrCreateWord(db, pid, rawText, rawSilent, rawTags) {
   await db.prepare("INSERT INTO words (id, list_id, parent_id, position, text, silent, text_key, tags) VALUES (?, '', ?, 0, ?, ?, ?, ?)")
     .bind(id, pid, text, JSON.stringify(silent), key, JSON.stringify(tags)).run();
   return { id, created: true };
+}
+
+/** Limites par compte : la base gratuite est partagée, un seul compte ne doit pas pouvoir la remplir. */
+async function underQuota(db, sql, pid, max, message) {
+  const row = await db.prepare(sql).bind(pid).first();
+  if (row && row.n >= max) fail(409, message);
 }
 
 async function validSession(db, pid, b) {
@@ -1055,7 +1073,7 @@ async function kidRoute(request, seg, m, env) {
     const row = await db.prepare("SELECT audio, audio_type FROM words WHERE id = ? AND parent_id = ?").bind(seg[1], kid.parent_id).first();
     if (!row || !row.audio) fail(404, "Pas d'enregistrement");
     return withRange(request, new Response(new Uint8Array(row.audio), {
-      headers: { "Content-Type": row.audio_type || "audio/mp4", "Cache-Control": "private, max-age=31536000, immutable", "Accept-Ranges": "bytes" },
+      headers: audioHeaders(row.audio_type),
     }));
   }
   fail(404, "Route inconnue");
@@ -1152,7 +1170,16 @@ async function checkPassword(env, parentId, password) {
 // Limite des essais (contre les attaques par force brute)
 // ---------------------------------------------------------------------------
 const LIMIT_WINDOW_MIN = 15;
-const clientIp = (request) => request.headers.get("CF-Connecting-IP") || "local";
+/** Adresse du client. En IPv6, une box reçoit tout un bloc (/64) : on compte les essais par bloc, sinon il suffirait de changer d'adresse. */
+function clientIp(request) {
+  const ip = request.headers.get("CF-Connecting-IP") || "local";
+  if (!ip.includes(":")) return ip;
+  const [head, tail] = ip.split("::");
+  const parts = head ? head.split(":") : [];
+  const after = tail !== undefined ? (tail ? tail.split(":") : []) : [];
+  const full = tail !== undefined ? [...parts, ...Array(Math.max(0, 8 - parts.length - after.length)).fill("0"), ...after] : parts;
+  return full.slice(0, 4).map((x) => (x || "0").toLowerCase().replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
 /** On ne garde pas l'IP ni l'e-mail en clair : seulement une empreinte. */
 const limitKey = async (kind, value) => kind + ":" + (await sha256(kind + "|" + value)).slice(0, 32);
 
@@ -1195,7 +1222,12 @@ async function accountRoute(request, seg, m, env, parent) {
     const b = await body(request);
     await checkPassword(env, pid, b.password);
     const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
-    await db.prepare("UPDATE parents SET pass_hash = ?, salt = ? WHERE id = ?").bind(await hashPassword(cleanPassword(b.new_password), salt), salt, pid).run();
+    const keep = await sha256(getCookie(request, SESSION_COOKIE) || "");
+    await db.batch([
+      db.prepare("UPDATE parents SET pass_hash = ?, salt = ? WHERE id = ?").bind(await hashPassword(cleanPassword(b.new_password), salt), salt, pid),
+      // Les autres appareils sont déconnectés (celui-ci reste connecté).
+      db.prepare("DELETE FROM auth_sessions WHERE parent_id = ? AND token_hash <> ?").bind(pid, keep),
+    ]);
     return json({ ok: true });
   }
   if (seg[0] === "export" && m === "GET") {
@@ -1314,8 +1346,8 @@ async function saveChallenge(env, challenge, parentId) {
 }
 /** Un défi ne sert qu'une fois. */
 async function takeChallenge(env, id, parentId) {
-  const row = await env.DB.prepare("SELECT challenge, parent_id, expires_at FROM webauthn_challenges WHERE id = ?").bind(String(id || "")).first();
-  if (row) await env.DB.prepare("DELETE FROM webauthn_challenges WHERE id = ?").bind(String(id)).run();
+  // Lu et effacé en une seule requête : deux requêtes en même temps ne peuvent pas utiliser le même défi.
+  const row = await env.DB.prepare("DELETE FROM webauthn_challenges WHERE id = ? RETURNING challenge, parent_id, expires_at").bind(String(id || "")).first();
   if (!row || row.expires_at < Date.now() || (row.parent_id || null) !== (parentId || null)) fail(400, "La demande a expiré, réessaie");
   return row.challenge;
 }
@@ -1351,6 +1383,8 @@ async function passkeyRoute(request, seg, m, env, parent) {
     if (!v.verified) fail(400, "La passkey n'a pas pu être vérifiée");
     const c = v.registrationInfo.credential;
     const name = String(b.name || "").trim().slice(0, 40) || "Passkey du " + new Date().toLocaleDateString("fr-FR");
+    const owner = await db.prepare("SELECT parent_id FROM passkeys WHERE id = ?").bind(c.id).first();
+    if (owner && owner.parent_id !== parent.id) fail(409, "Cette passkey est déjà liée à un autre compte");
     await db.prepare("INSERT OR REPLACE INTO passkeys (id, parent_id, public_key, counter, transports, name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
       .bind(c.id, parent.id, b64url(c.publicKey), c.counter || 0, JSON.stringify(c.transports || []), name, Date.now()).run();
     return json({ id: c.id, name }, 201);
@@ -1522,6 +1556,33 @@ async function withRange(request, res) {
   const headers = new Headers(res.headers);
   headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
   return new Response(buf.slice(start, end + 1), { status: 206, headers });
+}
+
+/** En-têtes d'un enregistrement : jamais lu comme une page web, même si son type était trafiqué. */
+function audioHeaders(type) {
+  return { "Content-Type": AUDIO_TYPE.test(type || "") ? type : "audio/mp4", "Cache-Control": "private, max-age=31536000, immutable",
+    "Accept-Ranges": "bytes", "Content-Security-Policy": "default-src 'none'; sandbox", ...SECURITY_HEADERS };
+}
+const AUDIO_TYPE = /^audio\/[a-z0-9.+-]{1,40}$/;
+
+/**
+ * Lit un enregistrement envoyé par le guide : type audio, 1 Mo au plus, et quota par compte
+ * (la base gratuite de Cloudflare est partagée par tous les guides).
+ */
+async function readAudio(request, db, pid, { word, phrase }) {
+  const type = (request.headers.get("Content-Type") || "audio/mp4").split(";")[0].trim().toLowerCase();
+  if (!AUDIO_TYPE.test(type)) fail(400, "Format audio invalide");
+  if (Number(request.headers.get("Content-Length")) > MAX_AUDIO_BYTES) fail(413, "Enregistrement trop long");
+  const buf = await request.arrayBuffer();
+  if (!buf.byteLength) fail(400, "Enregistrement vide");
+  if (buf.byteLength > MAX_AUDIO_BYTES) fail(413, "Enregistrement trop long");
+  // Place déjà prise, sans compter l'enregistrement qui sera remplacé.
+  const used = await db.prepare(
+    `SELECT (SELECT COALESCE(SUM(LENGTH(audio)), 0) FROM words WHERE parent_id = ?1 AND audio IS NOT NULL AND id <> ?2)
+          + (SELECT COALESCE(SUM(LENGTH(audio)), 0) FROM phrases WHERE parent_id = ?1 AND key <> ?3) AS n`)
+    .bind(pid, word || "", phrase || "").first();
+  if ((used ? used.n : 0) + buf.byteLength > MAX_AUDIO_TOTAL) fail(413, "Il n'y a plus de place pour de nouveaux enregistrements. Supprime ceux qui ne servent plus.");
+  return { buf, type };
 }
 
 const SECURITY_HEADERS = {
