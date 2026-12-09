@@ -1,7 +1,7 @@
 /* Jeu de l'enfant : recomposer les mots d'une session, groupe par groupe. */
 import { speech, sfx, confetti, setSfx } from "./audio.js";
 import { api } from "./api.js";
-import { $, el, show, isLetter, displayText, shuffle, FEELINGS, syllableIndexes, mirrorClass, decoyLetters, applyChildSettings } from "./util.js";
+import { $, el, show, isLetter, displayText, shuffle, FEELINGS, syllableIndexes, mirrorClass, decoyLetters, applyChildSettings, articleLength } from "./util.js";
 
 let play = null;  // { id, name, mode, child, lists, listIndex, onExit }
 let run = null;   // groupe en cours : { list, words, index, results, firstRun }
@@ -23,8 +23,7 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   $("play-intro-avatar").textContent = data.child ? data.child.avatar : "🎒";
   $("play-intro-title").textContent = data.child ? `Salut ${data.child.name} !` : "C'est parti !";
   const nWords = data.lists.reduce((n, l) => n + l.words.length, 0);
-  $("play-intro-text").textContent =
-    `${data.lists.length} groupe${data.lists.length > 1 ? "s" : ""} de mots, ${nWords} mot${nWords > 1 ? "s" : ""} à reconstruire.`;
+  $("play-intro-text").textContent = `${nWords} mot${nWords > 1 ? "s" : ""} à reconstruire.`;
   $("play-intro-start").disabled = nWords === 0;
   show("screen-play-intro");
   speech.prefetch(data.lists.flatMap((l) => l.words.map(audioUrl).filter(Boolean)));
@@ -62,16 +61,17 @@ function exitPlay() {
 function startRound() {
   const word = run.words[run.index];
   const chars = displayText(word.text);
+  const fixedUpTo = articleLength(word.text); // « la girafe » : l'article est affiché tout fait
   const slots = []; // { ci, expected, silent }
   chars.forEach((ch, ci) => {
-    if (isLetter(ch)) slots.push({ ci, expected: ch, silent: word.silent.includes(ci) });
+    if (isLetter(ch) && ci >= fixedUpTo) slots.push({ ci, expected: ch, silent: word.silent.includes(ci) });
   });
   // On évite de proposer les lettres déjà dans le bon ordre (si possible).
   let tiles = slots.map((s, i) => ({ id: i, ch: s.expected, silent: s.silent }));
   // Niveau avancé : quelques lettres en plus, choisies au hasard (souvent des lettres qu'on confond).
   if (play.level === "advanced") {
     const extra = Math.max(2, Math.min(4, Math.round(slots.length * 0.4)));
-    decoyLetters(word.text, extra).forEach((ch, k) => tiles.push({ id: slots.length + k, ch, silent: false, decoy: true }));
+    decoyLetters(word.text.slice(fixedUpTo), extra).forEach((ch, k) => tiles.push({ id: slots.length + k, ch, silent: false, decoy: true }));
   }
   const same = (a) => slots.every((s, i) => a[i].ch === s.expected && a[i].silent === s.silent);
   let tries = 0;
@@ -82,6 +82,7 @@ function startRound() {
   round = {
     word,
     chars,
+    fixedUpTo,
     syl,
     slots,
     tiles,
@@ -190,16 +191,19 @@ function renderRound() {
   let group = document.createElement("div");
   group.className = "slot-word";
   let si = 0;
-  round.chars.forEach((ch) => {
+  round.chars.forEach((ch, ci) => {
     if (ch === " ") {
       slotsBox.appendChild(group);
       group = document.createElement("div");
       group.className = "slot-word";
       return;
     }
-    if (!isLetter(ch)) {
+    if (!isLetter(ch) || ci < round.fixedUpTo) {
+      // L'article (« La », « L' ») forme un seul bloc, tout fait.
+      const last = group.lastElementChild;
+      if (ci < round.fixedUpTo && last && last.classList.contains("article")) { last.textContent += ch; return; }
       const fx = document.createElement("span");
-      fx.className = "fixed-char";
+      fx.className = "fixed-char" + (ci < round.fixedUpTo ? " article" : "");
       fx.textContent = ch;
       group.appendChild(fx);
       return;
@@ -364,8 +368,8 @@ function validate() {
   // Première réponse proposée, gardée pour l'historique (le parent peut revoir les erreurs).
   if (round.firstAnswer == null) {
     let si = 0;
-    round.firstAnswer = round.chars.map((ch) => {
-      if (!isLetter(ch)) return ch;
+    round.firstAnswer = round.chars.map((ch, ci) => {
+      if (!isLetter(ch) || ci < round.fixedUpTo) return ch;
       const tid = round.placement[si++];
       const t = round.tiles.find((x) => x.id === tid);
       return t ? t.ch : "?";
@@ -467,13 +471,15 @@ function wordRow(chars, word, answer, ok, label) {
   const row = document.createElement("div");
   row.className = "result-word";
   const syl = syllableIndexes(word.text);
+  const art = articleLength(word.text);
   let si = 0;
   chars.forEach((ch, ci) => {
     if (ch === " ") {
       const g = document.createElement("span");
       g.className = "mini-gap";
       row.appendChild(g);
-    } else if (!isLetter(ch)) {
+    } else if (!isLetter(ch) || ci < art) {
+      // Article (tout fait) ou ponctuation : affiché tel quel.
       const f = document.createElement("span");
       f.textContent = ch;
       f.style.fontSize = "24px";
@@ -549,7 +555,7 @@ function showListResults() {
 
   const hasNext = play.lists.slice(play.listIndex + 1).some((l) => l.words.length);
   $("fix-btn").classList.toggle("hidden", good === total);
-  $("next-btn").textContent = hasNext ? "➡ Groupe suivant" : "🏁 Terminer";
+  $("next-btn").textContent = hasNext ? "➡ Suite" : "🏁 Terminer";
   show("screen-results");
   sfx.end();
   confetti(50);
