@@ -19,8 +19,11 @@ export default {
       await ensureSchema(env);
       return await route(request, url, env, ctx);
     } catch (err) {
-      if (err instanceof HttpError) return json({ error: err.message }, err.status);
-      console.error(err);
+      if (err instanceof HttpError) {
+        if (err.status === 429) log("rate_limited", { path: url.pathname });
+        return json({ error: err.message }, err.status);
+      }
+      log("error", { method: request.method, path: url.pathname.replace(/[0-9a-f-]{36}/g, ":id"), message: String(err && err.message), stack: String(err && err.stack).slice(0, 800) });
       return json({ error: "Erreur serveur" }, 500);
     }
   },
@@ -35,87 +38,107 @@ const fail = (status, message) => { throw new HttpError(status, message); };
 // Schéma
 // ---------------------------------------------------------------------------
 let schemaReady = false;
+/** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
+const SCHEMA_VERSION = 3;
+
 async function ensureSchema(env) {
   if (schemaReady) return;
   if (!env.DB) fail(503, "Base de données non configurée");
-  const stmts = [
-    `CREATE TABLE IF NOT EXISTS parents (
-      id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, pass_hash TEXT NOT NULL, salt TEXT NOT NULL,
-      created_at INTEGER NOT NULL)`,
-    `CREATE TABLE IF NOT EXISTS auth_sessions (
-      token_hash TEXT PRIMARY KEY, parent_id TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
-    `CREATE TABLE IF NOT EXISTS children (
-      id TEXT PRIMARY KEY, parent_id TEXT NOT NULL, name TEXT NOT NULL, avatar TEXT NOT NULL DEFAULT '🦊',
-      created_at INTEGER NOT NULL)`,
-    `CREATE TABLE IF NOT EXISTS lists (
-      id TEXT PRIMARY KEY, parent_id TEXT NOT NULL, name TEXT NOT NULL, created_at INTEGER NOT NULL)`,
-    `CREATE TABLE IF NOT EXISTS words (
-      id TEXT PRIMARY KEY, list_id TEXT NOT NULL, parent_id TEXT NOT NULL, position INTEGER NOT NULL,
-      text TEXT NOT NULL, silent TEXT NOT NULL DEFAULT '[]',
-      audio BLOB, audio_type TEXT, audio_v INTEGER NOT NULL DEFAULT 0)`,
-    `CREATE INDEX IF NOT EXISTS words_list ON words(list_id, position)`,
-    `CREATE TABLE IF NOT EXISTS sessions (
-      id TEXT PRIMARY KEY, parent_id TEXT NOT NULL, child_id TEXT NOT NULL, name TEXT NOT NULL,
-      mode TEXT NOT NULL, list_ids TEXT NOT NULL, created_at INTEGER NOT NULL)`,
-    `CREATE TABLE IF NOT EXISTS results (
-      id TEXT PRIMARY KEY, session_id TEXT NOT NULL, list_id TEXT NOT NULL, good INTEGER NOT NULL,
-      total INTEGER NOT NULL, created_at INTEGER NOT NULL)`,
-    `CREATE INDEX IF NOT EXISTS results_session ON results(session_id)`,
-    // Mots réutilisables : un mot appartient au parent, et peut être dans plusieurs groupes.
-    `CREATE TABLE IF NOT EXISTS list_words (
-      list_id TEXT NOT NULL, word_id TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY (list_id, word_id))`,
-    `CREATE INDEX IF NOT EXISTS list_words_word ON list_words(word_id)`,
-    // Reprise des mots créés avant (un mot = un groupe).
-    `INSERT OR IGNORE INTO list_words (list_id, word_id, position)
-      SELECT list_id, id, position FROM words WHERE list_id <> ''`,
-    `UPDATE words SET list_id = '' WHERE list_id <> ''`,
-    `CREATE TABLE IF NOT EXISTS word_results (
-      id TEXT PRIMARY KEY, session_id TEXT NOT NULL, child_id TEXT NOT NULL, list_id TEXT NOT NULL,
-      word_id TEXT NOT NULL, success INTEGER NOT NULL, attempts INTEGER NOT NULL, created_at INTEGER NOT NULL)`,
-    `CREATE INDEX IF NOT EXISTS word_results_child ON word_results(child_id)`,
-    `CREATE TABLE IF NOT EXISTS evals (
-      id TEXT PRIMARY KEY, session_id TEXT NOT NULL, child_id TEXT NOT NULL, level INTEGER NOT NULL,
-      created_at INTEGER NOT NULL)`,
-    `CREATE INDEX IF NOT EXISTS evals_child ON evals(child_id)`,
-  ];
-  await env.DB.batch(stmts.map((s) => env.DB.prepare(s)));
-  // Colonnes ajoutées après coup (ignorées si elles existent déjà).
-  for (const alter of [
-    "ALTER TABLE children ADD COLUMN settings TEXT NOT NULL DEFAULT '{}'",
-    "ALTER TABLE sessions ADD COLUMN level TEXT NOT NULL DEFAULT 'normal'",
-    "ALTER TABLE sessions ADD COLUMN review INTEGER NOT NULL DEFAULT 1",
-    "ALTER TABLE children ADD COLUMN access_code TEXT",
-    "ALTER TABLE word_results ADD COLUMN play_id TEXT",
-    "ALTER TABLE word_results ADD COLUMN answer TEXT",
-    "ALTER TABLE word_results ADD COLUMN hints INTEGER NOT NULL DEFAULT 0",
-    "ALTER TABLE word_results ADD COLUMN session_name TEXT",
-    "ALTER TABLE word_results ADD COLUMN list_name TEXT",
-    "ALTER TABLE word_results ADD COLUMN mode TEXT",
-    "ALTER TABLE word_results ADD COLUMN level TEXT",
-    "ALTER TABLE evals ADD COLUMN play_id TEXT",
-    "ALTER TABLE word_results ADD COLUMN skipped INTEGER NOT NULL DEFAULT 0",
-    "ALTER TABLE words ADD COLUMN text_key TEXT",
-    "ALTER TABLE words ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'",
-    "ALTER TABLE sessions ADD COLUMN word_ids TEXT NOT NULL DEFAULT '[]'",
-    "ALTER TABLE parents ADD COLUMN catalog_v INTEGER NOT NULL DEFAULT 0",
-    "CREATE INDEX IF NOT EXISTS words_key ON words(parent_id, text_key)",
-    `CREATE TABLE IF NOT EXISTS kid_sessions (
-      token_hash TEXT PRIMARY KEY, child_id TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
-    "ALTER TABLE parents ADD COLUMN recovery_hash TEXT",
-    "ALTER TABLE sessions ADD COLUMN article INTEGER NOT NULL DEFAULT 0",
-    // Boîtes de révision (Leitner) : un mot réussi monte d'une boîte et revient plus tard, un mot raté retourne en boîte 1.
-    `CREATE TABLE IF NOT EXISTS word_boxes (
-      child_id TEXT NOT NULL, word_id TEXT NOT NULL, box INTEGER NOT NULL, due_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
-      PRIMARY KEY (child_id, word_id))`,
-    // Essais de connexion ratés (clé = empreinte de l'adresse IP ou de l'e-mail).
-    "CREATE TABLE IF NOT EXISTS attempts (key TEXT PRIMARY KEY, count INTEGER NOT NULL, reset_at INTEGER NOT NULL)",
-  ]) {
-    try { await env.DB.prepare(alter).run(); } catch (_) { /* colonne déjà là */ }
+  const db = env.DB;
+  await db.prepare("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)").run();
+  const row = await db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").first();
+  const version = row ? Number(row.value) : 0;
+  if (version < SCHEMA_VERSION) {
+    await migrate(db, version);
+    await db.prepare("INSERT INTO meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .bind(String(SCHEMA_VERSION)).run();
+    log("schema_migrated", { from: version, to: SCHEMA_VERSION });
   }
-  // Clé d'unicité des mots (minuscules avec accents, comme JavaScript : SQLite ne sait pas mettre « É » en minuscule).
-  const { results: nokey } = await env.DB.prepare("SELECT id, text FROM words WHERE text_key IS NULL LIMIT 500").all();
-  if (nokey.length) await env.DB.batch(nokey.map((w) => env.DB.prepare("UPDATE words SET text_key = ? WHERE id = ?").bind(wordKey(w.text), w.id)));
   schemaReady = true;
+}
+
+async function migrate(db, version) {
+  const tryRun = async (sql) => { try { await db.prepare(sql).run(); } catch (_) { /* déjà fait */ } };
+  if (version < 1) {
+    // Tables de base (base neuve), puis colonnes ajoutées au fil des versions (bases existantes).
+    await db.batch([
+      `CREATE TABLE IF NOT EXISTS parents (
+        id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, pass_hash TEXT NOT NULL, salt TEXT NOT NULL, created_at INTEGER NOT NULL)`,
+      `CREATE TABLE IF NOT EXISTS auth_sessions (token_hash TEXT PRIMARY KEY, parent_id TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
+      `CREATE TABLE IF NOT EXISTS children (
+        id TEXT PRIMARY KEY, parent_id TEXT NOT NULL, name TEXT NOT NULL, avatar TEXT NOT NULL DEFAULT '🦊', created_at INTEGER NOT NULL)`,
+      `CREATE TABLE IF NOT EXISTS words (
+        id TEXT PRIMARY KEY, list_id TEXT NOT NULL, parent_id TEXT NOT NULL, position INTEGER NOT NULL,
+        text TEXT NOT NULL, silent TEXT NOT NULL DEFAULT '[]', audio BLOB, audio_type TEXT, audio_v INTEGER NOT NULL DEFAULT 0)`,
+      `CREATE TABLE IF NOT EXISTS sessions (
+        id TEXT PRIMARY KEY, parent_id TEXT NOT NULL, child_id TEXT NOT NULL, name TEXT NOT NULL,
+        mode TEXT NOT NULL, created_at INTEGER NOT NULL)`,
+      `CREATE TABLE IF NOT EXISTS word_results (
+        id TEXT PRIMARY KEY, session_id TEXT NOT NULL, child_id TEXT NOT NULL, list_id TEXT NOT NULL,
+        word_id TEXT NOT NULL, success INTEGER NOT NULL, attempts INTEGER NOT NULL, created_at INTEGER NOT NULL)`,
+      `CREATE INDEX IF NOT EXISTS word_results_child ON word_results(child_id)`,
+      `CREATE TABLE IF NOT EXISTS evals (
+        id TEXT PRIMARY KEY, session_id TEXT NOT NULL, child_id TEXT NOT NULL, level INTEGER NOT NULL, created_at INTEGER NOT NULL)`,
+      `CREATE INDEX IF NOT EXISTS evals_child ON evals(child_id)`,
+      `CREATE TABLE IF NOT EXISTS kid_sessions (token_hash TEXT PRIMARY KEY, child_id TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
+    ].map((s) => db.prepare(s)));
+    for (const sql of [
+      "ALTER TABLE children ADD COLUMN settings TEXT NOT NULL DEFAULT '{}'",
+      "ALTER TABLE children ADD COLUMN access_code TEXT",
+      "ALTER TABLE sessions ADD COLUMN level TEXT NOT NULL DEFAULT 'normal'",
+      "ALTER TABLE sessions ADD COLUMN review INTEGER NOT NULL DEFAULT 1",
+      "ALTER TABLE sessions ADD COLUMN word_ids TEXT NOT NULL DEFAULT '[]'",
+      "ALTER TABLE word_results ADD COLUMN play_id TEXT",
+      "ALTER TABLE word_results ADD COLUMN answer TEXT",
+      "ALTER TABLE word_results ADD COLUMN hints INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE word_results ADD COLUMN session_name TEXT",
+      "ALTER TABLE word_results ADD COLUMN list_name TEXT",
+      "ALTER TABLE word_results ADD COLUMN mode TEXT",
+      "ALTER TABLE word_results ADD COLUMN level TEXT",
+      "ALTER TABLE word_results ADD COLUMN skipped INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE evals ADD COLUMN play_id TEXT",
+      "ALTER TABLE words ADD COLUMN text_key TEXT",
+      "ALTER TABLE words ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'",
+      "ALTER TABLE parents ADD COLUMN catalog_v INTEGER NOT NULL DEFAULT 0",
+      "CREATE INDEX IF NOT EXISTS words_key ON words(parent_id, text_key)",
+    ]) await tryRun(sql);
+    // Clé d'unicité des mots (minuscules avec accents, comme JavaScript : SQLite ne sait pas mettre « É » en minuscule).
+    for (;;) {
+      const { results } = await db.prepare("SELECT id, text FROM words WHERE text_key IS NULL LIMIT 500").all();
+      if (!results.length) break;
+      await db.batch(results.map((w) => db.prepare("UPDATE words SET text_key = ? WHERE id = ?").bind(wordKey(w.text), w.id)));
+    }
+  }
+  if (version < 2) {
+    for (const sql of [
+      "ALTER TABLE parents ADD COLUMN recovery_hash TEXT",
+      "CREATE TABLE IF NOT EXISTS attempts (key TEXT PRIMARY KEY, count INTEGER NOT NULL, reset_at INTEGER NOT NULL)",
+      "ALTER TABLE sessions ADD COLUMN article INTEGER NOT NULL DEFAULT 0",
+      // Boîtes de révision (Leitner) : un mot réussi monte d'une boîte et revient plus tard, un mot raté retourne en boîte 1.
+      `CREATE TABLE IF NOT EXISTS word_boxes (
+        child_id TEXT NOT NULL, word_id TEXT NOT NULL, box INTEGER NOT NULL, due_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+        PRIMARY KEY (child_id, word_id))`,
+    ]) await tryRun(sql);
+  }
+  if (version < 3) {
+    for (const sql of [
+      // Types de mission (recomposer, lettres manquantes, bon mot parmi 3, tables de multiplication).
+      "ALTER TABLE sessions ADD COLUMN kind TEXT NOT NULL DEFAULT 'spell'",
+      "ALTER TABLE sessions ADD COLUMN config TEXT NOT NULL DEFAULT '{}'",
+      "ALTER TABLE word_results ADD COLUMN item TEXT", // énoncé d'un exercice qui n'est pas un mot (« 3 × 4 »)
+      // Nettoyage : anciens groupes de mots et anciens résultats par groupe (remplacés par word_results).
+      "DROP TABLE IF EXISTS list_words",
+      "DROP TABLE IF EXISTS lists",
+      "DROP TABLE IF EXISTS results",
+      "ALTER TABLE sessions DROP COLUMN list_ids",
+      "CREATE INDEX IF NOT EXISTS word_results_session ON word_results(session_id)",
+    ]) await tryRun(sql);
+  }
+}
+
+/** Journal structuré (visible dans Workers Logs). Jamais de donnée personnelle. */
+function log(event, data = {}) {
+  console.log(JSON.stringify({ event, ...data }));
 }
 
 /** Deux mots sont le même mot s'ils ne diffèrent que par les majuscules, les espaces ou l'apostrophe. */
@@ -201,7 +224,7 @@ async function route(request, url, env, ctx) {
       await db.batch([
         db.prepare("DELETE FROM word_results WHERE child_id = ?").bind(child.id),
         db.prepare("DELETE FROM evals WHERE child_id = ?").bind(child.id),
-        db.prepare("DELETE FROM results WHERE session_id IN (SELECT id FROM sessions WHERE child_id = ?)").bind(child.id),
+        db.prepare("DELETE FROM word_boxes WHERE child_id = ?").bind(child.id),
       ]);
       return json({ ok: true });
     }
@@ -231,7 +254,7 @@ async function route(request, url, env, ctx) {
       }
       if (m === "DELETE") {
         const sessions = await db.prepare("SELECT id FROM sessions WHERE child_id = ?").bind(seg[1]).all();
-        const ops = sessions.results.map((s) => db.prepare("DELETE FROM results WHERE session_id = ?").bind(s.id));
+        const ops = [db.prepare("DELETE FROM word_boxes WHERE child_id = ?").bind(seg[1])];
         ops.push(db.prepare("DELETE FROM sessions WHERE child_id = ?").bind(seg[1]));
         ops.push(db.prepare("DELETE FROM word_results WHERE child_id = ?").bind(seg[1]));
         ops.push(db.prepare("DELETE FROM evals WHERE child_id = ?").bind(seg[1]));
@@ -304,7 +327,7 @@ async function route(request, url, env, ctx) {
       const { results: using } = await db.prepare("SELECT id, word_ids FROM sessions WHERE parent_id = ? AND word_ids LIKE ?")
         .bind(pid, `%"${word.id}"%`).all();
       await db.batch([
-        db.prepare("DELETE FROM list_words WHERE word_id = ?").bind(word.id),
+        db.prepare("DELETE FROM word_boxes WHERE word_id = ?").bind(word.id),
         db.prepare("DELETE FROM words WHERE id = ?").bind(word.id),
         ...using.map((x) => db.prepare("UPDATE sessions SET word_ids = ? WHERE id = ?")
           .bind(JSON.stringify(JSON.parse(x.word_ids).filter((id) => id !== word.id)), x.id)),
@@ -340,17 +363,17 @@ async function route(request, url, env, ctx) {
   if (seg[0] === "sessions") {
     if (seg.length === 1 && m === "GET") {
       const { results } = await db.prepare(
-        `SELECT s.id, s.child_id, s.name, s.mode, s.level, s.review, s.article, s.word_ids, s.created_at,
+        `SELECT s.id, s.child_id, s.name, s.mode, s.level, s.review, s.article, s.kind, s.config, s.word_ids, s.created_at,
            (SELECT COUNT(DISTINCT r.play_id) FROM word_results r WHERE r.session_id = s.id) AS plays
          FROM sessions s WHERE s.parent_id = ? ORDER BY s.created_at DESC`).bind(pid).all();
       const live = await liveWordIds(db, pid); // ignore les mots supprimés
-      return json(results.map((s) => ({ ...s, word_ids: JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)) })));
+      return json(results.map((s) => ({ ...s, config: JSON.parse(s.config || "{}"), word_ids: JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)) })));
     }
     if (seg.length === 1 && m === "POST") {
       const v = await validSession(db, pid, await body(request));
       const id = crypto.randomUUID();
-      await db.prepare("INSERT INTO sessions (id, parent_id, child_id, name, mode, level, review, article, list_ids, word_ids, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)")
-        .bind(id, pid, v.child_id, v.name, v.mode, v.level, v.review, v.article, JSON.stringify(v.word_ids), Date.now()).run();
+      await db.prepare("INSERT INTO sessions (id, parent_id, child_id, name, mode, level, review, article, kind, config, word_ids, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, pid, v.child_id, v.name, v.mode, v.level, v.review, v.article, v.kind, JSON.stringify(v.config), JSON.stringify(v.word_ids), Date.now()).run();
       return json({ id }, 201);
     }
     const s = await db.prepare("SELECT * FROM sessions WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
@@ -358,16 +381,13 @@ async function route(request, url, env, ctx) {
     if (seg.length === 2 && m === "GET") return json(await sessionPayload(db, s));
     if (seg.length === 2 && m === "PATCH") {
       const v = await validSession(db, pid, await body(request));
-      await db.prepare("UPDATE sessions SET child_id = ?, name = ?, mode = ?, level = ?, review = ?, article = ?, word_ids = ? WHERE id = ?")
-        .bind(v.child_id, v.name, v.mode, v.level, v.review, v.article, JSON.stringify(v.word_ids), s.id).run();
+      await db.prepare("UPDATE sessions SET child_id = ?, name = ?, mode = ?, level = ?, review = ?, article = ?, kind = ?, config = ?, word_ids = ? WHERE id = ?")
+        .bind(v.child_id, v.name, v.mode, v.level, v.review, v.article, v.kind, JSON.stringify(v.config), JSON.stringify(v.word_ids), s.id).run();
       return json({ ok: true });
     }
     if (seg.length === 2 && m === "DELETE") {
       // Les résultats par mot et les ressentis sont gardés pour les statistiques de l'enfant.
-      await db.batch([
-        db.prepare("DELETE FROM results WHERE session_id = ?").bind(s.id),
-        db.prepare("DELETE FROM sessions WHERE id = ?").bind(s.id),
-      ]);
+      await db.prepare("DELETE FROM sessions WHERE id = ?").bind(s.id).run();
       return json({ ok: true });
     }
     if (seg[2] === "results" && m === "POST") return saveResults(db, s, await body(request));
@@ -389,8 +409,9 @@ const SERIES = 10;
 async function sessionPayload(db, s, wordsBase = "/api/words") {
   const pid = s.parent_id;
   const childRow = await db.prepare("SELECT id, name, avatar, settings FROM children WHERE id = ?").bind(s.child_id).first();
-  const ids = JSON.parse(s.word_ids || "[]");
-  const words = [];
+  const kind = s.kind || "spell";
+  const ids = kind === "mult" ? [] : JSON.parse(s.word_ids || "[]");
+  const words = kind === "mult" ? multQuestions(JSON.parse(s.config || "{}")) : [];
   if (ids.length) {
     const { results } = await db.prepare(
       `SELECT id, text, silent, audio_v, (audio IS NOT NULL) AS has_audio FROM words
@@ -407,7 +428,7 @@ async function sessionPayload(db, s, wordsBase = "/api/words") {
     lists.push({ id: `part-${k + 1}`, name: n > 1 ? `${s.name} · série ${k + 1}/${n}` : s.name, words: words.slice(from, to) });
   }
   // Répétition espacée : les mots ratés lors de la dernière tentative reviennent en fin de session.
-  if (s.review && !s.daily) {
+  if (s.review && !s.daily && kind !== "mult") {
     const inSession = new Set(lists.flatMap((l) => l.words.map((w) => w.id)));
     const { results } = await db.prepare(
       `SELECT w.id, w.text, w.silent, w.audio_v, (w.audio IS NOT NULL) AS has_audio
@@ -418,19 +439,30 @@ async function sessionPayload(db, s, wordsBase = "/api/words") {
     const review = results.map(wordOut).filter((w) => !inSession.has(w.id)).slice(0, 6);
     if (review.length) lists.push({ id: "review", name: "Mots à revoir", review: true, words: review });
   }
-  return { id: s.id, name: s.name, mode: s.mode, level: s.level, article: !!s.article, child: childRow ? childOut(childRow) : null, lists, words_base: wordsBase };
+  return { id: s.id, name: s.name, mode: s.mode, level: s.level, kind, article: !!s.article, child: childRow ? childOut(childRow) : null, lists, words_base: wordsBase };
 }
 
 async function saveResults(db, s, b) {
   const words = Array.isArray(b.words) ? b.words.slice(0, 200) : [];
-  const total = words.length;
-  const good = words.filter((w) => w.success).length;
   const now = Date.now();
   const listId = String(b.list_id || "").slice(0, 64);
   const playId = String(b.play_id || "").slice(0, 64) || null;
-  const ops = [db.prepare("INSERT INTO results (id, session_id, list_id, good, total, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(crypto.randomUUID(), s.id, listId, good, total, now)];
+  const ops = [];
+  const sticker = await stickers(db, s.child_id);
   words.forEach((w, i) => {
+    const mult = /^mult:(\d{1,2})x(\d{1,2})$/.exec(String(w.word_id || ""));
+    if (mult) {
+      // Exercice qui n'est pas un mot : l'énoncé est gardé tel quel.
+      ops.push(db.prepare(
+        `INSERT INTO word_results (id, session_id, child_id, list_id, word_id, success, attempts, created_at,
+           play_id, answer, hints, session_name, list_name, mode, level, skipped, item)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(crypto.randomUUID(), s.id, s.child_id, listId, mult[0], w.success ? 1 : 0,
+          Math.max(1, Math.min(99, Number(w.attempts) | 0)), now + i, playId,
+          typeof w.answer === "string" ? w.answer.slice(0, 20) : null, 0, s.name, String(b.list_name || "").slice(0, 60),
+          s.mode, s.level, w.skipped ? 1 : 0, `${mult[1]} × ${mult[2]}`));
+      return;
+    }
     ops.push(db.prepare(
       `INSERT INTO word_results (id, session_id, child_id, list_id, word_id, success, attempts, created_at,
          play_id, answer, hints, session_name, list_name, mode, level, skipped)
@@ -441,9 +473,39 @@ async function saveResults(db, s, b) {
         Math.max(0, Math.min(99, Number(w.hints) | 0)), s.name, String(b.list_name || "").slice(0, 60), s.mode, s.level,
         w.skipped ? 1 : 0, String(w.word_id || ""), s.parent_id));
   });
-  ops.push(...(await boxUpdates(db, s.child_id, words, now)));
-  await db.batch(ops);
-  return json({ ok: true }, 201);
+  ops.push(...(await boxUpdates(db, s.child_id, words.filter((w) => !String(w.word_id || "").startsWith("mult:")), now)));
+  if (ops.length) await db.batch(ops);
+  // Un autocollant par jour où l'enfant joue (la régularité, pas la note).
+  return json({ ok: true, sticker: { days: sticker.today ? sticker.days : sticker.days + 1, new: !sticker.today && ops.length > 0 } }, 201);
+}
+
+// ---------------------------------------------------------------------------
+// Types de mission, tables de multiplication, autocollants
+// ---------------------------------------------------------------------------
+const KINDS = ["spell", "missing", "choose", "mult"];
+
+/** Questions de tables de multiplication, tirées au hasard dans les tables choisies (sans doublon tant que possible). */
+function multQuestions(config) {
+  const tables = Array.isArray(config.tables) && config.tables.length ? config.tables : [2];
+  const count = config.count || 10;
+  const all = [];
+  for (const a of tables) for (let b = 1; b <= 10; b++) all.push([a, b]);
+  const out = [];
+  while (out.length < count) {
+    const pool = all.slice();
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    out.push(...pool.slice(0, count - out.length));
+  }
+  return out.map(([a, b]) => ({ id: `mult:${a}x${b}`, text: String(a * b), prompt: `${a} × ${b}`, say: `${a} fois ${b}`, a, b, silent: [], has_audio: false, audio_v: 0 }));
+}
+
+/** Jours où l'enfant a joué (heure de Paris, à peu près) : un autocollant par jour. */
+async function stickers(db, childId) {
+  const { results } = await db.prepare(
+    `SELECT DISTINCT date((created_at + 3600000) / 1000, 'unixepoch') AS d FROM word_results WHERE child_id = ? ORDER BY d DESC LIMIT 1000`)
+    .bind(childId).all();
+  const today = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
+  return { days: results.length, today: results.length > 0 && results[0].d === today };
 }
 
 // ---------------------------------------------------------------------------
@@ -506,7 +568,7 @@ async function saveEval(db, s, b) {
 async function childHistory(db, childId) {
   const { results } = await db.prepare(
     `SELECT r.play_id, r.session_id, r.session_name, r.list_id, r.list_name, r.mode, r.level, r.success, r.attempts,
-       r.answer, r.hints, r.skipped, r.created_at, w.text, w.silent, s.name AS current_name
+       r.answer, r.hints, r.skipped, r.created_at, r.item, w.text, w.silent, s.name AS current_name
      FROM word_results r LEFT JOIN words w ON w.id = r.word_id LEFT JOIN sessions s ON s.id = r.session_id
      WHERE r.child_id = ? ORDER BY r.created_at DESC LIMIT 1000`).bind(childId).all();
   const evals = await db.prepare("SELECT play_id, session_id, level, created_at FROM evals WHERE child_id = ? ORDER BY created_at DESC LIMIT 300").bind(childId).all();
@@ -526,7 +588,7 @@ async function childHistory(db, childId) {
     const gk = r.list_id;
     if (!p.groups.has(gk)) p.groups.set(gk, { list_id: r.list_id, name: r.list_name || (r.list_id === "review" ? "Mots à revoir" : "Groupe"), words: [], at: r.created_at });
     p.groups.get(gk).words.push({
-      text: r.text || "(mot supprimé)", silent: JSON.parse(r.silent || "[]"), success: !!r.success,
+      text: r.text || r.item || "(mot supprimé)", item: !!r.item, silent: JSON.parse(r.silent || "[]"), success: !!r.success,
       attempts: r.attempts, answer: r.answer, hints: r.hints || 0, skipped: !!r.skipped,
     });
   }
@@ -572,12 +634,6 @@ async function liveWordIds(db, parentId) {
   return new Set(results.map((r) => r.id));
 }
 
-async function listWords(db, listId) {
-  const { results } = await db.prepare(
-    `SELECT w.id, w.text, w.silent, w.audio_v, (w.audio IS NOT NULL) AS has_audio
-     FROM list_words lw JOIN words w ON w.id = lw.word_id WHERE lw.list_id = ? ORDER BY lw.position`).bind(listId).all();
-  return results.map(wordOut);
-}
 
 const SETTINGS_DEFAULTS = {
   font: "andika",          // andika | opendyslexic | lexend
@@ -662,15 +718,26 @@ async function validSession(db, pid, b) {
   const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(String(b.child_id || ""), pid).first();
   if (!child) fail(400, "Choisis un enfant");
   const mode = b.mode === "continuous" ? "continuous" : "immediate";
-  const ids = Array.isArray(b.word_ids) ? [...new Set(b.word_ids.map(String))].slice(0, 200) : [];
-  if (!ids.length) fail(400, "Choisis au moins un mot");
-  const owned = await db.prepare(`SELECT id FROM words WHERE parent_id = ? AND id IN (${ids.map(() => "?").join(",")})`).bind(pid, ...ids).all();
-  if (owned.results.length !== ids.length) fail(400, "Mot introuvable");
+  const kind = KINDS.includes(b.kind) ? b.kind : "spell";
+  let ids = [];
+  let config = {};
+  if (kind === "mult") {
+    // Tables de multiplication : les tables choisies (1 à 10) et le nombre de questions.
+    const tables = Array.isArray(b.config?.tables) ? [...new Set(b.config.tables.map(Number))].filter((t) => Number.isInteger(t) && t >= 1 && t <= 10).sort((x, y) => x - y) : [];
+    if (!tables.length) fail(400, "Choisis au moins une table");
+    const count = [10, 20, 30].includes(Number(b.config?.count)) ? Number(b.config.count) : 10;
+    config = { tables, count };
+  } else {
+    ids = Array.isArray(b.word_ids) ? [...new Set(b.word_ids.map(String))].slice(0, 200) : [];
+    if (!ids.length) fail(400, "Choisis au moins un mot");
+    const owned = await db.prepare(`SELECT id FROM words WHERE parent_id = ? AND id IN (${ids.map(() => "?").join(",")})`).bind(pid, ...ids).all();
+    if (owned.results.length !== ids.length) fail(400, "Mot introuvable");
+  }
   const name = (typeof b.name === "string" && b.name.trim()) ? cleanName(b.name, "Le nom") : "Mission du " + new Date().toLocaleDateString("fr-FR");
   const level = ["help", "normal", "advanced"].includes(b.level) ? b.level : "normal";
   const review = b.review === false || b.review === 0 ? 0 : 1;
   const article = b.article === true || b.article === 1 ? 1 : 0;
-  return { child_id: child.id, mode, word_ids: ids, name, level, review, article };
+  return { child_id: child.id, mode, word_ids: ids, name, level, review: kind === "mult" ? 0 : review, article, kind, config };
 }
 
 async function childStats(db, child) {
@@ -734,7 +801,7 @@ function errorKinds(want, got) {
 
 async function learningStats(db, child) {
   const { results } = await db.prepare(
-    `SELECT r.success, r.answer, r.skipped, r.created_at, w.text, w.tags FROM word_results r LEFT JOIN words w ON w.id = r.word_id
+    `SELECT r.success, r.answer, r.skipped, r.created_at, r.item, w.text, w.tags FROM word_results r LEFT JOIN words w ON w.id = r.word_id
      WHERE r.child_id = ? ORDER BY r.created_at DESC LIMIT 3000`).bind(child.id).all();
   // Types d'erreurs (sur la première réponse de chaque mot raté).
   const errors = { order: { n: 0, examples: [] }, mirror: { n: 0, examples: [] }, sound: { n: 0, examples: [] }, other: { n: 0, examples: [] } };
@@ -744,7 +811,14 @@ async function learningStats(db, child) {
   const weeks = new Map();
   const weekStart = (t) => { const d = new Date(t); const day = (d.getUTCDay() + 6) % 7; d.setUTCHours(0, 0, 0, 0); return d.getTime() - day * 86400000; };
   const oldest = weekStart(Date.now()) - 7 * 7 * 86400000;
+  const tables = new Map();
   for (const r of results) {
+    const mt = r.item && /^(\d+) × (\d+)$/.exec(r.item);
+    if (mt) {
+      const x = tables.get(+mt[1]) || { table: +mt[1], n: 0, ok: 0 };
+      x.n++; x.ok += r.success ? 1 : 0;
+      tables.set(+mt[1], x);
+    }
     if (r.text && r.answer && !r.success) {
       const want = Array.from(r.text.normalize("NFC")).map((c, i) => (i === 0 ? c.toLocaleUpperCase("fr-FR") : c)).join("");
       const kinds = errorKinds(want, r.answer);
@@ -779,6 +853,8 @@ async function learningStats(db, child) {
     errors, errors_analysed: analysed,
     by_tag: [...tags.values()].filter((t) => t.n >= 3).sort((a, b) => a.ok / a.n - b.ok / b.n || b.n - a.n).slice(0, 12),
     timeline, boxes, due_today: Math.min(DAILY_MAX, boxes.reduce((a, b) => a + b.due, 0)),
+    by_table: [...tables.values()].sort((a, b) => a.table - b.table),
+    stickers: await stickers(db, child.id),
   };
 }
 
@@ -841,7 +917,7 @@ async function kidRoute(request, seg, m, env) {
   const kid = await currentKid(request, env);
   if (!kid) fail(401, "Non connecté");
   const db = env.DB;
-  if (seg[0] === "me" && m === "GET") return json(childOut(kid));
+  if (seg[0] === "me" && m === "GET") return json({ ...childOut(kid), stickers: await stickers(db, kid.id) });
   if (seg[0] === "settings" && m === "PATCH") {
     const b = await body(request);
     const merged = cleanSettings({ ...childOut(kid).settings, ...(b || {}) });
@@ -850,15 +926,15 @@ async function kidRoute(request, seg, m, env) {
   }
   if (seg[0] === "sessions" && seg.length === 1 && m === "GET") {
     const { results } = await db.prepare(
-      `SELECT s.id, s.name, s.mode, s.level, s.word_ids, s.created_at,
+      `SELECT s.id, s.name, s.mode, s.level, s.kind, s.config, s.word_ids, s.created_at,
          (SELECT COUNT(DISTINCT r.play_id) FROM word_results r WHERE r.session_id = s.id) AS plays
        FROM sessions s WHERE s.child_id = ? ORDER BY s.created_at DESC`).bind(kid.id).all();
     const live = await liveWordIds(db, kid.parent_id);
     const due = (await dueWords(db, kid)).length;
     const daily = due ? [{ id: "daily", daily: true, name: "Mission du jour", mode: "immediate", word_count: due, plays: 0 }] : [];
     return json(daily.concat(results.map((s) => {
-      const n = JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)).length;
-      return { id: s.id, name: s.name, mode: s.mode, level: s.level, created_at: s.created_at, plays: s.plays, word_count: n };
+      const n = s.kind === "mult" ? JSON.parse(s.config || "{}").count || 10 : JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)).length;
+      return { id: s.id, name: s.name, mode: s.mode, level: s.level, kind: s.kind, created_at: s.created_at, plays: s.plays, word_count: n };
     }).filter((s) => s.word_count)));
   }
   if (seg[0] === "sessions" && seg[1]) {
@@ -885,7 +961,7 @@ async function kidRoute(request, seg, m, env) {
 async function signup(request, env) {
   const b = await body(request);
   const ipKey = await limitKey("signup", clientIp(request));
-  await checkLimit(env, ipKey, 10);
+  await checkLimit(env, ipKey, Number(env.SIGNUP_LIMIT) || 10); // SIGNUP_LIMIT : seulement pour les tests locaux
   const email = cleanEmail(b.email);
   const password = cleanPassword(b.password);
   const exists = await env.DB.prepare("SELECT id FROM parents WHERE email = ?").bind(email).first();
@@ -1040,10 +1116,8 @@ async function accountRoute(request, seg, m, env, parent) {
       db.prepare(`DELETE FROM word_results WHERE child_id IN (${kids})`).bind(pid),
       db.prepare(`DELETE FROM evals WHERE child_id IN (${kids})`).bind(pid),
       db.prepare(`DELETE FROM kid_sessions WHERE child_id IN (${kids})`).bind(pid),
-      db.prepare("DELETE FROM results WHERE session_id IN (SELECT id FROM sessions WHERE parent_id = ?1)").bind(pid),
+      db.prepare(`DELETE FROM word_boxes WHERE child_id IN (${kids})`).bind(pid),
       db.prepare("DELETE FROM sessions WHERE parent_id = ?").bind(pid),
-      db.prepare("DELETE FROM list_words WHERE list_id IN (SELECT id FROM lists WHERE parent_id = ?1)").bind(pid),
-      db.prepare("DELETE FROM lists WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM words WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM children WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(pid),

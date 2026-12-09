@@ -1,5 +1,5 @@
 /* Fiche d'un enfant : progrès dans le temps, boîtes de révision, types d'erreurs, réussite par tag. */
-import { el, displayText } from "./util.js";
+import { el, displayText, stickerFor } from "./util.js";
 
 const plural = (n, s, p = s + "s") => `${n} ${n > 1 ? p : s}`;
 const pct = (ok, n) => (n ? Math.round((ok / n) * 100) : 0);
@@ -58,6 +58,26 @@ export function learningCards(st, { onPlayDaily }) {
         el("span", { className: "err-examples" }, ...st.errors[e.k].examples.map((x) => el("span", { className: "err-example" },
           el("span", { className: "err-got", textContent: x.answer }), " → ", el("span", { textContent: displayText(x.text).join("") }))))))),
     ));
+  }
+
+  // Tables de multiplication
+  if (st.by_table && st.by_table.length) {
+    cards.push(el("div", { className: "card" },
+      el("h2", { textContent: "✖️ Tables de multiplication" }),
+      el("p", { className: "hint", textContent: "Part de calculs réussis du premier coup, table par table." }),
+      el("ul", { className: "feel-bars tag-bars" }, ...st.by_table.map((t) => el("li", {},
+        el("span", { className: "feel-label", textContent: `Table de ${t.table}` }),
+        el("span", { className: "bar" }, el("span", { className: "bar-fill", style: `width:${pct(t.ok, t.n)}%` })),
+        el("span", { className: "feel-n", textContent: `${pct(t.ok, t.n)} %` })))),
+    ));
+  }
+
+  // Autocollants : la régularité
+  if (st.stickers && st.stickers.days) {
+    cards.push(el("div", { className: "card" },
+      el("h2", { textContent: "📒 Album d'autocollants" }),
+      el("p", { className: "hint", textContent: `${plural(st.stickers.days, "jour")} avec au moins une mission jouée : un autocollant par jour.` }),
+      el("div", { className: "album-grid" }, ...Array.from({ length: Math.min(st.stickers.days, 60) }, (_, k) => el("span", { className: "sticker", textContent: stickerFor(k) })))));
   }
 
   // Réussite par tag

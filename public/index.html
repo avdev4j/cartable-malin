@@ -71,6 +71,7 @@
       <p class="subtitle">Choisis une mission</p>
     </header>
     <ul id="kid-sessions" class="kid-sessions"></ul>
+    <section id="kid-album" class="card album hidden" aria-label="Mon album d'autocollants"></section>
   </section>
 
   <!-- ===== Tableau de bord parent ===== -->
@@ -101,10 +102,19 @@
           <label class="field">Pour
             <select id="session-child"></select>
           </label>
+          <div class="field">Activité
+            <div id="session-kinds" class="kind-choices" role="radiogroup" aria-label="Type de mission"></div>
+          </div>
+          <div id="session-mult" class="field hidden">Tables
+            <div id="session-tables" class="table-choices"></div>
+            <label class="field">Nombre de calculs
+              <select id="session-count"><option value="10">10</option><option value="20">20</option><option value="30">30</option></select>
+            </label>
+          </div>
           <label class="field">Nom (facultatif)
             <input id="session-name" type="text" maxlength="60" placeholder="ex. Dictée de jeudi">
           </label>
-          <div class="field word-picker">Mots
+          <div id="session-words-field" class="field word-picker">Mots
             <p id="session-chosen-title" class="hint"></p>
             <div id="session-chosen" class="picked-words"></div>
             <p id="session-novoice" class="voice-flag hidden"><span id="session-novoice-text"></span>
@@ -116,7 +126,7 @@
             <p id="session-results-hint" class="hint"></p>
             <button id="session-add-all" type="button" class="btn btn-small btn-secondary hidden">Ajouter tous les mots trouvés</button>
           </div>
-          <div class="field">Niveau
+          <div id="session-level-field" class="field">Niveau
             <div class="modes modes-3">
               <label class="mode">
                 <input type="radio" name="session-level" value="help">
@@ -144,8 +154,8 @@
               </label>
             </div>
           </div>
-          <label class="check"><input type="checkbox" id="session-review" checked> Ajouter à la fin les mots ratés lors des missions précédentes</label>
-          <label class="check"><input type="checkbox" id="session-article"> Recomposer aussi l'article (« la », « le », « l' »…), pas seulement le nom</label>
+          <label id="session-review-field" class="check"><input type="checkbox" id="session-review" checked> Ajouter à la fin les mots ratés lors des missions précédentes</label>
+          <label id="session-article-field" class="check"><input type="checkbox" id="session-article"> Recomposer aussi l'article (« la », « le », « l' »…), pas seulement le nom</label>
           <div class="field">Mode
             <div class="modes">
               <label class="mode">
@@ -286,7 +296,9 @@
     </div>
 
     <div id="game-area" class="game-area">
+      <p id="prompt" class="prompt hidden" aria-live="polite"></p>
       <div id="slots" class="slots" aria-label="Cases du mot"></div>
+      <div id="choices" class="choices-game hidden" aria-label="Réponses possibles"></div>
       <p id="feedback" class="feedback" aria-live="polite"></p>
       <div id="tray" class="tray" aria-label="Lettres disponibles"></div>
       <button id="validate-btn" class="btn btn-giant btn-validate" disabled>✔ Valider</button>
@@ -302,6 +314,7 @@
       <div id="result-mascot" class="mascot" aria-hidden="true">🏆</div>
       <h1 id="result-title">Bravo !</h1>
       <p id="result-score" class="score"></p>
+      <p id="sticker-new" class="sticker-new hidden"></p>
     </header>
     <div class="card">
       <ul id="result-list" class="result-list"></ul>

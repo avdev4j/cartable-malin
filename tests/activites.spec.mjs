@@ -1,0 +1,77 @@
+import { test, expect } from "@playwright/test";
+import { signup, trackErrors } from "./helpers.mjs";
+
+async function mission(page, data) {
+  await signup(page);
+  const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
+  const words = await (await page.request.get("/api/words")).json();
+  const ids = (data.texts || []).map((t) => words.find((w) => w.text === t).id);
+  const res = await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: ids, name: "Test", review: false, ...data } });
+  expect(res.ok()).toBeTruthy();
+  return { child, id: (await res.json()).id };
+}
+const cap = (t) => t.charAt(0).toLocaleUpperCase("fr-FR") + t.slice(1);
+
+test("tables de multiplication : 3 réponses, la bonne fait avancer", async ({ page }) => {
+  const errors = trackErrors(page);
+  const { id } = await mission(page, { kind: "mult", config: { tables: [3], count: 10 } });
+  await page.goto(`/#/play/${id}`);
+  await expect(page.locator("#play-intro-text")).toContainText("10 calculs");
+  await page.click("#play-intro-start");
+  for (let i = 0; i < 10; i++) {
+    const prompt = await page.locator("#prompt").textContent();
+    const [, a, b] = /(\d+) × (\d+)/.exec(prompt);
+    await expect(page.locator(".choice-answer")).toHaveCount(3);
+    if (i === 0) {
+      // Une mauvaise réponse d'abord : elle est barrée et marquée ✗.
+      const wrong = page.locator(".choice-answer").filter({ hasNotText: new RegExp(`^${a * b}$`) }).first();
+      await wrong.click();
+      await expect(wrong).toHaveClass(/wrong/);
+    }
+    await page.locator(".choice-answer", { hasText: new RegExp(`^${a * b}$`) }).click();
+    await page.waitForTimeout(1700);
+  }
+  await expect(page.locator("#screen-results")).toBeVisible();
+  await expect(page.locator("#sticker-new")).toContainText("Nouvel autocollant");
+  expect(errors).toEqual([]);
+});
+
+test("le bon mot parmi 3", async ({ page }) => {
+  const errors = trackErrors(page);
+  const { id } = await mission(page, { kind: "choose", texts: ["le chat", "la girafe"] });
+  await page.goto(`/#/play/${id}`);
+  await page.click("#play-intro-start");
+  const payload = await (await page.request.get(`/api/sessions/${id}`)).json();
+  for (const w of payload.lists[0].words) {
+    await expect(page.locator(".choice-answer")).toHaveCount(3);
+    await page.locator(".choice-answer", { hasText: new RegExp(`^${cap(w.text)}$`) }).click();
+    await page.waitForTimeout(1700);
+  }
+  await expect(page.locator("#screen-results")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("lettres manquantes : une partie des lettres est déjà posée", async ({ page }) => {
+  const errors = trackErrors(page);
+  const { id } = await mission(page, { kind: "missing", level: "help", texts: ["la girafe"] });
+  await page.goto(`/#/play/${id}`);
+  await page.click("#play-intro-start");
+  const given = await page.locator(".slot.given").count();
+  expect(given).toBeGreaterThan(0);
+  expect(await page.locator("#tray .tile").count()).toBe(6 - given);
+  for (let i = 0; i < 8 && (await page.locator("#validate-btn").isDisabled()); i++) await page.click("#hint-btn");
+  await page.click("#validate-btn");
+  await expect(page.locator("#feedback")).toHaveClass(/good/);
+  expect(errors).toEqual([]);
+});
+
+test("l'album d'autocollants de l'enfant", async ({ page, browser }) => {
+  const { child, id } = await mission(page, { texts: ["le chat"] });
+  const words = await (await page.request.get("/api/words")).json();
+  await page.request.post(`/api/sessions/${id}/results`, { data: { list_id: "part-1", words: [{ word_id: words.find((w) => w.text === "le chat").id, success: true, attempts: 1 }] } });
+  await page.request.post(`/api/children/${child.id}/access`, { data: { code: "ALBUM2026" } });
+  const kid = await browser.newPage();
+  await kid.goto("/#/enfant/ALBUM2026");
+  await expect(kid.locator("#kid-album")).toContainText("1 autocollant");
+  await expect(kid.locator("#kid-album .sticker:not(.next)")).toHaveCount(1);
+});
