@@ -1,7 +1,7 @@
 /* QG du guide (parent, orthophoniste, enseignant…) : missions, mots tagués, enfants, statistiques. */
 import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
-import { $, el, isLetter, displayText, show, toast, FEELINGS, KINDS, pictureCode } from "./util.js";
+import { $, el, keepFocus, isLetter, displayText, show, toast, FEELINGS, KINDS, pictureCode } from "./util.js";
 import { LEVELS_ORDER } from "./wordlists.js";
 import { recordWords } from "./recordall.js";
 import { learningCards } from "./learning.js";
@@ -73,7 +73,7 @@ function renderTabs() {
   document.querySelectorAll(".tab").forEach((t) => {
     const on = t.dataset.tab === state.tab;
     t.classList.toggle("active", on);
-    t.setAttribute("aria-selected", on);
+    if (on) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current");
   });
   document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("hidden", p.id !== "panel-" + state.tab));
 }
@@ -86,17 +86,17 @@ function renderPanels() {
 }
 
 function avatarPicker(current, onPick) {
-  return el("div", { className: "avatar-picker", "aria-label": "Choisir un avatar" },
+  return el("div", { className: "avatar-picker", role: "group", "aria-label": "Choisir un avatar" },
     ...AVATARS.map((a) => el("button", {
       type: "button", className: "avatar-choice" + (a === current ? " active" : ""), textContent: a,
-      "aria-label": "Avatar " + a, onclick: () => onPick(a),
+      "aria-label": "Avatar " + a, "aria-pressed": String(a === current), onclick: () => onPick(a),
     })));
 }
 
 // --- Enfants ---------------------------------------------------------------
 let newAvatar = AVATARS[0];
 function renderChildren() {
-  $("avatar-picker").replaceChildren(avatarPicker(newAvatar, (a) => { newAvatar = a; renderChildren(); }));
+  $("avatar-picker").replaceChildren(avatarPicker(newAvatar, (a) => { newAvatar = a; keepFocus($("panel-children"), renderChildren); }));
   const ul = $("children-list");
   ul.replaceChildren(...state.children.flatMap((c) => {
     if (state.editChild && state.editChild.id === c.id) {
@@ -105,7 +105,7 @@ function renderChildren() {
       input.addEventListener("input", () => (d.name = input.value));
       return el("li", { className: "row row-edit" },
         el("div", { className: "add-row" }, input),
-        avatarPicker(d.avatar, (a) => { d.avatar = a; renderChildren(); }),
+        avatarPicker(d.avatar, (a) => { d.avatar = a; keepFocus($("panel-children"), renderChildren); }),
         settingsEditor(d.settings, () => renderChildren()),
         el("div", { className: "form-actions" },
           el("button", { type: "button", className: "btn btn-ghost", textContent: "Annuler", onclick: () => { state.editChild = null; renderChildren(); } }),

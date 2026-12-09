@@ -1,7 +1,7 @@
 /* Enregistrer sa voix pour plusieurs mots à la suite : un mot à l'écran, 🎙 puis « Suivant ». */
 import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
-import { el, displayText, toast } from "./util.js";
+import { el, displayText, toast, trapFocus } from "./util.js";
 
 const wordUrl = (w) => (w.has_audio ? `/api/words/${w.id}/audio?v=${w.audio_v}` : null);
 
@@ -21,6 +21,7 @@ export function recordWords(words, onClose, opts = {}) {
   const overlay = el("div", { className: "overlay", role: "dialog", "aria-modal": "true", "aria-label": "Enregistrer ma voix" });
   const close = () => {
     recorder.stop();
+    release();
     overlay.remove();
     document.removeEventListener("keydown", onKey);
     onClose && onClose(done);
@@ -55,6 +56,8 @@ export function recordWords(words, onClose, opts = {}) {
           onclick: () => { if (i === words.length - 1) close(); else { i++; render(); } },
         })));
     overlay.replaceChildren(box);
+    // Le bouton touché a été redessiné : le focus revient sur le micro, l'action principale.
+    if (!overlay.contains(document.activeElement)) box.querySelector(".btn-mic")?.focus({ preventScroll: true });
   }
 
   async function toggle(w) {
@@ -79,5 +82,6 @@ export function recordWords(words, onClose, opts = {}) {
   }
 
   document.body.append(overlay);
+  const release = trapFocus(overlay, () => overlay.querySelector(".btn-mic"));
   render();
 }

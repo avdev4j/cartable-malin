@@ -1,7 +1,7 @@
 /* Jeu de l'enfant : recomposer les mots d'une session, groupe par groupe. */
 import { speech, sfx, confetti, setSfx } from "./audio.js";
 import { api } from "./api.js";
-import { $, el, show, isLetter, displayText, shuffle, FEELINGS, syllableIndexes, mirrorClass, decoyLetters, applyChildSettings, articleLength, wordDistractors, stickerFor, plainText } from "./util.js";
+import { $, el, show, keepFocus, trapFocus, isLetter, displayText, shuffle, FEELINGS, syllableIndexes, mirrorClass, decoyLetters, applyChildSettings, articleLength, wordDistractors, stickerFor, plainText } from "./util.js";
 import { sayText, setPhrases } from "./say.js";
 
 let play = null;  // { id, name, mode, child, lists, listIndex, onExit }
@@ -157,7 +157,10 @@ function clearPause() { try { localStorage.removeItem(pauseKey()); } catch (_) {
 function renderProgress() {
   const n = run.words.length;
   $("progress-text").textContent = `${run.index + 1}/${n}`;
-  $("progress-text").setAttribute("aria-label", `${play.kind === "mult" ? "Calcul" : "Mot"} ${run.index + 1} sur ${n}`);
+  const bar = $("progress-bar");
+  bar.setAttribute("aria-valuemax", String(n));
+  bar.setAttribute("aria-valuenow", String(run.index + 1));
+  bar.setAttribute("aria-valuetext", `${play.kind === "mult" ? "Calcul" : "Mot"} ${run.index + 1} sur ${n}`);
   $("progress-fill").style.width = (run.index / n) * 100 + "%";
   $("progress-dots").replaceChildren(...(n <= 20 ? Array.from({ length: n }, (_, i) =>
     el("span", { className: i < run.index ? "done" : i === run.index ? "current" : "" })) : []));
@@ -713,10 +716,51 @@ function tileEl(tile, slotIndex) {
   el.textContent = tile.ch;
   el.dataset.tile = tile.id;
   el.setAttribute("role", "button");
-  el.setAttribute("aria-label", "Lettre " + tile.ch + (tile.silent ? " (muette)" : ""));
-  if (slotIndex != null && round.locked[slotIndex]) el.classList.add("locked");
-  else el.addEventListener("pointerdown", onPointerDown);
+  const locked = slotIndex != null && round.locked[slotIndex];
+  el.setAttribute("aria-label", "Lettre " + tile.ch + (tile.silent ? " (muette)" : "")
+    + (slotIndex != null ? `, case ${slotIndex + 1}` : "") + (locked && !round.given.has(slotIndex) ? ", bien placée" : ""));
+  if (locked) {
+    el.classList.add("locked");
+    el.setAttribute("aria-disabled", "true");
+  } else {
+    // Au clavier (Tab puis Entrée ou Espace) et avec un lecteur d'écran, la tuile se joue comme un bouton.
+    el.tabIndex = 0;
+    el.addEventListener("pointerdown", onPointerDown);
+    el.addEventListener("keydown", onTileKey);
+    el.addEventListener("click", onTileClick);
+  }
   return el;
+}
+
+/** Entrée ou Espace sur une tuile : comme un toucher, puis le focus reste à un endroit utile. */
+function onTileKey(e) {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  e.preventDefault();
+  e.stopPropagation();
+  keyTap(Number(e.currentTarget.dataset.tile));
+}
+
+/** Clic sans pointeur (lecteur d'écran, accès par contacteur) : un toucher a déjà été traité par pointerup. */
+let lastPointerTap = 0;
+function onTileClick(e) {
+  if (Date.now() - lastPointerTap < 800) return;
+  keyTap(Number(e.currentTarget.dataset.tile));
+}
+
+function keyTap(tileId) {
+  if (!round || round.done) return;
+  const fromTray = slotOfTile(tileId) == null;
+  const trayIndex = Array.from($("tray").children).findIndex((t) => Number(t.dataset.tile) === tileId);
+  tapTile(tileId);
+  let next;
+  if (fromTray) {
+    // Lettre posée : on reste dans les lettres disponibles, au même rang ; s'il n'y en a plus, on va sur Valider.
+    const left = $("tray").querySelectorAll(".tile");
+    next = left[Math.min(trayIndex, left.length - 1)] || ($("validate-btn").disabled ? null : $("validate-btn"));
+  } else {
+    next = $("tray").querySelector(`[data-tile="${tileId}"]`);
+  }
+  next?.focus({ preventScroll: true });
 }
 
 function renderRound() {
@@ -809,6 +853,8 @@ function tapTile(tileId) {
  * Retour arrière enlève la dernière lettre posée, Entrée valide.
  */
 function onKey(e) {
+  // Entrée sur un bouton qui a le focus (Tab) déclenche ce bouton, pas la validation.
+  if (e.key === "Enter" && e.target.closest && e.target.closest("button, a, [role=button]")) return;
   if (round && round.typed && !round.done && !e.ctrlKey && !e.metaKey && !e.altKey && $("screen-game").classList.contains("active")
     && $("font-panel").classList.contains("hidden") && !(e.target.closest && e.target.closest("input, textarea, select"))) {
     if (/^[0-9]$/.test(e.key)) { e.preventDefault(); typeDigit(e.key); }
@@ -912,12 +958,14 @@ function onPointerUp(e) {
   const d = drag;
   if (!d.ghost) {
     endDrag();
+    lastPointerTap = Date.now();
     tapTile(d.id);
     return;
   }
   const target = dropTargetAt(e.clientX, e.clientY);
   endDrag();
   if (!target) return;
+  lastPointerTap = Date.now();
   if (target.classList.contains("slot")) moveTile(d.id, Number(target.dataset.slot));
   else moveTile(d.id, null);
 }
@@ -991,7 +1039,11 @@ function validate() {
     ok.forEach((good, i) => { if (good) round.locked[i] = true; });
     renderRound();
     ok.forEach((good, i) => {
-      if (!good) document.querySelector(`.slot[data-slot="${i}"]`)?.classList.add("wrong");
+      const slot = !good && document.querySelector(`.slot[data-slot="${i}"]`);
+      if (!slot) return;
+      slot.classList.add("wrong");
+      const t = slot.querySelector(".tile");
+      if (t) t.setAttribute("aria-label", t.getAttribute("aria-label") + ", à changer");
     });
     // D'abord ce qui est juste, ensuite ce qu'il reste à changer.
     const n = ok.filter((g) => !g).length;
@@ -1242,6 +1294,7 @@ function chooseFeeling(f, btn) {
     $("eval-thanks").textContent = `${f.emoji} Merci ! 💜`;
     $("eval-thanks").classList.remove("hidden");
     $("end-back-btn").classList.remove("hidden");
+    $("end-back-btn").focus({ preventScroll: true });
   }, 500);
 }
 
@@ -1278,7 +1331,7 @@ function renderFontPanel() {
     layoutSize();
     if (key === "sounds") setSfx(value !== false);
     if (round) renderRound();
-    renderFontPanel();
+    keepFocus($("font-panel"), renderFontPanel);
     if (play.saveSettings) play.saveSettings({ ...st }).catch(() => {});
   };
   $("font-choices").replaceChildren(...PLAY_FONTS.map((f) => el("button", {
@@ -1286,13 +1339,13 @@ function renderFontPanel() {
     onclick: () => pick("font", f.v),
   }, el("span", { className: "font-sample", style: `font-family:${f.css}`, textContent: "Bonjour" }), el("small", { textContent: f.label }))));
   $("size-choices").replaceChildren(...PLAY_SIZES.map((z, i) => el("button", {
-    type: "button", className: "size-choice" + ((st.size || "normal") === z.v ? " active" : ""), "aria-pressed": String(st.size === z.v),
+    type: "button", className: "size-choice" + ((st.size || "normal") === z.v ? " active" : ""), "aria-pressed": String((st.size || "normal") === z.v),
     style: `font-size:${18 + i * 6}px`, textContent: z.label, onclick: () => pick("size", z.v),
   })));
   // Confort de lecture : fond et aides visuelles, comme dans la fiche de l'enfant.
   $("theme-choices").replaceChildren(...PLAY_THEMES.map((t) => el("button", {
     type: "button", className: `theme-choice swatch-${t.v}` + ((st.theme || "cream") === t.v ? " active" : ""),
-    "aria-pressed": String(st.theme === t.v), textContent: t.label, onclick: () => pick("theme", t.v),
+    "aria-pressed": String((st.theme || "cream") === t.v), textContent: t.label, onclick: () => pick("theme", t.v),
   })));
   const isOn = (t) => (t.on ? st[t.k] === t.on : !!st[t.k]);
   const toggles = (list) => list.map((t) => el("button", {
@@ -1327,8 +1380,15 @@ function toggleFontPanel(open) {
   panel.classList.toggle("hidden", !show);
   $("font-backdrop").classList.toggle("hidden", !show);
   lockScroll(show);
-  if (show) { panel.scrollTop = 0; setTimeout(() => $("font-close").focus({ preventScroll: true }), 50); }
+  if (show) {
+    panel.scrollTop = 0;
+    if (!releasePanel) releasePanel = trapFocus(panel, $("font-close"));
+  } else if (releasePanel) {
+    releasePanel();
+    releasePanel = null;
+  }
 }
+let releasePanel = null;
 
 // ---------------------------------------------------------------------------
 // Branchements
