@@ -92,6 +92,7 @@ async function ensureSchema(env) {
     "ALTER TABLE word_results ADD COLUMN mode TEXT",
     "ALTER TABLE word_results ADD COLUMN level TEXT",
     "ALTER TABLE evals ADD COLUMN play_id TEXT",
+    "ALTER TABLE word_results ADD COLUMN skipped INTEGER NOT NULL DEFAULT 0",
     `CREATE TABLE IF NOT EXISTS kid_sessions (
       token_hash TEXT PRIMARY KEY, child_id TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
   ]) {
@@ -148,7 +149,17 @@ async function route(request, url, env, ctx) {
       const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
       if (!child) fail(404, "Enfant introuvable");
       // Nouveau code (l'ancien ne marche plus, et les appareils connectés sont déconnectés) ou suppression.
-      const code = m === "POST" ? newAccessCode() : null;
+      let code = null;
+      if (m === "POST") {
+        const b = await body(request).catch(() => ({}));
+        if (b && b.code) {
+          code = cleanAccessCode(b.code);
+          const taken = await db.prepare("SELECT id FROM children WHERE access_code = ? AND id <> ?").bind(code, child.id).first();
+          if (taken) fail(409, "Ce code est déjà utilisé, choisis-en un autre");
+        } else {
+          code = newAccessCode();
+        }
+      }
       await db.batch([
         db.prepare("UPDATE children SET access_code = ? WHERE id = ?").bind(code, child.id),
         db.prepare("DELETE FROM kid_sessions WHERE child_id = ?").bind(child.id),
@@ -208,9 +219,14 @@ async function route(request, url, env, ctx) {
       return json({ ok: true });
     }
     if (seg.length === 2 && m === "DELETE") {
+      // Le groupe est aussi retiré des sessions qui le contenaient.
+      const { results: using } = await db.prepare("SELECT id, list_ids FROM sessions WHERE parent_id = ? AND list_ids LIKE ?")
+        .bind(pid, `%${list.id}%`).all();
       await db.batch([
         db.prepare("DELETE FROM list_words WHERE list_id = ?").bind(list.id),
         db.prepare("DELETE FROM lists WHERE id = ?").bind(list.id),
+        ...using.map((x) => db.prepare("UPDATE sessions SET list_ids = ? WHERE id = ?")
+          .bind(JSON.stringify(JSON.parse(x.list_ids).filter((id) => id !== list.id)), x.id)),
       ]);
       return json({ ok: true });
     }
@@ -307,7 +323,8 @@ async function route(request, url, env, ctx) {
         `SELECT s.id, s.child_id, s.name, s.mode, s.level, s.review, s.list_ids, s.created_at,
            (SELECT COUNT(DISTINCT r.list_id) FROM results r WHERE r.session_id = s.id AND r.list_id <> 'review') AS lists_done
          FROM sessions s WHERE s.parent_id = ? ORDER BY s.created_at DESC`).bind(pid).all();
-      return json(results.map((s) => ({ ...s, list_ids: JSON.parse(s.list_ids) })));
+      const live = await liveListIds(db, pid); // ignore les groupes supprimés
+      return json(results.map((s) => ({ ...s, list_ids: JSON.parse(s.list_ids).filter((id) => live.has(id)) })));
     }
     if (seg.length === 1 && m === "POST") {
       const v = await validSession(db, pid, await body(request));
@@ -382,13 +399,13 @@ async function saveResults(db, s, b) {
   words.forEach((w, i) => {
     ops.push(db.prepare(
       `INSERT INTO word_results (id, session_id, child_id, list_id, word_id, success, attempts, created_at,
-         play_id, answer, hints, session_name, list_name, mode, level)
-       SELECT ?, ?, ?, ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM words WHERE id = ? AND parent_id = ?`)
+         play_id, answer, hints, session_name, list_name, mode, level, skipped)
+       SELECT ?, ?, ?, ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM words WHERE id = ? AND parent_id = ?`)
       .bind(crypto.randomUUID(), s.id, s.child_id, listId, w.success ? 1 : 0,
         Math.max(1, Math.min(99, Number(w.attempts) | 0)), now + i, // +i : garde l'ordre des mots
         playId, typeof w.answer === "string" ? w.answer.slice(0, 80) : null,
         Math.max(0, Math.min(99, Number(w.hints) | 0)), s.name, String(b.list_name || "").slice(0, 60), s.mode, s.level,
-        String(w.word_id || ""), s.parent_id));
+        w.skipped ? 1 : 0, String(w.word_id || ""), s.parent_id));
   });
   await db.batch(ops);
   return json({ ok: true }, 201);
@@ -406,7 +423,7 @@ async function saveEval(db, s, b) {
 async function childHistory(db, childId) {
   const { results } = await db.prepare(
     `SELECT r.play_id, r.session_id, r.session_name, r.list_id, r.list_name, r.mode, r.level, r.success, r.attempts,
-       r.answer, r.hints, r.created_at, w.text, w.silent, s.name AS current_name
+       r.answer, r.hints, r.skipped, r.created_at, w.text, w.silent, s.name AS current_name
      FROM word_results r LEFT JOIN words w ON w.id = r.word_id LEFT JOIN sessions s ON s.id = r.session_id
      WHERE r.child_id = ? ORDER BY r.created_at DESC LIMIT 1000`).bind(childId).all();
   const evals = await db.prepare("SELECT play_id, session_id, level, created_at FROM evals WHERE child_id = ? ORDER BY created_at DESC LIMIT 300").bind(childId).all();
@@ -427,7 +444,7 @@ async function childHistory(db, childId) {
     if (!p.groups.has(gk)) p.groups.set(gk, { list_id: r.list_id, name: r.list_name || (r.list_id === "review" ? "Mots à revoir" : "Groupe"), words: [], at: r.created_at });
     p.groups.get(gk).words.push({
       text: r.text || "(mot supprimé)", silent: JSON.parse(r.silent || "[]"), success: !!r.success,
-      attempts: r.attempts, answer: r.answer, hints: r.hints || 0,
+      attempts: r.attempts, answer: r.answer, hints: r.hints || 0, skipped: !!r.skipped,
     });
   }
   for (const e of evals.results) {
@@ -438,6 +455,11 @@ async function childHistory(db, childId) {
     .sort((a, b) => b.started_at - a.started_at)
     .slice(0, 100)
     .map((p) => ({ ...p, groups: [...p.groups.values()].sort((a, b) => a.at - b.at).map((g) => ({ ...g, words: g.words.reverse() })) }));
+}
+
+async function liveListIds(db, parentId) {
+  const { results } = await db.prepare("SELECT id FROM lists WHERE parent_id = ?").bind(parentId).all();
+  return new Set(results.map((r) => r.id));
 }
 
 async function listWords(db, listId) {
@@ -557,10 +579,19 @@ function newAccessCode() {
   return [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
 }
 
+/** Code choisi par le parent : 6 à 20 lettres ou chiffres, sans accents ni espaces, en majuscules. */
+function cleanAccessCode(v) {
+  const code = normCode(v);
+  if (code.length < 6) fail(400, "Le code doit faire au moins 6 lettres ou chiffres");
+  if (code.length > 20) fail(400, "Le code doit faire au plus 20 caractères");
+  return code;
+}
+const normCode = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
 async function kidLogin(request, env) {
   const b = await body(request);
-  const code = String(b.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (code.length !== 8) fail(400, "Code incorrect");
+  const code = normCode(b.code);
+  if (code.length < 6 || code.length > 20) fail(400, "Code incorrect");
   const child = await env.DB.prepare("SELECT id, name, avatar, settings FROM children WHERE access_code = ?").bind(code).first();
   if (!child) fail(401, "Code incorrect");
   const token = toHex(crypto.getRandomValues(new Uint8Array(32)));
@@ -605,7 +636,8 @@ async function kidRoute(request, seg, m, env) {
       `SELECT s.id, s.name, s.mode, s.level, s.list_ids, s.created_at,
          (SELECT COUNT(DISTINCT r.list_id) FROM results r WHERE r.session_id = s.id AND r.list_id <> 'review') AS lists_done
        FROM sessions s WHERE s.child_id = ? ORDER BY s.created_at DESC`).bind(kid.id).all();
-    return json(results.map((s) => ({ ...s, list_ids: JSON.parse(s.list_ids) })));
+    const live = await liveListIds(db, kid.parent_id);
+    return json(results.map((s) => ({ ...s, list_ids: JSON.parse(s.list_ids).filter((id) => live.has(id)) })).filter((s) => s.list_ids.length));
   }
   if (seg[0] === "sessions" && seg[1]) {
     const s = await db.prepare("SELECT * FROM sessions WHERE id = ? AND child_id = ?").bind(seg[1], kid.id).first();
