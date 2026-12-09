@@ -4,6 +4,7 @@ import { speech, recorder } from "./audio.js";
 import { $, el, isLetter, displayText, show, toast, FEELINGS } from "./util.js";
 import { LEVELS_ORDER } from "./wordlists.js";
 import { recordWords } from "./recordall.js";
+import { learningCards } from "./learning.js";
 
 /** Même règle que le serveur : un mot ne diffère pas d'un autre par les majuscules ou les espaces. */
 const wordKey = (t) => String(t || "").normalize("NFC").replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
@@ -186,7 +187,7 @@ function settingsEditor(st, rerender) {
   }, renderLabel ? renderLabel(o) : o.label)));
   const toggle = (key, label) => el("label", { className: "check" },
     el("input", { type: "checkbox", checked: !!st[key], onchange: (e) => { st[key] = e.target.checked; rerender(); } }), " ", label);
-  const sample = el("div", { className: `settings-preview font-${st.font} theme-${st.theme} ${st.mirror_colors ? "mirror-on" : ""} ${st.syllables ? "syll-on" : ""}` },
+  const sample = el("div", { className: `settings-preview font-${st.font} theme-${st.theme} ${st.mirror_colors ? "mirror-on" : ""} ${st.syllables ? "syll-on" : ""} ${st.spacing ? "spacing-on" : ""}` },
     ...[["b", "mir-b"], ["o", ""], ["n", "mir-n syl-a"], ["b", "mir-b syl-b"], ["o", "syl-b"], ["n", "mir-n syl-b"]].map(([c, cl], i) =>
       el("span", { className: `mini ${i < 3 ? "syl-a" : "syl-b"} ${st.mirror_colors ? cl : ""}`, textContent: i === 0 ? "B" : c })),
     el("span", { className: "preview-sep", textContent: "  " }),
@@ -201,6 +202,7 @@ function settingsEditor(st, rerender) {
     toggle("mirror_colors", "Lettres qui se ressemblent en couleur (b, d, p, q, m, n)"),
     toggle("syllables", "Syllabes colorées (mot modèle, corrections, cases en niveau « avec aide »)"),
     toggle("show_model", "Montrer le mot quelques secondes avant de le recomposer"),
+    toggle("spacing", "Lettres plus espacées"),
     toggle("sounds", "Petits sons du jeu"),
   );
 }
@@ -407,6 +409,11 @@ function renderTags() {
     el("div", { className: "picked-words" }, ...mine.map((w) => el("span", { className: "picked-word" }, displayText(w.text).join(""),
       el("button", { type: "button", className: "tag-x", textContent: "×", "aria-label": `Retirer ${w.text} du tag`,
         onclick: async () => { try { await changeTag([w], { remove: tag }); } catch (_) { return; } renderPanels(); } })))),
+    mine.length ? el("button", { type: "button", className: "btn btn-go", textContent: `🎯 Créer une mission avec ces ${plural(mine.length, "mot")}`, onclick: () => {
+      if (!state.children.length) { toast("Ajoute d'abord un enfant dans l'onglet Enfants.", "bad"); return; }
+      state.draft = { ...newDraft(), word_ids: mine.map((w) => w.id), name: tag, scroll: true };
+      location.hash = "#/sessions";
+    } }) : null,
     el("div", { className: "word-picker" }, search, el("div", { className: "suggestions tag-results" }, ...results)),
     mine.length ? el("button", { type: "button", className: "btn btn-small btn-del-text", textContent: "🗑 Supprimer ce tag", onclick: async () => {
       if (!confirm(`Supprimer le tag « ${tag} » ? Il sera retiré de ${plural(mine.length, "mot")}. Les mots restent dans tes mots.`)) return;
@@ -478,12 +485,12 @@ function renderSessions() {
 }
 
 function newDraft() {
-  return { child_id: state.children[0]?.id, mode: "immediate", level: "normal", review: true, word_ids: [], name: "", q: "", tags: [] };
+  return { child_id: state.children[0]?.id, mode: "immediate", level: "normal", review: true, article: false, word_ids: [], name: "", q: "", tags: [] };
 }
 /** Ouvre le formulaire pour modifier une session, ou pour la dupliquer (nouvelle session pré-remplie). */
 function openDraft(s, copy) {
   state.draft = {
-    id: copy ? undefined : s.id, child_id: s.child_id, mode: s.mode, level: s.level || "normal", review: !!s.review,
+    id: copy ? undefined : s.id, child_id: s.child_id, mode: s.mode, level: s.level || "normal", review: !!s.review, article: !!s.article,
     word_ids: s.word_ids.slice(), name: copy ? `${s.name} (copie)` : s.name, q: "", tags: [],
   };
   renderSessionForm();
@@ -505,7 +512,12 @@ function renderSessionForm() {
   document.querySelectorAll('input[name="session-mode"]').forEach((r) => (r.checked = r.value === d.mode));
   document.querySelectorAll('input[name="session-level"]').forEach((r) => (r.checked = r.value === d.level));
   $("session-review").checked = d.review;
+  $("session-article").checked = !!d.article;
   renderWordPicker();
+  if (d.scroll && !$("panel-sessions").classList.contains("hidden")) {
+    d.scroll = false;
+    setTimeout(() => $("session-form").scrollIntoView({ block: "start" }), 0);
+  }
 }
 
 /** Choix des mots d'une session : recherche (auto-complétion), tags, création directe. */
@@ -719,7 +731,8 @@ export async function showChildStats(id) {
         showChildStats(id);
       },
     }));
-  $("stats-body").replaceChildren(tiles, history, hard, evalBars, reset);
+  const learning = learningCards(st, { onPlayDaily: () => (location.hash = `#/daily/${id}`) });
+  $("stats-body").replaceChildren(tiles, learning[0], history, ...learning.slice(1), hard, evalBars, reset);
   try {
     renderHistory(history, await api.get(`/api/children/${id}/history`));
   } catch (err) {
@@ -847,6 +860,7 @@ export function initDashboard() {
   document.querySelectorAll('input[name="session-level"]').forEach((r) =>
     r.addEventListener("change", () => { state.draft.level = r.value; }));
   $("session-review").addEventListener("change", (e) => { state.draft.review = e.target.checked; });
+  $("session-article").addEventListener("change", (e) => { state.draft.article = e.target.checked; });
   $("session-cancel").addEventListener("click", () => { state.draft = null; renderSessionForm(); });
   $("session-search").addEventListener("input", (e) => { state.draft.q = e.target.value; renderWordPicker(); });
   $("session-search").addEventListener("keydown", (e) => {
@@ -873,7 +887,7 @@ export function initDashboard() {
   $("session-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const d = state.draft;
-    const payload = { child_id: d.child_id, mode: d.mode, level: d.level, review: d.review, word_ids: d.word_ids, name: d.name };
+    const payload = { child_id: d.child_id, mode: d.mode, level: d.level, review: d.review, article: d.article, word_ids: d.word_ids, name: d.name };
     if (d.id) await run(() => api.patch(`/api/sessions/${d.id}`, payload));
     else await run(() => api.post("/api/sessions", payload));
     toast(d.id ? "Mission modifiée" : "Mission créée 🎉", "good");

@@ -26,6 +26,22 @@ async function route() {
     }
   }
   if (page === "child" && id) return showChildStats(id);
+  if (page === "daily" && id) {
+    // Mission du jour d'un enfant, jouée depuis l'espace parent.
+    try {
+      const data = await api.get(`/api/children/${id}/daily`);
+      if (!data.lists.length) { toast("Rien à revoir aujourd'hui 🎉", "good"); location.hash = "#/child/" + id; return; }
+      return startPlay(data, {
+        apiBase: `/api/children/${id}`,
+        saveSettings: (settings) => api.patch(`/api/children/${id}`, { settings }),
+        onExit: () => (location.hash = "#/child/" + id),
+      });
+    } catch (err) {
+      if (err.status !== 401) toast(err.message, "bad");
+      location.hash = "#/child/" + id;
+      return;
+    }
+  }
   if (page === "account") { await showDashboard("account"); return renderAccount(me); }
   if (page === "play" && id) {
     try {
@@ -108,10 +124,12 @@ async function showKidHome() {
   ul.replaceChildren(...sessions.map((s) => {
     const n = s.word_count;
     const done = s.plays > 0;
-    return el("li", { className: "card kid-session" + (done ? " done" : "") },
+    return el("li", { className: "card kid-session" + (done ? " done" : "") + (s.daily ? " daily" : "") },
       el("div", { className: "kid-session-info" },
-        el("span", { className: "kid-session-name", textContent: s.name }),
-        el("span", { className: "kid-session-meta", textContent: `${n} mot${n > 1 ? "s" : ""}` + (s.plays ? ` · déjà jouée ${s.plays} fois` : "") })),
+        el("span", { className: "kid-session-name", textContent: (s.daily ? "🌟 " : "") + s.name }),
+        el("span", { className: "kid-session-meta", textContent: s.daily
+          ? `${n} mot${n > 1 ? "s" : ""} à revoir aujourd'hui`
+          : `${n} mot${n > 1 ? "s" : ""}` + (s.plays ? ` · déjà jouée ${s.plays} fois` : "") })),
       el("button", {
         type: "button", className: "btn btn-go btn-play", textContent: "▶", "aria-label": "Jouer " + s.name,
         onclick: () => (location.hash = "#/kid/play/" + s.id),
