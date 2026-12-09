@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#6c5ce7">
+  <title>Cartable Malin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- ===== Écran parent ===== -->
+  <section id="screen-parent" class="screen active">
+    <header class="hero">
+      <div class="mascot" aria-hidden="true">🎒</div>
+      <h1>Cartable Malin</h1>
+      <p class="subtitle">Les mots · Espace parent : prépare la séance</p>
+    </header>
+
+    <div class="card">
+      <h2>1. Les mots de la séance</h2>
+      <form id="add-form" class="add-row" autocomplete="off">
+        <input id="word-input" type="text" placeholder="Un mot ou un groupe de mots…" maxlength="40" autocapitalize="off" spellcheck="false">
+        <button type="submit" class="btn btn-primary">Ajouter</button>
+      </form>
+      <p class="hint">Touche une lettre pour la marquer <span class="silent-demo">muette</span> (elle sera grisée pour l'enfant).</p>
+      <ul id="word-list" class="word-list"></ul>
+      <p id="empty-list" class="empty">Aucun mot pour l'instant.</p>
+    </div>
+
+    <div class="card">
+      <h2>2. Le mode</h2>
+      <div class="modes">
+        <label class="mode">
+          <input type="radio" name="mode" value="immediate" checked>
+          <span class="mode-box">
+            <span class="mode-icon">🎯</span>
+            <strong>Correction immédiate</strong>
+            <small>Les lettres fausses s'affichent, l'enfant corrige avant de passer au mot suivant.</small>
+          </span>
+        </label>
+        <label class="mode">
+          <input type="radio" name="mode" value="continuous">
+          <span class="mode-box">
+            <span class="mode-icon">🚀</span>
+            <strong>Continu</strong>
+            <small>L'enfant enchaîne les mots ; le résultat s'affiche à la fin.</small>
+          </span>
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" id="shuffle-words"> Mélanger l'ordre des mots</label>
+    </div>
+
+    <button id="start-btn" class="btn btn-giant btn-go" disabled>▶ Lancer la séance</button>
+  </section>
+
+  <!-- ===== Écran séance ===== -->
+  <section id="screen-game" class="screen">
+    <div class="topbar">
+      <button id="quit-btn" class="btn btn-small btn-ghost" aria-label="Quitter la séance">✕</button>
+      <div class="progress"><div id="progress-fill" class="progress-fill"></div></div>
+      <div id="progress-text" class="progress-text">1/1</div>
+    </div>
+
+    <div class="listen-row">
+      <button id="speak-btn" class="btn btn-listen" aria-label="Écouter le mot">🔊</button>
+      <button id="speak-slow-btn" class="btn btn-listen btn-slow" aria-label="Écouter lentement">🐢</button>
+    </div>
+    <p id="no-voice" class="hint hidden">La synthèse vocale n'est pas disponible sur cet appareil.</p>
+
+    <div id="slots" class="slots" aria-label="Cases du mot"></div>
+    <p id="feedback" class="feedback" aria-live="polite"></p>
+    <div id="tray" class="tray" aria-label="Lettres disponibles"></div>
+
+    <button id="validate-btn" class="btn btn-giant btn-validate" disabled>✔ Valider</button>
+  </section>
+
+  <!-- ===== Écran résultats ===== -->
+  <section id="screen-results" class="screen">
+    <header class="hero">
+      <div id="result-mascot" class="mascot" aria-hidden="true">🏆</div>
+      <h1 id="result-title">Bravo !</h1>
+      <p id="result-score" class="score"></p>
+      <div id="result-stars" class="stars" aria-hidden="true"></div>
+    </header>
+    <div class="card">
+      <ul id="result-list" class="result-list"></ul>
+    </div>
+    <div class="result-actions">
+      <button id="retry-btn" class="btn btn-giant btn-go">🔁 Recommencer</button>
+      <button id="retry-errors-btn" class="btn btn-big btn-secondary">Refaire les mots ratés</button>
+      <button id="back-parent-btn" class="btn btn-big btn-ghost">Retour à l'espace parent</button>
+    </div>
+  </section>
+
+  <div id="confetti" class="confetti" aria-hidden="true"></div>
+  <script src="app.js"></script>
+</body>
+</html>

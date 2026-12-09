@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cartable-malin",
+  "compatibility_date": "2026-12-01",
+  // Worker « statique » : Cloudflare sert directement le dossier public/
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "single-page-application"
+  }
+}
