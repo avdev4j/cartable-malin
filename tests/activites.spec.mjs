@@ -88,10 +88,9 @@ test("créer une mission de tables depuis le formulaire", async ({ page }) => {
   await expect(page.locator("#sessions-by-child")).toContainText("Tables de 2, 7");
 });
 
-test("fin de mission : les mots à revoir sont proposés, pas enchaînés", async ({ page }) => {
-  const { child, id } = await mission(page, { texts: ["le chat"], review: true, level: "help" });
+test("fin de mission : pas d'enchaînement, la mission du jour se teste depuis la fiche", async ({ page }) => {
+  const { child, id } = await mission(page, { texts: ["le chat"], level: "help" });
   const words = await (await page.request.get("/api/words")).json();
-  // Un mot raté avant, dans une autre mission : il sera « à revoir ».
   const other = await (await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: [words.find((w) => w.text === "la girafe").id] } })).json();
   await page.request.post(`/api/sessions/${other.id}/results`, { data: { list_id: "part-1", words: [{ word_id: words.find((w) => w.text === "la girafe").id, success: false, attempts: 2 }] } });
   await page.goto(`/#/play/${id}`);
@@ -100,7 +99,14 @@ test("fin de mission : les mots à revoir sont proposés, pas enchaînés", asyn
   await page.click("#validate-btn");
   await expect(page.locator("#screen-results")).toBeVisible({ timeout: 5000 });
   await expect(page.locator("#next-btn")).toHaveText("🏁 Terminer");
-  await expect(page.locator("#review-btn")).toContainText("Revoir aussi 1 mot");
   await page.click("#next-btn");
   await expect(page.locator("#screen-end")).toBeVisible();
+
+  // Les mots ratés ou aidés reviennent demain : « Passer au lendemain » la met dans la mission du jour.
+  await page.goto(`/#/child/${child.id}`);
+  await expect(page.locator("#stats-body")).toContainText("Rien à revoir aujourd'hui");
+  await page.click("text=⏩ Passer au lendemain");
+  // La girafe (ratée) et le chat (réussi avec l'ampoule, donc à revoir aussi).
+  await page.click("text=Jouer la mission du jour (2 mots)");
+  await expect(page.locator("#play-intro-text")).toContainText("2 mots");
 });

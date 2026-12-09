@@ -11,7 +11,7 @@ const ERROR_KINDS = [
   { k: "other", icon: "✏️", label: "Autres lettres", tip: "Une autre lettre à la place de la bonne." },
 ];
 
-export function learningCards(st, { onPlayDaily }) {
+export function learningCards(st, { onPlayDaily, onAdvance }) {
   const cards = [];
 
   // Mission du jour et boîtes de révision
@@ -20,14 +20,17 @@ export function learningCards(st, { onPlayDaily }) {
     el("h2", { textContent: "🌟 Révisions" }),
     totalBoxed
       ? el("div", {},
-          el("p", { className: "hint", textContent: "Chaque mot joué va dans une boîte. Réussi du premier coup sans aide, il monte d'une boîte et revient plus tard (1, 2, 4, 8 puis 16 jours). Raté, il retourne dans la boîte 1. Les mots à revoir forment la « Mission du jour »." }),
+          el("p", { className: "hint", textContent: "Chaque mot joué va dans une boîte. Réussi du premier coup sans aide, il monte d'une boîte et revient plus tard (1, 2, 4, 8 puis 16 jours). Raté, il retourne dans la boîte 1 et revient dès le lendemain. Chaque jour où des mots sont à revoir, l'enfant a une « Mission du jour » de 10 mots au plus, les plus fragiles d'abord." }),
           el("ol", { className: "boxes" }, ...st.boxes.map((b) => el("li", { className: "box box-" + b.box },
             el("span", { className: "box-n", textContent: b.n }),
             el("span", { className: "box-label", textContent: `Boîte ${b.box}` }),
             b.due ? el("span", { className: "box-due", textContent: `${b.due} à revoir` }) : null))),
           st.due_today
             ? el("button", { type: "button", className: "btn btn-go", textContent: `▶ Jouer la mission du jour (${plural(st.due_today, "mot")})`, onclick: onPlayDaily })
-            : el("p", { className: "empty", textContent: "Rien à revoir aujourd'hui. 🎉" }))
+            : el("p", { className: "empty", textContent: "Rien à revoir aujourd'hui. 🎉" }),
+          el("div", { className: "advance-box" },
+            el("p", { className: "hint", textContent: "Pour essayer : fais comme si un jour avait passé. Les mots prévus pour demain passent dans la mission du jour." }),
+            el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: "⏩ Passer au lendemain", onclick: onAdvance })))
       : el("p", { className: "empty", textContent: "Les boîtes se rempliront dès les premières missions jouées." })));
 
   // Progrès semaine par semaine
