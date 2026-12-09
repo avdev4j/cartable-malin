@@ -36,6 +36,65 @@ test("tables de multiplication : 3 réponses, la bonne fait avancer", async ({ p
   expect(errors).toEqual([]);
 });
 
+test("tables : écrire le résultat au pavé de chiffres", async ({ page }) => {
+  const errors = trackErrors(page);
+  const { id } = await mission(page, { kind: "mult", config: { tables: [4], count: 10, mult_mode: "type" } });
+  await page.goto(`/#/play/${id}`);
+  await page.click("#play-intro-start");
+  await expect(page.locator(".choice-answer")).toHaveCount(0);
+  for (let i = 0; i < 10; i++) {
+    const [, a, b] = /(\d+) × (\d+)/.exec(await page.locator("#prompt").textContent());
+    if (i === 0) {
+      await page.locator(".num-key", { hasText: /^0$/ }).click();
+      await page.locator(".num-ok").click();
+      await expect(page.locator(".num-entry")).toHaveClass(/wrong/);
+    }
+    for (const d of String(a * b)) await page.locator(".num-key", { hasText: new RegExp(`^${d}$`) }).click();
+    await expect(page.locator(".num-entry")).toHaveText(String(a * b));
+    await page.locator(".num-ok").click();
+    await expect(page.locator("#prompt")).toHaveText(`${a} × ${b} = ${a * b}`);
+    await page.waitForTimeout(1700);
+  }
+  await expect(page.locator("#screen-results")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("tables : construire des groupes d'objets", async ({ page }) => {
+  const errors = trackErrors(page);
+  const { id } = await mission(page, { kind: "mult", config: { tables: [2], count: 10, mult_mode: "build" } });
+  const payload = await (await page.request.get(`/api/sessions/${id}`)).json();
+  expect(payload.mult_mode).toBe("build");
+  await page.goto(`/#/play/${id}`);
+  await page.click("#play-intro-start");
+  for (let i = 0; i < 2; i++) {
+    const [, a, b] = /(\d+) × (\d+)/.exec(await page.locator("#prompt").textContent());
+    await expect(page.locator(".build-goal")).toContainText(/Fais \d+ \S+ de \d+/);
+    for (let g = 0; g < Number(a); g++) {
+      await page.locator(".group-add").click();
+      const plus = page.locator(".group-btn").nth(1);
+      if (i === 0 && g === 0) {
+        // Un de trop : on le dit, et le groupe reste ouvert.
+        for (let k = 0; k <= Number(b); k++) await plus.click();
+        await page.locator(".group-ready").click();
+        await expect(page.locator(".group-card.current")).toHaveClass(/wrong/);
+        await expect(page.locator("#feedback")).toContainText(`Il faut ${b}`);
+        await page.locator(".group-btn").first().click();
+      } else for (let k = 0; k < Number(b); k++) await plus.click();
+      await page.locator(".group-ready").click();
+      await expect(page.locator(".groups-done .group-card.ok")).toHaveCount(g + 1);
+    }
+    await expect(page.locator("#prompt")).toHaveText(`${a} × ${b} = ${a * b}`);
+    await expect(page.locator(".build-summary")).toContainText(`ça fait ${a * b}`);
+    await page.waitForTimeout(4400);
+  }
+  // Passer un calcul : les groupes complets sont montrés.
+  const [, a, b] = /(\d+) × (\d+)/.exec(await page.locator("#prompt").textContent());
+  await page.click("#skip-btn");
+  await expect(page.locator(".groups-done .group-card.ok")).toHaveCount(Number(a));
+  await expect(page.locator(".build-summary")).toContainText(`ça fait ${a * b}`);
+  expect(errors).toEqual([]);
+});
+
 test("le bon mot parmi 3", async ({ page }) => {
   const errors = trackErrors(page);
   const { id } = await mission(page, { kind: "choose", texts: ["le chat", "la girafe"] });

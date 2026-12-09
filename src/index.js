@@ -157,7 +157,7 @@ async function migrate(db, version) {
 }
 
 /** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js). */
-const PHRASE_KEYS = ["instr_spell", "instr_missing", "instr_choose", "instr_mult", "bravo", "almost", "try_other", "hint_wait",
+const PHRASE_KEYS = ["instr_spell", "instr_missing", "instr_choose", "instr_mult", "instr_mult_type", "instr_mult_build", "bravo", "almost", "try_other", "hint_wait",
   "end", "choose_mission", "feel_1", "feel_2", "feel_3", "feel_4", "feel_5"];
 
 async function phraseVersions(db, parentId) {
@@ -517,6 +517,7 @@ async function sessionPayload(db, s, wordsBase = "/api/words") {
   let showModel = config.show_model;
   if (showModel === undefined && childRow) { try { showModel = !!JSON.parse(childRow.settings || "{}").show_model; } catch (_) { showModel = false; } }
   return { id: s.id, name: s.name, mode: s.mode, level: s.level, kind, article: !!s.article, show_model: ["spell", "missing"].includes(kind) && !!showModel,
+    mult_mode: kind === "mult" && ["type", "build"].includes(config.mult_mode) ? config.mult_mode : "choose",
     child: childRow ? childOut(childRow) : null, lists, words_base: wordsBase,
     phrases: await phraseVersions(db, pid), phrases_base: wordsBase.replace(/words$/, "phrases") };
 }
@@ -822,7 +823,7 @@ async function validSession(db, pid, b) {
     const tables = Array.isArray(b.config?.tables) ? [...new Set(b.config.tables.map(Number))].filter((t) => Number.isInteger(t) && t >= 1 && t <= 10).sort((x, y) => x - y) : [];
     if (!tables.length) fail(400, "Choisis au moins une table");
     const count = [10, 20, 30].includes(Number(b.config?.count)) ? Number(b.config.count) : 10;
-    config = { tables, count };
+    config = { tables, count, mult_mode: ["type", "build"].includes(b.config?.mult_mode) ? b.config.mult_mode : "choose" };
   } else {
     ids = Array.isArray(b.word_ids) ? [...new Set(b.word_ids.map(String))].slice(0, 200) : [];
     if (!ids.length) fail(400, "Choisis au moins un mot");
