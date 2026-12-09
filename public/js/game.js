@@ -606,6 +606,16 @@ const PLAY_FONTS = [
   { v: "lexend", label: "Lexend", css: "Lexend" },
 ];
 const PLAY_SIZES = [{ v: "normal", label: "A" }, { v: "large", label: "A+" }, { v: "xlarge", label: "A++" }];
+const PLAY_THEMES = [
+  { v: "cream", label: "Crème" }, { v: "pastel", label: "Pastel" },
+  { v: "white", label: "Blanc" }, { v: "contrast", label: "Contraste" },
+];
+const PLAY_TOGGLES = [
+  { k: "mirror_colors", label: "b d p q en couleur" },
+  { k: "syllables", label: "Syllabes en couleur" },
+  { k: "show_model", label: "Voir le mot avant" },
+  { k: "sounds", label: "Petits sons" },
+];
 
 function renderFontPanel() {
   const st = play.settings;
@@ -613,6 +623,7 @@ function renderFontPanel() {
     st[key] = value;
     applyChildSettings({ ...st });
     layoutSize();
+    if (key === "sounds") setSfx(value !== false);
     if (round) renderRound();
     renderFontPanel();
     if (play.saveSettings) play.saveSettings({ ...st }).catch(() => {});
@@ -625,6 +636,15 @@ function renderFontPanel() {
     type: "button", className: "size-choice" + ((st.size || "normal") === z.v ? " active" : ""), "aria-pressed": String(st.size === z.v),
     style: `font-size:${18 + i * 6}px`, textContent: z.label, onclick: () => pick("size", z.v),
   })));
+  // Confort de lecture : fond et aides visuelles, comme dans la fiche de l'enfant.
+  $("theme-choices").replaceChildren(...PLAY_THEMES.map((t) => el("button", {
+    type: "button", className: `theme-choice swatch-${t.v}` + ((st.theme || "cream") === t.v ? " active" : ""),
+    "aria-pressed": String(st.theme === t.v), textContent: t.label, onclick: () => pick("theme", t.v),
+  })));
+  $("toggle-choices").replaceChildren(...PLAY_TOGGLES.map((t) => el("button", {
+    type: "button", className: "toggle-choice" + (st[t.k] ? " on" : ""), role: "switch", "aria-checked": String(!!st[t.k]),
+    onclick: () => pick(t.k, !st[t.k]),
+  }, el("span", { className: "toggle-dot", "aria-hidden": "true" }), el("span", { textContent: t.label }))));
 }
 function toggleFontPanel(open) {
   const panel = $("font-panel");
