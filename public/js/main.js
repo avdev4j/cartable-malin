@@ -46,7 +46,12 @@ async function route() {
     }
   }
   if (page === "admin" && me.is_admin) { await showDashboard("admin"); return renderAdmin(); }
-  if (page === "account") { await showDashboard("account"); return renderAccount(me); }
+  if (page === "account") {
+    // Toujours à jour ici (statut superadmin, code de secours), même si l'app est restée ouverte.
+    try { me = await api.get("/api/me"); showMe(); } catch (_) { /* garde l'ancien */ }
+    await showDashboard("account");
+    return renderAccount(me);
+  }
   if (page === "play" && id) {
     try {
       const data = await api.get(`/api/sessions/${id}`);
@@ -302,8 +307,24 @@ $("logout-btn").addEventListener("click", async () => {
   show("screen-login");
 });
 
+// Mises à jour : quand une nouvelle version est en ligne, l'app la prend toute seule
+// (au retour sur l'app, et jamais au milieu d'une mission).
 if ("serviceWorker" in navigator && location.protocol === "https:") {
-  navigator.serviceWorker.register("/sw.js").catch(() => {});
+  const hadController = !!navigator.serviceWorker.controller;
+  let pendingReload = false;
+  const playing = () => ["screen-game", "screen-results", "screen-play-intro", "screen-end"].some((id) => $(id).classList.contains("active"));
+  const reloadIfIdle = () => { if (pendingReload && !playing()) { pendingReload = false; location.reload(); } };
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController) return; // première installation : rien à recharger
+    pendingReload = true;
+    reloadIfIdle();
+  });
+  navigator.serviceWorker.register("/sw.js").then((reg) => {
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
+    setInterval(check, 30 * 60 * 1000);
+  }).catch(() => {});
+  window.addEventListener("hashchange", () => setTimeout(reloadIfIdle, 0));
 }
 
 initDashboard();

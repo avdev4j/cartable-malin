@@ -973,6 +973,9 @@ function toggleFontPanel(open) {
   const show = open ?? panel.classList.contains("hidden");
   if (show) renderFontPanel();
   panel.classList.toggle("hidden", !show);
+  $("font-backdrop").classList.toggle("hidden", !show);
+  document.body.classList.toggle("modal-open", show);
+  if (show) { panel.scrollTop = 0; setTimeout(() => $("font-close").focus({ preventScroll: true }), 50); }
 }
 
 // ---------------------------------------------------------------------------
@@ -986,6 +989,8 @@ export function initGame() {
   $("skip-btn").addEventListener("click", skipWord);
   $("font-btn").addEventListener("click", () => toggleFontPanel());
   $("font-close").addEventListener("click", () => toggleFontPanel(false));
+  $("font-backdrop").addEventListener("click", () => toggleFontPanel(false));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("font-panel").classList.contains("hidden")) toggleFontPanel(false); });
   window.addEventListener("resize", layoutSize);
   document.addEventListener("keydown", onKey);
   $("play-intro-start").addEventListener("click", () => {
