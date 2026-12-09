@@ -274,8 +274,8 @@ function layoutSize() {
   const scale = { large: 1.15, xlarge: 1.3 }[play && play.settings.size] || 1;
   // Plus grand si demandé dans les réglages, mais sans dépasser la largeur de l'écran.
   const fit = Math.floor((avail - (longest - 1) * gap) / Math.max(longest, 1));
-  const wanted = Math.max(44, Math.min(84, size)) * scale;
-  document.documentElement.style.setProperty("--tile-size", Math.round(Math.max(40, Math.min(wanted, fit, 110))) + "px");
+  const wanted = Math.max(48, Math.min(84, size)) * scale;
+  document.documentElement.style.setProperty("--tile-size", Math.round(Math.max(44, Math.min(wanted, fit, 110))) + "px");
 }
 
 function tileEl(tile, slotIndex) {
