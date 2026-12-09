@@ -69,7 +69,12 @@ export function renderAccount(me) {
   $("account-body").replaceChildren(
     el("div", { className: "card" },
       el("h2", { textContent: "Mon compte" }),
-      el("p", {}, "Connecté avec ", el("strong", { textContent: me.email }), ".")),
+      el("p", {}, "Connecté avec ", el("strong", { textContent: me.email }), "."),
+      el("p", { className: "hint", textContent: {
+        absent: "Superadmin : la variable SUPERADMIN_EMAIL n'est pas lue par l'app (absente ou vide dans Cloudflare).",
+        autre: "Superadmin : SUPERADMIN_EMAIL est bien lue, mais elle contient un autre e-mail que celui de ce compte.",
+        toi: "🛡 Superadmin : c'est toi. L'onglet Admin est dans le QG.",
+      }[me.admin_check] || "" })),
     el("div", { className: "card" },
       el("h2", { textContent: "🔑 Code de secours" }),
       el("p", { className: "hint", textContent: me.has_recovery
