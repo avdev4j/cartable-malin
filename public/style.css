@@ -313,3 +313,9 @@ h2 { margin: 0 0 12px; font-size: 22px; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 .sound-hint { text-align: center; margin: 0; }
+
+.btn-mic { background: #ff7eb6; box-shadow: 0 4px 0 #d9568f; }
+.btn-mic.has-rec { background: #2ecc71; box-shadow: 0 4px 0 #1e9e55; }
+.btn-mic.recording { background: var(--red); box-shadow: 0 4px 0 #c9403a; animation: pulse 1s ease-in-out infinite; }
+.rec-badge { font-size: 13px; background: #dcfce7; color: #1e9e55; border-radius: 999px; padding: 2px 8px; margin-left: 6px; font-weight: 700; }
+.mic-error { color: var(--red); opacity: 1; }
