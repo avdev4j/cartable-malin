@@ -1,10 +1,10 @@
 /* Point d'entrée : connexion et navigation.
-   Parent : #/sessions, #/lists, #/words, #/children, #/list/:id, #/child/:id, #/play/:id
+   Parent : #/sessions, #/words, #/children, #/child/:id, #/play/:id
    Enfant : #/enfant (code), #/enfant/CODE (lien direct), #/kid (ses sessions), #/kid/play/:id */
 import { api } from "./api.js";
 import { speech } from "./audio.js";
 import { $, el, show, toast, applyChildSettings } from "./util.js";
-import { initDashboard, showDashboard, showListEditor, showChildStats } from "./dashboard.js";
+import { initDashboard, showDashboard, showChildStats } from "./dashboard.js";
 import { initGame, startPlay } from "./game.js";
 
 let me = null;
@@ -23,7 +23,6 @@ async function route() {
       return show("screen-login");
     }
   }
-  if (page === "list" && id) return showListEditor(id);
   if (page === "child" && id) return showChildStats(id);
   if (page === "play" && id) {
     try {
@@ -38,7 +37,7 @@ async function route() {
       return;
     }
   }
-  return showDashboard(["sessions", "lists", "words", "children"].includes(page) ? page : "sessions");
+  return showDashboard(["sessions", "words", "children"].includes(page) ? page : "sessions");
 }
 
 api.onUnauthorized = () => {
@@ -104,12 +103,12 @@ async function showKidHome() {
     return;
   }
   ul.replaceChildren(...sessions.map((s) => {
-    const n = s.list_ids.length;
-    const done = s.lists_done >= n && n > 0;
+    const n = s.word_count;
+    const done = s.plays > 0;
     return el("li", { className: "card kid-session" + (done ? " done" : "") },
       el("div", { className: "kid-session-info" },
         el("span", { className: "kid-session-name", textContent: s.name }),
-        el("span", { className: "kid-session-meta", textContent: `${n} groupe${n > 1 ? "s" : ""} de mots` + (s.lists_done ? ` · déjà fait ${Math.min(s.lists_done, n)}/${n}` : "") })),
+        el("span", { className: "kid-session-meta", textContent: `${n} mot${n > 1 ? "s" : ""}` + (s.plays ? ` · déjà jouée ${s.plays} fois` : "") })),
       el("button", {
         type: "button", className: "btn btn-go btn-play", textContent: "▶", "aria-label": "Jouer " + s.name,
         onclick: () => (location.hash = "#/kid/play/" + s.id),

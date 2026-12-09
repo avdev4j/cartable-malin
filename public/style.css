@@ -617,3 +617,25 @@ body.syll-on .slot.syl-b { border-color: #f5a3bb; }
 .toggle-choice.on .toggle-dot::after { transform: translateX(18px); }
 .btn-del-text { background: var(--red); color: #fff; box-shadow: 0 4px 0 #c0392b; align-self: flex-start; }
 .reset-card { display: flex; flex-direction: column; gap: 8px; }
+
+/* Mots tagués */
+.fixed-char.article { color: var(--purple); margin-right: 6px; }
+.word-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.word-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tag { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; background: #eef6ff; color: #2f5d8a; border-radius: 999px; padding: 3px 10px; border: none; font-family: var(--font-ui); }
+.tag-add { background: #fff; border: 2px dashed #c9d6e6; cursor: pointer; }
+.tag-x { border: none; background: transparent; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; color: inherit; }
+.tag-form { display: inline-flex; gap: 6px; }
+.tag-form input { width: 150px; padding: 6px 10px; border-radius: 12px; border: 2px solid #e6e4f5; font-size: 15px; }
+.tag-bar { margin: 8px 0; }
+.tag-choice small { opacity: .6; }
+.bulk-row { margin: 6px 0; }
+#bank-more { align-self: center; margin-top: 8px; }
+.word-picker { display: flex; flex-direction: column; gap: 8px; }
+.word-picker input[type="search"] { padding: 12px 14px; border-radius: 14px; border: 3px solid #e6e4f5; font-size: 17px; }
+.picked-words { display: flex; flex-wrap: wrap; gap: 6px; }
+.picked-word { display: inline-flex; align-items: center; gap: 4px; background: #f1efff; border-radius: 999px; padding: 4px 6px 4px 10px; font-family: var(--font-letters); font-size: 17px; }
+.picked-word small { font-family: var(--font-ui); color: #888; }
+.suggestion.create { background: #e9fbef; border-color: #9fe3b5; }
+.word-main { flex: 1 1 220px; }
+.tag-more { background: #fffbea; border-style: dashed; }

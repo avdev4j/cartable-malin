@@ -1,14 +1,14 @@
-/* Espace parent : sessions, groupes de mots, mots, enfants, statistiques, éditeur de groupe. */
+/* Espace parent : sessions, mots tagués, enfants, statistiques. */
 import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
 import { $, el, isLetter, displayText, show, toast, FEELINGS } from "./util.js";
-import { WORD_LISTS, LEVELS_ORDER, parseIdea } from "./wordlists.js";
+import { LEVELS_ORDER } from "./wordlists.js";
 
 /** Même règle que le serveur : un mot ne diffère pas d'un autre par les majuscules ou les espaces. */
 const wordKey = (t) => String(t || "").normalize("NFC").replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
 
 const AVATARS = ["🦊", "🐼", "🦁", "🐸", "🐯", "🐨", "🦄", "🐙", "🐧", "🐶", "🐱", "🦖"];
-const TABS = ["sessions", "lists", "words", "children"];
+const TABS = ["sessions", "words", "children"];
 const LEVELS = { help: "💡 Avec aide", normal: "✏️ Normal", advanced: "🚀 Avancé" };
 const FONTS = [
   { v: "andika", label: "Andika", css: "Andika" },
@@ -21,8 +21,9 @@ const THEMES = [
   { v: "white", label: "Blanc" }, { v: "contrast", label: "Fort contraste" },
 ];
 const state = {
-  children: [], lists: [], sessions: [], words: [],
-  tab: "sessions", draft: null, editChild: null, wordFilter: "",
+  children: [], sessions: [], words: [],
+  tab: "sessions", draft: null, editChild: null,
+  bank: { q: "", tags: [], shown: 40, tagEdit: null }, // filtres de l'onglet Mots
 };
 
 const audioUrl = (w) => (w.has_audio ? `/api/words/${w.id}/audio?v=${w.audio_v}` : null);
@@ -36,10 +37,10 @@ export async function showDashboard(tab) {
   show("screen-dashboard");
   renderTabs();
   try {
-    const [children, lists, sessions, words] = await Promise.all([
-      api.get("/api/children"), api.get("/api/lists"), api.get("/api/sessions"), api.get("/api/words"),
+    const [children, sessions, words] = await Promise.all([
+      api.get("/api/children"), api.get("/api/sessions"), api.get("/api/words"),
     ]);
-    Object.assign(state, { children, lists, sessions, words });
+    Object.assign(state, { children, sessions, words });
   } catch (err) {
     if (err.status !== 401) toast(err.message, "bad");
     return;
@@ -58,7 +59,6 @@ function renderTabs() {
 
 function renderPanels() {
   renderChildren();
-  renderLists();
   renderSessions();
   renderWordBank();
 }
@@ -202,100 +202,139 @@ function settingsEditor(st, rerender) {
   );
 }
 
-// --- Groupes de mots ---------------------------------------------------------
-function renderLists() {
-  const keys = new Set(state.words.map((w) => wordKey(w.text)));
-  ideasPanel("lists-ideas", {
-    has: (t) => keys.has(wordKey(t)),
-    add: async (idea) => {
-      // Un mot seul : on l'ajoute à « mes mots » (sans groupe).
-      const w = await run(() => api.post("/api/words", idea));
-      if (!state.words.some((x) => x.id === w.id)) state.words.push(w);
-      toast(`« ${idea.text} » ajouté à tes mots`);
-    },
-    addAll: async (ideas, name) => {
-      const l = await run(() => api.post("/api/lists", { name }));
-      for (const i of ideas) await run(() => api.post(`/api/lists/${l.id}/words`, i));
-      location.hash = "#/list/" + l.id;
-    },
-    allLabel: { needsMissing: false, text: (n, name) => `📚 Créer le groupe « ${name} »` },
+// --- Tags et recherche -------------------------------------------------------
+const tagKey = (t) => String(t || "").normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
+/** Recherche sans accents ni majuscules : « ecole » trouve « l'école ». */
+const fold = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+function allTags(words) {
+  const counts = new Map();
+  for (const w of words) for (const t of w.tags || []) {
+    const k = tagKey(t);
+    const cur = counts.get(k) || { tag: t, n: 0 };
+    cur.n++;
+    counts.set(k, cur);
+  }
+  const rank = (t) => { const i = LEVELS_ORDER.indexOf(t); return i < 0 ? 99 : i; };
+  return [...counts.values()].sort((a, b) => rank(a.tag) - rank(b.tag) || a.tag.localeCompare(b.tag, "fr"));
+}
+
+function filterWords(words, q, tags) {
+  const f = fold(q.trim());
+  const keys = tags.map(tagKey);
+  return words.filter((w) => (!f || fold(w.text).includes(f))
+    && keys.every((k) => (w.tags || []).some((t) => tagKey(t) === k)));
+}
+
+/** Rangée de tags à cocher (filtre). Les niveaux sont toujours visibles, les autres tags sur demande. */
+const tagBarOpen = {};
+function tagBar(words, selected, onChange, key) {
+  const sel = selected.map(tagKey);
+  const all = allTags(words);
+  if (!all.length) return el("p", { className: "hint", textContent: "Pas encore de tag." });
+  const open = !!tagBarOpen[key];
+  const tags = open ? all : all.filter(({ tag }) => LEVELS_ORDER.includes(tag) || sel.includes(tagKey(tag)));
+  const toggle = el("button", {
+    type: "button", className: "choice tag-more", textContent: open ? "Moins de tags ▴" : `🏷 Sons, thèmes et tes tags (${all.length - tags.length}) ▾`,
+    onclick: () => { tagBarOpen[key] = !open; onChange(selected); },
   });
-  const ul = $("lists-list");
-  ul.replaceChildren(...state.lists.map((l) => el("li", { className: "row" },
-    el("span", { className: "row-avatar", textContent: "📚" }),
-    el("strong", { className: "row-title", textContent: l.name }),
-    el("span", { className: "row-meta", textContent: plural(l.word_count, "mot") }),
-    el("button", { type: "button", className: "btn btn-small btn-secondary", textContent: "✏️ Modifier", onclick: () => (location.hash = "#/list/" + l.id) }),
-    el("button", {
-      type: "button", className: "btn btn-icon btn-del", textContent: "🗑", "aria-label": "Supprimer " + l.name,
-      onclick: async () => {
-        const n = state.sessions.filter((x) => x.list_ids.includes(l.id)).length;
-        const inSessions = n ? ` Il sera aussi retiré de ${plural(n, "session")}.` : "";
-        if (!confirm(`Supprimer le groupe « ${l.name} » ?${inSessions} Les mots restent dans l'onglet Mots.`)) return;
-        await run(() => api.del(`/api/lists/${l.id}`));
-        showDashboard();
-      },
-    }),
-  )));
-  $("lists-empty").classList.toggle("hidden", state.lists.length > 0);
+  return el("div", { className: "choices tag-bar" }, ...tags.map(({ tag, n }) => {
+    const on = sel.includes(tagKey(tag));
+    return el("button", {
+      type: "button", className: "choice tag-choice" + (on ? " active" : ""), "aria-pressed": String(on),
+      onclick: () => onChange(on ? selected.filter((t) => tagKey(t) !== tagKey(tag)) : [...selected, tag]),
+    }, `🏷 ${tag} `, el("small", { textContent: String(n) }));
+  }), toggle);
 }
 
 // --- Banque de mots ----------------------------------------------------------
 function renderWordBank() {
-  const f = state.wordFilter.trim().toLocaleLowerCase("fr-FR");
-  const counts = new Map();
-  state.words.forEach((w) => counts.set(wordKey(w.text), (counts.get(wordKey(w.text)) || 0) + 1));
-  const words = state.words.filter((w) => !f || w.text.toLocaleLowerCase("fr-FR").includes(f));
-  $("bank-words").replaceChildren(...words.map((w, i) => wordItem(w, i, {
+  const b = state.bank;
+  const dupCount = new Map();
+  state.words.forEach((w) => dupCount.set(wordKey(w.text), (dupCount.get(wordKey(w.text)) || 0) + 1));
+  const list = filterWords(state.words, b.q, b.tags);
+  const filtered = !!(b.q.trim() || b.tags.length);
+  $("bank-tags").replaceChildren(tagBar(state.words, b.tags, (tags) => { b.tags = tags; b.shown = 40; renderWordBank(); }, "bank"));
+  $("bank-count").textContent = filtered ? `${plural(list.length, "mot")} sur ${state.words.length}` : plural(state.words.length, "mot");
+  $("bank-bulk").classList.toggle("hidden", !filtered || !list.length);
+  $("bank-bulk-btn").textContent = `Ajouter ce tag aux ${plural(list.length, "mot")} affichés`;
+  $("bank-create-hint").textContent = b.tags.length ? `Le nouveau mot recevra : ${b.tags.join(", ")}.` : "";
+  $("all-tags").replaceChildren(...allTags(state.words).map(({ tag }) => el("option", { value: tag })));
+  $("bank-words").replaceChildren(...list.slice(0, b.shown).map((w, i) => wordItem(w, i, {
     rerender: renderWordBank,
-    meta: (counts.get(wordKey(w.text)) > 1 ? "⚠️ doublon · " : "") + (w.list_count ? `dans ${plural(w.list_count, "groupe")}` : "dans aucun groupe"),
+    meta: (dupCount.get(wordKey(w.text)) > 1 ? "⚠️ doublon · " : "") + (w.session_count ? `dans ${plural(w.session_count, "session")}` : ""),
+    extra: tagEditor(w, renderWordBank),
     remove: {
       icon: "🗑", label: "Supprimer",
       run: async () => {
-        const msg = w.list_count
-          ? `Supprimer « ${w.text} » ? Il sera retiré de ${plural(w.list_count, "groupe")}.`
+        const msg = w.session_count
+          ? `Supprimer « ${w.text} » ? Il sera retiré de ${plural(w.session_count, "session")}.`
           : `Supprimer « ${w.text} » ?`;
         if (!confirm(msg)) return;
         await run(() => api.del(`/api/words/${w.id}`));
         state.words = state.words.filter((x) => x !== w);
+        state.sessions.forEach((s) => (s.word_ids = s.word_ids.filter((id) => id !== w.id)));
         renderWordBank();
+        renderSessions();
       },
     },
   })));
-  $("bank-empty").classList.toggle("hidden", state.words.length > 0);
-  const keys = new Set(state.words.map((w) => wordKey(w.text)));
-  const addBank = async (idea) => {
-    const w = await run(() => api.post("/api/words", idea));
-    if (!state.words.some((x) => x.id === w.id)) state.words.push(w);
-    state.words.sort((a, b) => a.text.localeCompare(b.text, "fr"));
+  const more = list.length - b.shown;
+  $("bank-more").classList.toggle("hidden", more <= 0);
+  $("bank-more").textContent = `Voir plus (${more} autres)`;
+  $("bank-empty").classList.toggle("hidden", list.length > 0);
+  $("bank-empty").textContent = filtered ? "Aucun mot ne correspond." : "Aucun mot pour l'instant.";
+}
+
+/** Tags d'un mot : × pour retirer, ＋ pour en ajouter (avec la liste des tags existants). */
+function tagEditor(w, rerender) {
+  const save = async (tags) => {
+    const before = w.tags;
+    w.tags = tags;
+    rerender();
+    try { Object.assign(w, await api.patch(`/api/words/${w.id}`, { tags })); }
+    catch (err) { w.tags = before; toast(err.message, "bad"); }
+    rerender();
   };
-  ideasPanel("bank-ideas", {
-    has: (t) => keys.has(wordKey(t)),
-    add: async (idea) => { await addBank(idea); renderWordBank(); },
-    addAll: async (ideas) => { for (const i of ideas) await addBank(i); renderWordBank(); toast(`${plural(ideas.length, "mot")} ajouté${ideas.length > 1 ? "s" : ""} 👍`); },
-    allLabel: { text: (n) => (n ? `Tout ajouter à mes mots (${n})` : "Tous ces mots sont déjà là ✓") },
-  });
+  const box = el("div", { className: "word-tags" }, ...(w.tags || []).map((t) => el("span", { className: "tag" }, t,
+    el("button", { type: "button", className: "tag-x", textContent: "×", "aria-label": `Retirer le tag ${t} de ${w.text}`,
+      onclick: () => save(w.tags.filter((x) => x !== t)) }))));
+  if (state.bank.tagEdit === w.id) {
+    const input = el("input", { type: "text", maxlength: "30", list: "all-tags", placeholder: "ex. animaux, CP", "aria-label": "Nouveau tag" });
+    const form = el("form", { className: "tag-form", onsubmit: (e) => {
+      e.preventDefault();
+      const t = input.value.trim();
+      state.bank.tagEdit = null;
+      if (t && !(w.tags || []).some((x) => tagKey(x) === tagKey(t))) save([...(w.tags || []), t]);
+      else rerender();
+    } }, input, el("button", { type: "submit", className: "btn btn-small btn-secondary", textContent: "OK" }));
+    box.append(form);
+    setTimeout(() => input.focus(), 0);
+  } else {
+    box.append(el("button", { type: "button", className: "tag tag-add", textContent: "＋ tag", "aria-label": "Ajouter un tag à " + w.text,
+      onclick: () => { state.bank.tagEdit = w.id; rerender(); } }));
+  }
+  return box;
 }
 
 // --- Sessions ----------------------------------------------------------------
 function renderSessions() {
   const box = $("sessions-by-child");
-  const missing = [];
-  if (!state.children.length) missing.push("un enfant");
-  if (!state.lists.length) missing.push("un groupe de mots");
-  $("sessions-missing").textContent = missing.length ? `Pour créer une session, ajoute d'abord ${missing.join(" et ")}.` : "";
-  $("sessions-missing").classList.toggle("hidden", !missing.length);
-  $("new-session-btn").disabled = missing.length > 0;
+  const noChild = !state.children.length;
+  $("sessions-missing").textContent = noChild ? "Pour créer une session, ajoute d'abord un enfant." : "";
+  $("sessions-missing").classList.toggle("hidden", !noChild);
+  $("new-session-btn").disabled = noChild;
   renderSessionForm();
 
-  const listName = (id) => (state.lists.find((l) => l.id === id) || {}).name || "(groupe supprimé)";
+  const byId = new Map(state.words.map((w) => [w.id, w]));
   box.replaceChildren(...state.children.map((c) => {
     const mine = state.sessions.filter((s) => s.child_id === c.id);
     return el("section", { className: "child-block" },
       el("h3", {}, el("span", { className: "row-avatar", textContent: c.avatar }), " ", c.name),
       mine.length ? el("ul", { className: "session-list" }, ...mine.map((s) => {
-        const done = Math.min(s.lists_done, s.list_ids.length);
-        return el("li", { className: "session-card" + (s.list_ids.length && done >= s.list_ids.length ? " done" : "") },
+        const words = s.word_ids.map((id) => byId.get(id)).filter(Boolean);
+        const preview = words.slice(0, 8).map((w) => w.text).join(" · ") + (words.length > 8 ? " …" : "");
+        return el("li", { className: "session-card" + (s.plays ? " done" : "") },
           el("div", { className: "session-info" },
             el("strong", { textContent: s.name }),
             el("div", { className: "badges" },
@@ -303,20 +342,20 @@ function renderSessions() {
               el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }),
               s.review ? el("span", { className: "badge", textContent: "🔁 Mots à revoir" }) : null,
             ),
-            s.list_ids.length
-              ? el("span", { className: "row-meta", textContent: s.list_ids.map(listName).join(" · ") })
-              : el("span", { className: "row-meta warn", textContent: "⚠️ Plus aucun groupe de mots : modifie la session pour en ajouter." }),
-            s.list_ids.length ? el("span", { className: "row-meta", textContent: `${done}/${plural(s.list_ids.length, "groupe")} terminé${done > 1 ? "s" : ""}` }) : null,
+            words.length
+              ? el("span", { className: "row-meta", textContent: `${plural(words.length, "mot")} : ${preview}` })
+              : el("span", { className: "row-meta warn", textContent: "⚠️ Aucun mot : modifie la session pour en ajouter." }),
+            el("span", { className: "row-meta", textContent: s.plays ? `Jouée ${s.plays} fois` : "Pas encore jouée" }),
           ),
           el("div", { className: "session-actions" },
-            el("button", { type: "button", className: "btn btn-go", textContent: "▶ Jouer", disabled: !s.list_ids.length, onclick: () => (location.hash = "#/play/" + s.id) }),
+            el("button", { type: "button", className: "btn btn-go", textContent: "▶ Jouer", disabled: !words.length, onclick: () => (location.hash = "#/play/" + s.id) }),
             el("button", {
               type: "button", className: "btn btn-icon btn-secondary", textContent: "✏️", "aria-label": "Modifier " + s.name,
-              onclick: () => {
-                state.draft = { id: s.id, child_id: s.child_id, mode: s.mode, level: s.level || "normal", review: !!s.review, list_ids: s.list_ids.slice(), name: s.name };
-                renderSessionForm();
-                $("session-form").scrollIntoView({ behavior: "smooth", block: "start" });
-              },
+              onclick: () => openDraft(s, false),
+            }),
+            el("button", {
+              type: "button", className: "btn btn-icon btn-secondary", textContent: "⧉", "aria-label": "Dupliquer " + s.name, title: "Dupliquer",
+              onclick: () => openDraft(s, true),
             }),
             el("button", {
               type: "button", className: "btn btn-icon btn-del", textContent: "🗑", "aria-label": "Supprimer " + s.name,
@@ -331,6 +370,19 @@ function renderSessions() {
       })) : el("p", { className: "empty", textContent: "Pas encore de session." }),
     );
   }));
+}
+
+function newDraft() {
+  return { child_id: state.children[0]?.id, mode: "immediate", level: "normal", review: true, word_ids: [], name: "", q: "", tags: [] };
+}
+/** Ouvre le formulaire pour modifier une session, ou pour la dupliquer (nouvelle session pré-remplie). */
+function openDraft(s, copy) {
+  state.draft = {
+    id: copy ? undefined : s.id, child_id: s.child_id, mode: s.mode, level: s.level || "normal", review: !!s.review,
+    word_ids: s.word_ids.slice(), name: copy ? `${s.name} (copie)` : s.name, q: "", tags: [],
+  };
+  renderSessionForm();
+  $("session-form").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function renderSessionForm() {
@@ -348,27 +400,71 @@ function renderSessionForm() {
   document.querySelectorAll('input[name="session-mode"]').forEach((r) => (r.checked = r.value === d.mode));
   document.querySelectorAll('input[name="session-level"]').forEach((r) => (r.checked = r.value === d.level));
   $("session-review").checked = d.review;
-  d.list_ids = d.list_ids.filter((id) => state.lists.some((l) => l.id === id));
-  $("session-lists").replaceChildren(...state.lists.map((l) => {
-    const pos = d.list_ids.indexOf(l.id);
-    return el("button", {
-      type: "button", className: "pick" + (pos >= 0 ? " active" : ""), "aria-pressed": pos >= 0,
-      onclick: () => {
-        d.list_ids = pos >= 0 ? d.list_ids.filter((x) => x !== l.id) : [...d.list_ids, l.id];
-        renderSessionForm();
-      },
-    },
-    el("span", { className: "pick-num", textContent: pos >= 0 ? pos + 1 : "+" }),
-    el("span", { textContent: l.name }),
-    el("small", { textContent: plural(l.word_count, "mot") }));
-  }));
-  $("session-create").disabled = !d.child_id || !d.list_ids.length;
+  renderWordPicker();
+}
+
+/** Choix des mots d'une session : recherche (auto-complétion), tags, création directe. */
+function renderWordPicker() {
+  const d = state.draft;
+  const byId = new Map(state.words.map((w) => [w.id, w]));
+  d.word_ids = d.word_ids.filter((id) => byId.has(id));
+  const chosen = new Set(d.word_ids);
+
+  // Mots choisis, dans l'ordre.
+  $("session-chosen-title").textContent = d.word_ids.length ? `Mots de la session (${d.word_ids.length})` : "Aucun mot choisi pour l'instant";
+  $("session-chosen").replaceChildren(...d.word_ids.map((id, i) => el("span", { className: "picked-word" },
+    el("small", { textContent: i + 1 }), " ", displayText(byId.get(id).text).join(""),
+    el("button", { type: "button", className: "tag-x", textContent: "×", "aria-label": "Retirer " + byId.get(id).text,
+      onclick: () => { d.word_ids = d.word_ids.filter((x) => x !== id); renderWordPicker(); } }))));
+  $("session-clear").classList.toggle("hidden", d.word_ids.length < 2);
+
+  if (document.activeElement !== $("session-search")) $("session-search").value = d.q;
+  $("session-tags").replaceChildren(tagBar(state.words, d.tags, (tags) => { d.tags = tags; renderWordPicker(); }, "session"));
+
+  const q = d.q.normalize("NFC").replace(/\s+/g, " ").trim();
+  const searching = !!(q || d.tags.length);
+  const matches = searching ? filterWords(state.words, q, d.tags).filter((w) => !chosen.has(w.id)) : [];
+  const exact = q && state.words.find((w) => wordKey(w.text) === wordKey(q));
+  const results = [];
+  if (q && !exact && Array.from(q).some(isLetter)) {
+    results.push(el("button", { type: "button", className: "suggestion create", onclick: () => createAndPick(q) },
+      el("span", { textContent: "＋ Créer " }), el("strong", { textContent: `« ${q} »` }),
+      d.tags.length ? el("small", { textContent: ` (🏷 ${d.tags.join(", ")})` }) : null));
+  }
+  results.push(...matches.slice(0, 40).map((w) => el("button", {
+    type: "button", className: "suggestion", onclick: () => { d.word_ids.push(w.id); renderWordPicker(); },
+  }, el("span", { textContent: "＋" }), " ", displayText(w.text).join(""), w.has_audio ? el("span", { textContent: " 🎙" }) : null)));
+  $("session-results").replaceChildren(...results);
+  $("session-results-hint").textContent = !searching
+    ? "Tape un mot ou touche un tag pour trouver des mots."
+    : matches.length > 40 ? `40 mots affichés sur ${matches.length}.` : matches.length || results.length ? "" : "Aucun mot trouvé.";
+  const addAll = $("session-add-all");
+  addAll.classList.toggle("hidden", matches.length < 2);
+  addAll.textContent = `＋ Ajouter les ${plural(matches.length, "mot")} trouvés`;
+  $("session-create").disabled = !d.child_id || !d.word_ids.length;
+}
+
+async function createAndPick(text) {
+  const d = state.draft;
+  let w;
+  try { w = await run(() => api.post("/api/words", { text, tags: d.tags })); } catch (_) { return; }
+  if (!state.words.some((x) => x.id === w.id)) {
+    state.words.push(w);
+    state.words.sort((a, b) => a.text.localeCompare(b.text, "fr"));
+  }
+  if (!d.word_ids.includes(w.id)) d.word_ids.push(w.id);
+  d.q = "";
+  $("session-search").value = "";
+  toast(w.created ? `« ${w.text} » ajouté à tes mots 👍` : `« ${w.text} » ajouté à la session`);
+  renderWordPicker();
+  renderWordBank();
+  $("session-search").focus();
 }
 
 // ---------------------------------------------------------------------------
-// Un mot (chips des lettres, micro, écoute, retrait) : utilisé dans l'onglet Mots et dans un groupe
+// Un mot (chips des lettres, tags, micro, écoute, suppression) : onglet Mots
 // ---------------------------------------------------------------------------
-function wordItem(w, index, { rerender, remove, meta }) {
+function wordItem(w, index, { rerender, remove, meta, extra }) {
   const chips = el("div", { className: "word-chips" });
   displayText(w.text).forEach((ch, ci) => {
     if (ch === " ") chips.append(el("span", { className: "chip-space" }));
@@ -404,7 +500,7 @@ function wordItem(w, index, { rerender, remove, meta }) {
 
   return el("li", { className: "word-item" },
     el("span", { className: "word-num", textContent: index + 1 }),
-    chips,
+    el("div", { className: "word-main" }, chips, extra || null),
     el("div", { className: "word-actions" },
       mic,
       el("button", {
@@ -451,141 +547,6 @@ function micError(err) {
   });
   clearTimeout(micError.t);
   micError.t = setTimeout(() => document.querySelectorAll(".mic-error").forEach((p) => p.classList.add("hidden")), 15000);
-}
-
-// ---------------------------------------------------------------------------
-// Éditeur d'un groupe de mots
-// ---------------------------------------------------------------------------
-let editing = null; // { id, name, words }
-let bank = [];      // tous les mots, pour proposer les mots existants
-
-export async function showListEditor(id) {
-  show("screen-list");
-  $("list-words").replaceChildren();
-  $("word-input").value = "";
-  try {
-    [editing, bank] = await Promise.all([api.get(`/api/lists/${id}`), api.get("/api/words")]);
-  } catch (err) {
-    if (err.status !== 401) { toast(err.message, "bad"); location.hash = "#/lists"; }
-    return;
-  }
-  $("list-name-input").value = editing.name;
-  renderWords();
-}
-
-function renderWords() {
-  $("list-words").replaceChildren(...editing.words.map((w, i) => wordItem(w, i, {
-    rerender: renderWords,
-    remove: {
-      icon: "✕", label: "Retirer du groupe",
-      run: async () => {
-        await run(() => api.del(`/api/lists/${editing.id}/words/${w.id}`));
-        editing.words = editing.words.filter((x) => x !== w);
-        renderWords();
-      },
-    },
-  })));
-  $("list-empty").classList.toggle("hidden", editing.words.length > 0);
-  renderSuggestions();
-  const keys = new Set(editing.words.map((w) => wordKey(w.text)));
-  ideasPanel("list-ideas", {
-    has: (t) => keys.has(wordKey(t)),
-    add: (idea) => addToList(idea),
-    addAll: async (ideas) => { for (const i of ideas) await addToList(i, true); },
-    allLabel: { text: (n) => (n ? `Tout ajouter au groupe (${n})` : "Tous ces mots sont déjà dans le groupe ✓") },
-  });
-}
-
-/** Mots déjà créés qui ne sont pas dans le groupe, filtrés par ce qui est tapé. */
-function renderSuggestions() {
-  const q = $("word-input").value.trim().toLocaleLowerCase("fr-FR");
-  const inList = new Set(editing.words.map((w) => w.id));
-  const matches = bank
-    .filter((w) => !inList.has(w.id) && (!q || w.text.toLocaleLowerCase("fr-FR").includes(q)))
-    .slice(0, 20);
-  $("suggest-title").textContent = q ? "Mots existants qui correspondent" : "Ajouter un mot déjà créé";
-  $("suggest-box").classList.toggle("hidden", matches.length === 0);
-  $("suggestions").replaceChildren(...matches.map((w) => el("button", {
-    type: "button", className: "suggestion", onclick: () => addToList({ word_id: w.id }),
-  }, el("span", { textContent: "＋" }), " ", displayText(w.text).join(""), w.has_audio ? el("span", { textContent: " 🎙" }) : null)));
-}
-
-async function addToList(payload, quiet) {
-  const w = await run(() => api.post(`/api/lists/${editing.id}/words`, payload));
-  if (!editing.words.some((x) => x.id === w.id)) editing.words.push(w);
-  else if (!quiet) toast(`« ${w.text} » est déjà dans le groupe`);
-  if (!bank.some((x) => x.id === w.id)) bank.push(w);
-  $("word-input").value = "";
-  renderWords();
-}
-
-// ---------------------------------------------------------------------------
-// Idées de mots : listes intégrées (sons, mots outils, thèmes) par niveau
-// ---------------------------------------------------------------------------
-const ideasState = {}; // par emplacement : { open, level, listId, random }
-
-/**
- * Panneau repliable. has(key) : le mot est déjà là ; add(idea) / addAll(ideas, name) : ajoute.
- * mode "group" : le bouton principal crée un groupe tout prêt.
- */
-function ideasPanel(slot, { has, add, addAll, allLabel }) {
-  const st = (ideasState[slot] ||= { open: false, level: "", listId: null, random: null });
-  const box = $(slot);
-  const rerender = () => ideasPanel(slot, { has, add, addAll, allLabel });
-  const toggle = el("button", {
-    type: "button", className: "btn btn-small btn-ideas", "aria-expanded": String(st.open),
-    textContent: st.open ? "✨ Idées de mots ▴" : "✨ Idées de mots ▾",
-    onclick: () => { st.open = !st.open; rerender(); },
-  });
-  if (!st.open) return box.replaceChildren(toggle);
-
-  const lists = WORD_LISTS.filter((l) => !st.level || l.level === st.level);
-  const chip = (label, active, onclick) => el("button", { type: "button", className: "choice" + (active ? " active" : ""), "aria-pressed": String(active), textContent: label, onclick });
-  const levels = el("div", { className: "choices" },
-    chip("Tous niveaux", !st.level, () => { st.level = ""; st.listId = null; st.random = null; rerender(); }),
-    ...LEVELS_ORDER.map((lv) => chip(lv, st.level === lv, () => { st.level = lv; st.listId = null; st.random = null; rerender(); })));
-  const kinds = [...new Set(lists.map((l) => l.kind))];
-  const pickers = kinds.map((k) => el("div", { className: "ideas-kind" },
-    el("span", { className: "ideas-kind-title", textContent: k }),
-    el("div", { className: "choices" }, ...lists.filter((l) => l.kind === k).map((l) =>
-      chip(`${l.name} · ${l.level}`, st.listId === l.id, () => { st.listId = l.id; st.random = null; rerender(); })))));
-  const randomBtn = chip("🎲 10 mots au hasard", !!st.random, () => {
-    const pool = [...new Set(lists.flatMap((l) => l.words))].map(parseIdea).filter((w) => !has(w.text));
-    st.random = pool.sort(() => Math.random() - 0.5).slice(0, 10);
-    st.listId = null;
-    rerender();
-  });
-
-  let ideas = null, name = "";
-  if (st.random) { ideas = st.random; name = `Mots au hasard${st.level ? " " + st.level : ""}`; }
-  else if (st.listId) { const l = WORD_LISTS.find((x) => x.id === st.listId); ideas = l.words.map(parseIdea); name = l.name; }
-
-  let words = null;
-  if (ideas) {
-    const missing = ideas.filter((w) => !has(w.text));
-    words = el("div", { className: "ideas-words" },
-      el("p", { className: "hint", textContent: "Touche un mot pour l'ajouter. Les lettres muettes sont déjà grisées, tu peux les changer ensuite." }),
-      el("div", { className: "suggestions" }, ...ideas.map((w) => {
-        const there = has(w.text);
-        return el("button", {
-          type: "button", className: "suggestion idea" + (there ? " added" : ""), disabled: there,
-          "aria-label": (there ? "Déjà ajouté : " : "Ajouter ") + w.text,
-          onclick: async (e) => { e.currentTarget.disabled = true; await add(w).catch(() => {}); rerender(); },
-        }, el("span", { textContent: there ? "✓ " : "＋ " }),
-        ...displayText(w.text).map((ch, i) => el("span", { className: w.silent.includes(i) ? "idea-silent" : "", textContent: ch })));
-      })),
-      el("button", {
-        type: "button", className: "btn btn-go btn-small", disabled: allLabel.needsMissing !== false && !missing.length,
-        textContent: allLabel.text(missing.length, name),
-        onclick: async (e) => {
-          e.currentTarget.disabled = true;
-          try { await addAll(allLabel.needsMissing === false ? ideas : missing, name); } catch (_) { /* message déjà affiché */ }
-          st.random = null;
-          rerender();
-        },
-      }));
-  }
-  box.replaceChildren(el("div", { className: "ideas" }, toggle, levels, ...pickers, el("div", { className: "choices" }, randomBtn), words));
 }
 
 // ---------------------------------------------------------------------------
@@ -732,35 +693,40 @@ export function initDashboard() {
     showDashboard();
   });
 
-  $("list-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const input = $("new-list-name");
-    if (!input.value.trim()) return;
-    const l = await run(() => api.post("/api/lists", { name: input.value }));
-    input.value = "";
-    location.hash = "#/list/" + l.id;
-  });
-
   // Banque de mots
   $("bank-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const input = $("bank-input");
     const text = input.value.normalize("NFC").replace(/\s+/g, " ").trim();
     if (!text || !Array.from(text).some(isLetter)) return;
-    const w = await run(() => api.post("/api/words", { text }));
-    if (state.words.some((x) => x.id === w.id)) toast(`Le mot « ${w.text} » existe déjà`);
-    else state.words.push(w);
+    const w = await run(() => api.post("/api/words", { text, tags: state.bank.tags }));
+    if (state.words.some((x) => x.id === w.id)) {
+      toast(`Le mot « ${w.text} » existe déjà`);
+      Object.assign(state.words.find((x) => x.id === w.id), w);
+    } else state.words.push(w);
     state.words.sort((a, b) => a.text.localeCompare(b.text, "fr"));
     input.value = "";
-    state.wordFilter = "";
-    $("bank-filter").value = "";
+    state.bank.q = w.text;
+    $("bank-filter").value = w.text;
     renderWordBank();
   });
-  $("bank-filter").addEventListener("input", (e) => { state.wordFilter = e.target.value; renderWordBank(); });
+  $("bank-filter").addEventListener("input", (e) => { state.bank.q = e.target.value; state.bank.shown = 40; renderWordBank(); });
+  $("bank-more").addEventListener("click", () => { state.bank.shown += 40; renderWordBank(); });
+  $("bank-bulk").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const tag = $("bank-bulk-tag").value.trim();
+    if (!tag) return;
+    const list = filterWords(state.words, state.bank.q, state.bank.tags);
+    try { await run(() => api.post("/api/words/tags", { ids: list.map((w) => w.id), add: tag })); } catch (_) { return; }
+    list.forEach((w) => { if (!(w.tags || []).some((t) => tagKey(t) === tagKey(tag))) w.tags = [...(w.tags || []), tag]; });
+    $("bank-bulk-tag").value = "";
+    toast(`Tag « ${tag} » ajouté à ${plural(list.length, "mot")}`, "good");
+    renderWordBank();
+  });
 
   // Sessions
   $("new-session-btn").addEventListener("click", () => {
-    state.draft = state.draft && !state.draft.id ? null : { child_id: state.children[0]?.id, mode: "immediate", level: "normal", review: true, list_ids: [], name: "" };
+    state.draft = state.draft && !state.draft.id ? null : newDraft();
     renderSessionForm();
   });
   $("session-child").addEventListener("change", (e) => { state.draft.child_id = e.target.value; });
@@ -771,10 +737,24 @@ export function initDashboard() {
     r.addEventListener("change", () => { state.draft.level = r.value; }));
   $("session-review").addEventListener("change", (e) => { state.draft.review = e.target.checked; });
   $("session-cancel").addEventListener("click", () => { state.draft = null; renderSessionForm(); });
+  $("session-search").addEventListener("input", (e) => { state.draft.q = e.target.value; renderWordPicker(); });
+  $("session-search").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault(); // Entrée : ajoute le premier mot proposé (ou crée le mot)
+    const box = $("session-results");
+    (box.querySelector(".suggestion:not(.create)") || box.querySelector(".create"))?.click();
+  });
+  $("session-add-all").addEventListener("click", () => {
+    const d = state.draft;
+    const chosen = new Set(d.word_ids);
+    filterWords(state.words, d.q, d.tags).forEach((w) => { if (!chosen.has(w.id)) d.word_ids.push(w.id); });
+    renderWordPicker();
+  });
+  $("session-clear").addEventListener("click", () => { state.draft.word_ids = []; renderWordPicker(); });
   $("session-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const d = state.draft;
-    const payload = { child_id: d.child_id, mode: d.mode, level: d.level, review: d.review, list_ids: d.list_ids, name: d.name };
+    const payload = { child_id: d.child_id, mode: d.mode, level: d.level, review: d.review, word_ids: d.word_ids, name: d.name };
     if (d.id) await run(() => api.patch(`/api/sessions/${d.id}`, payload));
     else await run(() => api.post("/api/sessions", payload));
     toast(d.id ? "Session modifiée" : "Session créée 🎉", "good");
@@ -782,21 +762,5 @@ export function initDashboard() {
     showDashboard("sessions");
   });
 
-  // Éditeur de groupe
-  $("list-back").addEventListener("click", () => (location.hash = "#/lists"));
   $("stats-back").addEventListener("click", () => (location.hash = "#/children"));
-  $("list-name-input").addEventListener("change", async (e) => {
-    if (!editing || !e.target.value.trim()) return;
-    await run(() => api.patch(`/api/lists/${editing.id}`, { name: e.target.value }));
-    editing.name = e.target.value.trim();
-    toast("Nom enregistré", "good");
-  });
-  $("word-input").addEventListener("input", renderSuggestions);
-  $("add-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const text = $("word-input").value.normalize("NFC").replace(/\s+/g, " ").trim();
-    if (!text || !Array.from(text).some(isLetter)) return;
-    await addToList({ text });
-    $("word-input").focus();
-  });
 }

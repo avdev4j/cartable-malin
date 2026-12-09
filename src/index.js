@@ -1,9 +1,10 @@
 /**
  * Worker Cartable Malin.
  * - Sert l'app (dossier public/).
- * - API JSON sous /api : comptes parents, enfants, groupes de mots, sessions, enregistrements.
+ * - API JSON sous /api : comptes parents, enfants, mots tagués, sessions, enregistrements.
  * - Base Cloudflare D1 (binding DB), schéma créé automatiquement au premier appel.
  */
+import { catalogWords, CATALOG_VERSION } from "../public/js/wordlists.js";
 
 const SESSION_COOKIE = "cm_session";
 const SESSION_DAYS = 90;
@@ -94,6 +95,9 @@ async function ensureSchema(env) {
     "ALTER TABLE evals ADD COLUMN play_id TEXT",
     "ALTER TABLE word_results ADD COLUMN skipped INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE words ADD COLUMN text_key TEXT",
+    "ALTER TABLE words ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'",
+    "ALTER TABLE sessions ADD COLUMN word_ids TEXT NOT NULL DEFAULT '[]'",
+    "ALTER TABLE parents ADD COLUMN catalog_v INTEGER NOT NULL DEFAULT 0",
     "CREATE INDEX IF NOT EXISTS words_key ON words(parent_id, text_key)",
     `CREATE TABLE IF NOT EXISTS kid_sessions (
       token_hash TEXT PRIMARY KEY, child_id TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
@@ -134,7 +138,11 @@ async function route(request, url, env, ctx) {
   const db = env.DB;
   const pid = parent.id;
 
-  if (p === "/api/me" && m === "GET") return json({ email: parent.email });
+  if (p === "/api/me" && m === "GET") {
+    // Les mots intégrés sont mis à disposition de chaque parent (une fois par version du catalogue).
+    if ((parent.catalog_v || 0) < CATALOG_VERSION) await seedCatalog(db, pid);
+    return json({ email: parent.email });
+  }
 
   // Enfants
   if (seg[0] === "children") {
@@ -217,71 +225,12 @@ async function route(request, url, env, ctx) {
   }
 
   // Groupes de mots
-  if (seg[0] === "lists") {
-    if (seg.length === 1 && m === "GET") {
-      const { results } = await db.prepare(
-        `SELECT l.id, l.name, COUNT(lw.word_id) AS word_count FROM lists l LEFT JOIN list_words lw ON lw.list_id = l.id
-         WHERE l.parent_id = ? GROUP BY l.id ORDER BY l.created_at DESC`).bind(pid).all();
-      return json(results);
-    }
-    if (seg.length === 1 && m === "POST") {
-      const b = await body(request);
-      const name = cleanName(b.name, "Le nom du groupe");
-      const id = crypto.randomUUID();
-      await db.prepare("INSERT INTO lists (id, parent_id, name, created_at) VALUES (?, ?, ?, ?)").bind(id, pid, name, Date.now()).run();
-      return json({ id, name, words: [] }, 201);
-    }
-    const list = await db.prepare("SELECT id, name FROM lists WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
-    if (!list) fail(404, "Groupe introuvable");
-    if (seg.length === 2 && m === "GET") return json({ ...list, words: await listWords(db, list.id) });
-    if (seg.length === 2 && m === "PATCH") {
-      const b = await body(request);
-      await db.prepare("UPDATE lists SET name = ? WHERE id = ?").bind(cleanName(b.name, "Le nom du groupe"), list.id).run();
-      return json({ ok: true });
-    }
-    if (seg.length === 2 && m === "DELETE") {
-      // Le groupe est aussi retiré des sessions qui le contenaient.
-      const { results: using } = await db.prepare("SELECT id, list_ids FROM sessions WHERE parent_id = ? AND list_ids LIKE ?")
-        .bind(pid, `%${list.id}%`).all();
-      await db.batch([
-        db.prepare("DELETE FROM list_words WHERE list_id = ?").bind(list.id),
-        db.prepare("DELETE FROM lists WHERE id = ?").bind(list.id),
-        ...using.map((x) => db.prepare("UPDATE sessions SET list_ids = ? WHERE id = ?")
-          .bind(JSON.stringify(JSON.parse(x.list_ids).filter((id) => id !== list.id)), x.id)),
-      ]);
-      return json({ ok: true });
-    }
-    if (seg[2] === "words" && seg.length === 3 && m === "POST") {
-      // Ajoute un mot existant (word_id) ou en crée un (text) puis l'ajoute au groupe.
-      const b = await body(request);
-      let word;
-      if (b.word_id) {
-        word = await db.prepare("SELECT id FROM words WHERE id = ? AND parent_id = ?").bind(String(b.word_id), pid).first();
-        if (!word) fail(404, "Mot introuvable");
-      } else {
-        word = await findOrCreateWord(db, pid, b.text, b.silent);
-      }
-      const max = await db.prepare("SELECT COALESCE(MAX(position), -1) AS p FROM list_words WHERE list_id = ?").bind(list.id).first();
-      await db.prepare("INSERT OR IGNORE INTO list_words (list_id, word_id, position) VALUES (?, ?, ?)").bind(list.id, word.id, max.p + 1).run();
-      return json(await getWord(db, word.id), 201);
-    }
-    if (seg[2] === "words" && seg.length === 4 && m === "DELETE") {
-      await db.prepare("DELETE FROM list_words WHERE list_id = ? AND word_id = ?").bind(list.id, seg[3]).run();
-      return json({ ok: true });
-    }
-    if (seg[2] === "order" && m === "PUT") {
-      const b = await body(request);
-      if (!Array.isArray(b.ids)) fail(400, "Ordre invalide");
-      await db.batch(b.ids.map((wid, i) => db.prepare("UPDATE list_words SET position = ? WHERE word_id = ? AND list_id = ?").bind(i, String(wid), list.id)));
-      return json({ ok: true });
-    }
-  }
+  // Les groupes de mots ont été remplacés par des mots tagués (les anciennes tables restent, inutilisées).
 
-  // Mots (banque de mots du parent)
   if (seg[0] === "words" && seg.length === 1 && m === "GET") {
     const { results } = await db.prepare(
-      `SELECT w.id, w.text, w.silent, w.audio_v, (w.audio IS NOT NULL) AS has_audio,
-         (SELECT COUNT(*) FROM list_words lw WHERE lw.word_id = w.id) AS list_count
+      `SELECT w.id, w.text, w.silent, w.tags, w.audio_v, (w.audio IS NOT NULL) AS has_audio,
+         (SELECT COUNT(*) FROM sessions s WHERE s.parent_id = w.parent_id AND s.word_ids LIKE '%"' || w.id || '"%') AS session_count
        FROM words w WHERE w.parent_id = ? ORDER BY w.text COLLATE NOCASE`).bind(pid).all();
     // Doublons créés avant la vérification d'unicité : signalés pour que le parent en supprime un.
     const seen = new Map();
@@ -290,8 +239,25 @@ async function route(request, url, env, ctx) {
   }
   if (seg[0] === "words" && seg.length === 1 && m === "POST") {
     const b = await body(request);
-    const w = await findOrCreateWord(db, pid, b.text, b.silent);
+    const w = await findOrCreateWord(db, pid, b.text, b.silent, b.tags);
     return json({ ...(await getWord(db, w.id)), created: w.created }, w.created ? 201 : 200);
+  }
+  // Ajoute (ou retire) un tag à plusieurs mots d'un coup.
+  if (seg[0] === "words" && seg[1] === "tags" && seg.length === 2 && m === "POST") {
+    const b = await body(request);
+    const ids = Array.isArray(b.ids) ? b.ids.map(String).slice(0, 500) : [];
+    const [add] = cleanTags([b.add]);
+    const [remove] = cleanTags([b.remove]);
+    if (!ids.length || (!add && !remove)) fail(400, "Rien à changer");
+    const { results } = await db.prepare(`SELECT id, tags FROM words WHERE parent_id = ? AND id IN (${ids.map(() => "?").join(",")})`).bind(pid, ...ids).all();
+    const ops = results.map((w) => {
+      let tags = JSON.parse(w.tags || "[]");
+      if (remove) tags = tags.filter((t) => tagKey(t) !== tagKey(remove));
+      if (add) tags = cleanTags([...tags, add]);
+      return db.prepare("UPDATE words SET tags = ? WHERE id = ?").bind(JSON.stringify(tags), w.id);
+    });
+    if (ops.length) await db.batch(ops);
+    return json({ ok: true, count: ops.length });
   }
   if (seg[0] === "words" && seg[1]) {
     const word = await db.prepare("SELECT id, audio_type, audio_v FROM words WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
@@ -309,12 +275,20 @@ async function route(request, url, env, ctx) {
         const silent = Array.isArray(b.silent) ? b.silent.filter((n) => Number.isInteger(n) && n >= 0 && n < 100) : [];
         await db.prepare("UPDATE words SET silent = ? WHERE id = ?").bind(JSON.stringify(silent), word.id).run();
       }
-      return json({ ok: true });
+      if (b.tags !== undefined) {
+        await db.prepare("UPDATE words SET tags = ? WHERE id = ?").bind(JSON.stringify(cleanTags(b.tags)), word.id).run();
+      }
+      return json(await getWord(db, word.id));
     }
     if (seg.length === 2 && m === "DELETE") {
+      // Le mot est aussi retiré des sessions qui le contenaient.
+      const { results: using } = await db.prepare("SELECT id, word_ids FROM sessions WHERE parent_id = ? AND word_ids LIKE ?")
+        .bind(pid, `%"${word.id}"%`).all();
       await db.batch([
         db.prepare("DELETE FROM list_words WHERE word_id = ?").bind(word.id),
         db.prepare("DELETE FROM words WHERE id = ?").bind(word.id),
+        ...using.map((x) => db.prepare("UPDATE sessions SET word_ids = ? WHERE id = ?")
+          .bind(JSON.stringify(JSON.parse(x.word_ids).filter((id) => id !== word.id)), x.id)),
       ]);
       return json({ ok: true });
     }
@@ -347,17 +321,17 @@ async function route(request, url, env, ctx) {
   if (seg[0] === "sessions") {
     if (seg.length === 1 && m === "GET") {
       const { results } = await db.prepare(
-        `SELECT s.id, s.child_id, s.name, s.mode, s.level, s.review, s.list_ids, s.created_at,
-           (SELECT COUNT(DISTINCT r.list_id) FROM results r WHERE r.session_id = s.id AND r.list_id <> 'review') AS lists_done
+        `SELECT s.id, s.child_id, s.name, s.mode, s.level, s.review, s.word_ids, s.created_at,
+           (SELECT COUNT(DISTINCT r.play_id) FROM word_results r WHERE r.session_id = s.id) AS plays
          FROM sessions s WHERE s.parent_id = ? ORDER BY s.created_at DESC`).bind(pid).all();
-      const live = await liveListIds(db, pid); // ignore les groupes supprimés
-      return json(results.map((s) => ({ ...s, list_ids: JSON.parse(s.list_ids).filter((id) => live.has(id)) })));
+      const live = await liveWordIds(db, pid); // ignore les mots supprimés
+      return json(results.map((s) => ({ ...s, word_ids: JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)) })));
     }
     if (seg.length === 1 && m === "POST") {
       const v = await validSession(db, pid, await body(request));
       const id = crypto.randomUUID();
-      await db.prepare("INSERT INTO sessions (id, parent_id, child_id, name, mode, level, review, list_ids, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(id, pid, v.child_id, v.name, v.mode, v.level, v.review, JSON.stringify(v.list_ids), Date.now()).run();
+      await db.prepare("INSERT INTO sessions (id, parent_id, child_id, name, mode, level, review, list_ids, word_ids, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)")
+        .bind(id, pid, v.child_id, v.name, v.mode, v.level, v.review, JSON.stringify(v.word_ids), Date.now()).run();
       return json({ id }, 201);
     }
     const s = await db.prepare("SELECT * FROM sessions WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
@@ -365,8 +339,8 @@ async function route(request, url, env, ctx) {
     if (seg.length === 2 && m === "GET") return json(await sessionPayload(db, s));
     if (seg.length === 2 && m === "PATCH") {
       const v = await validSession(db, pid, await body(request));
-      await db.prepare("UPDATE sessions SET child_id = ?, name = ?, mode = ?, level = ?, review = ?, list_ids = ? WHERE id = ?")
-        .bind(v.child_id, v.name, v.mode, v.level, v.review, JSON.stringify(v.list_ids), s.id).run();
+      await db.prepare("UPDATE sessions SET child_id = ?, name = ?, mode = ?, level = ?, review = ?, word_ids = ? WHERE id = ?")
+        .bind(v.child_id, v.name, v.mode, v.level, v.review, JSON.stringify(v.word_ids), s.id).run();
       return json({ ok: true });
     }
     if (seg.length === 2 && m === "DELETE") {
@@ -390,14 +364,28 @@ async function route(request, url, env, ctx) {
 // ---------------------------------------------------------------------------
 // Jeu : contenu d'une session, résultats, ressenti (partagés parent / enfant)
 // ---------------------------------------------------------------------------
+/** Taille d'une série : le résumé arrive tous les SERIES mots (et à la fin). */
+const SERIES = 10;
+
 async function sessionPayload(db, s, wordsBase = "/api/words") {
   const pid = s.parent_id;
   const childRow = await db.prepare("SELECT id, name, avatar, settings FROM children WHERE id = ?").bind(s.child_id).first();
-  const ids = JSON.parse(s.list_ids);
+  const ids = JSON.parse(s.word_ids || "[]");
+  const words = [];
+  if (ids.length) {
+    const { results } = await db.prepare(
+      `SELECT id, text, silent, audio_v, (audio IS NOT NULL) AS has_audio FROM words
+       WHERE parent_id = ? AND id IN (${ids.map(() => "?").join(",")})`).bind(pid, ...ids).all();
+    const byId = new Map(results.map((w) => [w.id, wordOut(w)]));
+    for (const id of ids) if (byId.has(id)) words.push(byId.get(id));
+  }
+  // Une longue session est découpée en séries, avec un résumé après chacune.
   const lists = [];
-  for (const lid of ids) {
-    const l = await db.prepare("SELECT id, name FROM lists WHERE id = ?").bind(lid).first();
-    if (l) lists.push({ ...l, words: await listWords(db, l.id) });
+  const n = Math.ceil(words.length / SERIES);
+  for (let k = 0; k < n; k++) {
+    // Séries équilibrées (ex. 23 mots -> 8 + 8 + 7) plutôt qu'une petite série à la fin.
+    const from = Math.round((k * words.length) / n), to = Math.round(((k + 1) * words.length) / n);
+    lists.push({ id: `part-${k + 1}`, name: n > 1 ? `${s.name} · série ${k + 1}/${n}` : s.name, words: words.slice(from, to) });
   }
   // Répétition espacée : les mots ratés lors de la dernière tentative reviennent en fin de session.
   if (s.review) {
@@ -484,8 +472,35 @@ async function childHistory(db, childId) {
     .map((p) => ({ ...p, groups: [...p.groups.values()].sort((a, b) => a.at - b.at).map((g) => ({ ...g, words: g.words.reverse() })) }));
 }
 
-async function liveListIds(db, parentId) {
-  const { results } = await db.prepare("SELECT id FROM lists WHERE parent_id = ?").bind(parentId).all();
+/** Ajoute les mots intégrés au compte : nouveaux mots créés, mots existants complétés avec les tags. */
+async function seedCatalog(db, pid) {
+  // Un seul appel fait le travail, même si deux requêtes arrivent en même temps.
+  const claim = await db.prepare("UPDATE parents SET catalog_v = ? WHERE id = ? AND catalog_v < ?").bind(CATALOG_VERSION, pid, CATALOG_VERSION).run();
+  if (!claim.meta || !claim.meta.changes) return;
+  const { results } = await db.prepare("SELECT id, text_key, tags FROM words WHERE parent_id = ?").bind(pid).all();
+  const mine = new Map(results.map((w) => [w.text_key, w]));
+  const ops = [];
+  for (const c of catalogWords()) {
+    const key = wordKey(c.text);
+    const have = mine.get(key);
+    if (have) {
+      const merged = cleanTags([...JSON.parse(have.tags || "[]"), ...c.tags]);
+      ops.push(db.prepare("UPDATE words SET tags = ? WHERE id = ?").bind(JSON.stringify(merged), have.id));
+    } else {
+      ops.push(db.prepare("INSERT INTO words (id, list_id, parent_id, position, text, silent, text_key, tags) VALUES (?, '', ?, 0, ?, ?, ?, ?)")
+        .bind(crypto.randomUUID(), pid, c.text, JSON.stringify(c.silent), key, JSON.stringify(cleanTags(c.tags))));
+    }
+  }
+  try {
+    for (let i = 0; i < ops.length; i += 100) await db.batch(ops.slice(i, i + 100));
+  } catch (err) {
+    await db.prepare("UPDATE parents SET catalog_v = 0 WHERE id = ?").bind(pid).run(); // on réessaiera
+    throw err;
+  }
+}
+
+async function liveWordIds(db, parentId) {
+  const { results } = await db.prepare("SELECT id FROM words WHERE parent_id = ?").bind(parentId).all();
   return new Set(results.map((r) => r.id));
 }
 
@@ -527,29 +542,49 @@ function childOut(c) {
 
 function wordOut(w) {
   const out = { id: w.id, text: w.text, silent: JSON.parse(w.silent || "[]"), has_audio: !!w.has_audio, audio_v: w.audio_v };
-  if (w.list_count !== undefined) out.list_count = w.list_count;
+  if (w.tags !== undefined) out.tags = JSON.parse(w.tags || "[]");
+  if (w.session_count !== undefined) out.session_count = w.session_count;
   return out;
+}
+
+/** Tags d'un mot (« animaux », « CP », « son oi »…) : 30 caractères au plus, sans doublon (majuscules ignorées). */
+const tagKey = (t) => String(t || "").normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
+function cleanTags(v) {
+  const out = [];
+  for (const raw of Array.isArray(v) ? v : []) {
+    const t = String(raw || "").normalize("NFC").replace(/\s+/g, " ").trim().slice(0, 30);
+    if (t && !out.some((x) => tagKey(x) === tagKey(t))) out.push(t);
+  }
+  return out.slice(0, 20);
 }
 
 async function getWord(db, id) {
   const w = await db.prepare(
-    `SELECT id, text, silent, audio_v, (audio IS NOT NULL) AS has_audio,
-       (SELECT COUNT(*) FROM list_words lw WHERE lw.word_id = words.id) AS list_count
+    `SELECT id, text, silent, tags, audio_v, (audio IS NOT NULL) AS has_audio,
+       (SELECT COUNT(*) FROM sessions s WHERE s.parent_id = words.parent_id AND s.word_ids LIKE '%"' || words.id || '"%') AS session_count
      FROM words WHERE id = ?`).bind(id).first();
   return wordOut(w);
 }
 
 /** Un même mot (sans tenir compte des majuscules ni des espaces) n'est créé qu'une fois. */
-async function findOrCreateWord(db, pid, rawText, rawSilent) {
+async function findOrCreateWord(db, pid, rawText, rawSilent, rawTags) {
   const text = cleanWord(rawText);
   const key = wordKey(text);
-  const existing = await db.prepare("SELECT id FROM words WHERE parent_id = ? AND text_key = ?").bind(pid, key).first();
-  if (existing) return { id: existing.id, created: false };
+  const tags = cleanTags(rawTags);
+  const existing = await db.prepare("SELECT id, tags FROM words WHERE parent_id = ? AND text_key = ?").bind(pid, key).first();
+  if (existing) {
+    // Mot déjà là : on lui ajoute seulement les nouveaux tags.
+    if (tags.length) {
+      const merged = cleanTags([...JSON.parse(existing.tags || "[]"), ...tags]);
+      await db.prepare("UPDATE words SET tags = ? WHERE id = ?").bind(JSON.stringify(merged), existing.id).run();
+    }
+    return { id: existing.id, created: false };
+  }
   const n = Array.from(text).length;
   const silent = Array.isArray(rawSilent) ? [...new Set(rawSilent.filter((i) => Number.isInteger(i) && i >= 0 && i < n))] : [];
   const id = crypto.randomUUID();
-  await db.prepare("INSERT INTO words (id, list_id, parent_id, position, text, silent, text_key) VALUES (?, '', ?, 0, ?, ?, ?)")
-    .bind(id, pid, text, JSON.stringify(silent), key).run();
+  await db.prepare("INSERT INTO words (id, list_id, parent_id, position, text, silent, text_key, tags) VALUES (?, '', ?, 0, ?, ?, ?, ?)")
+    .bind(id, pid, text, JSON.stringify(silent), key, JSON.stringify(tags)).run();
   return { id, created: true };
 }
 
@@ -557,14 +592,14 @@ async function validSession(db, pid, b) {
   const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(String(b.child_id || ""), pid).first();
   if (!child) fail(400, "Choisis un enfant");
   const mode = b.mode === "continuous" ? "continuous" : "immediate";
-  const ids = Array.isArray(b.list_ids) ? [...new Set(b.list_ids.map(String))] : [];
-  if (!ids.length) fail(400, "Choisis au moins un groupe de mots");
-  const owned = await db.prepare(`SELECT id FROM lists WHERE parent_id = ? AND id IN (${ids.map(() => "?").join(",")})`).bind(pid, ...ids).all();
-  if (owned.results.length !== ids.length) fail(400, "Groupe de mots introuvable");
+  const ids = Array.isArray(b.word_ids) ? [...new Set(b.word_ids.map(String))].slice(0, 200) : [];
+  if (!ids.length) fail(400, "Choisis au moins un mot");
+  const owned = await db.prepare(`SELECT id FROM words WHERE parent_id = ? AND id IN (${ids.map(() => "?").join(",")})`).bind(pid, ...ids).all();
+  if (owned.results.length !== ids.length) fail(400, "Mot introuvable");
   const name = (typeof b.name === "string" && b.name.trim()) ? cleanName(b.name, "Le nom") : "Session du " + new Date().toLocaleDateString("fr-FR");
   const level = ["help", "normal", "advanced"].includes(b.level) ? b.level : "normal";
   const review = b.review === false || b.review === 0 ? 0 : 1;
-  return { child_id: child.id, mode, list_ids: ids, name, level, review };
+  return { child_id: child.id, mode, word_ids: ids, name, level, review };
 }
 
 async function childStats(db, child) {
@@ -664,11 +699,14 @@ async function kidRoute(request, seg, m, env) {
   }
   if (seg[0] === "sessions" && seg.length === 1 && m === "GET") {
     const { results } = await db.prepare(
-      `SELECT s.id, s.name, s.mode, s.level, s.list_ids, s.created_at,
-         (SELECT COUNT(DISTINCT r.list_id) FROM results r WHERE r.session_id = s.id AND r.list_id <> 'review') AS lists_done
+      `SELECT s.id, s.name, s.mode, s.level, s.word_ids, s.created_at,
+         (SELECT COUNT(DISTINCT r.play_id) FROM word_results r WHERE r.session_id = s.id) AS plays
        FROM sessions s WHERE s.child_id = ? ORDER BY s.created_at DESC`).bind(kid.id).all();
-    const live = await liveListIds(db, kid.parent_id);
-    return json(results.map((s) => ({ ...s, list_ids: JSON.parse(s.list_ids).filter((id) => live.has(id)) })).filter((s) => s.list_ids.length));
+    const live = await liveWordIds(db, kid.parent_id);
+    return json(results.map((s) => {
+      const n = JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)).length;
+      return { id: s.id, name: s.name, mode: s.mode, level: s.level, created_at: s.created_at, plays: s.plays, word_count: n };
+    }).filter((s) => s.word_count));
   }
   if (seg[0] === "sessions" && seg[1]) {
     const s = await db.prepare("SELECT * FROM sessions WHERE id = ? AND child_id = ?").bind(seg[1], kid.id).first();
@@ -726,6 +764,7 @@ async function startSession(env, parentId, email, request) {
     env.DB.prepare("DELETE FROM auth_sessions WHERE expires_at < ?").bind(Date.now()),
     env.DB.prepare("INSERT INTO auth_sessions (token_hash, parent_id, expires_at) VALUES (?, ?, ?)").bind(await sha256(token), parentId, expires),
   ]);
+  await seedCatalog(env.DB, parentId); // mots intégrés prêts dès la connexion
   const secure = new URL(request.url).protocol === "https:" ? " Secure;" : "";
   return json({ email }, 200, {
     "Set-Cookie": `${SESSION_COOKIE}=${token}; Path=/; HttpOnly;${secure} SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`,
@@ -736,7 +775,7 @@ async function currentParent(request, env) {
   const token = getCookie(request, SESSION_COOKIE);
   if (!token) return null;
   return env.DB.prepare(
-    `SELECT p.id, p.email FROM auth_sessions s JOIN parents p ON p.id = s.parent_id
+    `SELECT p.id, p.email, p.catalog_v FROM auth_sessions s JOIN parents p ON p.id = s.parent_id
      WHERE s.token_hash = ? AND s.expires_at > ?`).bind(await sha256(token), Date.now()).first();
 }
 

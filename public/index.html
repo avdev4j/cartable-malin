@@ -74,7 +74,6 @@
     </header>
     <nav class="tabs" role="tablist">
       <button type="button" class="tab" data-tab="sessions" role="tab">🎯 Sessions</button>
-      <button type="button" class="tab" data-tab="lists" role="tab">📚 Groupes de mots</button>
       <button type="button" class="tab" data-tab="words" role="tab">🔤 Mots</button>
       <button type="button" class="tab" data-tab="children" role="tab">🧒 Enfants</button>
     </nav>
@@ -94,8 +93,15 @@
           <label class="field">Nom (facultatif)
             <input id="session-name" type="text" maxlength="60" placeholder="ex. Dictée de jeudi">
           </label>
-          <div class="field">Groupes de mots, dans l'ordre où tu les touches
-            <div id="session-lists" class="picks"></div>
+          <div class="field word-picker">Mots
+            <p id="session-chosen-title" class="hint"></p>
+            <div id="session-chosen" class="picked-words"></div>
+            <button id="session-clear" type="button" class="btn btn-small btn-ghost hidden">Tout retirer</button>
+            <input id="session-search" type="search" placeholder="🔍 Chercher ou créer un mot (ex. la girafe)" autocapitalize="off" spellcheck="false" autocomplete="off">
+            <div id="session-tags"></div>
+            <div id="session-results" class="suggestions"></div>
+            <p id="session-results-hint" class="hint"></p>
+            <button id="session-add-all" type="button" class="btn btn-small btn-secondary hidden">Ajouter tous les mots trouvés</button>
           </div>
           <div class="field">Niveau
             <div class="modes modes-3">
@@ -155,33 +161,30 @@
       <div id="sessions-by-child"></div>
     </div>
 
-    <div id="panel-lists" class="panel hidden">
-      <div class="card">
-        <h2>Groupes de mots</h2>
-        <form id="list-form" class="add-row" autocomplete="off">
-          <input id="new-list-name" type="text" maxlength="60" placeholder="Nom du groupe (ex. Les sons « ch »)">
-          <button type="submit" class="btn btn-primary">Créer</button>
-        </form>
-        <div id="lists-ideas" class="ideas-slot"></div>
-        <ul id="lists-list" class="rows"></ul>
-        <p id="lists-empty" class="empty">Aucun groupe de mots pour l'instant.</p>
-      </div>
-    </div>
-
     <div id="panel-words" class="panel hidden">
       <div class="card">
         <h2>Mots</h2>
-        <p class="hint">Tous tes mots, réutilisables dans plusieurs groupes. Touche une lettre pour la marquer <span class="silent-demo">muette</span>, 🎙 pour enregistrer ta voix.</p>
+        <p class="hint">Plus de 400 mots sont déjà là, rangés avec des tags (niveau, son, thème). Tu peux en ajouter, et poser tes propres tags (ex. « dictée 12 »).
+          Touche une lettre pour la marquer <span class="silent-demo">muette</span>, 🎙 pour enregistrer ta voix.</p>
         <form id="bank-form" class="add-row" autocomplete="off">
-          <input id="bank-input" type="text" maxlength="60" placeholder="Nouveau mot ou groupe de mots…" autocapitalize="off" spellcheck="false">
+          <input id="bank-input" type="text" maxlength="60" placeholder="Nouveau mot (ex. la girafe)…" autocapitalize="off" spellcheck="false">
           <button type="submit" class="btn btn-primary">Créer</button>
         </form>
-        <div id="bank-ideas" class="ideas-slot"></div>
+        <p id="bank-create-hint" class="hint"></p>
         <input id="bank-filter" class="filter" type="search" placeholder="🔍 Chercher un mot" autocapitalize="off" spellcheck="false">
+        <div id="bank-tags"></div>
+        <form id="bank-bulk" class="add-row bulk-row hidden" autocomplete="off">
+          <input id="bank-bulk-tag" type="text" maxlength="30" list="all-tags" placeholder="Tag (ex. dictée 12)" aria-label="Tag à ajouter aux mots affichés">
+          <button id="bank-bulk-btn" type="submit" class="btn btn-small btn-secondary">Ajouter ce tag</button>
+        </form>
+        <datalist id="all-tags"></datalist>
+        <p id="bank-count" class="row-meta"></p>
         <p class="hint mic-error hidden"></p>
         <ul id="bank-words" class="word-list"></ul>
-        <p id="bank-empty" class="empty">Aucun mot pour l'instant.</p>
+        <button id="bank-more" type="button" class="btn btn-small btn-ghost hidden">Voir plus</button>
+        <p id="bank-empty" class="empty hidden">Aucun mot pour l'instant.</p>
       </div>
+    </div>
     </div>
 
     <div id="panel-children" class="panel hidden">
@@ -200,32 +203,6 @@
     </div>
   </section>
 
-  <!-- ===== Éditeur d'un groupe de mots ===== -->
-  <section id="screen-list" class="screen">
-    <header class="topnav">
-      <button id="list-back" type="button" class="btn btn-small btn-ghost">← Groupes de mots</button>
-    </header>
-    <div class="card">
-      <label class="field">Nom du groupe
-        <input id="list-name-input" type="text" maxlength="60">
-      </label>
-      <form id="add-form" class="add-row" autocomplete="off">
-        <input id="word-input" type="text" placeholder="Un mot ou un groupe de mots…" maxlength="60" autocapitalize="off" spellcheck="false">
-        <button type="submit" class="btn btn-primary">Ajouter</button>
-      </form>
-      <div id="suggest-box" class="suggest-box hidden">
-        <p id="suggest-title" class="suggest-title">Ajouter un mot déjà créé</p>
-        <div id="suggestions" class="suggestions"></div>
-      </div>
-      <div id="list-ideas" class="ideas-slot"></div>
-      <p class="hint">Touche une lettre pour la marquer <span class="silent-demo">muette</span> (elle sera grisée pour l'enfant).<br>
-        🎙 enregistre ta voix pour le mot (touche encore pour arrêter) : c'est elle que ton enfant entendra.<br>
-        ✕ retire le mot du groupe, sans le supprimer de tes mots.</p>
-      <p class="hint mic-error hidden"></p>
-      <ul id="list-words" class="word-list"></ul>
-      <p id="list-empty" class="empty">Aucun mot pour l'instant.</p>
-    </div>
-  </section>
 
   <!-- ===== Statistiques d'un enfant ===== -->
   <section id="screen-stats" class="screen">
@@ -291,7 +268,7 @@
     <div id="cheer" class="cheer" aria-hidden="true"></div>
   </section>
 
-  <!-- ===== Résumé d'un groupe ===== -->
+  <!-- ===== Résumé d'une série de mots ===== -->
   <section id="screen-results" class="screen">
     <header class="hero">
       <p id="result-group" class="list-name"></p>
@@ -303,9 +280,9 @@
       <ul id="result-list" class="result-list"></ul>
     </div>
     <div class="result-actions">
-      <button id="next-btn" class="btn btn-giant btn-go">➡ Groupe suivant</button>
+      <button id="next-btn" class="btn btn-giant btn-go">➡ Suite</button>
       <button id="fix-btn" class="btn btn-big btn-secondary">✏️ Corriger les mots ratés</button>
-      <button id="retry-btn" class="btn btn-big btn-primary">🔁 Réessayer tout le groupe</button>
+      <button id="retry-btn" class="btn btn-big btn-primary">🔁 Tout réessayer</button>
       <button id="results-quit-btn" class="btn btn-big btn-ghost">Arrêter la session</button>
     </div>
   </section>
