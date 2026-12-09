@@ -105,3 +105,21 @@ test("l'ampoule n'aide qu'après un essai ; tables : « Passer ce calcul »", as
   await page.click("#play-intro-start");
   await expect(page.locator("#skip-btn")).toHaveText("⏭ Passer ce calcul");
 });
+
+test("profils : un clic change plusieurs réglages et montre le résumé ; séries courtes de 5", async ({ page }) => {
+  await signup(page);
+  const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
+  await page.goto("/#/children");
+  await page.getByRole("button", { name: "Modifier Léo" }).click();
+  await page.getByRole("button", { name: "🎯 Attention (TDAH)" }).click();
+  await expect(page.locator(".profile-summary")).toContainText("séries courtes de 5 mots");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.waitForTimeout(500);
+  const kids = await (await page.request.get("/api/children")).json();
+  expect(kids[0].settings).toMatchObject({ short_series: true, calm: true, read_aloud: true, theme: "white" });
+  const words = await (await page.request.get("/api/words")).json();
+  const s = await (await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: words.slice(0, 7).map((w) => w.id) } })).json();
+  await page.goto(`/#/play/${s.id}`);
+  await page.click("#play-intro-start");
+  await expect(page.locator("#progress-dots span")).toHaveCount(4);
+});

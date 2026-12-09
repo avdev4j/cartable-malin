@@ -689,6 +689,7 @@ const SETTINGS_DEFAULTS = {
   calm: false,             // mode calme : ni confettis, ni son d'erreur, moins d'animations
   read_aloud: false,       // consignes et encouragements lus à voix haute
   lowercase: false,        // mots tout en minuscules (pas de majuscule au début)
+  short_series: false,     // séries de 5 mots au lieu de 10 (pauses plus fréquentes)
 };
 function cleanSettings(v) {
   const o = typeof v === "object" && v ? v : {};
@@ -706,6 +707,7 @@ function cleanSettings(v) {
     calm: bool("calm"),
     read_aloud: bool("read_aloud"),
     lowercase: bool("lowercase"),
+    short_series: bool("short_series"),
   };
 }
 function childOut(c) {
