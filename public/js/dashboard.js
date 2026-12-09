@@ -635,7 +635,19 @@ export async function showChildStats(id) {
   const history = el("div", { className: "card" },
     el("h2", { textContent: "Historique des sessions" }),
     el("p", { className: "empty", textContent: "Chargement…" }));
-  $("stats-body").replaceChildren(tiles, history, hard, evalBars);
+  const reset = el("div", { className: "card reset-card" },
+    el("h2", { textContent: "Remettre à zéro" }),
+    el("p", { className: "hint", textContent: `Efface les statistiques, l'historique et les ressentis de ${st.child.name}. Les sessions, les mots et les réglages sont gardés, et les sessions repartent de 0.` }),
+    el("button", {
+      type: "button", className: "btn btn-small btn-del-text", textContent: "🗑 Remettre les stats à zéro",
+      onclick: async () => {
+        if (!confirm(`Effacer toutes les statistiques et l'historique de ${st.child.name} ? C'est définitif.`)) return;
+        try { await run(() => api.del(`/api/children/${id}/stats`)); } catch (_) { return; }
+        toast("Statistiques remises à zéro");
+        showChildStats(id);
+      },
+    }));
+  $("stats-body").replaceChildren(tiles, history, hard, evalBars, reset);
   try {
     renderHistory(history, await api.get(`/api/children/${id}/history`));
   } catch (err) {
