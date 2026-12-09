@@ -228,7 +228,7 @@ function startRound() {
   $("model-again").classList.toggle("hidden", !play.show_model);
   layoutSize();
   renderRound();
-  setHintReady(false);
+  setHintReady(true);
   if (play.show_model) showModel();
   else setTimeout(sayFirst, 350);
 }
@@ -329,7 +329,10 @@ function hideModel() {
 }
 
 // --- Ampoule (niveau « avec aide ») : place la bonne lettre suivante ----------
-/** L'ampoule ne sert qu'après un essai : l'enfant valide d'abord, ensuite elle place une lettre. */
+/**
+ * Ampoule : un premier indice tout de suite, puis chaque nouvel indice demande que l'enfant
+ * ait posé au moins une lettre lui-même depuis le précédent (pour éviter de tout faire à l'ampoule).
+ */
 function setHintReady(ready) {
   if (!round) return;
   round.hintReady = ready;
@@ -341,7 +344,7 @@ function setHintReady(ready) {
 function giveHint() {
   if (!round || round.done) return;
   if (!round.hintReady) {
-    const msg = "Essaie d'abord et valide. Ensuite, l'ampoule pourra t'aider 💡";
+    const msg = "Pose d'abord une lettre toi-même. Ensuite, l'ampoule pourra t'aider 💡";
     setFeedback(msg, "");
     readFeedback(msg);
     return;
@@ -475,11 +478,8 @@ function moveTile(tileId, targetSlot) {
   clearMarks();
   sfx.drop();
   renderRound();
-  // Mode continu : pas de correction en cours de mot, l'ampoule s'allume quand l'enfant a posé toutes ses lettres.
-  if (play.mode === "continuous") {
-    round.movedSinceHint = true;
-    setHintReady(round.placement.every((x) => x != null));
-  }
+  // Une lettre posée par l'enfant dans une case : l'ampoule peut de nouveau aider.
+  if (targetSlot != null) setHintReady(true);
 }
 
 function clearMarks() {
@@ -682,11 +682,10 @@ function validate() {
     const right = ok.filter((g, i) => g && !round.given.has(i)).length;
     const well = right ? `${right} lettre${right > 1 ? "s" : ""} bien placée${right > 1 ? "s" : ""} ✓. ` : "Presque ! ";
     const msg = well + (n === 1 ? "Change la lettre marquée ✗." : `Change les ${n} lettres marquées ✗.`)
-      + (play.level === "help" ? " L'ampoule peut t'aider 💡" : "");
+      + (play.level === "help" && round.hintReady ? " L'ampoule peut t'aider 💡" : "");
     setFeedback(msg, "bad");
     if (!calm()) sfx.bad();
     readFeedback(msg);
-    setHintReady(true);
     $("validate-btn").disabled = false;
   }
 }

@@ -89,16 +89,21 @@ test("« montrer le mot avant » est une option de la mission", async ({ page })
   await expect(page.locator("#session-model-field")).toBeVisible();
 });
 
-test("l'ampoule n'aide qu'après un essai ; tables : « Passer ce calcul »", async ({ page }) => {
+test("ampoule : un indice tout de suite, puis une lettre posée avant chaque nouvel indice ; tables : « Passer ce calcul »", async ({ page }) => {
   await signup(page);
   const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
   const words = await (await page.request.get("/api/words")).json();
   const s = await (await page.request.post("/api/sessions", { data: { child_id: child.id, level: "help", word_ids: [words.find((w) => w.text === "le chat").id] } })).json();
   await page.goto(`/#/play/${s.id}`);
   await page.click("#play-intro-start");
+  await page.click("#hint-btn"); // premier indice : tout de suite
+  await expect(page.locator(".slot.locked .tile, .slot .tile.locked")).toHaveCount(1);
+  await page.click("#hint-btn"); // deuxième : il faut d'abord poser une lettre
+  await expect(page.locator("#feedback")).toContainText("Pose d'abord une lettre");
+  await expect(page.locator(".slot .tile.locked")).toHaveCount(1);
+  await page.locator("#tray .tile").first().click();
   await page.click("#hint-btn");
-  await expect(page.locator("#feedback")).toContainText("Essaie d'abord");
-  await expect(page.locator(".slot.hinted")).toHaveCount(0);
+  await expect(page.locator(".slot .tile.locked")).toHaveCount(2);
   await expect(page.locator("#skip-btn")).toHaveText("⏭ Passer ce mot");
   const m = await (await page.request.post("/api/sessions", { data: { child_id: child.id, kind: "mult", config: { tables: [2], count: 10 } } })).json();
   await page.goto(`/#/play/${m.id}`);
