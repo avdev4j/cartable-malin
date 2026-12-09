@@ -45,9 +45,10 @@ function startList(listIndex, words, firstRun) {
   startRound();
 }
 
+/** Série suivante de la mission. Les « mots à revoir » ne démarrent que si l'enfant le choisit. */
 function nextList() {
   for (let i = play.listIndex + 1; i < play.lists.length; i++) {
-    if (play.lists[i].words.length) return startList(i, null, true);
+    if (play.lists[i].words.length && !play.lists[i].review) return startList(i, null, true);
   }
   showEnd();
 }
@@ -720,9 +721,14 @@ function showListResults() {
     list.appendChild(li);
   });
 
-  const hasNext = play.lists.slice(play.listIndex + 1).some((l) => l.words.length);
+  const rest = play.lists.slice(play.listIndex + 1).filter((l) => l.words.length);
+  const nextSeries = rest.find((l) => !l.review);
+  const review = rest.find((l) => l.review);
   $("fix-btn").classList.toggle("hidden", good === total);
-  $("next-btn").textContent = hasNext ? "➡ Suite" : "🏁 Terminer";
+  $("next-btn").textContent = nextSeries ? "➡ Série suivante" : "🏁 Terminer";
+  // À la fin de la mission, les mots ratés des missions d'avant sont proposés, sans être imposés.
+  $("review-btn").classList.toggle("hidden", !!nextSeries || !review);
+  if (review) $("review-btn").textContent = `🔁 Revoir aussi ${review.words.length} mot${review.words.length > 1 ? "s" : ""} raté${review.words.length > 1 ? "s" : ""} avant`;
   show("screen-results");
   sfx.end();
   confetti(50);
@@ -852,6 +858,10 @@ export function initGame() {
     if (failed.length) startList(play.listIndex, failed, false);
   });
   $("next-btn").addEventListener("click", nextList);
+  $("review-btn").addEventListener("click", () => {
+    const i = play.lists.findIndex((l) => l.review && l.words.length);
+    if (i >= 0) startList(i, null, true);
+  });
   $("results-quit-btn").addEventListener("click", exitPlay);
   $("end-back-btn").addEventListener("click", exitPlay);
 }
