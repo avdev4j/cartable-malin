@@ -35,6 +35,18 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     choose: `${nWords} mot${s} : écoute, puis trouve le mot bien écrit parmi 3.`,
     mult: `${nWords} calcul${s} de tables de multiplication.`,
   }[play.kind] + (data.kind === "mult" && data.mult_mode === "build" ? " Tu vas faire des groupes d'objets." : data.kind === "mult" && data.mult_mode === "type" ? " Tu écris toi-même le résultat." : "");
+  // Ce qu'on attend de l'enfant, en 2 ou 3 images : compris avant même de lire la consigne.
+  const steps = {
+    spell: [["🔊", "J'écoute le mot"], ["🔤", "Je range les lettres"], ["✔", "Je valide"]],
+    missing: [["🔊", "J'écoute le mot"], ["🧩", "J'ajoute les lettres qui manquent"], ["✔", "Je valide"]],
+    choose: [["🔊", "J'écoute le mot"], ["👀", "Je touche le mot bien écrit"]],
+    mult: [["👀", "Je lis le calcul"], ["👆", "Je touche le résultat"]],
+    mult_type: [["👀", "Je lis le calcul"], ["⌨️", "J'écris le résultat"], ["✔", "Je valide"]],
+    mult_build: [["🧺", "Je fais les groupes"], ["🍎", "Je mets les objets dedans"], ["✔", "Je valide"]],
+  }[play.kind === "mult" && data.mult_mode && data.mult_mode !== "choose" ? "mult_" + data.mult_mode : play.kind] || [];
+  $("play-intro-steps").replaceChildren(...steps.map(([icon, text], i) => el("li", { className: "intro-step" },
+    el("span", { className: "intro-step-icon", "aria-hidden": "true", textContent: icon }),
+    el("span", { className: "intro-step-text", textContent: `${i + 1}. ${text}` }))));
   $("play-intro-start").disabled = nWords === 0;
   $("skip-btn").textContent = play.kind === "mult" ? "⏭ Passer ce calcul" : "⏭ Passer ce mot";
   $("next-word-btn").textContent = play.kind === "mult" ? "➡ Calcul suivant" : "➡ Mot suivant";

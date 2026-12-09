@@ -15,6 +15,7 @@ test("créer une mission et la jouer jusqu'au bout", async ({ page }) => {
   }
   await expect(page.locator("#session-chosen .picked-word")).toHaveCount(2);
   await expect(page.locator("#session-novoice")).toContainText("ta voix");
+  await page.click("#session-options > summary"); // réglages repliés par défaut
   await page.check('input[name="session-level"][value="help"]', { force: true });
   await page.fill("#session-name", "Test");
   await page.click("#session-form button[type=submit]");

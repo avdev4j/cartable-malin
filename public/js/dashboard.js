@@ -488,8 +488,10 @@ function renderSessions() {
   const box = $("sessions-by-child");
   const noChild = !state.children.length;
   $("sessions-missing").textContent = noChild ? "Pour créer une mission, ajoute d'abord un enfant." : "";
-  $("sessions-missing").classList.toggle("hidden", !noChild);
   $("new-session-btn").disabled = noChild;
+  const guided = renderGettingStarted();
+  $("sessions-missing").classList.toggle("hidden", !noChild || guided);
+  renderSessionNext();
   renderSessionForm();
 
   const byId = new Map(state.words.map((w) => [w.id, w]));
@@ -562,6 +564,111 @@ function renderSessions() {
   }));
 }
 
+// --- Démarrage guidé : un enfant, une mission, et l'enfant joue ------------------
+const GS_HIDDEN = "cm-gs-hidden";
+/** Carte « Pour bien démarrer » en tête des missions, tant que les 3 étapes ne sont pas faites. Renvoie true si elle est affichée. */
+function renderGettingStarted() {
+  const box = $("getting-started");
+  const child = state.children[0];
+  const firstSession = child && state.sessions.find((s) => s.child_id === child.id);
+  const done = [!!child, !!firstSession, state.children.some((c) => c.access_code) || state.sessions.some((s) => s.plays)];
+  let hidden = false;
+  try { hidden = localStorage.getItem(GS_HIDDEN) === "1"; } catch (_) { /* pas de stockage */ }
+  const visible = !hidden && !done.every(Boolean);
+  box.classList.toggle("hidden", !visible);
+  if (!visible) return false;
+  const current = done.indexOf(false);
+  const step = (i, title, body) => el("li", { className: "gs-step" + (done[i] ? " done" : i === current ? " current" : "") },
+    el("span", { className: "gs-num", "aria-hidden": "true", textContent: done[i] ? "✓" : String(i + 1) }),
+    el("div", { className: "gs-body" }, el("strong", { textContent: title + (done[i] ? " (fait)" : "") }), i === current ? body : null));
+
+  // Étape 1 : le prénom suffit (l'avatar et les réglages se changent plus tard).
+  const nameInput = el("input", { type: "text", maxlength: "40", placeholder: "Prénom", "aria-label": "Prénom de l'enfant", autocomplete: "off" });
+  const addChild = el("form", { className: "add-row", onsubmit: async (e) => {
+    e.preventDefault();
+    if (!nameInput.value.trim()) { nameInput.focus(); return; }
+    try { await run(() => api.post("/api/children", { name: nameInput.value, avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)] })); } catch (_) { return; }
+    showDashboard("sessions");
+  } }, nameInput, el("button", { type: "submit", className: "btn btn-go", textContent: "Ajouter" }));
+
+  // Étape 2 : choisir ses mots, ou essayer tout de suite avec des mots de CP.
+  const cpWords = state.words.filter((w) => (w.tags || []).includes("CP"));
+  const mission = el("div", { className: "form-actions gs-actions" },
+    el("button", { type: "button", className: "btn btn-go", textContent: "＋ Choisir les mots", onclick: () => {
+      state.draft = { ...newDraft(), child_id: child.id, scroll: true };
+      renderSessionForm();
+      $("session-search").focus();
+    } }),
+    cpWords.length >= 6 ? el("button", { type: "button", className: "btn btn-secondary", textContent: "⚡ Essayer avec 6 mots de CP", onclick: async (e) => {
+      e.target.disabled = true;
+      const ids = shuffleCopy(cpWords).slice(0, 6).map((w) => w.id);
+      let s;
+      try { s = await run(() => api.post("/api/sessions", { child_id: child.id, kind: "spell", mode: "immediate", level: "help", word_ids: ids, name: "Premiers mots" })); }
+      catch (_) { e.target.disabled = false; return; }
+      state.next = { id: s.id, child_id: child.id };
+      showDashboard("sessions");
+    } }) : null);
+
+  // Étape 3 : jouer ici, ou donner un accès à l'enfant sur son appareil.
+  const launch = firstSession ? el("div", { className: "form-actions gs-actions" },
+    el("button", { type: "button", className: "btn btn-go", textContent: `▶ Jouer ici avec ${child.name}`, onclick: () => (location.hash = "#/play/" + firstSession.id) }),
+    el("button", { type: "button", className: "btn btn-secondary", textContent: `🔑 Sur l'appareil de ${child.name}`, onclick: () => openAccess(child.id) })) : null;
+
+  box.replaceChildren(
+    el("div", { className: "card-head" },
+      el("h2", { id: "gs-title", textContent: "🚀 Pour bien démarrer" }),
+      el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: "Masquer", onclick: () => {
+        try { localStorage.setItem(GS_HIDDEN, "1"); } catch (_) { /* tant pis */ }
+        renderSessions();
+      } })),
+    el("p", { className: "hint", textContent: "En trois étapes, l'enfant peut jouer. Plus de 400 mots sont déjà prêts à l'emploi." }),
+    el("ol", { className: "gs-steps" },
+      step(0, "Ajouter un enfant", addChild),
+      step(1, child ? `Préparer une mission pour ${child.name}` : "Préparer une mission", mission),
+      step(2, child ? `Lancer la mission avec ${child.name}` : "Lancer la mission", launch)));
+  if (current === 0 && document.activeElement === document.body) setTimeout(() => nameInput.focus(), 0);
+  return true;
+}
+const shuffleCopy = (a) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+
+/** Ouvre l'onglet Enfants sur l'accès de l'enfant. */
+function openAccess(childId) {
+  state.accessChild = childId;
+  location.hash = "#/children";
+}
+
+/** Juste après la création d'une mission : la jouer tout de suite, ou la donner à l'enfant. */
+function renderSessionNext() {
+  const box = $("session-next");
+  const n = state.next;
+  const s = n && state.sessions.find((x) => x.id === n.id);
+  const c = s && state.children.find((x) => x.id === s.child_id);
+  const gsShown = !$("getting-started").classList.contains("hidden");
+  box.classList.toggle("hidden", !c || gsShown);
+  if (!c || gsShown) return;
+  box.replaceChildren(
+    el("p", { className: "session-next-title", textContent: `✅ La mission « ${s.name} » est prête pour ${c.name}.` }),
+    el("p", { className: "hint", textContent: c.access_code
+      ? `${c.name} la verra en ouvrant son espace enfant.`
+      : `Pour que ${c.name} la retrouve sur son appareil, crée son accès (un code en images).` }),
+    el("div", { className: "form-actions gs-actions" },
+      el("button", { type: "button", className: "btn btn-go", textContent: "▶ La jouer maintenant", onclick: () => { state.next = null; location.hash = "#/play/" + s.id; } }),
+      c.access_code ? null : el("button", { type: "button", className: "btn btn-secondary", textContent: `🔑 Créer l'accès de ${c.name}`, onclick: () => { state.next = null; openAccess(c.id); } }),
+      el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: "Fermer", onclick: () => { state.next = null; renderSessionNext(); } })));
+}
+
+/** Résumé des réglages repliés du formulaire de mission. */
+function renderOptionsSummary() {
+  const d = state.draft;
+  if (!d) return;
+  const parts = [];
+  if (["spell", "missing"].includes(d.kind)) parts.push(LEVELS[d.level] || LEVELS.normal);
+  parts.push(d.mode === "continuous" ? "⏩ Continu" : "🎯 Correction immédiate");
+  if (["spell", "missing"].includes(d.kind) && d.config.show_model) parts.push("👀 mot montré avant");
+  if (["spell", "missing"].includes(d.kind) && d.article) parts.push("article à recomposer");
+  $("session-options-sum").textContent = parts.join(" · ");
+}
+
 function newDraft() {
   return { child_id: state.children[0]?.id, kind: "spell", config: { tables: [2], count: 10, show_model: false }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
 }
@@ -588,12 +695,14 @@ function renderSessionForm() {
   sel.replaceChildren(...state.children.map((c) => el("option", { value: c.id, textContent: `${c.avatar} ${c.name}` })));
   if (!state.children.some((c) => c.id === d.child_id)) d.child_id = state.children[0]?.id;
   sel.value = d.child_id || "";
+  $("session-child-field").classList.toggle("hidden", state.children.length < 2);
   document.querySelectorAll('input[name="session-mode"]').forEach((r) => (r.checked = r.value === d.mode));
   document.querySelectorAll('input[name="session-level"]').forEach((r) => (r.checked = r.value === d.level));
   $("session-article").checked = !!d.article;
   $("session-model").checked = !!d.config.show_model;
   renderKind();
   renderWordPicker();
+  renderOptionsSummary();
   if (d.scroll && !$("panel-sessions").classList.contains("hidden")) {
     d.scroll = false;
     setTimeout(() => $("session-form").scrollIntoView({ block: "start" }), 0);
@@ -637,6 +746,7 @@ function renderKind() {
     el("input", { type: "radio", name: "session-mult-mode", value: v, checked: mm === v, onchange: () => { d.config.mult_mode = v; } }),
     el("span", { className: "mode-box" }, el("span", { className: "mode-icon", textContent: icon }), el("strong", { textContent: title }), el("small", { textContent: help })))));
   updateCreateButton();
+  renderOptionsSummary();
 }
 
 /** Choix des mots d'une session : recherche (auto-complétion), tags, création directe. */
@@ -989,16 +1099,18 @@ export function initDashboard() {
   // Sessions
   $("new-session-btn").addEventListener("click", () => {
     state.draft = state.draft && !state.draft.id ? null : newDraft();
+    state.next = null;
+    renderSessionNext();
     renderSessionForm();
   });
   $("session-child").addEventListener("change", (e) => { state.draft.child_id = e.target.value; });
   $("session-name").addEventListener("input", (e) => { state.draft.name = e.target.value; });
   document.querySelectorAll('input[name="session-mode"]').forEach((r) =>
-    r.addEventListener("change", () => { state.draft.mode = r.value; }));
+    r.addEventListener("change", () => { state.draft.mode = r.value; renderOptionsSummary(); }));
   document.querySelectorAll('input[name="session-level"]').forEach((r) =>
-    r.addEventListener("change", () => { state.draft.level = r.value; }));
-  $("session-article").addEventListener("change", (e) => { state.draft.article = e.target.checked; });
-  $("session-model").addEventListener("change", (e) => { state.draft.config.show_model = e.target.checked; });
+    r.addEventListener("change", () => { state.draft.level = r.value; renderOptionsSummary(); }));
+  $("session-article").addEventListener("change", (e) => { state.draft.article = e.target.checked; renderOptionsSummary(); });
+  $("session-model").addEventListener("change", (e) => { state.draft.config.show_model = e.target.checked; renderOptionsSummary(); });
   $("session-count").addEventListener("change", (e) => { state.draft.config.count = Number(e.target.value); });
   $("session-cancel").addEventListener("click", () => { state.draft = null; renderSessionForm(); });
   $("session-search").addEventListener("input", (e) => { state.draft.q = e.target.value; renderWordPicker(); });
@@ -1028,9 +1140,14 @@ export function initDashboard() {
     e.preventDefault();
     const d = state.draft;
     const payload = { child_id: d.child_id, mode: d.mode, level: d.level, article: d.article, word_ids: d.word_ids, name: d.name, kind: d.kind, config: d.config };
-    if (d.id) await run(() => api.patch(`/api/sessions/${d.id}`, payload));
-    else await run(() => api.post("/api/sessions", payload));
-    toast(d.id ? "Mission modifiée" : "Mission créée 🎉", "good");
+    if (d.id) {
+      await run(() => api.patch(`/api/sessions/${d.id}`, payload));
+      toast("Mission modifiée", "good");
+    } else {
+      const s = await run(() => api.post("/api/sessions", payload));
+      toast("Mission créée 🎉", "good");
+      state.next = { id: s.id, child_id: d.child_id };
+    }
     state.draft = null;
     showDashboard("sessions");
   });

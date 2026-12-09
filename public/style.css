@@ -932,3 +932,29 @@ body.modal-open { position: fixed; left: 0; right: 0; overflow: hidden; }
 .drag-item.dragging-origin { opacity: .25; }
 .drag-ghost.drag-item { background: transparent; box-shadow: none; }
 .build-summary { font-size: 22px; font-weight: 700; text-align: center; color: var(--green-dark); margin: 0; }
+
+/* Écran de départ : ce que l'enfant va faire, en images. */
+.intro-steps { list-style: none; padding: 0; margin: 4px auto 18px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; width: min(100%, 560px); }
+.intro-step { flex: 1 1 0; min-width: 120px; display: flex; flex-direction: column; align-items: center; gap: 6px; background: #fff; border-radius: 18px; padding: 12px 8px; box-shadow: 0 4px 0 rgba(108, 92, 231, .15); }
+.intro-step-icon { font-size: 40px; line-height: 1; }
+.intro-step-text { font-size: 17px; font-weight: 700; text-align: center; }
+/* Espace enfant : la mission par laquelle commencer. */
+.kid-session.next { border: 4px solid var(--purple); }
+.kid-next-label { align-self: flex-start; font-size: 16px; font-weight: 700; color: #fff; background: var(--purple); border-radius: 999px; padding: 2px 12px; }
+/* QG : démarrage guidé (3 étapes) et étape suivante après une création. */
+.getting-started { border: 3px solid var(--purple); }
+.gs-steps { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 12px; }
+.gs-step { display: flex; gap: 12px; align-items: flex-start; }
+.gs-num { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: #ece9fb; color: var(--purple-dark); }
+.gs-step.current .gs-num { background: var(--purple); color: #fff; }
+.gs-step.done .gs-num { background: #2e7d32; color: #fff; }
+.gs-step.done strong { color: var(--muted); }
+.gs-body { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-top: 6px; }
+.gs-actions { justify-content: flex-start; flex-wrap: wrap; }
+.session-next { border: 3px solid #2e7d32; }
+.session-next-title { margin: 0; font-weight: 700; font-size: 18px; }
+/* Formulaire de mission : réglages repliés, résumés sur une ligne. */
+.session-options { border: 2px dashed #d9d4f7; border-radius: 16px; padding: 10px 14px; }
+.session-options > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.session-options-sum { font-weight: 400; color: var(--muted); }
+.session-options[open] > summary { margin-bottom: 8px; }
