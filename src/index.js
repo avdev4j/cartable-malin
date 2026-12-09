@@ -1,12 +1,12 @@
 /**
  * Worker Cartable Malin.
  * - Sert l'app statique (dossier public/).
- * - GET /api/tts?text=... : voix française générée côté serveur (Workers AI, MeloTTS),
- *   renvoyée en MP3. Un vrai fichier audio se lit sur iPhone, même en mode silencieux,
+ * - GET /api/tts?text=... : voix française générée côté serveur (Google Cloud
+ *   Text-to-Speech), renvoyée en MP3. Un vrai fichier audio se lit sur iPhone, même en mode silencieux,
  *   contrairement à la synthèse vocale du navigateur.
  */
-const TTS_MODEL = "@cf/myshell-ai/melotts";
-const CACHE_VERSION = "1";
+const CACHE_VERSION = "2";
+const DEFAULT_VOICE = "fr-FR-Neural2-F"; // modifiable via la variable GOOGLE_TTS_VOICE
 const MAX_LEN = 80;
 
 export default {
@@ -27,13 +27,12 @@ async function tts(request, url, env, ctx) {
   const hit = await cache.match(cacheKey);
   if (hit) return withRange(request, hit);
 
-  if (!env.AI) return json({ error: "Binding AI absent" }, 503);
+  if (!env.GOOGLE_TTS_API_KEY) return json({ error: "Aucune voix serveur configurée (secret GOOGLE_TTS_API_KEY)" }, 503);
   let bytes;
   try {
-    const out = await env.AI.run(TTS_MODEL, { prompt: text, lang: "fr" });
-    bytes = await toBytes(out);
+    bytes = await googleTts(text, env);
   } catch (err) {
-    return json({ error: "Synthèse indisponible", detail: String(err && err.message || err) }, 503);
+    return json({ error: "Synthèse indisponible", detail: String((err && err.message) || err) }, 503);
   }
   if (!bytes || !bytes.byteLength) return json({ error: "Audio vide" }, 503);
 
@@ -48,19 +47,28 @@ async function tts(request, url, env, ctx) {
   return withRange(request, res);
 }
 
-/** MeloTTS peut renvoyer { audio: base64 } ou directement le binaire. */
-async function toBytes(out) {
-  if (!out) return null;
-  if (out instanceof ArrayBuffer) return new Uint8Array(out);
-  if (ArrayBuffer.isView(out)) return new Uint8Array(out.buffer, out.byteOffset, out.byteLength);
-  if (out instanceof ReadableStream) return new Uint8Array(await new Response(out).arrayBuffer());
-  if (typeof out.audio === "string") {
-    const bin = atob(out.audio);
-    const arr = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    return arr;
-  }
-  return null;
+/** Google Cloud Text-to-Speech : renvoie le MP3 en octets. */
+async function googleTts(text, env) {
+  const name = env.GOOGLE_TTS_VOICE || DEFAULT_VOICE;
+  const body = (voice) => JSON.stringify({
+    input: { text },
+    voice,
+    audioConfig: { audioEncoding: "MP3", speakingRate: 0.9 },
+  });
+  const call = (voice) => fetch(
+    `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(env.GOOGLE_TTS_API_KEY)}`,
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: body(voice) },
+  );
+  let res = await call({ languageCode: "fr-FR", name });
+  // Si la voix choisie n'existe pas/plus, on laisse Google choisir une voix française.
+  if (res.status === 400) res = await call({ languageCode: "fr-FR", ssmlGender: "FEMALE" });
+  if (!res.ok) throw new Error(`Google TTS ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const { audioContent } = await res.json();
+  if (!audioContent) return null;
+  const bin = atob(audioContent);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return arr;
 }
 
 /** Safari demande l'audio par plages (Range) : on y répond pour qu'il accepte de le lire. */
