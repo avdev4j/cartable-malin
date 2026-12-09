@@ -2,39 +2,31 @@
 
 Application ludique d'aide aux devoirs pour les enfants dys (dyslexie, dysgraphie).
 
-## Feature 1 : les mots
+## Fonctionnement
 
-**Espace parent**
-- Saisir les mots ou groupes de mots un par un (ils sont gardés dans le navigateur).
-- Toucher une lettre pour la marquer **muette** : elle apparaîtra grisée pour l'enfant.
-- 🎙 pour enregistrer sa propre voix sur un mot (toucher encore pour arrêter) : l'enfant entendra cette voix. Les enregistrements restent sur l'appareil où ils ont été faits.
-- 🔊 pour vérifier ce que l'enfant entendra.
-- Choisir le mode, puis **Lancer la séance**.
+**Espace parent** (compte e-mail + mot de passe)
+- **Enfants** : prénom + avatar.
+- **Groupes de mots** : listes de mots ou groupes de mots. Toucher une lettre la marque **muette** (grisée pour l'enfant). 🎙 enregistre la voix du parent pour un mot, c'est elle que l'enfant entend.
+- **Sessions** : pour un enfant, un ou plusieurs groupes de mots (dans l'ordre choisi) et un mode :
+  1. *Correction immédiate* : les lettres fausses s'affichent en rouge, les bonnes restent en place ; l'enfant corrige avant de passer au mot suivant.
+  2. *Continu* : l'enfant enchaîne les mots ; le résultat s'affiche à la fin du groupe.
 
-**Séance de l'enfant**
-- 🔊 écoute le mot, 🐢 l'écoute lentement (synthèse vocale du navigateur, voix française).
-- Glisser les lettres (au doigt ou à la souris) dans les cases, ou simplement toucher une lettre pour la poser dans la première case libre. Toucher une lettre posée la renvoie au plateau. Déposer une lettre sur une case occupée échange les deux lettres.
-- La première lettre est toujours en majuscule ; les lettres muettes sont grisées.
-- Gros bouton **Valider**.
+**Jeu de l'enfant** (▶ Jouer sur une session)
+- 🔊 écoute le mot, 🐢 au ralenti. Lettres en tuiles à glisser au doigt ou à la souris (ou toucher pour poser dans la première case libre). Première lettre en majuscule, lettres muettes grisées, gros bouton Valider.
+- À la fin de chaque groupe : résumé, puis **Groupe suivant**, **Corriger les mots ratés** ou **Réessayer tout le groupe**.
 
-**Modes**
-1. *Correction immédiate* : les lettres fausses sont signalées en rouge, les bonnes restent en place ; l'enfant corrige et valide pour passer au mot suivant.
-2. *Continu* : l'enfant enchaîne les mots ; le résultat (réponse de l'enfant + bonne réponse) s'affiche à la fin, avec **Recommencer** ou **Refaire les mots ratés**.
+Voix utilisée : l'enregistrement du parent, sinon une voix serveur si `GOOGLE_TTS_API_KEY` est configuré, sinon la synthèse vocale du navigateur.
 
 ## Technique
 
-Site statique sans dépendance (`public/` : HTML, CSS, JS) servi par un Worker Cloudflare (`src/index.js`).
-
-Voix utilisée, dans l'ordre : l'enregistrement du parent, sinon la voix serveur, sinon la synthèse du navigateur.
-
-La voix serveur : `GET /api/tts?text=...` appelle Google Cloud Text-to-Speech (voix française) et renvoie un MP3 mis en cache. Il faut ajouter le secret `GOOGLE_TTS_API_KEY` au Worker (Cloudflare → Worker → Settings → Variables and Secrets). Un fichier audio se lit sur iPhone même en mode silencieux et parle toujours français, quelle que soit la langue de l'appareil. Si le serveur ne répond pas, l'app se rabat sur la synthèse vocale du navigateur.
+- `public/` : interface (HTML, CSS, modules JS sans dépendance).
+- `src/index.js` : Worker Cloudflare, API JSON `/api/*`, base **D1** (binding `DB`), schéma créé automatiquement. Mots de passe hachés (PBKDF2), session par cookie HttpOnly.
+- La base D1 est créée automatiquement au premier déploiement (provisionnement automatique de Wrangler).
 
 ```bash
 npm install
-npm run dev     # http://localhost:8787
-npm run deploy  # wrangler deploy
+npm run dev     # http://localhost:8787 (base D1 locale)
+npm run deploy
 ```
 
-### Déploiement automatique
-
-Dans le tableau de bord Cloudflare : **Workers & Pages → Create → Import a repository**, choisir `cartable-malin`, garder la commande de déploiement `npx wrangler deploy`. Chaque push sur `main` redéploie l'app.
+Déploiement automatique : chaque push sur `main` est déployé par Cloudflare (Workers Builds).

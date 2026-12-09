@@ -8,69 +8,164 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <!-- ===== Écran parent ===== -->
-  <section id="screen-parent" class="screen active">
+  <!-- ===== Connexion ===== -->
+  <section id="screen-login" class="screen">
     <header class="hero">
       <div class="mascot" aria-hidden="true">🎒</div>
       <h1>Cartable Malin</h1>
-      <p class="subtitle">Les mots · Espace parent : prépare la séance</p>
+      <p class="subtitle">Les devoirs, en s'amusant</p>
     </header>
+    <form id="auth-form" class="card auth-card" autocomplete="on">
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" data-mode="login">Connexion</button>
+        <button type="button" class="auth-tab" data-mode="signup">Créer un compte</button>
+      </div>
+      <label class="field">E-mail
+        <input id="auth-email" type="email" required autocomplete="email" inputmode="email">
+      </label>
+      <label class="field">Mot de passe
+        <input id="auth-password" type="password" required minlength="8" autocomplete="current-password">
+      </label>
+      <p id="auth-hint" class="hint hidden">8 caractères minimum.</p>
+      <p id="auth-error" class="form-error" aria-live="polite"></p>
+      <button id="auth-submit" type="submit" class="btn btn-big btn-go">Se connecter</button>
+    </form>
+  </section>
 
+  <!-- ===== Tableau de bord parent ===== -->
+  <section id="screen-dashboard" class="screen">
+    <header class="topnav">
+      <div class="brand"><span aria-hidden="true">🎒</span> Cartable Malin</div>
+      <div class="me"><span id="me-email"></span>
+        <button id="logout-btn" type="button" class="btn btn-small btn-ghost">Déconnexion</button>
+      </div>
+    </header>
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab" data-tab="sessions" role="tab">🎯 Sessions</button>
+      <button type="button" class="tab" data-tab="lists" role="tab">📚 Groupes de mots</button>
+      <button type="button" class="tab" data-tab="children" role="tab">🧒 Enfants</button>
+    </nav>
+
+    <div id="panel-sessions" class="panel">
+      <div class="card">
+        <div class="card-head">
+          <h2>Sessions</h2>
+          <button id="new-session-btn" type="button" class="btn btn-go">+ Nouvelle session</button>
+        </div>
+        <p id="sessions-missing" class="hint hidden"></p>
+        <form id="session-form" class="session-form hidden">
+          <label class="field">Pour
+            <select id="session-child"></select>
+          </label>
+          <label class="field">Nom (facultatif)
+            <input id="session-name" type="text" maxlength="60" placeholder="ex. Dictée de jeudi">
+          </label>
+          <div class="field">Groupes de mots, dans l'ordre où tu les touches
+            <div id="session-lists" class="picks"></div>
+          </div>
+          <div class="field">Mode
+            <div class="modes">
+              <label class="mode">
+                <input type="radio" name="session-mode" value="immediate" checked>
+                <span class="mode-box">
+                  <span class="mode-icon">🎯</span>
+                  <strong>Correction immédiate</strong>
+                  <small>Les lettres fausses s'affichent, l'enfant corrige avant de passer au mot suivant.</small>
+                </span>
+              </label>
+              <label class="mode">
+                <input type="radio" name="session-mode" value="continuous">
+                <span class="mode-box">
+                  <span class="mode-icon">🚀</span>
+                  <strong>Continu</strong>
+                  <small>L'enfant enchaîne les mots ; le résultat s'affiche à la fin de chaque groupe.</small>
+                </span>
+              </label>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button id="session-cancel" type="button" class="btn btn-ghost">Annuler</button>
+            <button id="session-create" type="submit" class="btn btn-go">Créer la session</button>
+          </div>
+        </form>
+      </div>
+      <div id="sessions-by-child"></div>
+    </div>
+
+    <div id="panel-lists" class="panel hidden">
+      <div class="card">
+        <h2>Groupes de mots</h2>
+        <form id="list-form" class="add-row" autocomplete="off">
+          <input id="new-list-name" type="text" maxlength="60" placeholder="Nom du groupe (ex. Les sons « ch »)">
+          <button type="submit" class="btn btn-primary">Créer</button>
+        </form>
+        <ul id="lists-list" class="rows"></ul>
+        <p id="lists-empty" class="empty">Aucun groupe de mots pour l'instant.</p>
+      </div>
+    </div>
+
+    <div id="panel-children" class="panel hidden">
+      <div class="card">
+        <h2>Enfants</h2>
+        <form id="child-form" autocomplete="off">
+          <div class="add-row">
+            <input id="child-name" type="text" maxlength="40" placeholder="Prénom">
+            <button type="submit" class="btn btn-primary">Ajouter</button>
+          </div>
+          <div id="avatar-picker" class="avatar-picker" aria-label="Choisir un avatar"></div>
+        </form>
+        <ul id="children-list" class="rows"></ul>
+        <p id="children-empty" class="empty">Aucun enfant pour l'instant.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Éditeur d'un groupe de mots ===== -->
+  <section id="screen-list" class="screen">
+    <header class="topnav">
+      <button id="list-back" type="button" class="btn btn-small btn-ghost">← Groupes de mots</button>
+    </header>
     <div class="card">
-      <h2>1. Les mots de la séance</h2>
+      <label class="field">Nom du groupe
+        <input id="list-name-input" type="text" maxlength="60">
+      </label>
       <form id="add-form" class="add-row" autocomplete="off">
-        <input id="word-input" type="text" placeholder="Un mot ou un groupe de mots…" maxlength="40" autocapitalize="off" spellcheck="false">
+        <input id="word-input" type="text" placeholder="Un mot ou un groupe de mots…" maxlength="60" autocapitalize="off" spellcheck="false">
         <button type="submit" class="btn btn-primary">Ajouter</button>
       </form>
       <p class="hint">Touche une lettre pour la marquer <span class="silent-demo">muette</span> (elle sera grisée pour l'enfant).<br>
         🎙 enregistre ta voix pour le mot (touche encore pour arrêter) : c'est elle que ton enfant entendra.</p>
-      <p id="mic-error" class="hint mic-error hidden">Impossible d'utiliser le micro. Autorise l'accès au micro pour ce site dans les réglages du navigateur.</p>
-      <ul id="word-list" class="word-list"></ul>
-      <p id="empty-list" class="empty">Aucun mot pour l'instant.</p>
+      <p id="mic-error" class="hint mic-error hidden"></p>
+      <ul id="list-words" class="word-list"></ul>
+      <p id="list-empty" class="empty">Aucun mot pour l'instant.</p>
     </div>
-
-    <div class="card">
-      <h2>2. Le mode</h2>
-      <div class="modes">
-        <label class="mode">
-          <input type="radio" name="mode" value="immediate" checked>
-          <span class="mode-box">
-            <span class="mode-icon">🎯</span>
-            <strong>Correction immédiate</strong>
-            <small>Les lettres fausses s'affichent, l'enfant corrige avant de passer au mot suivant.</small>
-          </span>
-        </label>
-        <label class="mode">
-          <input type="radio" name="mode" value="continuous">
-          <span class="mode-box">
-            <span class="mode-icon">🚀</span>
-            <strong>Continu</strong>
-            <small>L'enfant enchaîne les mots ; le résultat s'affiche à la fin.</small>
-          </span>
-        </label>
-      </div>
-      <label class="check"><input type="checkbox" id="shuffle-words"> Mélanger l'ordre des mots</label>
-    </div>
-
-    <button id="start-btn" class="btn btn-giant btn-go" disabled>▶ Lancer la séance</button>
   </section>
 
-  <!-- ===== Écran séance ===== -->
+  <!-- ===== Début de session (enfant) ===== -->
+  <section id="screen-play-intro" class="screen center">
+    <div id="play-intro-avatar" class="mascot big" aria-hidden="true">🎒</div>
+    <h1 id="play-intro-title">C'est parti !</h1>
+    <p id="play-intro-text" class="subtitle"></p>
+    <button id="play-intro-start" type="button" class="btn btn-giant btn-go">▶ Commencer</button>
+    <button id="play-intro-back" type="button" class="btn btn-big btn-ghost">Retour</button>
+  </section>
+
+  <!-- ===== Séance ===== -->
   <section id="screen-game" class="screen">
     <div class="topbar">
       <button id="quit-btn" class="btn btn-small btn-ghost" aria-label="Quitter la séance">✕</button>
       <div class="progress"><div id="progress-fill" class="progress-fill"></div></div>
       <div id="progress-text" class="progress-text">1/1</div>
     </div>
+    <p id="list-name" class="list-name"></p>
 
     <div class="listen-row">
       <button id="speak-btn" class="btn btn-listen" aria-label="Écouter le mot">🔊</button>
       <button id="speak-slow-btn" class="btn btn-listen btn-slow" aria-label="Écouter lentement">🐢</button>
     </div>
-    <p id="no-voice" class="hint hidden">La synthèse vocale n'est pas disponible sur cet appareil.</p>
     <p id="sound-hint" class="hint sound-hint hidden">Pas de son ? Vérifie que le volume est monté et que le mode silencieux est coupé.</p>
 
     <div id="slots" class="slots" aria-label="Cases du mot"></div>
@@ -80,9 +175,10 @@
     <button id="validate-btn" class="btn btn-giant btn-validate" disabled>✔ Valider</button>
   </section>
 
-  <!-- ===== Écran résultats ===== -->
+  <!-- ===== Résumé d'un groupe ===== -->
   <section id="screen-results" class="screen">
     <header class="hero">
+      <p id="result-group" class="list-name"></p>
       <div id="result-mascot" class="mascot" aria-hidden="true">🏆</div>
       <h1 id="result-title">Bravo !</h1>
       <p id="result-score" class="score"></p>
@@ -92,13 +188,23 @@
       <ul id="result-list" class="result-list"></ul>
     </div>
     <div class="result-actions">
-      <button id="retry-btn" class="btn btn-giant btn-go">🔁 Recommencer</button>
-      <button id="retry-errors-btn" class="btn btn-big btn-secondary">Refaire les mots ratés</button>
-      <button id="back-parent-btn" class="btn btn-big btn-ghost">Retour à l'espace parent</button>
+      <button id="next-btn" class="btn btn-giant btn-go">➡ Groupe suivant</button>
+      <button id="fix-btn" class="btn btn-big btn-secondary">✏️ Corriger les mots ratés</button>
+      <button id="retry-btn" class="btn btn-big btn-primary">🔁 Réessayer tout le groupe</button>
+      <button id="results-quit-btn" class="btn btn-big btn-ghost">Arrêter la session</button>
     </div>
   </section>
 
+  <!-- ===== Fin de session ===== -->
+  <section id="screen-end" class="screen center">
+    <div id="end-avatar" class="mascot big" aria-hidden="true">🏆</div>
+    <h1 id="end-title">Bravo !</h1>
+    <p class="subtitle">Session terminée, tu as tout fait ! 🌟</p>
+    <button id="end-back-btn" type="button" class="btn btn-giant btn-go">🏠 Retour</button>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="confetti" class="confetti" aria-hidden="true"></div>
-  <script src="app.js"></script>
+  <script type="module" src="/js/main.js"></script>
 </body>
 </html>
