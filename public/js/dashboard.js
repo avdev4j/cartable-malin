@@ -1,4 +1,4 @@
-/* Espace parent : sessions, mots tagués, enfants, statistiques. */
+/* QG du guide (parent, orthophoniste, enseignant…) : missions, mots tagués, enfants, statistiques. */
 import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
 import { $, el, isLetter, displayText, show, toast, FEELINGS, KINDS } from "./util.js";
@@ -130,7 +130,7 @@ function renderChildren() {
   $("children-empty").classList.toggle("hidden", state.children.length > 0);
 }
 
-/** Accès enfant : un code (ou un lien) pour ouvrir ses sessions sans le compte parent. */
+/** Accès enfant : un code (ou un lien) pour ouvrir ses sessions sans le compte du guide. */
 function accessBox(c) {
   const link = c.access_code ? `${location.origin}/#/enfant/${c.access_code}` : null;
   const setCode = async (method, code) => {
