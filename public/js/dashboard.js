@@ -23,14 +23,21 @@ const THEMES = [
   { v: "white", label: "Blanc" }, { v: "contrast", label: "Fort contraste" },
 ];
 /** Réglages conseillés selon le profil de l'enfant : un point de départ, que le guide ajuste. */
+// Chaque profil repart des réglages de base, puis change ce qui aide le plus ce profil.
+const BASE_SETTINGS = { font: "andika", size: "normal", theme: "cream", sounds: true, mirror_colors: true, syllables: true, spacing: false,
+  pace: "auto", calm: false, read_aloud: false, lowercase: false, short_series: false };
 const PROFILES = [
-  { label: "📖 Dyslexie", help: "Police Andika, lettres espacées, couleurs b/d/p/q et syllabes, consignes lues",
-    set: { font: "andika", size: "large", theme: "cream", spacing: true, mirror_colors: true, syllables: true, read_aloud: true } },
-  { label: "✋ Dyspraxie", help: "Grandes lettres, l'enfant avance à son rythme",
-    set: { size: "xlarge", spacing: true, pace: "manual" } },
-  { label: "🎯 Attention (TDAH)", help: "Mode calme, l'enfant avance à son rythme, consignes lues",
-    set: { calm: true, pace: "manual", read_aloud: true } },
-  { label: "🔇 Sensible au bruit", help: "Pas de petits sons, mode calme",
+  { label: "📖 Dyslexie",
+    changes: ["police Lexend, pensée pour faciliter la lecture", "grandes lettres, plus espacées", "b, d, p, q et syllabes en couleur", "consignes et encouragements lus à voix haute"],
+    set: { font: "lexend", size: "large", spacing: true, mirror_colors: true, syllables: true, read_aloud: true } },
+  { label: "✋ Dyspraxie",
+    changes: ["très grandes tuiles, plus faciles à toucher (toucher une lettre la place, pas besoin de la glisser)", "lettres espacées", "l'enfant passe lui-même au mot suivant, sans être pressé", "mode calme : moins de choses qui bougent à l'écran"],
+    set: { size: "xlarge", spacing: true, pace: "manual", calm: true } },
+  { label: "🎯 Attention (TDAH)",
+    changes: ["séries courtes de 5 mots, avec une pause après chacune", "mode calme : pas de confettis ni de son d'erreur", "consignes lues à voix haute", "fond blanc uni, sans décor"],
+    set: { short_series: true, calm: true, read_aloud: true, theme: "white" } },
+  { label: "🔇 Sensible au bruit",
+    changes: ["aucun petit son", "mode calme : pas de confettis, moins d'animations", "la voix qui lit les mots reste disponible avec 🔊"],
     set: { sounds: false, calm: true } },
 ];
 const state = {
@@ -219,9 +226,17 @@ function settingsEditor(st, rerender) {
     el("p", { className: "hint", textContent: "Ce sont ses réglages de départ pour toutes ses missions. Pendant une mission, l'enfant peut les changer avec le bouton ⚙️." }),
     el("div", { className: "setting" }, el("span", { textContent: "Point de départ (tu peux ajuster ensuite)" }),
       el("div", { className: "profile-choices" }, ...PROFILES.map((p) => el("button", {
-        type: "button", className: "choice", textContent: p.label, title: p.help,
-        onclick: () => { Object.assign(st, p.set); rerender(); },
-      })))),
+        type: "button", className: "choice" + (st._profile === p.label ? " active" : ""), textContent: p.label,
+        onclick: () => {
+          Object.keys(st).forEach((k) => delete st[k]);
+          Object.assign(st, BASE_SETTINGS, p.set, { _profile: p.label });
+          rerender();
+        },
+      }))),
+      st._profile ? el("div", { className: "profile-summary", role: "status" },
+        el("strong", { textContent: `${st._profile} appliqué :` }),
+        el("ul", {}, ...PROFILES.find((p) => p.label === st._profile).changes.map((c) => el("li", { textContent: c }))),
+        el("span", { className: "hint", textContent: "Pense à enregistrer. Tu peux encore ajuster chaque réglage ci-dessous." })) : null),
     el("h4", { className: "settings-section", textContent: "📖 Lecture" }),
     sample,
     el("div", { className: "setting" }, el("span", { textContent: "Police" }),
@@ -236,6 +251,7 @@ function settingsEditor(st, rerender) {
     toggle("sounds", "Petits sons du jeu"),
     toggle("calm", "Mode calme : pas de confettis ni de son d'erreur, moins d'animations"),
     toggle("read_aloud", "Lire à voix haute les consignes et les encouragements"),
+    toggle("short_series", "Séries courtes : 5 mots, puis une pause (au lieu de 10)"),
     el("label", { className: "check" },
       el("input", { type: "checkbox", checked: st.pace === "manual", onchange: (e) => { st.pace = e.target.checked ? "manual" : "auto"; rerender(); } }),
       " ", "L'enfant passe lui-même au mot suivant (et le mot modèle reste affiché)"),
