@@ -4,11 +4,11 @@ Application ludique d'aide aux devoirs pour les enfants dys (dyslexie, dysgraphi
 
 ## Fonctionnement
 
-**Espace parent** (compte e-mail + mot de passe)
+**QG du guide** (compte e-mail + mot de passe). Le guide est l'adulte qui prépare les missions : parent, orthophoniste, enseignant…
 - **Compte** (⚙️ à côté de l'e-mail) : un **code de secours** est donné à l'inscription ; il permet de choisir un nouveau mot de passe (« Mot de passe oublié ? ») et ne sert qu'une fois. On peut aussi changer son mot de passe, **télécharger ses données** (JSON) et **supprimer son compte**. Page [confidentialité](public/confidentialite.html).
 - **Enfants** : prénom + avatar (modifiables), réglages de confort de lecture (police Andika / OpenDyslexic / Lexend, taille des lettres, fond crème / pastel / blanc / fort contraste, lettres qui se ressemblent en couleur, syllabes colorées, lettres espacées, mot modèle montré avant, petits sons), et **📊 Stats** : nombre de missions, réussite moyenne, **révisions** (boîtes 1 à 5 et bouton « Jouer la mission du jour »), **semaine par semaine** (mots joués et part réussie), **types d'erreurs** (ordre des lettres, lettres miroir b/d/p/q, sons proches f/v t/d…, autres, avec exemples), **réussite par tag**, mots les plus difficiles, ressenti de l'enfant, bouton « Remettre les stats à zéro », et **historique des missions** en lecture seule (pour chaque mot : première réponse avec les erreurs soulignées, nombre d'essais, ampoules utilisées).
-- **🔑 Accès enfant** : un code tiré au hasard ou choisi par le parent (6 lettres ou chiffres minimum, unique), ou un lien direct, permet à l'enfant d'ouvrir ses missions sans le compte parent. L'appareil reste connecté ; « Nouveau code » ou « Retirer l'accès » déconnecte les appareils.
-- **Mots** : plus de 400 mots intégrés dès la création du compte (noms avec leur article : « la girafe »), avec leurs lettres muettes et des tags : niveau (CP, CE1, CE2, CM), son (son oi, son ch…), thème (animaux, école…) et mots outils. On peut créer ses mots, poser ses propres tags (ex. « dictée 12 »), filtrer par tags, et taguer d'un coup tous les mots affichés. Toucher une lettre la marque **muette** (grisée pour l'enfant). 🎙 enregistre la voix du parent, c'est elle que l'enfant entend ; « 🎙 Enregistrer ma voix » enchaîne les mots affichés qui n'en ont pas, un par un. Le formulaire de mission signale les mots sans voix enregistrée. Un mot n'existe qu'une fois (majuscules et espaces ignorés ; « où » et « ou » restent deux mots).
+- **🔑 Accès enfant** : un code tiré au hasard ou choisi par le guide (6 lettres ou chiffres minimum, unique), ou un lien direct, permet à l'enfant d'ouvrir ses missions sans le compte du guide. L'appareil reste connecté ; « Nouveau code » ou « Retirer l'accès » déconnecte les appareils.
+- **Mots** : plus de 400 mots intégrés dès la création du compte (noms avec leur article : « la girafe »), avec leurs lettres muettes et des tags : niveau (CP, CE1, CE2, CM), son (son oi, son ch…), thème (animaux, école…) et mots outils. On peut créer ses mots, poser ses propres tags (ex. « dictée 12 »), filtrer par tags, et taguer d'un coup tous les mots affichés. Toucher une lettre la marque **muette** (grisée pour l'enfant). 🎙 enregistre la voix du guide, c'est elle que l'enfant entend ; « 🎙 Enregistrer ma voix » enchaîne les mots affichés qui n'en ont pas, un par un. Le formulaire de mission signale les mots sans voix enregistrée. Un mot n'existe qu'une fois (majuscules et espaces ignorés ; « où » et « ou » restent deux mots).
 - **🏷 Tags** : la liste des tags ; ouvrir un tag permet de le renommer, de le supprimer (les mots restent), d'y ajouter ou retirer des mots (recherche, création directe), et de **créer une mission avec ses mots**.
 - **🌟 Mission du jour** (boîtes de Leitner) : chaque mot joué va dans une boîte. Réussi du premier coup sans aide, il monte d'une boîte et revient plus tard (1, 2, 4, 8, 16 jours) ; réussi avec de l'aide, il reste dans sa boîte ; raté ou passé, il retourne en boîte 1. Les mots à revoir (10 au plus) forment une « Mission du jour » en tête de la liste de l'enfant.
 - **Missions** (modifiables, ⧉ pour dupliquer) : pour un enfant, des mots choisis avec une recherche (auto-complétion, création directe si le mot n'existe pas) et des filtres par tag (« Ajouter les N mots trouvés »), un niveau, les mots à revoir, l'option « recomposer aussi l'article » et un mode. Une longue mission est découpée en séries d'environ 10 mots, avec un résumé après chaque série.
@@ -31,14 +31,14 @@ Application ludique d'aide aux devoirs pour les enfants dys (dyslexie, dysgraphi
 - À la fin de chaque série : résumé, puis **Suite**, **Corriger les mots ratés** ou **Tout réessayer**.
 - À la fin de la mission : auto-évaluation en 5 niveaux (très difficile → très facile).
 
-Voix utilisée : l'enregistrement du parent, sinon une voix serveur si `GOOGLE_TTS_API_KEY` est configuré, sinon la synthèse vocale du navigateur.
+Voix utilisée : l'enregistrement du guide, sinon une voix serveur si `GOOGLE_TTS_API_KEY` est configuré, sinon la synthèse vocale du navigateur.
 
 ## Technique
 
 - `public/` : interface (HTML, CSS, modules JS sans dépendance).
 - `src/index.js` : Worker Cloudflare, API JSON `/api/*`, base **D1** (binding `DB`), schéma créé automatiquement. Mots de passe hachés (PBKDF2), mission par cookie HttpOnly.
 - La base D1 est créée automatiquement au premier déploiement (provisionnement automatique de Wrangler).
-- Sécurité : essais de connexion limités (parent, code enfant, code de secours ; 429 au-delà), en-têtes de sécurité (`public/_headers` pour l'app, CSP stricte), l'API n'accepte que du JSON.
+- Sécurité : essais de connexion limités (guide, code enfant, code de secours ; 429 au-delà), en-têtes de sécurité (`public/_headers` pour l'app, CSP stricte), l'API n'accepte que du JSON.
 - Application installable (PWA) : `manifest.webmanifest`, `sw.js` (réseau d'abord, copie locale hors ligne), icônes dans `public/icons/`.
 - Schéma versionné (table `meta`, `schema_version`) : les migrations ne tournent qu'une fois. Journaux structurés (Workers Logs, gratuits) pour les erreurs et migrations.
 - Les enregistrements de voix restent dans D1 : R2 demanderait d'activer la facturation Cloudflare.
