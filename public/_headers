@@ -3,4 +3,4 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: same-origin
   X-Frame-Options: DENY
-  Permissions-Policy: microphone=(self), camera=(), geolocation=(), payment=()
+  Permissions-Policy: microphone=(self), camera=(), geolocation=(), payment=(), publickey-credentials-get=(self), publickey-credentials-create=(self)
