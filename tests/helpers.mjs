@@ -25,7 +25,7 @@ export function trackErrors(page) {
 }
 
 /**
- * Niveau « avec aide » : l'enfant pose les lettres, valide, et l'ampoule (disponible seulement après un essai)
+ * Niveau « avec aide » : l'enfant pose les lettres, valide, et l'ampoule (une lettre posée par l'enfant entre deux indices)
  * place une bonne lettre ; on recommence jusqu'à ce que le mot soit juste.
  */
 export async function solveWithHints(page) {
@@ -35,6 +35,9 @@ export async function solveWithHints(page) {
     }
     await page.click("#validate-btn");
     if (await page.locator("#feedback.good").count()) return;
+    // Une lettre fausse est retirée puis reposée par l'enfant, ce qui rallume l'ampoule.
+    const wrong = page.locator(".slot.wrong .tile").first();
+    if (await wrong.count()) { await wrong.click(); await page.locator("#tray .tile").first().click(); }
     await page.click("#hint-btn");
   }
   throw new Error("mot non trouvé avec l'ampoule");
