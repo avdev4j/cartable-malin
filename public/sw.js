@@ -1,8 +1,8 @@
 /* Service worker de Cartable Malin : l'app s'ouvre même avec un réseau capricieux.
  * - Fichiers de l'app : réseau d'abord (pour recevoir les mises à jour), copie locale si hors ligne.
- * - Enregistrements de voix (adresse versionnée ?v=) : copie locale d'abord.
+ * - Enregistrements de voix (adresse versionnée ?v=), polices et icônes : copie locale d'abord.
  * - Le reste de l'API n'est jamais mis en cache. */
-const CACHE = "cm-v17"; // à changer à chaque mise en ligne : les appareils prennent alors la nouvelle version
+const CACHE = "cm-v18"; // à changer à chaque mise en ligne : les appareils prennent alors la nouvelle version
 const SHELL = ["/", "/style.css", "/js/main.js", "/js/api.js", "/js/util.js", "/js/audio.js", "/js/game.js",
   "/js/dashboard.js", "/js/wordlists.js", "/js/account.js", "/js/recordall.js", "/js/learning.js", "/js/passkey.js", "/js/admin.js", "/js/say.js", "/manifest.webmanifest", "/icons/icon-192.png"];
 
@@ -30,6 +30,17 @@ self.addEventListener("fetch", (e) => {
         return res;
       }));
     }
+    return;
+  }
+  // Polices et icônes : leur nom ne change pas, la copie locale sert directement (moins d'attente sur un réseau lent).
+  if (url.pathname.startsWith("/fonts/") || url.pathname.startsWith("/icons/")) {
+    e.respondWith(caches.open(CACHE).then(async (c) => {
+      const hit = await c.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok && res.status === 200) c.put(req, res.clone());
+      return res;
+    }));
     return;
   }
   e.respondWith(fetch(req).then((res) => {
