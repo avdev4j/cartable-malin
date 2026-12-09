@@ -20,7 +20,7 @@ Application ludique d'aide aux devoirs pour les enfants dys (dyslexie, dysgraphi
 
 **Jeu de l'enfant** (▶ Jouer sur une session, ou « Je suis un enfant » + code)
 - **⏭ Passer ce mot** si l'enfant n'y arrive pas : le mot est montré (correction immédiate), compté comme à revoir et marqué « passé » dans l'historique.
-- Le bouton **Aa** change la police et la taille des lettres pendant la séance ; le choix est gardé pour les séances suivantes.
+- Le bouton **Aa** change pendant la séance la police, la taille des lettres, le fond et les aides (b d p q en couleur, syllabes en couleur, voir le mot avant, petits sons) ; les choix sont gardés pour les séances suivantes.
 - 🔊 écoute le mot. Aucune note ni étoile : des encouragements animés. Lettres en tuiles à glisser au doigt ou à la souris (ou toucher pour poser dans la première case libre). Première lettre en majuscule, lettres muettes grisées, gros bouton Valider.
 - À la fin de chaque groupe : résumé, puis **Groupe suivant**, **Corriger les mots ratés** ou **Réessayer tout le groupe**.
 - À la fin de la session : auto-évaluation en 5 niveaux (très difficile → très facile).
