@@ -45,3 +45,12 @@ export function toast(text, kind = "") {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (t.className = "toast"), 3500);
 }
+
+/** Les 5 niveaux d'auto-évaluation de l'enfant. */
+export const FEELINGS = [
+  { level: 1, emoji: "😫", label: "Très difficile" },
+  { level: 2, emoji: "😟", label: "Difficile" },
+  { level: 3, emoji: "😐", label: "Moyen" },
+  { level: 4, emoji: "🙂", label: "Facile" },
+  { level: 5, emoji: "😄", label: "Très facile" },
+];
