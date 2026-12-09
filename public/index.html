@@ -124,6 +124,9 @@
             <label class="field">Nombre de calculs
               <select id="session-count"><option value="10">10</option><option value="20">20</option><option value="30">30</option></select>
             </label>
+            <div class="field">Façon de jouer
+              <div id="session-mult-mode" class="modes"></div>
+            </div>
           </div>
           <label class="field">Nom (facultatif)
             <input id="session-name" type="text" maxlength="60" placeholder="ex. Dictée de jeudi">
@@ -330,6 +333,7 @@
       <p id="prompt" class="prompt hidden" aria-live="polite"></p>
       <div id="slots" class="slots" aria-label="Cases du mot"></div>
       <div id="choices" class="choices-game hidden" aria-label="Réponses possibles"></div>
+      <div id="mult-play" class="mult-play hidden"></div>
       <p class="feedback-row say-row"><span id="feedback" class="feedback" aria-live="polite"></span> <button type="button" class="btn-say" data-say="feedback" aria-label="Écouter">🔈</button></p>
       <div id="tray" class="tray" aria-label="Lettres disponibles"></div>
       <button id="validate-btn" class="btn btn-giant btn-validate" disabled>✔ Valider</button>

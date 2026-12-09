@@ -524,6 +524,7 @@ function renderSessions() {
               el("span", { className: "badge", textContent: `${kind.icon} ${kind.label}` }),
               el("span", { className: "badge", textContent: s.mode === "continuous" ? "⏩ Continu" : "🎯 Correction immédiate" }),
               ["spell", "missing"].includes(s.kind || "spell") ? el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }) : null,
+              mult ? el("span", { className: "badge", textContent: { type: "⌨️ Écrire la réponse", build: "🧺 Construire des groupes" }[s.config.mult_mode] || "🎯 Trouver la réponse" }) : null,
             ),
             mult
               ? el("span", { className: "row-meta", textContent: `Tables de ${(s.config.tables || []).join(", ")} · ${plural(s.config.count || 10, "calcul")}` })
@@ -627,6 +628,14 @@ function renderKind() {
     });
   }));
   $("session-count").value = String(d.config.count || 10);
+  const mm = d.config.mult_mode || "choose";
+  $("session-mult-mode").replaceChildren(...[
+    ["choose", "🎯", "Trouver la réponse", "Le calcul est affiché, l'enfant touche le bon résultat parmi 3."],
+    ["type", "⌨️", "Écrire la réponse", "L'enfant tape le résultat sur un pavé de chiffres, sans propositions."],
+    ["build", "🧺", "Construire des groupes", "Pour 3 × 4, l'enfant fait 3 groupes de 4 objets (sacs de ballons, paniers de pommes…), un groupe après l'autre. Le calcul s'affiche à la fin."],
+  ].map(([v, icon, title, help]) => el("label", { className: "mode" },
+    el("input", { type: "radio", name: "session-mult-mode", value: v, checked: mm === v, onchange: () => { d.config.mult_mode = v; } }),
+    el("span", { className: "mode-box" }, el("span", { className: "mode-icon", textContent: icon }), el("strong", { textContent: title }), el("small", { textContent: help })))));
   updateCreateButton();
 }
 
