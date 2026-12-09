@@ -42,32 +42,81 @@
   // ---------------------------------------------------------------------------
   const speech = (() => {
     const synth = window.speechSynthesis;
+    const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     let voice = null;
+    let unlocked = false;
+    let current = null; // garde une référence : sinon certains navigateurs « oublient » la phrase
     const pickVoice = () => {
       if (!synth) return;
-      const voices = synth.getVoices().filter((v) => /^fr/i.test(v.lang));
-      const preferred = ["Google français", "Amélie", "Audrey", "Thomas", "Marie", "Denise", "Hortense", "Julie"];
+      const voices = synth.getVoices().filter((v) => /^fr/i.test(v.lang) && v.localService !== false);
+      const preferred = ["Amélie", "Thomas", "Audrey", "Google français", "Marie", "Denise", "Hortense", "Julie"];
       voice =
-        voices.find((v) => v.lang === "fr-FR" && preferred.some((p) => v.name.includes(p))) ||
-        voices.find((v) => v.lang === "fr-FR") ||
+        voices.find((v) => /fr[-_]FR/i.test(v.lang) && preferred.some((p) => v.name.includes(p))) ||
+        voices.find((v) => /fr[-_]FR/i.test(v.lang)) ||
         voices[0] || null;
     };
     if (synth) {
       pickVoice();
       synth.addEventListener?.("voiceschanged", pickVoice);
     }
+
+    // iOS : la synthèse ne parle qu'après une première phrase lancée pendant un geste
+    // de l'utilisateur, et le bouton « silencieux » peut couper le son de la page.
+    // On « déverrouille » donc l'audio au tout premier toucher, n'importe où.
+    const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+    function unlock() {
+      if (unlocked) return;
+      unlocked = true;
+      try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (_) { /* ignore */ }
+      try { const a = new Audio(SILENT_WAV); a.play().catch(() => {}); } catch (_) { /* ignore */ }
+      if (synth) {
+        const u = new SpeechSynthesisUtterance(" ");
+        u.volume = 0;
+        u.lang = "fr-FR";
+        synth.speak(u);
+      }
+    }
+    ["pointerdown", "touchend", "click", "keydown"].forEach((ev) =>
+      window.addEventListener(ev, unlock, { capture: true, passive: true })
+    );
+
+    function speakNow(text, slow, onEnd, withVoice) {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "fr-FR";
+      if (withVoice && voice) u.voice = voice;
+      // iOS parle déjà lentement : on ralentit moins qu'ailleurs.
+      u.rate = isIOS ? (slow ? 0.6 : 0.9) : (slow ? 0.5 : 0.8);
+      let started = false;
+      u.onstart = () => { started = true; document.getElementById("sound-hint")?.classList.add("hidden"); };
+      u.onend = u.onerror = () => { if (current === u) current = null; onEnd && onEnd(); };
+      current = u;
+      synth.resume(); // Chrome peut rester bloqué en pause
+      synth.speak(u);
+      // Filet de sécurité : si rien ne démarre (voix indisponible), on réessaie sans choisir de voix.
+      setTimeout(() => {
+        if (started || current !== u) return;
+        if (withVoice && voice) {
+          synth.cancel();
+          speakNow(text, slow, onEnd, false);
+        } else {
+          document.getElementById("sound-hint")?.classList.remove("hidden");
+        }
+      }, 1500);
+    }
+
     return {
       available: !!synth && typeof SpeechSynthesisUtterance !== "undefined",
       say(text, { slow = false, onEnd } = {}) {
         if (!synth) return;
-        synth.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = "fr-FR";
-        if (voice) u.voice = voice;
-        u.rate = slow ? 0.5 : 0.8;
-        u.pitch = 1.05;
-        u.onend = u.onerror = () => onEnd && onEnd();
-        synth.speak(u);
+        unlock();
+        if (synth.speaking || synth.pending) {
+          // Sur Safari, parler juste après cancel() est souvent ignoré : on laisse un court délai.
+          synth.cancel();
+          setTimeout(() => speakNow(text, slow, onEnd, true), 120);
+        } else {
+          speakNow(text, slow, onEnd, true);
+        }
       },
     };
   })();
