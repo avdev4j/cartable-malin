@@ -72,7 +72,7 @@ let newAvatar = AVATARS[0];
 function renderChildren() {
   $("avatar-picker").replaceChildren(avatarPicker(newAvatar, (a) => { newAvatar = a; renderChildren(); }));
   const ul = $("children-list");
-  ul.replaceChildren(...state.children.map((c) => {
+  ul.replaceChildren(...state.children.flatMap((c) => {
     if (state.editChild && state.editChild.id === c.id) {
       const d = state.editChild;
       const input = el("input", { type: "text", value: d.name, maxlength: "40", "aria-label": "Prénom" });
@@ -94,11 +94,16 @@ function renderChildren() {
         ),
       );
     }
-    return el("li", { className: "row" },
+    const row = el("li", { className: "row" },
       el("span", { className: "row-avatar", textContent: c.avatar }),
       el("strong", { className: "row-title", textContent: c.name }),
       el("span", { className: "row-meta", textContent: plural(state.sessions.filter((s) => s.child_id === c.id).length, "session") }),
       el("button", { type: "button", className: "btn btn-small btn-go", textContent: "📊 Stats", onclick: () => (location.hash = "#/child/" + c.id) }),
+      el("button", {
+        type: "button", className: "btn btn-small btn-secondary", textContent: c.access_code ? "🔑 Accès enfant ✓" : "🔑 Accès enfant",
+        "aria-expanded": String(state.accessChild === c.id),
+        onclick: () => { state.accessChild = state.accessChild === c.id ? null : c.id; renderChildren(); },
+      }),
       el("button", {
         type: "button", className: "btn btn-small btn-secondary", textContent: "✏️ Modifier et réglages", "aria-label": "Modifier " + c.name,
         onclick: () => { state.editChild = { id: c.id, name: c.name, avatar: c.avatar, settings: { ...c.settings } }; renderChildren(); },
@@ -112,8 +117,45 @@ function renderChildren() {
         },
       }),
     );
+    return state.accessChild === c.id ? [row, accessBox(c)] : [row];
   }));
   $("children-empty").classList.toggle("hidden", state.children.length > 0);
+}
+
+/** Accès enfant : un code (ou un lien) pour ouvrir ses sessions sans le compte parent. */
+function accessBox(c) {
+  const link = c.access_code ? `${location.origin}/#/enfant/${c.access_code}` : null;
+  const setCode = async (method) => {
+    const r = await run(() => (method === "DELETE" ? api.del(`/api/children/${c.id}/access`) : api.post(`/api/children/${c.id}/access`)));
+    c.access_code = r.access_code || null;
+    renderChildren();
+  };
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(link); toast("Lien copié 👍"); } catch (_) { toast("Copie impossible : sélectionne le lien à la main", "bad"); }
+  };
+  return el("li", { className: "row row-edit" },
+    el("div", { className: "access-box" },
+      el("h4", { textContent: `🔑 Accès de ${c.name}` }),
+      c.access_code
+        ? el("div", { className: "access-inner" },
+            el("p", { className: "hint", textContent: `${c.name} ouvre Cartable Malin, touche « Je suis un enfant » et tape ce code. Ou ouvre directement le lien sur sa tablette : l'appareil reste connecté.` }),
+            el("span", { className: "access-code", textContent: c.access_code }),
+            el("span", { className: "access-link", textContent: link }),
+            el("div", { className: "form-actions" },
+              el("button", { type: "button", className: "btn btn-small btn-go", textContent: "📋 Copier le lien", onclick: copy }),
+              el("button", {
+                type: "button", className: "btn btn-small btn-secondary", textContent: "🔄 Nouveau code",
+                onclick: () => confirm("Un nouveau code déconnecte les appareils déjà ouverts. Continuer ?") && setCode("POST"),
+              }),
+              el("button", {
+                type: "button", className: "btn btn-small btn-ghost", textContent: "🚫 Retirer l'accès",
+                onclick: () => confirm(`Retirer l'accès de ${c.name} ? Ses appareils seront déconnectés.`) && setCode("DELETE"),
+              }),
+            ))
+        : el("div", { className: "access-inner" },
+            el("p", { className: "hint", textContent: `Crée un code pour que ${c.name} retrouve toutes ses sessions sans passer par ton compte. Seules ses sessions sont visibles, sans rien pouvoir modifier.` }),
+            el("button", { type: "button", className: "btn btn-small btn-go", textContent: "Créer un code", onclick: () => setCode("POST") })),
+    ));
 }
 
 /** Réglages de confort de lecture d'un enfant, appliqués pendant ses sessions. */
@@ -463,7 +505,68 @@ export async function showChildStats(id) {
         )))
       : el("p", { className: "empty", textContent: "Aucun mot raté pour l'instant. 🎉" }),
   );
-  $("stats-body").replaceChildren(tiles, hard, evalBars);
+  const history = el("div", { className: "card" },
+    el("h2", { textContent: "Historique des sessions" }),
+    el("p", { className: "empty", textContent: "Chargement…" }));
+  $("stats-body").replaceChildren(tiles, history, hard, evalBars);
+  try {
+    renderHistory(history, await api.get(`/api/children/${id}/history`));
+  } catch (err) {
+    history.lastChild.textContent = err.message;
+  }
+}
+
+const LEVEL_LABEL = { help: "Avec aide", normal: "Normal", advanced: "Avancé" };
+const fmtDate = (t) => new Date(t).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+/** Historique en lecture seule : chaque partie, ses groupes, et pour chaque mot la réponse, les essais et les aides. */
+function renderHistory(box, plays) {
+  const title = box.firstChild;
+  if (!plays.length) return box.replaceChildren(title, el("p", { className: "empty", textContent: "Aucune session jouée pour l'instant." }));
+  let shown = 10;
+  const list = el("div", { className: "history" });
+  const more = el("button", { type: "button", className: "btn btn-small btn-ghost history-more", textContent: "Voir plus", onclick: () => { shown += 10; draw(); } });
+  const draw = () => {
+    list.replaceChildren(...plays.slice(0, shown).map((p, i) => playItem(p, i === 0)));
+    more.classList.toggle("hidden", shown >= plays.length);
+  };
+  draw();
+  box.replaceChildren(title, el("p", { className: "hint", textContent: "Touche une session pour revoir les mots. La réponse montrée est le premier essai, les erreurs sont soulignées." }), list, more);
+}
+
+function playItem(p, open) {
+  const words = p.groups.flatMap((g) => g.words);
+  const good = words.filter((w) => w.success).length;
+  const feel = p.feeling ? FEELINGS[p.feeling - 1] : null;
+  const det = el("details", { className: "history-play" },
+    el("summary", {},
+      el("span", { textContent: p.session_name }),
+      el("span", { className: "history-date", textContent: fmtDate(p.started_at) }),
+      el("span", { className: "badges" },
+        el("span", { className: "badge", textContent: p.mode === "continuous" ? "Continu" : "Correction immédiate" }),
+        p.level ? el("span", { className: "badge", textContent: LEVEL_LABEL[p.level] || p.level }) : null),
+      el("span", { className: "history-score", textContent: `${good}/${words.length} du premier coup${feel ? " · " + feel.emoji : ""}` })),
+    ...p.groups.map((g) => el("div", { className: "history-group" },
+      el("h4", { textContent: g.name }),
+      el("table", { className: "history-words" },
+        el("thead", {}, el("tr", {},
+          el("th", { textContent: "" }), el("th", { textContent: "Mot" }), el("th", { textContent: "1re réponse" }),
+          el("th", { textContent: "Essais" }), el("th", { textContent: "Aides 💡" }))),
+        el("tbody", {}, ...g.words.map((w) => el("tr", {},
+          el("td", { textContent: w.success ? "✅" : "🔁" }),
+          el("td", { className: "hw-word" }, ...displayText(w.text).map((ch, ci) => el("span", { className: w.silent.includes(ci) ? "silent" : "", textContent: ch }))),
+          el("td", { className: "hw-answer" }, ...answerSpans(w)),
+          el("td", { textContent: String(w.attempts) }),
+          el("td", { textContent: w.hints ? String(w.hints) : "–" }),
+        )))))));
+  det.open = open;
+  return det;
+}
+
+function answerSpans(w) {
+  if (!w.answer) return [el("span", { textContent: w.success ? "juste" : "–" })];
+  const want = displayText(w.text);
+  return Array.from(w.answer).map((ch, i) => el("span", { className: isLetter(ch) || ch === "?" ? (ch === want[i] ? "ok" : "err") : "", textContent: ch }));
 }
 
 function statTile(label, value, sub) {

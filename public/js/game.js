@@ -7,12 +7,16 @@ let play = null;  // { id, name, mode, child, lists, listIndex, onExit }
 let run = null;   // groupe en cours : { list, words, index, results, firstRun }
 let round = null; // mot en cours
 
-const audioUrl = (w) => (w.has_audio ? `/api/words/${w.id}/audio?v=${w.audio_v}` : null);
+const audioUrl = (w) => (w.has_audio ? `${(play && play.words_base) || "/api/words"}/${w.id}/audio?v=${w.audio_v}` : null);
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
-/** Lance une session (données de GET /api/sessions/:id). */
-export function startPlay(data, { onExit }) {
-  play = { ...data, listIndex: 0, onExit };
-  play.settings = (data.child && data.child.settings) || {};
+/**
+ * Lance une session (données de GET /api/sessions/:id ou /api/kid/sessions/:id).
+ * apiBase : où envoyer résultats et ressenti ; saveSettings : enregistre police/taille choisies en cours de séance.
+ */
+export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSettings = null }) {
+  play = { ...data, listIndex: 0, onExit, apiBase, saveSettings, playId: newId() };
+  play.settings = { ...((data.child && data.child.settings) || {}) };
   applyChildSettings(play.settings);
   setSfx(play.settings.sounds !== false);
   $("hint-btn").classList.toggle("hidden", data.level !== "help");
@@ -44,6 +48,7 @@ function nextList() {
 
 function exitPlay() {
   speech.stop();
+  toggleFontPanel(false);
   clearTimeout(modelTimer);
   applyChildSettings(null);
   setSfx(true);
@@ -83,6 +88,8 @@ function startRound() {
     placement: new Array(slots.length).fill(null), // slot -> tile id
     locked: new Array(slots.length).fill(false),
     attempts: 0,
+    hints: 0,
+    firstAnswer: null,
     done: false,
   };
 
@@ -130,6 +137,7 @@ function giveHint() {
   round.placement[i] = tile.id;
   if (occupant != null && from != null) round.placement[from] = occupant;
   round.locked[i] = true;
+  round.hints++;
   clearMarks();
   sfx.drop();
   renderRound();
@@ -352,6 +360,16 @@ function checkRound() {
 function validate() {
   if (!round || round.done || round.placement.some((x) => x == null)) return;
   round.attempts++;
+  // Première réponse proposée, gardée pour l'historique (le parent peut revoir les erreurs).
+  if (round.firstAnswer == null) {
+    let si = 0;
+    round.firstAnswer = round.chars.map((ch) => {
+      if (!isLetter(ch)) return ch;
+      const tid = round.placement[si++];
+      const t = round.tiles.find((x) => x.id === tid);
+      return t ? t.ch : "?";
+    }).join("");
+  }
   const ok = checkRound();
   const allGood = ok.every(Boolean);
 
@@ -361,6 +379,9 @@ function validate() {
       answer: round.placement.map((tid) => round.tiles.find((t) => t.id === tid)),
       ok,
       success: allGood,
+      attempts: 1,
+      hints: round.hints,
+      firstAnswer: round.firstAnswer,
     });
     round.done = true;
     $("validate-btn").disabled = true;
@@ -373,7 +394,7 @@ function validate() {
   if (allGood) {
     round.done = true;
     round.locked.fill(true);
-    run.results.push({ word: round.word, attempts: round.attempts, success: round.attempts === 1 });
+    run.results.push({ word: round.word, attempts: round.attempts, hints: round.hints, firstAnswer: round.firstAnswer, success: round.attempts === 1 });
     renderRound();
     document.querySelectorAll(".slot").forEach((s) => s.classList.add("right"));
     $("slots").classList.add("celebrate");
@@ -465,9 +486,13 @@ function showListResults() {
   const ratio = total ? good / total : 0;
 
   if (run.firstRun) {
-    api.post(`/api/sessions/${play.id}/results`, {
+    api.post(`${play.apiBase}/${play.id}/results`, {
       list_id: run.list.id,
-      words: run.results.map((r) => ({ word_id: r.word.id, success: r.success, attempts: r.attempts || 1 })),
+      list_name: run.list.name,
+      play_id: play.playId,
+      words: run.results.map((r) => ({
+        word_id: r.word.id, success: r.success, attempts: r.attempts || 1, hints: r.hints || 0, answer: r.firstAnswer,
+      })),
     }).catch(() => {});
   }
 
@@ -535,7 +560,7 @@ function chooseFeeling(f, btn) {
   if (!play) return;
   document.querySelectorAll(".eval-choice").forEach((b) => b.classList.toggle("active", b === btn));
   document.querySelectorAll(".eval-choice").forEach((b) => (b.disabled = true));
-  api.post(`/api/sessions/${play.id}/eval`, { level: f.level }).catch(() => {});
+  api.post(`${play.apiBase}/${play.id}/eval`, { level: f.level, play_id: play.playId }).catch(() => {});
   sfx.good();
   setTimeout(() => {
     $("eval-box").classList.add("hidden");
@@ -546,6 +571,42 @@ function chooseFeeling(f, btn) {
 }
 
 // ---------------------------------------------------------------------------
+// Police et taille modifiables pendant la séance (« Aa »)
+// ---------------------------------------------------------------------------
+const PLAY_FONTS = [
+  { v: "andika", label: "Andika", css: "Andika" },
+  { v: "opendyslexic", label: "OpenDyslexic", css: "OpenDyslexic" },
+  { v: "lexend", label: "Lexend", css: "Lexend" },
+];
+const PLAY_SIZES = [{ v: "normal", label: "A" }, { v: "large", label: "A+" }, { v: "xlarge", label: "A++" }];
+
+function renderFontPanel() {
+  const st = play.settings;
+  const pick = (key, value) => {
+    st[key] = value;
+    applyChildSettings({ ...st });
+    layoutSize();
+    if (round) renderRound();
+    renderFontPanel();
+    if (play.saveSettings) play.saveSettings({ ...st }).catch(() => {});
+  };
+  $("font-choices").replaceChildren(...PLAY_FONTS.map((f) => el("button", {
+    type: "button", className: "font-choice" + (st.font === f.v ? " active" : ""), "aria-pressed": String(st.font === f.v),
+    onclick: () => pick("font", f.v),
+  }, el("span", { className: "font-sample", style: `font-family:${f.css}`, textContent: "Bonjour" }), el("small", { textContent: f.label }))));
+  $("size-choices").replaceChildren(...PLAY_SIZES.map((z, i) => el("button", {
+    type: "button", className: "size-choice" + ((st.size || "normal") === z.v ? " active" : ""), "aria-pressed": String(st.size === z.v),
+    style: `font-size:${18 + i * 6}px`, textContent: z.label, onclick: () => pick("size", z.v),
+  })));
+}
+function toggleFontPanel(open) {
+  const panel = $("font-panel");
+  const show = open ?? panel.classList.contains("hidden");
+  if (show) renderFontPanel();
+  panel.classList.toggle("hidden", !show);
+}
+
+// ---------------------------------------------------------------------------
 // Branchements
 // ---------------------------------------------------------------------------
 export function initGame() {
@@ -553,6 +614,8 @@ export function initGame() {
   $("hint-btn").addEventListener("click", giveHint);
   $("model-skip").addEventListener("click", hideModel);
   $("validate-btn").addEventListener("click", validate);
+  $("font-btn").addEventListener("click", () => toggleFontPanel());
+  $("font-close").addEventListener("click", () => toggleFontPanel(false));
   window.addEventListener("resize", layoutSize);
   $("play-intro-start").addEventListener("click", () => {
     const first = play.lists.findIndex((l) => l.words.length);
