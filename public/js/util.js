@@ -3,11 +3,18 @@ export const $ = (id) => document.getElementById(id);
 export const isLetter = (ch) => /\p{L}/u.test(ch);
 
 /** Texte affiché à l'enfant : première lettre en majuscule. */
+let lowercase = false;
+/** Lettres du mot telles qu'affichées : majuscule au début, sauf réglage « tout en minuscules ». */
 export function displayText(text) {
   const chars = Array.from(text);
   const first = chars.findIndex(isLetter);
-  if (first >= 0) chars[first] = chars[first].toLocaleUpperCase("fr-FR");
+  if (first >= 0 && !lowercase) chars[first] = chars[first].toLocaleUpperCase("fr-FR");
   return chars;
+}
+
+/** Texte à lire à voix haute : sans emojis ni symboles. */
+export function plainText(text) {
+  return String(text || "").replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}✓✗✔✕▶⏭➡⏩]/gu, "").replace(/\s+/g, " ").trim();
 }
 
 export function shuffle(arr) {
@@ -133,8 +140,10 @@ export function decoyLetters(word, count) {
 /** Applique les réglages d'un enfant à la page (police, taille, fond, couleurs). */
 export function applyChildSettings(settings) {
   const b = document.body;
-  [...b.classList].filter((c) => /^(font|size|theme)-/.test(c) || ["mirror-on", "syll-on", "spacing-on"].includes(c)).forEach((c) => b.classList.remove(c));
+  [...b.classList].filter((c) => /^(font|size|theme)-/.test(c) || ["mirror-on", "syll-on", "spacing-on", "calm"].includes(c)).forEach((c) => b.classList.remove(c));
+  lowercase = !!(settings && settings.lowercase);
   if (!settings) return;
+  if (settings.calm) b.classList.add("calm");
   b.classList.add("font-" + settings.font, "size-" + settings.size, "theme-" + settings.theme);
   if (settings.mirror_colors) b.classList.add("mirror-on");
   if (settings.syllables) b.classList.add("syll-on");
@@ -200,3 +209,15 @@ export const KINDS = {
   choose: { icon: "👀", label: "Le bon mot parmi 3" },
   mult: { icon: "✖️", label: "Tables de multiplication" },
 };
+
+/** Images du code enfant (même ordre que PICTURE_ALPHABET côté serveur). */
+export const PICTURES = [
+  ["🐶", "chien"], ["🐱", "chat"], ["🐰", "lapin"], ["🦊", "renard"], ["🐻", "ours"], ["🐼", "panda"], ["🐸", "grenouille"], ["🐵", "singe"],
+  ["🦁", "lion"], ["🐷", "cochon"], ["🐮", "vache"], ["🐔", "poule"], ["🐟", "poisson"], ["🦋", "papillon"], ["🐢", "tortue"], ["🐘", "éléphant"],
+];
+export const PICTURE_LETTERS = "ABCDEFGHJKMNPRST";
+/** « IMGACKT » -> les 4 images, ou null si ce n'est pas un code en images. */
+export function pictureCode(code) {
+  const m = /^IMG([A-HJKMNPRST]{4})$/.exec(code || "");
+  return m ? Array.from(m[1], (c) => PICTURES[PICTURE_LETTERS.indexOf(c)]) : null;
+}

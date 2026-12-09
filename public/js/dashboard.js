@@ -1,7 +1,7 @@
 /* QG du guide (parent, orthophoniste, enseignant…) : missions, mots tagués, enfants, statistiques. */
 import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
-import { $, el, isLetter, displayText, show, toast, FEELINGS, KINDS } from "./util.js";
+import { $, el, isLetter, displayText, show, toast, FEELINGS, KINDS, pictureCode } from "./util.js";
 import { LEVELS_ORDER } from "./wordlists.js";
 import { recordWords } from "./recordall.js";
 import { learningCards } from "./learning.js";
@@ -21,6 +21,17 @@ const SIZES = [{ v: "normal", label: "Normale" }, { v: "large", label: "Grande" 
 const THEMES = [
   { v: "cream", label: "Crème" }, { v: "pastel", label: "Pastel" },
   { v: "white", label: "Blanc" }, { v: "contrast", label: "Fort contraste" },
+];
+/** Réglages conseillés selon le profil de l'enfant : un point de départ, que le guide ajuste. */
+const PROFILES = [
+  { label: "📖 Dyslexie", help: "Police Andika, lettres espacées, couleurs b/d/p/q et syllabes, consignes lues",
+    set: { font: "andika", size: "large", theme: "cream", spacing: true, mirror_colors: true, syllables: true, read_aloud: true } },
+  { label: "✋ Dyspraxie", help: "Grandes lettres, l'enfant avance à son rythme",
+    set: { size: "xlarge", spacing: true, pace: "manual" } },
+  { label: "🎯 Attention (TDAH)", help: "Mode calme, l'enfant avance à son rythme, consignes lues",
+    set: { calm: true, pace: "manual", read_aloud: true } },
+  { label: "🔇 Sensible au bruit", help: "Pas de petits sons, mode calme",
+    set: { sounds: false, calm: true } },
 ];
 const state = {
   children: [], sessions: [], words: [],
@@ -133,9 +144,10 @@ function renderChildren() {
 /** Accès enfant : un code (ou un lien) pour ouvrir ses sessions sans le compte du guide. */
 function accessBox(c) {
   const link = c.access_code ? `${location.origin}/#/enfant/${c.access_code}` : null;
-  const setCode = async (method, code) => {
+  const pics = pictureCode(c.access_code);
+  const setCode = async (method, code, pictures = false) => {
     let r;
-    try { r = await run(() => (method === "DELETE" ? api.del(`/api/children/${c.id}/access`) : api.post(`/api/children/${c.id}/access`, code ? { code } : {}))); }
+    try { r = await run(() => (method === "DELETE" ? api.del(`/api/children/${c.id}/access`) : api.post(`/api/children/${c.id}/access`, code ? { code } : pictures ? { pictures: true } : {}))); }
     catch (_) { return; } // message déjà affiché
     c.access_code = r.access_code || null;
     renderChildren();
@@ -157,14 +169,22 @@ function accessBox(c) {
       el("h3", { textContent: `🔑 Accès de ${c.name}` }),
       c.access_code
         ? el("div", { className: "access-inner" },
-            el("p", { className: "hint", textContent: `${c.name} ouvre Cartable Malin, touche « Je suis un enfant » et tape ce code. Ou ouvre directement le lien sur sa tablette : l'appareil reste connecté.` }),
-            el("span", { className: "access-code", textContent: c.access_code }),
+            pics
+              ? el("p", { className: "hint", textContent: `${c.name} ouvre Cartable Malin, touche « Je suis un enfant » puis touche ces 4 images dans l'ordre. Ou ouvre directement le lien sur sa tablette : l'appareil reste connecté.` })
+              : el("p", { className: "hint", textContent: `${c.name} ouvre Cartable Malin, touche « Je suis un enfant » et tape ce code. Ou ouvre directement le lien sur sa tablette : l'appareil reste connecté.` }),
+            pics
+              ? el("span", { className: "access-pics", "aria-label": "Code en images : " + pics.map((p) => p[1]).join(", ") }, ...pics.map((p) => el("span", { className: "access-pic", textContent: p[0] })))
+              : el("span", { className: "access-code", textContent: c.access_code }),
             el("span", { className: "access-link", textContent: link }),
             el("div", { className: "form-actions" },
               el("button", { type: "button", className: "btn btn-small btn-go", textContent: "📋 Copier le lien", onclick: copy }),
               el("button", {
                 type: "button", className: "btn btn-small btn-secondary", textContent: "🔄 Code au hasard",
                 onclick: () => confirm("Un nouveau code déconnecte les appareils déjà ouverts. Continuer ?") && setCode("POST"),
+              }),
+              el("button", {
+                type: "button", className: "btn btn-small btn-secondary", textContent: pics ? "🔄 Autres images" : "🐶 Code en images",
+                onclick: () => confirm("Un nouveau code déconnecte les appareils déjà ouverts. Continuer ?") && setCode("POST", null, true),
               }),
               el("button", {
                 type: "button", className: "btn btn-small btn-ghost", textContent: "🚫 Retirer l'accès",
@@ -174,7 +194,9 @@ function accessBox(c) {
             customHint, customForm)
         : el("div", { className: "access-inner" },
             el("p", { className: "hint", textContent: `Crée un code pour que ${c.name} retrouve toutes ses missions sans passer par ton compte. Seules ses missions sont visibles, sans rien pouvoir modifier.` }),
-            el("button", { type: "button", className: "btn btn-small btn-go", textContent: "Créer un code au hasard", onclick: () => setCode("POST") }),
+            el("div", { className: "form-actions" },
+              el("button", { type: "button", className: "btn btn-small btn-go", textContent: "🐶 Code en images (conseillé)", onclick: () => setCode("POST", null, true) }),
+              el("button", { type: "button", className: "btn btn-small btn-secondary", textContent: "Code en lettres au hasard", onclick: () => setCode("POST") })),
             customHint, customForm),
     ));
 }
@@ -189,11 +211,16 @@ function settingsEditor(st, rerender) {
     el("input", { type: "checkbox", checked: !!st[key], onchange: (e) => { st[key] = e.target.checked; rerender(); } }), " ", label);
   const sample = el("div", { className: `settings-preview font-${st.font} theme-${st.theme} ${st.mirror_colors ? "mirror-on" : ""} ${st.syllables ? "syll-on" : ""} ${st.spacing ? "spacing-on" : ""}` },
     ...[["b", "mir-b"], ["o", ""], ["n", "mir-n syl-a"], ["b", "mir-b syl-b"], ["o", "syl-b"], ["n", "mir-n syl-b"]].map(([c, cl], i) =>
-      el("span", { className: `mini ${i < 3 ? "syl-a" : "syl-b"} ${st.mirror_colors ? cl : ""}`, textContent: i === 0 ? "B" : c })),
+      el("span", { className: `mini ${i < 3 ? "syl-a" : "syl-b"} ${st.mirror_colors ? cl : ""}`, textContent: i === 0 && !st.lowercase ? "B" : c })),
     el("span", { className: "preview-sep", textContent: "  " }),
     ...["d", "p", "q", "m"].map((c) => el("span", { className: `mini ${st.mirror_colors ? "mir-" + c : ""}`, textContent: c })));
   return el("div", { className: "settings" },
     el("h3", { textContent: "⚙️ Confort de lecture" }),
+    el("div", { className: "setting" }, el("span", { textContent: "Point de départ (tu peux ajuster ensuite)" }),
+      el("div", { className: "profile-choices" }, ...PROFILES.map((p) => el("button", {
+        type: "button", className: "choice", textContent: p.label, title: p.help,
+        onclick: () => { Object.assign(st, p.set); rerender(); },
+      })))),
     sample,
     el("div", { className: "setting" }, el("span", { textContent: "Police" }),
       choice("font", FONTS, (o) => el("span", { style: `font-family:${o.css}`, textContent: o.label }))),
@@ -201,9 +228,14 @@ function settingsEditor(st, rerender) {
     el("div", { className: "setting" }, el("span", { textContent: "Fond" }), choice("theme", THEMES)),
     toggle("mirror_colors", "Lettres qui se ressemblent en couleur (b, d, p, q, m, n)"),
     toggle("syllables", "Syllabes colorées (mot modèle, corrections, cases en niveau « avec aide »)"),
-    toggle("show_model", "Montrer le mot quelques secondes avant de le recomposer"),
     toggle("spacing", "Lettres plus espacées"),
+    toggle("lowercase", "Mots tout en minuscules (sans majuscule au début)"),
     toggle("sounds", "Petits sons du jeu"),
+    toggle("calm", "Mode calme : pas de confettis ni de son d'erreur, moins d'animations"),
+    toggle("read_aloud", "Lire à voix haute les consignes et les encouragements"),
+    el("label", { className: "check" },
+      el("input", { type: "checkbox", checked: st.pace === "manual", onchange: (e) => { st.pace = e.target.checked ? "manual" : "auto"; rerender(); } }),
+      " ", "L'enfant passe lui-même au mot suivant (et le mot modèle reste affiché)"),
   );
 }
 
@@ -491,7 +523,7 @@ function renderSessions() {
 }
 
 function newDraft() {
-  return { child_id: state.children[0]?.id, kind: "spell", config: { tables: [2], count: 10 }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
+  return { child_id: state.children[0]?.id, kind: "spell", config: { tables: [2], count: 10, show_model: false }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
 }
 /** Ouvre le formulaire pour modifier une session, ou pour la dupliquer (nouvelle session pré-remplie). */
 function openDraft(s, copy) {
@@ -519,6 +551,7 @@ function renderSessionForm() {
   document.querySelectorAll('input[name="session-mode"]').forEach((r) => (r.checked = r.value === d.mode));
   document.querySelectorAll('input[name="session-level"]').forEach((r) => (r.checked = r.value === d.level));
   $("session-article").checked = !!d.article;
+  $("session-model").checked = !!d.config.show_model;
   renderKind();
   renderWordPicker();
   if (d.scroll && !$("panel-sessions").classList.contains("hidden")) {
@@ -546,6 +579,7 @@ function renderKind() {
   $("session-words-field").classList.toggle("hidden", mult);
   $("session-level-field").classList.toggle("hidden", mult || d.kind === "choose");
   $("session-article-field").classList.toggle("hidden", mult || d.kind === "choose");
+  $("session-model-field").classList.toggle("hidden", mult || d.kind === "choose");
   $("session-tables").replaceChildren(...Array.from({ length: 10 }, (_, i) => i + 1).map((t) => {
     const on = d.config.tables.includes(t);
     return el("button", {
@@ -776,7 +810,18 @@ export async function showChildStats(id) {
       showChildStats(id);
     },
   });
-  $("stats-body").replaceChildren(tiles, learning[0], history, ...learning.slice(1), hard, evalBars, reset);
+  // Bilan imprimable (ou en PDF) à apporter chez l'orthophoniste.
+  const today = new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  const printBar = el("div", { className: "print-bar" },
+    el("p", { className: "print-only print-head", textContent: `Bilan de ${st.child.name} au ${today}, préparé avec Cartable Malin.` }),
+    el("button", {
+      type: "button", className: "btn btn-small btn-secondary no-print", textContent: "🖨 Imprimer le bilan (orthophoniste, enseignant)",
+      onclick: () => {
+        document.querySelectorAll("#stats-body details").forEach((d) => (d.open = true));
+        window.print();
+      },
+    }));
+  $("stats-body").replaceChildren(printBar, tiles, learning[0], history, ...learning.slice(1), hard, evalBars, reset);
   try {
     renderHistory(history, await api.get(`/api/children/${id}/history`));
   } catch (err) {
@@ -905,6 +950,7 @@ export function initDashboard() {
   document.querySelectorAll('input[name="session-level"]').forEach((r) =>
     r.addEventListener("change", () => { state.draft.level = r.value; }));
   $("session-article").addEventListener("change", (e) => { state.draft.article = e.target.checked; });
+  $("session-model").addEventListener("change", (e) => { state.draft.config.show_model = e.target.checked; });
   $("session-count").addEventListener("change", (e) => { state.draft.config.count = Number(e.target.value); });
   $("session-cancel").addEventListener("click", () => { state.draft = null; renderSessionForm(); });
   $("session-search").addEventListener("input", (e) => { state.draft.q = e.target.value; renderWordPicker(); });

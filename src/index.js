@@ -223,7 +223,14 @@ async function route(request, url, env, ctx) {
       let code = null;
       if (m === "POST") {
         const b = await body(request).catch(() => ({}));
-        if (b && b.code) {
+        if (b && b.pictures) {
+          // Code en images : 4 images parmi 16, plus facile qu'un code à recopier pour un enfant dys.
+          for (let i = 0; i < 20 && !code; i++) {
+            const c = newPictureCode();
+            if (!(await db.prepare("SELECT id FROM children WHERE access_code = ?").bind(c).first())) code = c;
+          }
+          if (!code) fail(503, "Réessaie dans un instant");
+        } else if (b && b.code) {
           code = cleanAccessCode(b.code);
           const taken = await db.prepare("SELECT id FROM children WHERE access_code = ? AND id <> ?").bind(code, child.id).first();
           if (taken) fail(409, "Ce code est déjà utilisé, choisis-en un autre");
@@ -457,7 +464,12 @@ async function sessionPayload(db, s, wordsBase = "/api/words") {
     lists.push({ id: `part-${k + 1}`, name: n > 1 ? `${s.name} · série ${k + 1}/${n}` : s.name, words: words.slice(from, to) });
   }
   // Les mots ratés reviennent dans la « Mission du jour » (boîtes de révision), plus en fin de mission.
-  return { id: s.id, name: s.name, mode: s.mode, level: s.level, kind, article: !!s.article, child: childRow ? childOut(childRow) : null, lists, words_base: wordsBase };
+  const config = JSON.parse(s.config || "{}");
+  // Anciennes missions : le réglage était sur l'enfant, on le garde tant que la mission n'est pas modifiée.
+  let showModel = config.show_model;
+  if (showModel === undefined && childRow) { try { showModel = !!JSON.parse(childRow.settings || "{}").show_model; } catch (_) { showModel = false; } }
+  return { id: s.id, name: s.name, mode: s.mode, level: s.level, kind, article: !!s.article, show_model: ["spell", "missing"].includes(kind) && !!showModel,
+    child: childRow ? childOut(childRow) : null, lists, words_base: wordsBase };
 }
 
 async function saveResults(db, s, b) {
@@ -564,6 +576,15 @@ async function dueWords(db, child, limit = DAILY_MAX) {
   return results;
 }
 
+/** Mots que l'enfant connaît bien (boîte 4 ou plus) : montrés dans son espace, pour voir ses progrès. */
+async function knownWords(db, child) {
+  const { results } = await db.prepare(
+    `SELECT w.text FROM word_boxes b JOIN words w ON w.id = b.word_id
+     WHERE b.child_id = ? AND w.parent_id = ? AND b.box >= 4 ORDER BY b.updated_at DESC LIMIT 200`)
+    .bind(child.id, child.parent_id).all();
+  return results.map((r) => r.text);
+}
+
 /** La mission du jour : une mission virtuelle, faite des mots à revoir aujourd'hui. */
 async function dailySession(db, child) {
   const last = await db.prepare("SELECT level FROM sessions WHERE child_id = ? ORDER BY created_at DESC LIMIT 1").bind(child.id).first();
@@ -660,7 +681,6 @@ const SETTINGS_DEFAULTS = {
   sounds: true,            // petits sons du jeu
   mirror_colors: true,     // b/d/p/q… en couleur
   syllables: true,         // syllabes colorées
-  show_model: false,       // montrer le mot avant de le recomposer
   spacing: false,          // lettres plus espacées
   pace: "auto",            // auto : mot suivant tout seul | manual : l'enfant touche « Mot suivant »
   calm: false,             // mode calme : ni confettis, ni son d'erreur, moins d'animations
@@ -678,7 +698,6 @@ function cleanSettings(v) {
     sounds: bool("sounds"),
     mirror_colors: bool("mirror_colors"),
     syllables: bool("syllables"),
-    show_model: bool("show_model"),
     spacing: bool("spacing"),
     pace: pick("pace", ["auto", "manual"]),
     calm: bool("calm"),
@@ -758,6 +777,8 @@ async function validSession(db, pid, b) {
     if (!ids.length) fail(400, "Choisis au moins un mot");
     const owned = await db.prepare(`SELECT id FROM words WHERE parent_id = ? AND id IN (${ids.map(() => "?").join(",")})`).bind(pid, ...ids).all();
     if (owned.results.length !== ids.length) fail(400, "Mot introuvable");
+    // Montrer le mot quelques secondes avant de le recomposer : un choix de la mission.
+    if (kind !== "choose") config = { show_model: b.config?.show_model === true };
   }
   const name = (typeof b.name === "string" && b.name.trim()) ? cleanName(b.name, "Le nom") : "Mission du " + new Date().toLocaleDateString("fr-FR");
   const level = ["help", "normal", "advanced"].includes(b.level) ? b.level : "normal";
@@ -895,6 +916,13 @@ function newAccessCode() {
   return [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
 }
 
+const PICTURE_ALPHABET = "ABCDEFGHJKMNPRST"; // une lettre par image (16 images côté app)
+/** Code en images : « IMG » suivi de 4 lettres, une par image touchée. */
+function newPictureCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(4));
+  return "IMG" + [...bytes].map((b) => PICTURE_ALPHABET[b % 16]).join("");
+}
+
 /** Code choisi par le parent : 6 à 20 lettres ou chiffres, sans accents ni espaces, en majuscules. */
 function cleanAccessCode(v) {
   const code = normCode(v);
@@ -942,7 +970,7 @@ async function kidRoute(request, seg, m, env) {
   const kid = await currentKid(request, env);
   if (!kid) fail(401, "Non connecté");
   const db = env.DB;
-  if (seg[0] === "me" && m === "GET") return json({ ...childOut(kid), stickers: await stickers(db, kid.id) });
+  if (seg[0] === "me" && m === "GET") return json({ ...childOut(kid), stickers: await stickers(db, kid.id), known: await knownWords(db, kid) });
   if (seg[0] === "settings" && m === "PATCH") {
     const b = await body(request);
     const merged = cleanSettings({ ...childOut(kid).settings, ...(b || {}) });

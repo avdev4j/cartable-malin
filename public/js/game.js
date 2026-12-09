@@ -1,7 +1,8 @@
 /* Jeu de l'enfant : recomposer les mots d'une session, groupe par groupe. */
 import { speech, sfx, confetti, setSfx } from "./audio.js";
 import { api } from "./api.js";
-import { $, el, show, isLetter, displayText, shuffle, FEELINGS, syllableIndexes, mirrorClass, decoyLetters, applyChildSettings, articleLength, wordDistractors, stickerFor } from "./util.js";
+import { $, el, show, isLetter, displayText, shuffle, FEELINGS, syllableIndexes, mirrorClass, decoyLetters, applyChildSettings, articleLength, wordDistractors, stickerFor, plainText } from "./util.js";
+import { sayText } from "./say.js";
 
 let play = null;  // { id, name, mode, child, lists, listIndex, onExit }
 let run = null;   // groupe en cours : { list, words, index, results, firstRun }
@@ -32,15 +33,30 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     mult: `${nWords} calcul${s} de tables de multiplication.`,
   }[play.kind];
   $("play-intro-start").disabled = nWords === 0;
+  $("instruction").textContent = INSTRUCTIONS[play.kind];
+  play.instructionSaid = false;
+  // Une pause en cours sur cette mission ? On propose de reprendre là où l'enfant s'était arrêté.
+  play.paused = loadPause();
+  const p = play.paused;
+  $("play-intro-resume").classList.toggle("hidden", !p);
+  $("play-intro-paused").classList.toggle("hidden", !p);
+  if (p) $("play-intro-paused").textContent = `Tu avais fait une pause. ${p.results.length} ${play.kind === "mult" ? "calcul" : "mot"}${p.results.length > 1 ? "s" : ""} déjà fait${p.results.length > 1 ? "s" : ""}.`;
+  $("play-intro-start").textContent = p ? "▶ Tout recommencer" : "▶ Commencer";
+  $("play-intro-start").classList.toggle("btn-giant", !p);
+  $("play-intro-start").classList.toggle("btn-big", !!p);
+  $("play-intro-start").classList.toggle("btn-ghost", !!p);
+  $("play-intro-start").classList.toggle("btn-go", !p);
   show("screen-play-intro");
+  if (play.settings.read_aloud) setTimeout(() => sayText(`${$("play-intro-title").textContent} ${$("play-intro-text").textContent}`), 300);
   speech.prefetch(data.lists.flatMap((l) => l.words.map(audioUrl).filter(Boolean)));
 }
 
-function startList(listIndex, words, firstRun) {
+function startList(listIndex, words, firstRun, resume = null) {
   play.listIndex = listIndex;
   const list = play.lists[listIndex];
   if (!list || !list.words.length) return nextList();
   run = { list, words: words || list.words.slice(), index: 0, results: [], firstRun };
+  if (resume) { run.results = resume.results; run.index = resume.results.length; }
   show("screen-game");
   startRound();
 }
@@ -54,6 +70,7 @@ function nextList() {
 }
 
 function exitPlay() {
+  savePause();
   speech.stop();
   toggleFontPanel(false);
   clearTimeout(modelTimer);
@@ -68,6 +85,68 @@ function exitPlay() {
 
 /** Types de mission qui utilisent les cases et les tuiles ; les autres proposent 3 réponses. */
 const SLOT_KINDS = ["spell", "missing"];
+
+const INSTRUCTIONS = {
+  spell: "Écoute le mot, puis range les lettres dans les cases.",
+  missing: "Écoute le mot, puis mets les lettres qui manquent.",
+  choose: "Écoute le mot, puis touche celui qui est bien écrit.",
+  mult: "Trouve le résultat du calcul.",
+};
+
+// --- Pause : la série en cours est gardée sur l'appareil pour la reprendre plus tard ---
+const pauseKey = () => `cm-pause-${play.id}`;
+function savePause() {
+  if (!play || !run || !run.firstRun || !run.results.length || run.index >= run.words.length) {
+    if (play && run && run.index >= run.words.length) localStorage.removeItem(pauseKey());
+    return;
+  }
+  const results = run.results.map((r) => ({ ...r, word: r.word.id }));
+  try {
+    localStorage.setItem(pauseKey(), JSON.stringify({ at: Date.now(), listIndex: play.listIndex, playId: play.playId, results }));
+  } catch (_) { /* stockage plein : tant pis */ }
+}
+function loadPause() {
+  try {
+    const p = JSON.parse(localStorage.getItem(pauseKey()) || "null");
+    if (!p || Date.now() - p.at > 7 * 86400000) return null;
+    const list = play.lists[p.listIndex];
+    if (!list) return null;
+    const byId = new Map(list.words.map((w) => [w.id, w]));
+    const results = p.results.map((r) => ({ ...r, word: byId.get(r.word) }));
+    if (!results.length || results.some((r) => !r.word) || results.length >= list.words.length) return null;
+    return { ...p, results };
+  } catch (_) { return null; }
+}
+function clearPause() { try { localStorage.removeItem(pauseKey()); } catch (_) { /* ignore */ } }
+
+/** Points de progression : un par mot, le mot en cours est mis en avant. */
+function renderProgress() {
+  const n = run.words.length;
+  $("progress-text").textContent = `${run.index + 1}/${n}`;
+  $("progress-text").setAttribute("aria-label", `${play.kind === "mult" ? "Calcul" : "Mot"} ${run.index + 1} sur ${n}`);
+  $("progress-fill").style.width = (run.index / n) * 100 + "%";
+  $("progress-dots").replaceChildren(...(n <= 20 ? Array.from({ length: n }, (_, i) =>
+    el("span", { className: i < run.index ? "done" : i === run.index ? "current" : "" })) : []));
+}
+
+/** Rythme : « auto » passe au mot suivant tout seul, « manual » attend que l'enfant touche « Mot suivant ». */
+const manualPace = () => play && play.settings.pace === "manual";
+const calm = () => play && play.settings.calm;
+function celebrate(n) {
+  if (calm()) return;
+  cheerMascot();
+  confetti(n);
+}
+function readFeedback(text) {
+  if (play && play.settings.read_aloud) sayText(text);
+}
+/** Premier mot : la consigne est lue avant le mot (si « lire à voix haute »). */
+function sayFirst() {
+  if (play.settings.read_aloud && !play.instructionSaid) {
+    play.instructionSaid = true;
+    speech.say(plainText(INSTRUCTIONS[play.kind]), { onEnd: () => setTimeout(sayWord, 200) });
+  } else sayWord();
+}
 
 function startRound() {
   const word = run.words[run.index];
@@ -127,15 +206,17 @@ function startRound() {
     done: false,
   };
 
-  $("progress-text").textContent = `${run.index + 1}/${run.words.length}`;
-  $("progress-fill").style.width = (run.index / run.words.length) * 100 + "%";
+  renderProgress();
   $("list-name").textContent = run.list.name;
   setFeedback("");
   $("skip-btn").disabled = false;
+  $("next-word-btn").classList.add("hidden");
+  $("clear-btn").classList.remove("hidden");
+  $("model-again").classList.toggle("hidden", !play.show_model);
   layoutSize();
   renderRound();
-  if (play.settings.show_model) showModel();
-  else setTimeout(() => sayWord(), 350);
+  if (play.show_model) showModel();
+  else setTimeout(sayFirst, 350);
 }
 
 /** Lettres à faire trouver : environ 40 %, en priorité les lettres muettes (au moins une, jamais toutes). */
@@ -149,14 +230,16 @@ function missingSlots(slots) {
 function startChoiceRound(word) {
   const options = play.kind === "mult" ? multOptions(word) : [word.text, ...wordDistractors(word.text, 2)];
   round = { word, choice: true, options: shuffle(options.map((text) => ({ text, wrong: false }))), attempts: 0, hints: 0, firstAnswer: null, done: false, chars: displayText(word.text), fixedUpTo: 0, slots: [] };
-  $("progress-text").textContent = `${run.index + 1}/${run.words.length}`;
-  $("progress-fill").style.width = (run.index / run.words.length) * 100 + "%";
+  renderProgress();
   $("list-name").textContent = run.list.name;
   $("prompt").textContent = play.kind === "mult" ? `${word.prompt} = ?` : "";
   setFeedback("");
   $("skip-btn").disabled = false;
+  $("next-word-btn").classList.add("hidden");
+  $("clear-btn").classList.add("hidden");
+  $("model-again").classList.add("hidden");
   renderChoices();
-  setTimeout(() => sayWord(), 350);
+  setTimeout(sayFirst, 350);
 }
 
 function renderChoices() {
@@ -187,17 +270,20 @@ function pickChoice(o) {
     round.done = true;
     run.results.push({ word: round.word, success: round.attempts === 1, attempts: round.attempts, hints: 0, firstAnswer: round.firstAnswer });
     renderChoices();
-    setFeedback(cheer(), "good");
-    cheerMascot();
+    const c = cheer();
+    setFeedback(c, "good");
     sfx.good();
-    confetti(24);
+    celebrate(24);
     if (play.kind === "mult") speech.say(`${round.word.say}, ${round.word.text}`);
+    else readFeedback(c);
     nextWord(1600);
   } else {
     o.wrong = true;
     renderChoices();
-    setFeedback("Pas tout à fait ! Essaie une autre réponse.", "bad");
-    sfx.bad();
+    const msg = "Pas tout à fait ! Essaie une autre réponse.";
+    setFeedback(msg, "bad");
+    if (!calm()) sfx.bad();
+    readFeedback(msg);
   }
 }
 
@@ -216,10 +302,11 @@ function showModel() {
   box.replaceChildren(wordRow(round.chars, round.word, null, null, null));
   $("model-wrap").classList.remove("hidden");
   $("game-area").classList.add("hidden");
-  sayWord();
+  sayFirst();
   const current = round;
   clearTimeout(modelTimer);
-  modelTimer = setTimeout(() => { if (round === current) hideModel(); }, 4000);
+  // En rythme « je passe moi-même », le mot reste affiché jusqu'à ce que l'enfant touche « C'est bon ».
+  if (!manualPace()) modelTimer = setTimeout(() => { if (round === current) hideModel(); }, 5000);
 }
 function hideModel() {
   clearTimeout(modelTimer);
@@ -542,10 +629,11 @@ function validate() {
     document.querySelectorAll(".slot").forEach((s) => s.classList.add("right"));
     $("slots").classList.add("celebrate");
     setTimeout(() => $("slots").classList.remove("celebrate"), 700);
-    setFeedback(cheer(), "good");
-    cheerMascot();
+    const c = cheer();
+    setFeedback(c, "good");
     sfx.good();
-    confetti(24);
+    celebrate(24);
+    readFeedback(c);
     nextWord(1600);
   } else {
     // Les bonnes lettres restent en place (verrouillées), les fausses sont signalées.
@@ -554,9 +642,14 @@ function validate() {
     ok.forEach((good, i) => {
       if (!good) document.querySelector(`.slot[data-slot="${i}"]`)?.classList.add("wrong");
     });
+    // D'abord ce qui est juste, ensuite ce qu'il reste à changer.
     const n = ok.filter((g) => !g).length;
-    setFeedback(n === 1 ? "Presque ! Change la lettre marquée ✗." : `Presque ! Change les ${n} lettres marquées ✗.`, "bad");
-    sfx.bad();
+    const right = ok.filter((g, i) => g && !round.given.has(i)).length;
+    const well = right ? `${right} lettre${right > 1 ? "s" : ""} bien placée${right > 1 ? "s" : ""} ✓. ` : "Presque ! ";
+    const msg = well + (n === 1 ? "Change la lettre marquée ✗." : `Change les ${n} lettres marquées ✗.`);
+    setFeedback(msg, "bad");
+    if (!calm()) sfx.bad();
+    readFeedback(msg);
     $("validate-btn").disabled = false;
   }
 }
@@ -570,6 +663,7 @@ function skipWord() {
     $("skip-btn").disabled = true;
     renderChoices(); // montre la bonne réponse
     setFeedback("Pas grave ! Voici la bonne réponse. 👀", "good");
+    $("clear-btn").classList.add("hidden");
     if (play.kind === "mult") speech.say(`${round.word.say}, ${round.word.text}`); else sayWord();
     nextWord(2600);
     return;
@@ -586,6 +680,7 @@ function skipWord() {
     $("slots").replaceChildren(wordRow(round.chars, round.word, null, null, null));
     $("tray").replaceChildren();
     setFeedback("Pas grave ! Voici le mot. 👀", "good");
+    $("clear-btn").classList.add("hidden");
     sayWord();
     nextWord(2600);
   } else {
@@ -595,12 +690,33 @@ function skipWord() {
 
 function nextWord(delay) {
   const current = round;
-  setTimeout(() => {
+  const go = () => {
     if (!round || round !== current) return; // la séance a été quittée entre-temps
     run.index++;
     if (run.index >= run.words.length) showListResults();
     else startRound();
-  }, delay);
+  };
+  // Après une réponse juste ou un mot passé, l'enfant qui le souhaite passe lui-même au suivant.
+  if (manualPace() && delay > 1000) {
+    const btn = $("next-word-btn");
+    $("validate-btn").classList.add("hidden");
+    btn.classList.remove("hidden");
+    btn.onclick = () => { btn.onclick = null; $("validate-btn").classList.toggle("hidden", !SLOT_KINDS.includes(play.kind)); go(); };
+    setTimeout(() => btn.focus({ preventScroll: true }), 50);
+    return;
+  }
+  setTimeout(go, delay);
+}
+
+/** Remet toutes les lettres posées (non verrouillées) sur le plateau. */
+function clearAll() {
+  if (!round || round.done || round.choice) return;
+  let moved = false;
+  round.placement.forEach((tid, i) => { if (tid != null && !round.locked[i]) { round.placement[i] = null; moved = true; } });
+  if (!moved) return;
+  clearMarks();
+  sfx.drop();
+  renderRound();
 }
 
 
@@ -657,6 +773,7 @@ function wordRow(chars, word, answer, ok, label) {
 // ---------------------------------------------------------------------------
 function showListResults() {
   round = null;
+  if (run.firstRun) clearPause();
   $("progress-fill").style.width = "100%";
   const total = run.results.length;
   const good = run.results.filter((r) => r.success).length;
@@ -726,7 +843,8 @@ function showListResults() {
   $("next-btn").textContent = nextSeries ? "➡ Série suivante" : "🏁 Terminer";
   show("screen-results");
   sfx.end();
-  confetti(50);
+  if (!calm()) confetti(50);
+  if (play.settings.read_aloud) setTimeout(() => sayText(`${$("result-title").textContent} ${$("result-score").textContent}`), 400);
 }
 
 function showEnd() {
@@ -743,7 +861,8 @@ function showEnd() {
   }, el("span", { textContent: f.emoji }), el("span", { textContent: f.label }))));
   show("screen-end");
   sfx.end();
-  confetti(80);
+  if (!calm()) confetti(40);
+  if (play.settings.read_aloud) setTimeout(() => sayText(`${$("end-title").textContent} ${$("end-sub").textContent} ${$("eval-q").textContent}`), 400);
 }
 
 const CHEERS = ["Bravo !", "Super !", "Génial !", "Bien joué !", "Trop fort !", "Excellent !", "Tu y es arrivé !", "Champion !"];
@@ -785,9 +904,11 @@ const PLAY_THEMES = [
   { v: "white", label: "Blanc" }, { v: "contrast", label: "Contraste" },
 ];
 const PLAY_TOGGLES = [
+  { k: "read_aloud", label: "Lire les consignes" },
+  { k: "pace", label: "Je passe moi-même au mot suivant", on: "manual", off: "auto" },
+  { k: "calm", label: "Mode calme" },
   { k: "mirror_colors", label: "b d p q en couleur" },
   { k: "syllables", label: "Syllabes en couleur" },
-  { k: "show_model", label: "Voir le mot avant" },
   { k: "spacing", label: "Lettres espacées" },
   { k: "sounds", label: "Petits sons" },
 ];
@@ -816,9 +937,10 @@ function renderFontPanel() {
     type: "button", className: `theme-choice swatch-${t.v}` + ((st.theme || "cream") === t.v ? " active" : ""),
     "aria-pressed": String(st.theme === t.v), textContent: t.label, onclick: () => pick("theme", t.v),
   })));
+  const isOn = (t) => (t.on ? st[t.k] === t.on : !!st[t.k]);
   $("toggle-choices").replaceChildren(...PLAY_TOGGLES.map((t) => el("button", {
-    type: "button", className: "toggle-choice" + (st[t.k] ? " on" : ""), role: "switch", "aria-checked": String(!!st[t.k]),
-    onclick: () => pick(t.k, !st[t.k]),
+    type: "button", className: "toggle-choice" + (isOn(t) ? " on" : ""), role: "switch", "aria-checked": String(isOn(t)),
+    onclick: () => pick(t.k, t.on ? (isOn(t) ? t.off : t.on) : !st[t.k]),
   }, el("span", { className: "toggle-dot", "aria-hidden": "true" }), el("span", { textContent: t.label }))));
 }
 function toggleFontPanel(open) {
@@ -842,9 +964,19 @@ export function initGame() {
   window.addEventListener("resize", layoutSize);
   document.addEventListener("keydown", onKey);
   $("play-intro-start").addEventListener("click", () => {
+    clearPause();
+    play.paused = null;
     const first = play.lists.findIndex((l) => l.words.length);
     if (first >= 0) startList(first, null, true);
   });
+  $("play-intro-resume").addEventListener("click", () => {
+    const p = play.paused;
+    if (!p) return;
+    play.playId = p.playId || play.playId;
+    startList(p.listIndex, null, true, p);
+  });
+  $("clear-btn").addEventListener("click", clearAll);
+  $("model-again").addEventListener("click", () => { if (round && !round.done) showModel(); });
   $("play-intro-back").addEventListener("click", exitPlay);
   $("quit-btn").addEventListener("click", exitPlay);
   $("retry-btn").addEventListener("click", () => startList(play.listIndex, run.list.words.slice(), false));
