@@ -89,6 +89,7 @@
       <button type="button" class="tab" data-tab="words" role="tab">🔤 Mots</button>
       <button type="button" class="tab" data-tab="tags" role="tab">🏷 Tags</button>
       <button type="button" class="tab" data-tab="children" role="tab">🧒 Enfants</button>
+      <button id="tab-admin" type="button" class="tab hidden" data-tab="admin" role="tab">🛡 Admin</button>
     </nav>
     <p id="recovery-nudge" class="nudge hidden">🔑 Pense à créer ton code de secours, pour ne pas perdre ton compte si tu oublies ton mot de passe. <a href="#/account">Le créer</a></p>
 
@@ -156,7 +157,6 @@
               </label>
             </div>
           </div>
-          <label id="session-review-field" class="check"><input type="checkbox" id="session-review" checked> Ajouter à la fin les mots ratés lors des missions précédentes</label>
           <label id="session-article-field" class="check"><input type="checkbox" id="session-article"> Recomposer aussi l'article (« la », « le », « l' »…), pas seulement le nom</label>
           <div class="field">Mode
             <div class="modes">
@@ -220,6 +220,10 @@
         <p id="bank-empty" class="empty hidden">Aucun mot pour l'instant.</p>
       </div>
     </div>
+    </div>
+
+    <div id="panel-admin" class="panel hidden">
+      <div id="admin-body"></div>
     </div>
 
     <div id="panel-account" class="panel hidden">
@@ -323,7 +327,6 @@
     </div>
     <div class="result-actions">
       <button id="next-btn" class="btn btn-giant btn-go">➡ Suite</button>
-      <button id="review-btn" class="btn btn-big btn-secondary hidden">🔁 Revoir aussi les mots ratés avant</button>
       <button id="fix-btn" class="btn btn-big btn-secondary">✏️ Corriger les mots ratés</button>
       <button id="retry-btn" class="btn btn-big btn-primary">🔁 Tout réessayer</button>
       <button id="results-quit-btn" class="btn btn-big btn-ghost">Arrêter la mission</button>

@@ -8,6 +8,7 @@ import { initDashboard, showDashboard, showChildStats } from "./dashboard.js";
 import { initGame, startPlay } from "./game.js";
 import { renderAccount, showRecoveryCode } from "./account.js";
 import { passkeySupported, loginWithPasskey } from "./passkey.js";
+import { renderAdmin } from "./admin.js";
 
 let me = null;
 let kid = null;
@@ -43,6 +44,7 @@ async function route() {
       return;
     }
   }
+  if (page === "admin" && me.is_admin) { await showDashboard("admin"); return renderAdmin(); }
   if (page === "account") { await showDashboard("account"); return renderAccount(me); }
   if (page === "play" && id) {
     try {
@@ -68,6 +70,7 @@ api.onUnauthorized = () => {
 
 /** En haut du QG : « Mon compte » sur téléphone, l'e-mail sur un grand écran. */
 function showMe() {
+  $("tab-admin").classList.toggle("hidden", !me.is_admin);
   $("me-email").replaceChildren("⚙️ ", el("span", { className: "me-label", textContent: "Mon compte" }), el("span", { className: "me-mail", textContent: me.email }));
   $("me-email").title = "Mon compte (" + me.email + ")";
 }
@@ -212,21 +215,17 @@ $("auth-form").addEventListener("submit", async (e) => {
   $("auth-error").textContent = "";
   $("auth-submit").disabled = true;
   try {
-    me = await api.post(`/api/auth/${authMode}`, {
+    const res = await api.post(`/api/auth/${authMode}`, {
       email: $("auth-email").value,
       password: $("auth-password").value,
       code: authMode === "recover" ? $("auth-code").value : undefined,
     });
-    me.has_recovery = true;
-    showMe();
-    $("recovery-nudge").classList.add("hidden");
     $("auth-password").value = "";
     $("auth-code").value = "";
-    speech.probeServer();
-    const code = me.recovery_code;
-    delete me.recovery_code;
+    const code = res.recovery_code;
     setAuthMode("login");
-    route();
+    me = null; // rechargé par route() (droits, code de secours…)
+    await route();
     if (code) showRecoveryCode(code);
   } catch (err) {
     $("auth-error").textContent = err.message;
@@ -239,10 +238,9 @@ $("auth-passkey").addEventListener("click", async () => {
   $("auth-error").textContent = "";
   $("auth-passkey").disabled = true;
   try {
-    me = await loginWithPasskey();
-    me.has_recovery = true; // le bandeau se mettra à jour au prochain chargement
-    showMe();
-    route();
+    await loginWithPasskey();
+    me = null;
+    await route();
   } catch (err) {
     $("auth-error").textContent = err.message;
   } finally {
