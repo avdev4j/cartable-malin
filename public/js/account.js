@@ -2,6 +2,33 @@
 import { api } from "./api.js";
 import { $, el, toast } from "./util.js";
 import { passkeySupported, addPasskey } from "./passkey.js";
+import { PHRASES, phraseUrl } from "./say.js";
+import { recordWords } from "./recordall.js";
+
+/** Ma voix pour les consignes : les phrases fixes lues à l'enfant, enregistrées par le guide. */
+function phrasesCard() {
+  const card = el("div", { className: "card", id: "phrases-card" }, el("h2", { textContent: "🎙 Ma voix pour les consignes" }), el("p", { className: "empty", textContent: "Chargement…" }));
+  const render = (versions) => {
+    const n = PHRASES.filter((p) => versions[p.key]).length;
+    card.replaceChildren(
+      el("h2", { textContent: "🎙 Ma voix pour les consignes" }),
+      el("p", { className: "hint", textContent: "Les consignes et les encouragements sont lus à l'enfant si « Lire les consignes » est activé. Sur iPhone en mode silencieux, la voix de l'appareil est coupée : enregistre ces phrases avec ta voix, elles seront entendues même en silencieux, et ton enfant reconnaîtra ta voix." }),
+      el("p", { className: "row-meta", id: "phrases-count", textContent: `${n} phrase${n > 1 ? "s" : ""} enregistrée${n > 1 ? "s" : ""} sur ${PHRASES.length}` }),
+      el("button", {
+        type: "button", className: "btn btn-secondary", textContent: n ? "🎙 Réécouter ou refaire" : "🎙 Enregistrer les consignes",
+        onclick: () => {
+          const items = PHRASES.map((p) => ({ id: p.key, text: p.text, has_audio: !!versions[p.key], audio_v: versions[p.key] || 0 }));
+          recordWords(items, async () => render(await api.get("/api/phrases").catch(() => versions)), {
+            unit: "Phrase", show: (w) => w.text,
+            audioUrl: (w) => (w.has_audio ? phraseUrl(w.id, w.audio_v, "/api/phrases") : null),
+            putUrl: (w) => `/api/phrases/${w.id}/audio`,
+          });
+        },
+      }));
+  };
+  api.get("/api/phrases").then(render).catch(() => render({}));
+  return card;
+}
 
 /** Affiche le code de secours une seule fois, avec un bouton pour le copier. */
 export function showRecoveryCode(code, onDone) {
@@ -81,6 +108,7 @@ export function renderAccount(me) {
         ? "Tu as un code de secours. Si tu l'as perdu, crée-en un nouveau : l'ancien ne marchera plus."
         : "Tu n'as pas encore de code de secours. Sans lui, un mot de passe oublié ne peut pas être retrouvé." }),
       recovery),
+    phrasesCard(),
     passkeyCard(),
     el("div", { className: "card" }, el("h2", { textContent: "Mot de passe" }), password),
     el("div", { className: "card" },

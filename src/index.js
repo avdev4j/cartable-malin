@@ -42,7 +42,7 @@ const fail = (status, message) => { throw new HttpError(status, message); };
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 async function ensureSchema(env) {
   if (schemaReady) return;
@@ -148,6 +148,29 @@ async function migrate(db, version) {
         id TEXT PRIMARY KEY, challenge TEXT NOT NULL, parent_id TEXT, expires_at INTEGER NOT NULL)`,
     ]) await tryRun(sql);
   }
+  if (version < 5) {
+    // Consignes enregistrées par le guide (jouées comme des fichiers audio : marchent aussi en mode silencieux sur iPhone).
+    await tryRun(`CREATE TABLE IF NOT EXISTS phrases (
+      parent_id TEXT NOT NULL, key TEXT NOT NULL, audio BLOB NOT NULL, audio_type TEXT NOT NULL, v INTEGER NOT NULL DEFAULT 1,
+      PRIMARY KEY (parent_id, key))`);
+  }
+}
+
+/** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js). */
+const PHRASE_KEYS = ["instr_spell", "instr_missing", "instr_choose", "instr_mult", "bravo", "almost", "try_other", "hint_wait",
+  "end", "choose_mission", "feel_1", "feel_2", "feel_3", "feel_4", "feel_5"];
+
+async function phraseVersions(db, parentId) {
+  const { results } = await db.prepare("SELECT key, v FROM phrases WHERE parent_id = ?").bind(parentId).all();
+  return Object.fromEntries(results.map((r) => [r.key, r.v]));
+}
+
+async function phraseAudio(request, db, parentId, key) {
+  const row = await db.prepare("SELECT audio, audio_type FROM phrases WHERE parent_id = ? AND key = ?").bind(parentId, key).first();
+  if (!row) fail(404, "Pas d'enregistrement");
+  return withRange(request, new Response(new Uint8Array(row.audio), {
+    headers: { "Content-Type": row.audio_type || "audio/mp4", "Cache-Control": "private, max-age=31536000, immutable", "Accept-Ranges": "bytes" },
+  }));
 }
 
 /** Journal structuré (visible dans Workers Logs). Jamais de donnée personnelle. */
@@ -199,6 +222,28 @@ async function route(request, url, env, ctx) {
     return adminRoute(request, seg.slice(1), m, env, parent);
   }
   if (seg[0] === "account") return accountRoute(request, seg.slice(1), m, env, parent);
+  if (seg[0] === "phrases") {
+    if (seg.length === 1 && m === "GET") return json(await phraseVersions(db, pid));
+    if (!PHRASE_KEYS.includes(seg[1]) || seg[2] !== "audio") fail(404, "Phrase inconnue");
+    if (m === "GET") return phraseAudio(request, db, pid, seg[1]);
+    if (m === "PUT") {
+      const type = (request.headers.get("Content-Type") || "audio/mp4").split(";")[0].trim();
+      if (!type.startsWith("audio/")) fail(400, "Format audio invalide");
+      const buf = await request.arrayBuffer();
+      if (!buf.byteLength) fail(400, "Enregistrement vide");
+      if (buf.byteLength > MAX_AUDIO_BYTES) fail(413, "Enregistrement trop long");
+      const old = await db.prepare("SELECT v FROM phrases WHERE parent_id = ? AND key = ?").bind(pid, seg[1]).first();
+      const v = (old ? old.v : 0) + 1;
+      await db.prepare(`INSERT INTO phrases (parent_id, key, audio, audio_type, v) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(parent_id, key) DO UPDATE SET audio = excluded.audio, audio_type = excluded.audio_type, v = excluded.v`)
+        .bind(pid, seg[1], buf, type, v).run();
+      return json({ ok: true, audio_v: v });
+    }
+    if (m === "DELETE") {
+      await db.prepare("DELETE FROM phrases WHERE parent_id = ? AND key = ?").bind(pid, seg[1]).run();
+      return json({ ok: true });
+    }
+  }
 
   // Enfants
   if (seg[0] === "children") {
@@ -472,7 +517,8 @@ async function sessionPayload(db, s, wordsBase = "/api/words") {
   let showModel = config.show_model;
   if (showModel === undefined && childRow) { try { showModel = !!JSON.parse(childRow.settings || "{}").show_model; } catch (_) { showModel = false; } }
   return { id: s.id, name: s.name, mode: s.mode, level: s.level, kind, article: !!s.article, show_model: ["spell", "missing"].includes(kind) && !!showModel,
-    child: childRow ? childOut(childRow) : null, lists, words_base: wordsBase };
+    child: childRow ? childOut(childRow) : null, lists, words_base: wordsBase,
+    phrases: await phraseVersions(db, pid), phrases_base: wordsBase.replace(/words$/, "phrases") };
 }
 
 async function saveResults(db, s, b) {
@@ -975,7 +1021,7 @@ async function kidRoute(request, seg, m, env) {
   const kid = await currentKid(request, env);
   if (!kid) fail(401, "Non connecté");
   const db = env.DB;
-  if (seg[0] === "me" && m === "GET") return json({ ...childOut(kid), stickers: await stickers(db, kid.id), known: await knownWords(db, kid) });
+  if (seg[0] === "me" && m === "GET") return json({ ...childOut(kid), stickers: await stickers(db, kid.id), known: await knownWords(db, kid), phrases: await phraseVersions(db, kid.parent_id) });
   if (seg[0] === "settings" && m === "PATCH") {
     const b = await body(request);
     const merged = cleanSettings({ ...childOut(kid).settings, ...(b || {}) });
@@ -1003,6 +1049,7 @@ async function kidRoute(request, seg, m, env) {
     if (seg[2] === "results" && m === "POST") return saveResults(db, s, await body(request));
     if (seg[2] === "eval" && m === "POST") return saveEval(db, s, await body(request));
   }
+  if (seg[0] === "phrases" && PHRASE_KEYS.includes(seg[1]) && seg[2] === "audio" && m === "GET") return phraseAudio(request, db, kid.parent_id, seg[1]);
   if (seg[0] === "words" && seg[1] && seg[2] === "audio" && m === "GET") {
     const row = await db.prepare("SELECT audio, audio_type FROM words WHERE id = ? AND parent_id = ?").bind(seg[1], kid.parent_id).first();
     if (!row || !row.audio) fail(404, "Pas d'enregistrement");
@@ -1189,6 +1236,7 @@ async function deleteGuide(db, pid) {
       db.prepare("DELETE FROM children WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM passkeys WHERE parent_id = ?").bind(pid),
+      db.prepare("DELETE FROM phrases WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM parents WHERE id = ?").bind(pid),
     ]);
 }
