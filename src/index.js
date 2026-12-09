@@ -189,7 +189,10 @@ async function route(request, url, env, ctx) {
   if (p === "/api/me" && m === "GET") {
     // Les mots intégrés sont mis à disposition de chaque parent (une fois par version du catalogue).
     if ((parent.catalog_v || 0) < CATALOG_VERSION) await seedCatalog(db, pid);
-    return json({ email: parent.email, has_recovery: !!parent.recovery_hash, is_admin: isAdmin(env, parent) });
+    // admin_check : aide à vérifier le réglage SUPERADMIN_EMAIL sans jamais révéler sa valeur.
+    const adminSet = !!String(env.SUPERADMIN_EMAIL || "").trim();
+    return json({ email: parent.email, has_recovery: !!parent.recovery_hash, is_admin: isAdmin(env, parent),
+      admin_check: !adminSet ? "absent" : isAdmin(env, parent) ? "toi" : "autre" });
   }
   if (seg[0] === "admin") {
     if (!isAdmin(env, parent)) fail(403, "Réservé à l'administrateur");

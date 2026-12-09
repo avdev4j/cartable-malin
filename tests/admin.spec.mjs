@@ -24,3 +24,13 @@ test("le superadmin voit et gère les guides ; les autres non", async ({ page, b
   await row.locator("text=Supprimer").click();
   await expect(page.locator("#admin-body")).not.toContainText(otherEmail);
 });
+
+test("compte : le statut superadmin est indiqué sans révéler l'e-mail", async ({ page }) => {
+  const { signup } = await import("./helpers.mjs");
+  await signup(page);
+  const me = await (await page.request.get("/api/me")).json();
+  expect(me.admin_check).toBe("autre");
+  await page.goto("/#/account");
+  await expect(page.locator("#account-body")).toContainText("un autre e-mail");
+  await expect(page.locator("#account-body")).not.toContainText("admin-test@example.com");
+});

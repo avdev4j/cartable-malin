@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#6c5ce7">
   <title>Cartable Malin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -292,7 +292,8 @@
       <div id="progress-text" class="progress-text">1/1</div>
       <button id="font-btn" type="button" class="btn btn-small btn-ghost btn-font" aria-label="Police et confort de lecture">Aa</button>
     </div>
-    <div id="font-panel" class="font-panel card hidden" role="dialog" aria-label="Police et taille des lettres">
+    <div id="font-backdrop" class="modal-backdrop hidden"></div>
+    <div id="font-panel" class="font-panel card hidden" role="dialog" aria-modal="true" aria-label="Police et taille des lettres">
       <p class="font-panel-title">Choisis tes lettres</p>
       <div id="font-choices" class="font-choices"></div>
       <div id="size-choices" class="size-choices"></div>
@@ -300,7 +301,7 @@
       <div id="theme-choices" class="theme-choices"></div>
       <p class="font-panel-sub">Les aides</p>
       <div id="toggle-choices" class="toggle-choices"></div>
-      <button id="font-close" type="button" class="btn btn-big btn-go">C'est bon !</button>
+      <div class="font-panel-foot"><button id="font-close" type="button" class="btn btn-big btn-go">C'est bon !</button></div>
     </div>
     <div id="progress-dots" class="progress-dots" aria-hidden="true"></div>
     <p id="list-name" class="list-name"></p>
