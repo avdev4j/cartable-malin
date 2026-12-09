@@ -78,6 +78,14 @@ async function ensureSchema(env) {
     `CREATE INDEX IF NOT EXISTS evals_child ON evals(child_id)`,
   ];
   await env.DB.batch(stmts.map((s) => env.DB.prepare(s)));
+  // Colonnes ajoutées après coup (ignorées si elles existent déjà).
+  for (const alter of [
+    "ALTER TABLE children ADD COLUMN settings TEXT NOT NULL DEFAULT '{}'",
+    "ALTER TABLE sessions ADD COLUMN level TEXT NOT NULL DEFAULT 'normal'",
+    "ALTER TABLE sessions ADD COLUMN review INTEGER NOT NULL DEFAULT 1",
+  ]) {
+    try { await env.DB.prepare(alter).run(); } catch (_) { /* colonne déjà là */ }
+  }
   schemaReady = true;
 }
 
@@ -104,8 +112,8 @@ async function route(request, url, env, ctx) {
   // Enfants
   if (seg[0] === "children") {
     if (seg.length === 1 && m === "GET") {
-      const { results } = await db.prepare("SELECT id, name, avatar FROM children WHERE parent_id = ? ORDER BY created_at").bind(pid).all();
-      return json(results);
+      const { results } = await db.prepare("SELECT id, name, avatar, settings FROM children WHERE parent_id = ? ORDER BY created_at").bind(pid).all();
+      return json(results.map(childOut));
     }
     if (seg.length === 1 && m === "POST") {
       const b = await body(request);
@@ -113,7 +121,7 @@ async function route(request, url, env, ctx) {
       const avatar = cleanAvatar(b.avatar);
       const id = crypto.randomUUID();
       await db.prepare("INSERT INTO children (id, parent_id, name, avatar, created_at) VALUES (?, ?, ?, ?, ?)").bind(id, pid, name, avatar, Date.now()).run();
-      return json({ id, name, avatar }, 201);
+      return json({ id, name, avatar, settings: cleanSettings({}) }, 201);
     }
     if (seg.length === 3 && seg[2] === "stats" && m === "GET") {
       const child = await db.prepare("SELECT id, name, avatar FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
@@ -127,6 +135,7 @@ async function route(request, url, env, ctx) {
         const b = await body(request);
         if (b.name !== undefined) await db.prepare("UPDATE children SET name = ? WHERE id = ?").bind(cleanName(b.name, "Le prénom"), seg[1]).run();
         if (b.avatar !== undefined) await db.prepare("UPDATE children SET avatar = ? WHERE id = ?").bind(cleanAvatar(b.avatar), seg[1]).run();
+        if (b.settings !== undefined) await db.prepare("UPDATE children SET settings = ? WHERE id = ?").bind(JSON.stringify(cleanSettings(b.settings)), seg[1]).run();
         return json({ ok: true });
       }
       if (m === "DELETE") {
@@ -262,34 +271,46 @@ async function route(request, url, env, ctx) {
   if (seg[0] === "sessions") {
     if (seg.length === 1 && m === "GET") {
       const { results } = await db.prepare(
-        `SELECT s.id, s.child_id, s.name, s.mode, s.list_ids, s.created_at,
-           (SELECT COUNT(DISTINCT r.list_id) FROM results r WHERE r.session_id = s.id) AS lists_done
+        `SELECT s.id, s.child_id, s.name, s.mode, s.level, s.review, s.list_ids, s.created_at,
+           (SELECT COUNT(DISTINCT r.list_id) FROM results r WHERE r.session_id = s.id AND r.list_id <> 'review') AS lists_done
          FROM sessions s WHERE s.parent_id = ? ORDER BY s.created_at DESC`).bind(pid).all();
       return json(results.map((s) => ({ ...s, list_ids: JSON.parse(s.list_ids) })));
     }
     if (seg.length === 1 && m === "POST") {
       const v = await validSession(db, pid, await body(request));
       const id = crypto.randomUUID();
-      await db.prepare("INSERT INTO sessions (id, parent_id, child_id, name, mode, list_ids, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .bind(id, pid, v.child_id, v.name, v.mode, JSON.stringify(v.list_ids), Date.now()).run();
+      await db.prepare("INSERT INTO sessions (id, parent_id, child_id, name, mode, level, review, list_ids, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, pid, v.child_id, v.name, v.mode, v.level, v.review, JSON.stringify(v.list_ids), Date.now()).run();
       return json({ id }, 201);
     }
     const s = await db.prepare("SELECT * FROM sessions WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
     if (!s) fail(404, "Session introuvable");
     if (seg.length === 2 && m === "GET") {
-      const child = await db.prepare("SELECT id, name, avatar FROM children WHERE id = ?").bind(s.child_id).first();
+      const childRow = await db.prepare("SELECT id, name, avatar, settings FROM children WHERE id = ?").bind(s.child_id).first();
       const ids = JSON.parse(s.list_ids);
       const lists = [];
       for (const lid of ids) {
         const l = await db.prepare("SELECT id, name FROM lists WHERE id = ?").bind(lid).first();
         if (l) lists.push({ ...l, words: await listWords(db, l.id) });
       }
-      return json({ id: s.id, name: s.name, mode: s.mode, child, lists });
+      // Répétition espacée : les mots ratés lors de la dernière tentative reviennent en fin de session.
+      if (s.review) {
+        const inSession = new Set(lists.flatMap((l) => l.words.map((w) => w.id)));
+        const { results } = await db.prepare(
+          `SELECT w.id, w.text, w.silent, w.audio_v, (w.audio IS NOT NULL) AS has_audio
+           FROM words w JOIN (
+             SELECT word_id, success, MAX(created_at) AS last FROM word_results WHERE child_id = ? GROUP BY word_id
+           ) r ON r.word_id = w.id
+           WHERE r.success = 0 AND w.parent_id = ? ORDER BY r.last DESC LIMIT 12`).bind(s.child_id, pid).all();
+        const review = results.map(wordOut).filter((w) => !inSession.has(w.id)).slice(0, 6);
+        if (review.length) lists.push({ id: "review", name: "Mots à revoir", review: true, words: review });
+      }
+      return json({ id: s.id, name: s.name, mode: s.mode, level: s.level, child: childRow ? childOut(childRow) : null, lists });
     }
     if (seg.length === 2 && m === "PATCH") {
       const v = await validSession(db, pid, await body(request));
-      await db.prepare("UPDATE sessions SET child_id = ?, name = ?, mode = ?, list_ids = ? WHERE id = ?")
-        .bind(v.child_id, v.name, v.mode, JSON.stringify(v.list_ids), s.id).run();
+      await db.prepare("UPDATE sessions SET child_id = ?, name = ?, mode = ?, level = ?, review = ?, list_ids = ? WHERE id = ?")
+        .bind(v.child_id, v.name, v.mode, v.level, v.review, JSON.stringify(v.list_ids), s.id).run();
       return json({ ok: true });
     }
     if (seg.length === 2 && m === "DELETE") {
@@ -342,6 +363,35 @@ async function listWords(db, listId) {
   return results.map(wordOut);
 }
 
+const SETTINGS_DEFAULTS = {
+  font: "andika",          // andika | opendyslexic | lexend
+  size: "normal",          // normal | large | xlarge
+  theme: "cream",          // cream | pastel | white | contrast
+  sounds: true,            // petits sons du jeu
+  mirror_colors: true,     // b/d/p/q… en couleur
+  syllables: true,         // syllabes colorées
+  show_model: false,       // montrer le mot avant de le recomposer
+};
+function cleanSettings(v) {
+  const o = typeof v === "object" && v ? v : {};
+  const pick = (k, allowed) => (allowed.includes(o[k]) ? o[k] : SETTINGS_DEFAULTS[k]);
+  const bool = (k) => (typeof o[k] === "boolean" ? o[k] : SETTINGS_DEFAULTS[k]);
+  return {
+    font: pick("font", ["andika", "opendyslexic", "lexend"]),
+    size: pick("size", ["normal", "large", "xlarge"]),
+    theme: pick("theme", ["cream", "pastel", "white", "contrast"]),
+    sounds: bool("sounds"),
+    mirror_colors: bool("mirror_colors"),
+    syllables: bool("syllables"),
+    show_model: bool("show_model"),
+  };
+}
+function childOut(c) {
+  let settings = {};
+  try { settings = JSON.parse(c.settings || "{}"); } catch (_) { /* défauts */ }
+  return { id: c.id, name: c.name, avatar: c.avatar, settings: cleanSettings(settings) };
+}
+
 function wordOut(w) {
   const out = { id: w.id, text: w.text, silent: JSON.parse(w.silent || "[]"), has_audio: !!w.has_audio, audio_v: w.audio_v };
   if (w.list_count !== undefined) out.list_count = w.list_count;
@@ -375,7 +425,9 @@ async function validSession(db, pid, b) {
   const owned = await db.prepare(`SELECT id FROM lists WHERE parent_id = ? AND id IN (${ids.map(() => "?").join(",")})`).bind(pid, ...ids).all();
   if (owned.results.length !== ids.length) fail(400, "Groupe de mots introuvable");
   const name = (typeof b.name === "string" && b.name.trim()) ? cleanName(b.name, "Le nom") : "Session du " + new Date().toLocaleDateString("fr-FR");
-  return { child_id: child.id, mode, list_ids: ids, name };
+  const level = ["help", "normal", "advanced"].includes(b.level) ? b.level : "normal";
+  const review = b.review === false || b.review === 0 ? 0 : 1;
+  return { child_id: child.id, mode, list_ids: ids, name, level, review };
 }
 
 async function childStats(db, child) {

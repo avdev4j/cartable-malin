@@ -414,7 +414,7 @@ h2 { margin: 0 0 12px; font-size: 22px; }
 }
 .suggestion:hover { background: #ffefd9; }
 .row-edit { flex-direction: column; align-items: stretch; }
-.row-edit input { flex: 1; font-family: var(--font-letters); font-size: 20px; padding: 10px 14px; border-radius: 14px; border: 3px solid #e0ddff; }
+.row-edit input[type="text"] { flex: 1; font-family: var(--font-letters); font-size: 20px; padding: 10px 14px; border-radius: 14px; border: 3px solid #e0ddff; }
 .session-form h3 { margin: 12px 0 0; }
 
 /* ---------- Statistiques ---------- */
@@ -450,3 +450,76 @@ h2 { margin: 0 0 12px; font-size: 22px; }
 .eval-choice { padding: 10px 2px; border-width: 3px; min-width: 0; overflow-wrap: anywhere; }
 .eval-box { padding: 14px 10px; }
 @media (max-width: 480px) { .eval-choice span:first-child { font-size: 34px; } .eval-choice { font-size: 11px; } }
+
+/* ---------- Aides dys ---------- */
+@font-face { font-family: "OpenDyslexic"; src: url("/fonts/opendyslexic-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "OpenDyslexic"; src: url("/fonts/opendyslexic-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+body.font-opendyslexic, .settings-preview.font-opendyslexic { --font-letters: "OpenDyslexic", "Andika", sans-serif; }
+body.font-lexend, .settings-preview.font-lexend { --font-letters: "Lexend", "Andika", sans-serif; }
+.settings-preview .mini { font-family: var(--font-letters); }
+/* Plus d'espace entre les lettres pour les polices dys */
+body.font-opendyslexic .tile, body.font-lexend .tile { letter-spacing: .02em; }
+body.font-opendyslexic .tile { font-size: calc(var(--tile-size) * .5); }
+body.size-large { --tile-scale: 1.15; }
+body.size-xlarge { --tile-scale: 1.3; }
+
+/* Fonds */
+body.theme-cream { background: #fdf6e3; }
+body.theme-pastel { background: linear-gradient(160deg, #e8f4ff, #f3e8ff); }
+body.theme-white { background: #fff; }
+body.theme-contrast { background: #fff; --ink: #000; }
+body.theme-contrast .tile { border-color: #000; box-shadow: 0 5px 0 #000; color: #000; }
+body.theme-contrast .slot { border-color: #000; }
+body.theme-contrast .tile.silent { background: #9a9a9a; color: #000; }
+.settings-preview.theme-cream { background: #fdf6e3; }
+.settings-preview.theme-pastel { background: linear-gradient(160deg, #e8f4ff, #f3e8ff); }
+.settings-preview.theme-white { background: #fff; }
+.settings-preview.theme-contrast { background: #fff; }
+
+/* Lettres qui se ressemblent : chacune sa couleur */
+body.mirror-on .tile.mir-b, .mirror-on .mini.mir-b, .mini.mir-b.force { color: #1e6fd9; }
+body.mirror-on .tile.mir-d, .mirror-on .mini.mir-d { color: #d63031; }
+body.mirror-on .tile.mir-p, .mirror-on .mini.mir-p { color: #1e9e55; }
+body.mirror-on .tile.mir-q, .mirror-on .mini.mir-q { color: #e17000; }
+body.mirror-on .tile.mir-m, .mirror-on .mini.mir-m { color: #8e44ad; }
+body.mirror-on .tile.mir-n, .mirror-on .mini.mir-n { color: #00897b; }
+body.mirror-on .tile.silent[class*="mir-"] { color: var(--silent-ink); }
+
+/* Syllabes colorées en alternance (fond) */
+.syll-on .mini.syl-a, body.syll-on .slot.syl-a { background: #dbeafe; }
+.syll-on .mini.syl-b, body.syll-on .slot.syl-b { background: #ffe4ec; }
+body.syll-on .slot.syl-a { border-color: #8ab4f8; }
+body.syll-on .slot.syl-b { border-color: #f5a3bb; }
+.slot.hinted .tile { box-shadow: 0 0 0 4px var(--yellow), 0 3px 0 var(--purple-dark); }
+
+/* Mot modèle */
+.model-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 18px; }
+.model-title { font-size: 24px; font-weight: 700; margin: 0; }
+.model .result-word { gap: 6px; }
+.model .mini { min-width: calc(var(--tile-size) * .8); height: calc(var(--tile-size) * .9); font-size: calc(var(--tile-size) * .55); border-radius: 12px; }
+.game-area { display: flex; flex-direction: column; gap: 16px; }
+.btn-hint { width: 90px; height: 90px; font-size: 44px; align-self: center; background: var(--yellow); box-shadow: 0 6px 0 #d4ac0d; animation: none; }
+.btn-hint:active:not(:disabled) { box-shadow: 0 1px 0 #d4ac0d; }
+
+/* Encouragement animé */
+.cheer { position: fixed; left: 50%; top: 40%; font-size: 120px; pointer-events: none; opacity: 0; transform: translate(-50%, -50%) scale(.3); z-index: 1500; }
+.cheer.show { animation: cheer-pop 1.2s ease-out forwards; }
+@keyframes cheer-pop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.3) rotate(-20deg); }
+  30% { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(8deg); }
+  70% { opacity: 1; transform: translate(-50%, -60%) scale(1) rotate(0); }
+  100% { opacity: 0; transform: translate(-50%, -90%) scale(.8); }
+}
+
+/* Réglages */
+.settings { border-top: 2px dashed #e6e4f5; padding-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.settings h4 { margin: 0; font-size: 18px; }
+.setting { display: flex; flex-direction: column; gap: 6px; font-weight: 700; }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice { font-family: var(--font-ui); font-size: 16px; padding: 8px 14px; border-radius: 999px; border: 3px solid #e6e4f5; background: #fff; cursor: pointer; color: var(--ink); }
+.choice.active { border-color: var(--purple); background: #f1efff; }
+.settings-preview { display: flex; gap: 4px; align-items: center; padding: 12px; border-radius: 16px; flex-wrap: wrap; border: 2px solid #eceaf8; }
+.preview-sep { width: 16px; }
+.modes-3 { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 640px) { .modes-3 { grid-template-columns: 1fr; } }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; }

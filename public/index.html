@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -68,6 +69,35 @@
           <div class="field">Groupes de mots, dans l'ordre où tu les touches
             <div id="session-lists" class="picks"></div>
           </div>
+          <div class="field">Niveau
+            <div class="modes modes-3">
+              <label class="mode">
+                <input type="radio" name="session-level" value="help">
+                <span class="mode-box">
+                  <span class="mode-icon">💡</span>
+                  <strong>Avec aide</strong>
+                  <small>Seulement les lettres du mot, et une ampoule qui place la lettre suivante.</small>
+                </span>
+              </label>
+              <label class="mode">
+                <input type="radio" name="session-level" value="normal" checked>
+                <span class="mode-box">
+                  <span class="mode-icon">✏️</span>
+                  <strong>Normal</strong>
+                  <small>Seulement les lettres du mot, sans ampoule.</small>
+                </span>
+              </label>
+              <label class="mode">
+                <input type="radio" name="session-level" value="advanced">
+                <span class="mode-box">
+                  <span class="mode-icon">🚀</span>
+                  <strong>Avancé</strong>
+                  <small>Des lettres en plus, choisies au hasard, à ne pas utiliser.</small>
+                </span>
+              </label>
+            </div>
+          </div>
+          <label class="check"><input type="checkbox" id="session-review" checked> Ajouter à la fin les mots ratés lors des sessions précédentes</label>
           <div class="field">Mode
             <div class="modes">
               <label class="mode">
@@ -81,7 +111,7 @@
               <label class="mode">
                 <input type="radio" name="session-mode" value="continuous">
                 <span class="mode-box">
-                  <span class="mode-icon">🚀</span>
+                  <span class="mode-icon">⏩</span>
                   <strong>Continu</strong>
                   <small>L'enfant enchaîne les mots ; le résultat s'affiche à la fin de chaque groupe.</small>
                 </span>
@@ -199,15 +229,23 @@
 
     <div class="listen-row">
       <button id="speak-btn" class="btn btn-listen" aria-label="Écouter le mot">🔊</button>
-      <button id="speak-slow-btn" class="btn btn-listen btn-slow" aria-label="Écouter lentement">🐢</button>
+      <button id="hint-btn" class="btn btn-listen btn-hint hidden" aria-label="Indice : placer la lettre suivante">💡</button>
     </div>
     <p id="sound-hint" class="hint sound-hint hidden">Pas de son ? Vérifie que le volume est monté et que le mode silencieux est coupé.</p>
 
-    <div id="slots" class="slots" aria-label="Cases du mot"></div>
-    <p id="feedback" class="feedback" aria-live="polite"></p>
-    <div id="tray" class="tray" aria-label="Lettres disponibles"></div>
+    <div id="model-wrap" class="model-wrap hidden">
+      <p class="model-title">Regarde bien le mot 👀</p>
+      <div id="model" class="model"></div>
+      <button id="model-skip" type="button" class="btn btn-big btn-go">C'est bon, je l'ai !</button>
+    </div>
 
-    <button id="validate-btn" class="btn btn-giant btn-validate" disabled>✔ Valider</button>
+    <div id="game-area" class="game-area">
+      <div id="slots" class="slots" aria-label="Cases du mot"></div>
+      <p id="feedback" class="feedback" aria-live="polite"></p>
+      <div id="tray" class="tray" aria-label="Lettres disponibles"></div>
+      <button id="validate-btn" class="btn btn-giant btn-validate" disabled>✔ Valider</button>
+    </div>
+    <div id="cheer" class="cheer" aria-hidden="true"></div>
   </section>
 
   <!-- ===== Résumé d'un groupe ===== -->
@@ -217,7 +255,6 @@
       <div id="result-mascot" class="mascot" aria-hidden="true">🏆</div>
       <h1 id="result-title">Bravo !</h1>
       <p id="result-score" class="score"></p>
-      <div id="result-stars" class="stars" aria-hidden="true"></div>
     </header>
     <div class="card">
       <ul id="result-list" class="result-list"></ul>
