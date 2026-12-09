@@ -24,7 +24,7 @@ Application ludique d'aide aux devoirs pour les enfants dys (dyslexie, dysgraphi
 
 Site statique sans dépendance (`public/` : HTML, CSS, JS) servi par un Worker Cloudflare (`src/index.js`).
 
-La voix est générée côté serveur : `GET /api/tts?text=...` appelle Workers AI (modèle MeloTTS, français) et renvoie un MP3 mis en cache. Un fichier audio se lit sur iPhone même en mode silencieux et parle toujours français, quelle que soit la langue de l'appareil. Si le serveur ne répond pas, l'app se rabat sur la synthèse vocale du navigateur.
+La voix est générée côté serveur : `GET /api/tts?text=...` appelle Google Cloud Text-to-Speech (voix française) et renvoie un MP3 mis en cache. Il faut ajouter le secret `GOOGLE_TTS_API_KEY` au Worker (Cloudflare → Worker → Settings → Variables and Secrets). Un fichier audio se lit sur iPhone même en mode silencieux et parle toujours français, quelle que soit la langue de l'appareil. Si le serveur ne répond pas, l'app se rabat sur la synthèse vocale du navigateur.
 
 ```bash
 npm install
