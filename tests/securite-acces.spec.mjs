@@ -1,0 +1,119 @@
+// Tests d'attaque : un guide ne voit rien d'un autre guide, un enfant ne voit que ses missions,
+// les requêtes venues d'un autre site sont refusées, les sessions sont coupées quand le mot de passe change.
+import { test, expect, request as pwRequest } from "@playwright/test";
+import { uniqueEmail, PASSWORD } from "./helpers.mjs";
+
+const BASE = "http://localhost:8788";
+
+async function guide() {
+  const ctx = await pwRequest.newContext({ baseURL: BASE });
+  const email = uniqueEmail();
+  const res = await ctx.post("/api/auth/signup", { data: { email, password: PASSWORD } });
+  expect(res.ok()).toBeTruthy();
+  return { ctx, email };
+}
+
+/** Un guide avec un enfant, un mot enregistré (avec voix) et une mission. */
+async function guideWithData() {
+  const g = await guide();
+  const child = await (await g.ctx.post("/api/children", { data: { name: "Zoé" } })).json();
+  const word = await (await g.ctx.post("/api/words", { data: { text: "zébrure" } })).json();
+  const put = await g.ctx.put(`/api/words/${word.id}/audio`, { headers: { "Content-Type": "audio/mp4" }, data: Buffer.from("fake-audio") });
+  expect(put.ok()).toBeTruthy();
+  const mission = await (await g.ctx.post("/api/sessions", { data: { child_id: child.id, word_ids: [word.id], name: "Secrète" } })).json();
+  const access = await (await g.ctx.post(`/api/children/${child.id}/access`, { data: {} })).json();
+  return { ...g, child, word, mission, code: access.access_code };
+}
+
+test("un guide ne peut ni lire ni changer les données d'un autre guide", async () => {
+  const a = await guideWithData();
+  const b = await guide();
+  const forbidden = [
+    ["get", `/api/children/${a.child.id}/stats`],
+    ["get", `/api/children/${a.child.id}/history`],
+    ["get", `/api/children/${a.child.id}/daily`],
+    ["get", `/api/sessions/${a.mission.id}`],
+    ["get", `/api/words/${a.word.id}/audio`],
+    ["patch", `/api/children/${a.child.id}`, { name: "Pirate" }],
+    ["delete", `/api/children/${a.child.id}`],
+    ["post", `/api/children/${a.child.id}/access`, {}],
+    ["delete", `/api/children/${a.child.id}/stats`],
+    ["patch", `/api/words/${a.word.id}`, { text: "pirate" }],
+    ["delete", `/api/words/${a.word.id}`],
+    ["patch", `/api/sessions/${a.mission.id}`, { child_id: a.child.id, word_ids: [a.word.id] }],
+    ["delete", `/api/sessions/${a.mission.id}`],
+    ["post", `/api/sessions/${a.mission.id}/results`, { words: [] }],
+  ];
+  for (const [method, url, data] of forbidden) {
+    const res = await b.ctx[method](url, data ? { data } : {});
+    expect(res.status(), `${method} ${url}`).toBe(404);
+  }
+  // Ses listes ne contiennent rien de l'autre guide.
+  expect((await (await b.ctx.get("/api/children")).json()).length).toBe(0);
+  expect((await (await b.ctx.get("/api/sessions")).json()).length).toBe(0);
+  const words = await (await b.ctx.get("/api/words")).json();
+  expect(words.some((w) => w.id === a.word.id)).toBe(false);
+  // Une mission ne peut pas viser l'enfant ou les mots d'un autre guide.
+  const own = await (await b.ctx.post("/api/children", { data: { name: "Moi" } })).json();
+  expect((await b.ctx.post("/api/sessions", { data: { child_id: a.child.id, word_ids: [words[0].id] } })).status()).toBe(400);
+  expect((await b.ctx.post("/api/sessions", { data: { child_id: own.id, word_ids: [a.word.id] } })).status()).toBe(400);
+  // Le tag en masse ignore les mots des autres.
+  const tag = await (await b.ctx.post("/api/words/tags", { data: { ids: [a.word.id], add: "pirate" } })).json();
+  expect(tag.count).toBe(0);
+  // Et rien n'a bougé chez le premier guide.
+  expect((await (await a.ctx.get(`/api/sessions/${a.mission.id}`)).json()).name).toBe("Secrète");
+});
+
+test("un enfant connecté ne voit que ses missions, et pas l'espace du guide", async () => {
+  const a = await guideWithData();
+  const other = await guideWithData();
+  const kid = await pwRequest.newContext({ baseURL: BASE });
+  expect((await kid.post("/api/kid/login", { data: { code: a.code } })).ok()).toBeTruthy();
+  expect((await kid.get(`/api/kid/sessions/${a.mission.id}`)).ok()).toBeTruthy();
+  expect((await kid.get(`/api/kid/sessions/${other.mission.id}`)).status()).toBe(404);
+  expect((await kid.post(`/api/kid/sessions/${other.mission.id}/results`, { data: { words: [] } })).status()).toBe(404);
+  expect((await kid.get(`/api/kid/words/${other.word.id}/audio`)).status()).toBe(404);
+  for (const url of ["/api/me", "/api/children", "/api/words", "/api/sessions", "/api/account/export", "/api/admin/guides"]) {
+    expect((await kid.get(url)).status(), url).toBe(401);
+  }
+  // Retirer l'accès coupe l'appareil de l'enfant.
+  await a.ctx.delete(`/api/children/${a.child.id}/access`);
+  expect((await kid.get("/api/kid/me")).status()).toBe(401);
+});
+
+test("une requête envoyée depuis un autre site est refusée", async () => {
+  const a = await guideWithData();
+  const res = await a.ctx.delete(`/api/children/${a.child.id}`, { headers: { Origin: "https://pirate.example" } });
+  expect(res.status()).toBe(403);
+  const login = await a.ctx.post("/api/auth/login", { headers: { Origin: "https://pirate.example" }, data: { email: a.email, password: PASSWORD } });
+  expect(login.status()).toBe(403);
+  // Même origine : accepté.
+  expect((await a.ctx.patch(`/api/children/${a.child.id}`, { headers: { Origin: BASE }, data: { name: "Zoé" } })).ok()).toBeTruthy();
+});
+
+test("changer le mot de passe déconnecte les autres appareils", async () => {
+  const a = await guide();
+  const other = await pwRequest.newContext({ baseURL: BASE });
+  expect((await other.post("/api/auth/login", { data: { email: a.email, password: PASSWORD } })).ok()).toBeTruthy();
+  expect((await other.get("/api/me")).ok()).toBeTruthy();
+  const res = await a.ctx.post("/api/account/password", { data: { password: PASSWORD, new_password: "nouveau-mdp-2" } });
+  expect(res.ok()).toBeTruthy();
+  expect((await other.get("/api/me")).status()).toBe(401);
+  expect((await a.ctx.get("/api/me")).ok()).toBeTruthy(); // l'appareil qui a changé le mot de passe reste connecté
+});
+
+test("les enregistrements ne peuvent pas servir de page web", async () => {
+  const a = await guideWithData();
+  const bad = await a.ctx.put(`/api/words/${a.word.id}/audio`, { headers: { "Content-Type": "audio/<script>" }, data: Buffer.from("x") });
+  expect(bad.status()).toBe(400);
+  const res = await a.ctx.get(`/api/words/${a.word.id}/audio`);
+  expect(res.headers()["x-content-type-options"]).toBe("nosniff");
+  expect(res.headers()["content-security-policy"]).toContain("sandbox");
+});
+
+test("un enregistrement de plus d'1 Mo est refusé", async () => {
+  const a = await guide();
+  const res = await a.ctx.put("/api/phrases/bravo/audio", { headers: { "Content-Type": "audio/mp4" }, data: Buffer.alloc(1024 * 1024 + 1) });
+  expect(res.status()).toBe(413);
+  expect((await a.ctx.get("/api/phrases")).ok()).toBeTruthy();
+});
