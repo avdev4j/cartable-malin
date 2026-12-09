@@ -1,10 +1,14 @@
-/* Espace parent : enfants, groupes de mots, sessions, et éditeur d'un groupe de mots. */
+/* Espace parent : sessions, groupes de mots, mots, enfants, statistiques, éditeur de groupe. */
 import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
-import { $, el, isLetter, displayText, show, toast } from "./util.js";
+import { $, el, isLetter, displayText, show, toast, FEELINGS } from "./util.js";
 
 const AVATARS = ["🦊", "🐼", "🦁", "🐸", "🐯", "🐨", "🦄", "🐙", "🐧", "🐶", "🐱", "🦖"];
-const state = { children: [], lists: [], sessions: [], tab: "sessions", draft: null };
+const TABS = ["sessions", "lists", "words", "children"];
+const state = {
+  children: [], lists: [], sessions: [], words: [],
+  tab: "sessions", draft: null, editChild: null, wordFilter: "",
+};
 
 const audioUrl = (w) => (w.has_audio ? `/api/words/${w.id}/audio?v=${w.audio_v}` : null);
 const plural = (n, s, p = s + "s") => `${n} ${n > 1 ? p : s}`;
@@ -13,14 +17,14 @@ const plural = (n, s, p = s + "s") => `${n} ${n > 1 ? p : s}`;
 // Tableau de bord
 // ---------------------------------------------------------------------------
 export async function showDashboard(tab) {
-  if (tab) state.tab = tab;
+  if (TABS.includes(tab)) state.tab = tab;
   show("screen-dashboard");
   renderTabs();
   try {
-    const [children, lists, sessions] = await Promise.all([
-      api.get("/api/children"), api.get("/api/lists"), api.get("/api/sessions"),
+    const [children, lists, sessions, words] = await Promise.all([
+      api.get("/api/children"), api.get("/api/lists"), api.get("/api/sessions"), api.get("/api/words"),
     ]);
-    Object.assign(state, { children, lists, sessions });
+    Object.assign(state, { children, lists, sessions, words });
   } catch (err) {
     if (err.status !== 401) toast(err.message, "bad");
     return;
@@ -41,31 +45,62 @@ function renderPanels() {
   renderChildren();
   renderLists();
   renderSessions();
+  renderWordBank();
+}
+
+function avatarPicker(current, onPick) {
+  return el("div", { className: "avatar-picker", "aria-label": "Choisir un avatar" },
+    ...AVATARS.map((a) => el("button", {
+      type: "button", className: "avatar-choice" + (a === current ? " active" : ""), textContent: a,
+      "aria-label": "Avatar " + a, onclick: () => onPick(a),
+    })));
 }
 
 // --- Enfants ---------------------------------------------------------------
 let newAvatar = AVATARS[0];
 function renderChildren() {
-  const picker = $("avatar-picker");
-  picker.replaceChildren(...AVATARS.map((a) => el("button", {
-    type: "button", className: "avatar-choice" + (a === newAvatar ? " active" : ""), textContent: a,
-    "aria-label": "Avatar " + a,
-    onclick: () => { newAvatar = a; renderChildren(); },
-  })));
+  $("avatar-picker").replaceChildren(avatarPicker(newAvatar, (a) => { newAvatar = a; renderChildren(); }));
   const ul = $("children-list");
-  ul.replaceChildren(...state.children.map((c) => el("li", { className: "row" },
-    el("span", { className: "row-avatar", textContent: c.avatar }),
-    el("strong", { className: "row-title", textContent: c.name }),
-    el("span", { className: "row-meta", textContent: plural(state.sessions.filter((s) => s.child_id === c.id).length, "session") }),
-    el("button", {
-      type: "button", className: "btn btn-icon btn-del", textContent: "🗑", "aria-label": "Supprimer " + c.name,
-      onclick: async () => {
-        if (!confirm(`Supprimer ${c.name} et ses sessions ?`)) return;
-        await run(() => api.del(`/api/children/${c.id}`));
-        showDashboard();
-      },
-    }),
-  )));
+  ul.replaceChildren(...state.children.map((c) => {
+    if (state.editChild && state.editChild.id === c.id) {
+      const d = state.editChild;
+      const input = el("input", { type: "text", value: d.name, maxlength: "40", "aria-label": "Prénom" });
+      input.addEventListener("input", () => (d.name = input.value));
+      return el("li", { className: "row row-edit" },
+        el("div", { className: "add-row" }, input),
+        avatarPicker(d.avatar, (a) => { d.avatar = a; renderChildren(); }),
+        el("div", { className: "form-actions" },
+          el("button", { type: "button", className: "btn btn-ghost", textContent: "Annuler", onclick: () => { state.editChild = null; renderChildren(); } }),
+          el("button", {
+            type: "button", className: "btn btn-go", textContent: "Enregistrer",
+            onclick: async () => {
+              await run(() => api.patch(`/api/children/${c.id}`, { name: d.name, avatar: d.avatar }));
+              state.editChild = null;
+              showDashboard();
+            },
+          }),
+        ),
+      );
+    }
+    return el("li", { className: "row" },
+      el("span", { className: "row-avatar", textContent: c.avatar }),
+      el("strong", { className: "row-title", textContent: c.name }),
+      el("span", { className: "row-meta", textContent: plural(state.sessions.filter((s) => s.child_id === c.id).length, "session") }),
+      el("button", { type: "button", className: "btn btn-small btn-go", textContent: "📊 Stats", onclick: () => (location.hash = "#/child/" + c.id) }),
+      el("button", {
+        type: "button", className: "btn btn-icon btn-secondary", textContent: "✏️", "aria-label": "Modifier " + c.name,
+        onclick: () => { state.editChild = { id: c.id, name: c.name, avatar: c.avatar }; renderChildren(); },
+      }),
+      el("button", {
+        type: "button", className: "btn btn-icon btn-del", textContent: "🗑", "aria-label": "Supprimer " + c.name,
+        onclick: async () => {
+          if (!confirm(`Supprimer ${c.name}, ses sessions et ses statistiques ?`)) return;
+          await run(() => api.del(`/api/children/${c.id}`));
+          showDashboard();
+        },
+      }),
+    );
+  }));
   $("children-empty").classList.toggle("hidden", state.children.length > 0);
 }
 
@@ -80,13 +115,36 @@ function renderLists() {
     el("button", {
       type: "button", className: "btn btn-icon btn-del", textContent: "🗑", "aria-label": "Supprimer " + l.name,
       onclick: async () => {
-        if (!confirm(`Supprimer le groupe « ${l.name} » ?`)) return;
+        if (!confirm(`Supprimer le groupe « ${l.name} » ? Les mots restent dans l'onglet Mots.`)) return;
         await run(() => api.del(`/api/lists/${l.id}`));
         showDashboard();
       },
     }),
   )));
   $("lists-empty").classList.toggle("hidden", state.lists.length > 0);
+}
+
+// --- Banque de mots ----------------------------------------------------------
+function renderWordBank() {
+  const f = state.wordFilter.trim().toLocaleLowerCase("fr-FR");
+  const words = state.words.filter((w) => !f || w.text.toLocaleLowerCase("fr-FR").includes(f));
+  $("bank-words").replaceChildren(...words.map((w, i) => wordItem(w, i, {
+    rerender: renderWordBank,
+    meta: w.list_count ? `dans ${plural(w.list_count, "groupe")}` : "dans aucun groupe",
+    remove: {
+      icon: "🗑", label: "Supprimer",
+      run: async () => {
+        const msg = w.list_count
+          ? `Supprimer « ${w.text} » ? Il sera retiré de ${plural(w.list_count, "groupe")}.`
+          : `Supprimer « ${w.text} » ?`;
+        if (!confirm(msg)) return;
+        await run(() => api.del(`/api/words/${w.id}`));
+        state.words = state.words.filter((x) => x !== w);
+        renderWordBank();
+      },
+    },
+  })));
+  $("bank-empty").classList.toggle("hidden", state.words.length > 0);
 }
 
 // --- Sessions ----------------------------------------------------------------
@@ -117,6 +175,14 @@ function renderSessions() {
           el("div", { className: "session-actions" },
             el("button", { type: "button", className: "btn btn-go", textContent: "▶ Jouer", onclick: () => (location.hash = "#/play/" + s.id) }),
             el("button", {
+              type: "button", className: "btn btn-icon btn-secondary", textContent: "✏️", "aria-label": "Modifier " + s.name,
+              onclick: () => {
+                state.draft = { id: s.id, child_id: s.child_id, mode: s.mode, list_ids: s.list_ids.slice(), name: s.name };
+                renderSessionForm();
+                $("session-form").scrollIntoView({ behavior: "smooth", block: "start" });
+              },
+            }),
+            el("button", {
               type: "button", className: "btn btn-icon btn-del", textContent: "🗑", "aria-label": "Supprimer " + s.name,
               onclick: async () => {
                 if (!confirm(`Supprimer la session « ${s.name} » ?`)) return;
@@ -136,6 +202,9 @@ function renderSessionForm() {
   form.classList.toggle("hidden", !state.draft);
   if (!state.draft) return;
   const d = state.draft;
+  $("session-form-title").textContent = d.id ? "Modifier la session" : "Nouvelle session";
+  $("session-create").textContent = d.id ? "Enregistrer" : "Créer la session";
+  if (document.activeElement !== $("session-name")) $("session-name").value = d.name || "";
   const sel = $("session-child");
   sel.replaceChildren(...state.children.map((c) => el("option", { value: c.id, textContent: `${c.avatar} ${c.name}` })));
   if (!state.children.some((c) => c.id === d.child_id)) d.child_id = state.children[0]?.id;
@@ -159,113 +228,204 @@ function renderSessionForm() {
 }
 
 // ---------------------------------------------------------------------------
-// Éditeur d'un groupe de mots
+// Un mot (chips des lettres, micro, écoute, retrait) : utilisé dans l'onglet Mots et dans un groupe
 // ---------------------------------------------------------------------------
-let editing = null; // { id, name, words }
+function wordItem(w, index, { rerender, remove, meta }) {
+  const chips = el("div", { className: "word-chips" });
+  displayText(w.text).forEach((ch, ci) => {
+    if (ch === " ") chips.append(el("span", { className: "chip-space" }));
+    else if (!isLetter(ch)) chips.append(el("span", { className: "chip-fixed", textContent: ch }));
+    else {
+      const silent = w.silent.includes(ci);
+      chips.append(el("button", {
+        type: "button", className: "chip" + (silent ? " silent" : ""), textContent: ch, "aria-pressed": silent,
+        title: silent ? "Lettre muette (toucher pour annuler)" : "Toucher pour marquer comme muette",
+        onclick: async () => {
+          const before = w.silent;
+          w.silent = silent ? w.silent.filter((x) => x !== ci) : [...w.silent, ci];
+          rerender();
+          try { await api.patch(`/api/words/${w.id}`, { silent: w.silent }); }
+          catch (err) { w.silent = before; rerender(); toast(err.message, "bad"); }
+        },
+      }));
+    }
+  });
+  if (w.has_audio) chips.append(el("span", { className: "rec-badge", textContent: "ta voix" }));
+  if (meta) chips.append(el("span", { className: "word-meta", textContent: meta }));
 
-export async function showListEditor(id) {
-  show("screen-list");
-  $("list-words").replaceChildren();
-  try {
-    editing = await api.get(`/api/lists/${id}`);
-  } catch (err) {
-    if (err.status !== 401) { toast(err.message, "bad"); location.hash = "#/lists"; }
-    return;
-  }
-  $("list-name-input").value = editing.name;
-  renderWords();
-  $("word-input").focus();
+  const recording = recorder.isRecording(w.id);
+  const mic = el("button", {
+    type: "button",
+    className: "btn btn-icon btn-mic" + (recording ? " recording" : w.has_audio ? " has-rec" : ""),
+    textContent: recording ? "⏹" : "🎙",
+    title: recording ? "Arrêter l'enregistrement" : w.has_audio ? "Réenregistrer ma voix" : "Enregistrer ma voix",
+    disabled: !recorder.supported,
+    onclick: () => toggleRecord(w, rerender),
+  });
+  mic.setAttribute("aria-label", mic.title + " pour " + w.text);
+
+  return el("li", { className: "word-item" },
+    el("span", { className: "word-num", textContent: index + 1 }),
+    chips,
+    el("div", { className: "word-actions" },
+      mic,
+      el("button", {
+        type: "button", className: "btn btn-icon btn-secondary", textContent: "🔊", "aria-label": "Écouter " + w.text,
+        onclick: () => speech.say(w.text, { audioUrl: audioUrl(w) }),
+      }),
+      el("button", {
+        type: "button", className: "btn btn-icon btn-del", textContent: remove.icon, title: remove.label,
+        "aria-label": `${remove.label} ${w.text}`, onclick: remove.run,
+      }),
+    ),
+  );
 }
 
-function renderWords() {
-  const ul = $("list-words");
-  ul.replaceChildren(...editing.words.map((w, wi) => {
-    const chips = el("div", { className: "word-chips" });
-    displayText(w.text).forEach((ch, ci) => {
-      if (ch === " ") chips.append(el("span", { className: "chip-space" }));
-      else if (!isLetter(ch)) chips.append(el("span", { className: "chip-fixed", textContent: ch }));
-      else {
-        const silent = w.silent.includes(ci);
-        chips.append(el("button", {
-          type: "button", className: "chip" + (silent ? " silent" : ""), textContent: ch, "aria-pressed": silent,
-          title: silent ? "Lettre muette (toucher pour annuler)" : "Toucher pour marquer comme muette",
-          onclick: async () => {
-            const before = w.silent;
-            w.silent = silent ? w.silent.filter((x) => x !== ci) : [...w.silent, ci];
-            renderWords();
-            try { await api.patch(`/api/words/${w.id}`, { silent: w.silent }); }
-            catch (err) { w.silent = before; renderWords(); toast(err.message, "bad"); }
-          },
-        }));
-      }
-    });
-    if (w.has_audio) chips.append(el("span", { className: "rec-badge", textContent: "ta voix" }));
-
-    const recording = recorder.isRecording(w.id);
-    const mic = el("button", {
-      type: "button",
-      className: "btn btn-icon btn-mic" + (recording ? " recording" : w.has_audio ? " has-rec" : ""),
-      textContent: recording ? "⏹" : "🎙",
-      title: recording ? "Arrêter l'enregistrement" : w.has_audio ? "Réenregistrer ma voix" : "Enregistrer ma voix",
-      disabled: !recorder.supported,
-      onclick: () => toggleRecord(w),
-    });
-    mic.setAttribute("aria-label", mic.title + " pour " + w.text);
-
-    return el("li", { className: "word-item" },
-      el("span", { className: "word-num", textContent: wi + 1 }),
-      chips,
-      el("div", { className: "word-actions" },
-        mic,
-        el("button", {
-          type: "button", className: "btn btn-icon btn-secondary", textContent: "🔊", "aria-label": "Écouter " + w.text,
-          onclick: () => speech.say(w.text, { audioUrl: audioUrl(w) }),
-        }),
-        el("button", {
-          type: "button", className: "btn btn-icon btn-del", textContent: "🗑", "aria-label": "Supprimer " + w.text,
-          onclick: async () => {
-            await run(() => api.del(`/api/words/${w.id}`));
-            editing.words = editing.words.filter((x) => x !== w);
-            renderWords();
-          },
-        }),
-      ),
-    );
-  }));
-  $("list-empty").classList.toggle("hidden", editing.words.length > 0);
-}
-
-async function toggleRecord(w) {
+async function toggleRecord(w, rerender) {
   if (recorder.isRecording(w.id)) { recorder.stop(); return; }
   try {
     await recorder.start(w.id, async (blob) => {
-      renderWords();
+      rerender();
       if (!blob) return;
       try {
         const r = await api.put(`/api/words/${w.id}/audio`, blob);
         w.has_audio = true;
         w.audio_v = r.audio_v;
-        renderWords();
+        rerender();
         speech.say(w.text, { audioUrl: audioUrl(w) });
       } catch (err) { toast(err.message, "bad"); }
     });
-    renderWords();
+    rerender();
   } catch (err) {
     micError(err);
   }
 }
 
 function micError(err) {
-  const p = $("mic-error");
   const name = (err && err.name) || "Erreur";
   const msg = (err && err.message) || String(err);
   const help = name === "NotAllowedError"
     ? "Le micro est refusé : autorise-le pour ce site dans les réglages du navigateur, puis recharge la page."
     : name === "NotFoundError" ? "Aucun micro trouvé sur cet appareil." : "Le micro n'a pas pu démarrer.";
-  p.textContent = `${help} (${name} : ${msg})`;
-  p.classList.remove("hidden");
+  document.querySelectorAll(".mic-error").forEach((p) => {
+    p.textContent = `${help} (${name} : ${msg})`;
+    p.classList.remove("hidden");
+  });
   clearTimeout(micError.t);
-  micError.t = setTimeout(() => p.classList.add("hidden"), 15000);
+  micError.t = setTimeout(() => document.querySelectorAll(".mic-error").forEach((p) => p.classList.add("hidden")), 15000);
+}
+
+// ---------------------------------------------------------------------------
+// Éditeur d'un groupe de mots
+// ---------------------------------------------------------------------------
+let editing = null; // { id, name, words }
+let bank = [];      // tous les mots, pour proposer les mots existants
+
+export async function showListEditor(id) {
+  show("screen-list");
+  $("list-words").replaceChildren();
+  $("word-input").value = "";
+  try {
+    [editing, bank] = await Promise.all([api.get(`/api/lists/${id}`), api.get("/api/words")]);
+  } catch (err) {
+    if (err.status !== 401) { toast(err.message, "bad"); location.hash = "#/lists"; }
+    return;
+  }
+  $("list-name-input").value = editing.name;
+  renderWords();
+}
+
+function renderWords() {
+  $("list-words").replaceChildren(...editing.words.map((w, i) => wordItem(w, i, {
+    rerender: renderWords,
+    remove: {
+      icon: "✕", label: "Retirer du groupe",
+      run: async () => {
+        await run(() => api.del(`/api/lists/${editing.id}/words/${w.id}`));
+        editing.words = editing.words.filter((x) => x !== w);
+        renderWords();
+      },
+    },
+  })));
+  $("list-empty").classList.toggle("hidden", editing.words.length > 0);
+  renderSuggestions();
+}
+
+/** Mots déjà créés qui ne sont pas dans le groupe, filtrés par ce qui est tapé. */
+function renderSuggestions() {
+  const q = $("word-input").value.trim().toLocaleLowerCase("fr-FR");
+  const inList = new Set(editing.words.map((w) => w.id));
+  const matches = bank
+    .filter((w) => !inList.has(w.id) && (!q || w.text.toLocaleLowerCase("fr-FR").includes(q)))
+    .slice(0, 20);
+  $("suggest-title").textContent = q ? "Mots existants qui correspondent" : "Ajouter un mot déjà créé";
+  $("suggest-box").classList.toggle("hidden", matches.length === 0);
+  $("suggestions").replaceChildren(...matches.map((w) => el("button", {
+    type: "button", className: "suggestion", onclick: () => addToList({ word_id: w.id }),
+  }, el("span", { textContent: "＋" }), " ", displayText(w.text).join(""), w.has_audio ? el("span", { textContent: " 🎙" }) : null)));
+}
+
+async function addToList(payload) {
+  const w = await run(() => api.post(`/api/lists/${editing.id}/words`, payload));
+  if (!editing.words.some((x) => x.id === w.id)) editing.words.push(w);
+  else toast("Ce mot est déjà dans le groupe");
+  if (!bank.some((x) => x.id === w.id)) bank.push(w);
+  $("word-input").value = "";
+  renderWords();
+}
+
+// ---------------------------------------------------------------------------
+// Statistiques d'un enfant
+// ---------------------------------------------------------------------------
+export async function showChildStats(id) {
+  show("screen-stats");
+  $("stats-body").replaceChildren(el("p", { className: "empty", textContent: "Chargement…" }));
+  let st;
+  try { st = await api.get(`/api/children/${id}/stats`); } catch (err) {
+    if (err.status !== 401) { toast(err.message, "bad"); location.hash = "#/children"; }
+    return;
+  }
+  $("stats-avatar").textContent = st.child.avatar;
+  $("stats-title").textContent = st.child.name;
+  const pct = st.success_rate == null ? "–" : Math.round(st.success_rate * 100) + " %";
+  const nEvals = Object.values(st.evals).reduce((a, b) => a + b, 0);
+  const feel = st.eval_avg == null ? null : FEELINGS[Math.min(4, Math.max(0, Math.round(st.eval_avg) - 1))];
+
+  const tiles = el("div", { className: "stat-tiles" },
+    statTile("Sessions", String(st.sessions_count), `${st.sessions_played} jouée${st.sessions_played > 1 ? "s" : ""}`),
+    statTile("Réussite moyenne", pct, st.words_played ? `sur ${plural(st.words_played, "mot")} joué${st.words_played > 1 ? "s" : ""}` : "pas encore de mot joué"),
+    statTile("Ressenti moyen", feel ? feel.emoji : "–", feel ? `${feel.label} (${plural(nEvals, "avis", "avis")})` : "pas encore d'avis"),
+  );
+
+  const maxEval = Math.max(1, ...Object.values(st.evals));
+  const evalBars = el("div", { className: "card" },
+    el("h2", { textContent: `Comment ${st.child.name} a trouvé les sessions` }),
+    el("ul", { className: "feel-bars" }, ...FEELINGS.map((f) => el("li", {},
+      el("span", { className: "feel-emoji", textContent: f.emoji }),
+      el("span", { className: "feel-label", textContent: f.label }),
+      el("span", { className: "bar" }, el("span", { className: "bar-fill", style: `width:${(st.evals[f.level] / maxEval) * 100}%` })),
+      el("span", { className: "feel-n", textContent: st.evals[f.level] }),
+    ))),
+  );
+
+  const hard = el("div", { className: "card" },
+    el("h2", { textContent: "Mots les plus difficiles" }),
+    st.hardest.length
+      ? el("ul", { className: "rows" }, ...st.hardest.map((h) => el("li", { className: "row" },
+          el("strong", { className: "row-title", textContent: displayText(h.text).join("") }),
+          el("span", { className: "row-meta", textContent: `raté ${h.fails} fois sur ${h.tries}` }),
+          el("span", { className: "row-meta", textContent: `${h.avg_attempts} essai${h.avg_attempts > 1 ? "s" : ""} en moyenne` }),
+        )))
+      : el("p", { className: "empty", textContent: "Aucun mot raté pour l'instant. 🎉" }),
+  );
+  $("stats-body").replaceChildren(tiles, hard, evalBars);
+}
+
+function statTile(label, value, sub) {
+  return el("div", { className: "stat-tile" },
+    el("span", { className: "stat-label", textContent: label }),
+    el("span", { className: "stat-value", textContent: value }),
+    el("span", { className: "stat-sub", textContent: sub }));
 }
 
 // ---------------------------------------------------------------------------
@@ -294,41 +454,59 @@ export function initDashboard() {
     location.hash = "#/list/" + l.id;
   });
 
+  // Banque de mots
+  $("bank-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = $("bank-input");
+    const text = input.value.normalize("NFC").replace(/\s+/g, " ").trim();
+    if (!text || !Array.from(text).some(isLetter)) return;
+    const w = await run(() => api.post("/api/words", { text }));
+    if (state.words.some((x) => x.id === w.id)) toast("Ce mot existe déjà");
+    else state.words.push(w);
+    state.words.sort((a, b) => a.text.localeCompare(b.text, "fr"));
+    input.value = "";
+    state.wordFilter = "";
+    $("bank-filter").value = "";
+    renderWordBank();
+  });
+  $("bank-filter").addEventListener("input", (e) => { state.wordFilter = e.target.value; renderWordBank(); });
+
+  // Sessions
   $("new-session-btn").addEventListener("click", () => {
-    state.draft = state.draft ? null : { child_id: state.children[0]?.id, mode: "immediate", list_ids: [] };
+    state.draft = state.draft && !state.draft.id ? null : { child_id: state.children[0]?.id, mode: "immediate", list_ids: [], name: "" };
     renderSessionForm();
   });
   $("session-child").addEventListener("change", (e) => { state.draft.child_id = e.target.value; });
+  $("session-name").addEventListener("input", (e) => { state.draft.name = e.target.value; });
   document.querySelectorAll('input[name="session-mode"]').forEach((r) =>
     r.addEventListener("change", () => { state.draft.mode = r.value; }));
   $("session-cancel").addEventListener("click", () => { state.draft = null; renderSessionForm(); });
   $("session-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const d = state.draft;
-    await run(() => api.post("/api/sessions", { ...d, name: $("session-name").value }));
+    const payload = { child_id: d.child_id, mode: d.mode, list_ids: d.list_ids, name: d.name };
+    if (d.id) await run(() => api.patch(`/api/sessions/${d.id}`, payload));
+    else await run(() => api.post("/api/sessions", payload));
+    toast(d.id ? "Session modifiée" : "Session créée 🎉", "good");
     state.draft = null;
-    $("session-name").value = "";
-    toast("Session créée 🎉", "good");
     showDashboard("sessions");
   });
 
-  // Éditeur
+  // Éditeur de groupe
   $("list-back").addEventListener("click", () => (location.hash = "#/lists"));
+  $("stats-back").addEventListener("click", () => (location.hash = "#/children"));
   $("list-name-input").addEventListener("change", async (e) => {
     if (!editing || !e.target.value.trim()) return;
     await run(() => api.patch(`/api/lists/${editing.id}`, { name: e.target.value }));
     editing.name = e.target.value.trim();
     toast("Nom enregistré", "good");
   });
+  $("word-input").addEventListener("input", renderSuggestions);
   $("add-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const input = $("word-input");
-    const text = input.value.normalize("NFC").replace(/\s+/g, " ").trim();
+    const text = $("word-input").value.normalize("NFC").replace(/\s+/g, " ").trim();
     if (!text || !Array.from(text).some(isLetter)) return;
-    const w = await run(() => api.post(`/api/lists/${editing.id}/words`, { text }));
-    editing.words.push(w);
-    input.value = "";
-    input.focus();
-    renderWords();
+    await addToList({ text });
+    $("word-input").focus();
   });
 }

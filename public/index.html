@@ -46,6 +46,7 @@
     <nav class="tabs" role="tablist">
       <button type="button" class="tab" data-tab="sessions" role="tab">🎯 Sessions</button>
       <button type="button" class="tab" data-tab="lists" role="tab">📚 Groupes de mots</button>
+      <button type="button" class="tab" data-tab="words" role="tab">🔤 Mots</button>
       <button type="button" class="tab" data-tab="children" role="tab">🧒 Enfants</button>
     </nav>
 
@@ -57,6 +58,7 @@
         </div>
         <p id="sessions-missing" class="hint hidden"></p>
         <form id="session-form" class="session-form hidden">
+          <h3 id="session-form-title">Nouvelle session</h3>
           <label class="field">Pour
             <select id="session-child"></select>
           </label>
@@ -107,6 +109,21 @@
       </div>
     </div>
 
+    <div id="panel-words" class="panel hidden">
+      <div class="card">
+        <h2>Mots</h2>
+        <p class="hint">Tous tes mots, réutilisables dans plusieurs groupes. Touche une lettre pour la marquer <span class="silent-demo">muette</span>, 🎙 pour enregistrer ta voix.</p>
+        <form id="bank-form" class="add-row" autocomplete="off">
+          <input id="bank-input" type="text" maxlength="60" placeholder="Nouveau mot ou groupe de mots…" autocapitalize="off" spellcheck="false">
+          <button type="submit" class="btn btn-primary">Créer</button>
+        </form>
+        <input id="bank-filter" class="filter" type="search" placeholder="🔍 Chercher un mot" autocapitalize="off" spellcheck="false">
+        <p class="hint mic-error hidden"></p>
+        <ul id="bank-words" class="word-list"></ul>
+        <p id="bank-empty" class="empty">Aucun mot pour l'instant.</p>
+      </div>
+    </div>
+
     <div id="panel-children" class="panel hidden">
       <div class="card">
         <h2>Enfants</h2>
@@ -136,12 +153,30 @@
         <input id="word-input" type="text" placeholder="Un mot ou un groupe de mots…" maxlength="60" autocapitalize="off" spellcheck="false">
         <button type="submit" class="btn btn-primary">Ajouter</button>
       </form>
+      <div id="suggest-box" class="suggest-box hidden">
+        <p id="suggest-title" class="suggest-title">Ajouter un mot déjà créé</p>
+        <div id="suggestions" class="suggestions"></div>
+      </div>
       <p class="hint">Touche une lettre pour la marquer <span class="silent-demo">muette</span> (elle sera grisée pour l'enfant).<br>
-        🎙 enregistre ta voix pour le mot (touche encore pour arrêter) : c'est elle que ton enfant entendra.</p>
-      <p id="mic-error" class="hint mic-error hidden"></p>
+        🎙 enregistre ta voix pour le mot (touche encore pour arrêter) : c'est elle que ton enfant entendra.<br>
+        ✕ retire le mot du groupe, sans le supprimer de tes mots.</p>
+      <p class="hint mic-error hidden"></p>
       <ul id="list-words" class="word-list"></ul>
       <p id="list-empty" class="empty">Aucun mot pour l'instant.</p>
     </div>
+  </section>
+
+  <!-- ===== Statistiques d'un enfant ===== -->
+  <section id="screen-stats" class="screen">
+    <header class="topnav">
+      <button id="stats-back" type="button" class="btn btn-small btn-ghost">← Enfants</button>
+    </header>
+    <header class="hero">
+      <div id="stats-avatar" class="mascot" aria-hidden="true">🦊</div>
+      <h1 id="stats-title"></h1>
+      <p class="subtitle">Statistiques</p>
+    </header>
+    <div id="stats-body" class="stats-body"></div>
   </section>
 
   <!-- ===== Début de session (enfant) ===== -->
@@ -200,7 +235,12 @@
     <div id="end-avatar" class="mascot big" aria-hidden="true">🏆</div>
     <h1 id="end-title">Bravo !</h1>
     <p class="subtitle">Session terminée, tu as tout fait ! 🌟</p>
-    <button id="end-back-btn" type="button" class="btn btn-giant btn-go">🏠 Retour</button>
+    <div id="eval-box" class="eval-box">
+      <h2>C'était comment ?</h2>
+      <div id="eval-choices" class="eval-choices"></div>
+    </div>
+    <p id="eval-thanks" class="subtitle hidden">Merci ! 💜</p>
+    <button id="end-back-btn" type="button" class="btn btn-giant btn-go hidden">🏠 Retour</button>
   </section>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
