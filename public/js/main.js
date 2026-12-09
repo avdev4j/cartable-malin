@@ -1,5 +1,5 @@
 /* Point d'entrée : connexion et navigation.
-   Parent : #/sessions, #/words, #/children, #/child/:id, #/play/:id
+   Parent : #/sessions, #/words, #/tags, #/children, #/child/:id, #/play/:id
    Enfant : #/enfant (code), #/enfant/CODE (lien direct), #/kid (ses sessions), #/kid/play/:id */
 import { api } from "./api.js";
 import { speech } from "./audio.js";
@@ -37,7 +37,7 @@ async function route() {
       return;
     }
   }
-  return showDashboard(["sessions", "words", "children"].includes(page) ? page : "sessions");
+  return showDashboard(["sessions", "words", "tags", "children"].includes(page) ? page : "sessions");
 }
 
 api.onUnauthorized = () => {
@@ -99,7 +99,7 @@ async function showKidHome() {
   let sessions;
   try { sessions = await api.get("/api/kid/sessions"); } catch (_) { return; }
   if (!sessions.length) {
-    ul.replaceChildren(el("li", { className: "card empty", textContent: "Pas encore de session. Demande à ton parent d'en préparer une ! 🙂" }));
+    ul.replaceChildren(el("li", { className: "card empty", textContent: "Pas encore de mission. Demande à ton parent d'en préparer une ! 🙂" }));
     return;
   }
   ul.replaceChildren(...sessions.map((s) => {

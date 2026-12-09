@@ -5,30 +5,31 @@ Application ludique d'aide aux devoirs pour les enfants dys (dyslexie, dysgraphi
 ## Fonctionnement
 
 **Espace parent** (compte e-mail + mot de passe)
-- **Enfants** : prénom + avatar (modifiables), réglages de confort de lecture (police Andika / OpenDyslexic / Lexend, taille des lettres, fond crème / pastel / blanc / fort contraste, lettres qui se ressemblent en couleur, syllabes colorées, mot modèle montré avant, petits sons), et **📊 Stats** : nombre de sessions, réussite moyenne, mots les plus difficiles, ressenti de l'enfant, bouton « Remettre les stats à zéro », et **historique des sessions** en lecture seule (pour chaque mot : première réponse avec les erreurs soulignées, nombre d'essais, ampoules utilisées).
-- **🔑 Accès enfant** : un code tiré au hasard ou choisi par le parent (6 lettres ou chiffres minimum, unique), ou un lien direct, permet à l'enfant d'ouvrir ses sessions sans le compte parent. L'appareil reste connecté ; « Nouveau code » ou « Retirer l'accès » déconnecte les appareils.
+- **Enfants** : prénom + avatar (modifiables), réglages de confort de lecture (police Andika / OpenDyslexic / Lexend, taille des lettres, fond crème / pastel / blanc / fort contraste, lettres qui se ressemblent en couleur, syllabes colorées, mot modèle montré avant, petits sons), et **📊 Stats** : nombre de missions, réussite moyenne, mots les plus difficiles, ressenti de l'enfant, bouton « Remettre les stats à zéro », et **historique des missions** en lecture seule (pour chaque mot : première réponse avec les erreurs soulignées, nombre d'essais, ampoules utilisées).
+- **🔑 Accès enfant** : un code tiré au hasard ou choisi par le parent (6 lettres ou chiffres minimum, unique), ou un lien direct, permet à l'enfant d'ouvrir ses missions sans le compte parent. L'appareil reste connecté ; « Nouveau code » ou « Retirer l'accès » déconnecte les appareils.
 - **Mots** : plus de 400 mots intégrés dès la création du compte (noms avec leur article : « la girafe »), avec leurs lettres muettes et des tags : niveau (CP, CE1, CE2, CM), son (son oi, son ch…), thème (animaux, école…) et mots outils. On peut créer ses mots, poser ses propres tags (ex. « dictée 12 »), filtrer par tags, et taguer d'un coup tous les mots affichés. Toucher une lettre la marque **muette** (grisée pour l'enfant). 🎙 enregistre la voix du parent, c'est elle que l'enfant entend. Un mot n'existe qu'une fois (majuscules et espaces ignorés ; « où » et « ou » restent deux mots).
-- **Sessions** (modifiables, ⧉ pour dupliquer) : pour un enfant, des mots choisis avec une recherche (auto-complétion, création directe si le mot n'existe pas) et des filtres par tag (« Ajouter les N mots trouvés »), un niveau, les mots à revoir et un mode. Une longue session est découpée en séries d'environ 10 mots, avec un résumé après chaque série.
+- **🏷 Tags** : la liste des tags ; ouvrir un tag permet de le renommer, de le supprimer (les mots restent), et d'y ajouter ou retirer des mots (recherche, création directe).
+- **Missions** (modifiables, ⧉ pour dupliquer) : pour un enfant, des mots choisis avec une recherche (auto-complétion, création directe si le mot n'existe pas) et des filtres par tag (« Ajouter les N mots trouvés »), un niveau, les mots à revoir et un mode. Une longue mission est découpée en séries d'environ 10 mots, avec un résumé après chaque série.
   Niveaux : *Avec aide* (lettres du mot + ampoule 💡 qui place la lettre suivante), *Normal* (lettres du mot), *Avancé* (lettres en plus, surtout des lettres qu'on confond).
-  Mots à revoir : les mots ratés lors de la dernière tentative reviennent dans une série « Mots à revoir » en fin de session.
+  Mots à revoir : les mots ratés lors de la dernière tentative reviennent dans une série « Mots à revoir » en fin de mission.
   Modes :
   1. *Correction immédiate* : les lettres fausses s'affichent en rouge, les bonnes restent en place ; l'enfant corrige avant de passer au mot suivant.
   2. *Continu* : l'enfant enchaîne les mots ; le résultat s'affiche à la fin de la série.
 
-**Jeu de l'enfant** (▶ Jouer sur une session, ou « Je suis un enfant » + code)
+**Jeu de l'enfant** (▶ Jouer sur une mission, ou « Je suis un enfant » + code)
 - **⏭ Passer ce mot** si l'enfant n'y arrive pas : le mot est montré (correction immédiate), compté comme à revoir et marqué « passé » dans l'historique.
 - Le bouton **Aa** change pendant la séance la police, la taille des lettres, le fond et les aides (b d p q en couleur, syllabes en couleur, voir le mot avant, petits sons) ; les choix sont gardés pour les séances suivantes.
 - 🔊 écoute le mot. Aucune note ni étoile : des encouragements animés. Lettres en tuiles à glisser au doigt ou à la souris (ou toucher pour poser dans la première case libre). Première lettre en majuscule, lettres muettes grisées, gros bouton Valider.
 - L'article est affiché tout fait (« La » + cases pour « girafe ») : l'enfant recompose le nom.
 - À la fin de chaque série : résumé, puis **Suite**, **Corriger les mots ratés** ou **Tout réessayer**.
-- À la fin de la session : auto-évaluation en 5 niveaux (très difficile → très facile).
+- À la fin de la mission : auto-évaluation en 5 niveaux (très difficile → très facile).
 
 Voix utilisée : l'enregistrement du parent, sinon une voix serveur si `GOOGLE_TTS_API_KEY` est configuré, sinon la synthèse vocale du navigateur.
 
 ## Technique
 
 - `public/` : interface (HTML, CSS, modules JS sans dépendance).
-- `src/index.js` : Worker Cloudflare, API JSON `/api/*`, base **D1** (binding `DB`), schéma créé automatiquement. Mots de passe hachés (PBKDF2), session par cookie HttpOnly.
+- `src/index.js` : Worker Cloudflare, API JSON `/api/*`, base **D1** (binding `DB`), schéma créé automatiquement. Mots de passe hachés (PBKDF2), mission par cookie HttpOnly.
 - La base D1 est créée automatiquement au premier déploiement (provisionnement automatique de Wrangler).
 
 ```bash
