@@ -857,3 +857,7 @@ body.modal-open { position: fixed; left: 0; right: 0; overflow: hidden; }
     padding: max(16px, env(safe-area-inset-top)) 16px 0;
   }
 }
+/* Ressenti de fin : seulement des visages, grands */
+.eval-choice { padding: 8px 2px; }
+.eval-choice span:first-child { font-size: clamp(44px, 12vw, 72px); }
+@media (max-width: 480px) { .eval-choice span:first-child { font-size: 44px; } }

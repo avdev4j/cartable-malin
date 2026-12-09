@@ -55,11 +55,12 @@ export function toast(text, kind = "") {
 
 /** Les 5 niveaux d'auto-évaluation de l'enfant. */
 export const FEELINGS = [
-  { level: 1, emoji: "😫", label: "Très difficile" },
-  { level: 2, emoji: "😟", label: "Difficile" },
-  { level: 3, emoji: "😐", label: "Moyen" },
-  { level: 4, emoji: "🙂", label: "Facile" },
-  { level: 5, emoji: "😄", label: "Très facile" },
+  // L'enfant ne voit que les visages (rien à lire) ; « say » est lu à voix haute, « label » sert au guide.
+  { level: 1, emoji: "😭", label: "Très difficile", say: "C'était très dur" },
+  { level: 2, emoji: "😣", label: "Difficile", say: "C'était un peu dur" },
+  { level: 3, emoji: "😐", label: "Moyen", say: "Ça allait" },
+  { level: 4, emoji: "😊", label: "Facile", say: "C'était facile" },
+  { level: 5, emoji: "🤩", label: "Très facile", say: "C'était super facile" },
 ];
 
 // ---------------------------------------------------------------------------
