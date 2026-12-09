@@ -529,6 +529,13 @@ function renderSessionForm() {
   }
 }
 
+/** Le bouton de création attend un enfant, et des mots (ou au moins une table pour les multiplications). */
+function updateCreateButton() {
+  const d = state.draft;
+  if (!d) return;
+  $("session-create").disabled = !d.child_id || (d.kind === "mult" ? !d.config.tables.length : !d.word_ids.length);
+}
+
 /** Type d'activité : montre seulement les réglages utiles. */
 function renderKind() {
   const d = state.draft;
@@ -550,6 +557,7 @@ function renderKind() {
     });
   }));
   $("session-count").value = String(d.config.count || 10);
+  updateCreateButton();
 }
 
 /** Choix des mots d'une session : recherche (auto-complétion), tags, création directe. */
@@ -596,7 +604,7 @@ function renderWordPicker() {
   const addAll = $("session-add-all");
   addAll.classList.toggle("hidden", matches.length < 2);
   addAll.textContent = `＋ Ajouter les ${matches.length} mots trouvés`;
-  $("session-create").disabled = !d.child_id || !d.word_ids.length;
+  updateCreateButton();
 }
 
 async function createAndPick(text) {
