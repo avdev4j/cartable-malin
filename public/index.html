@@ -24,6 +24,7 @@
       <h1>Cartable Malin</h1>
       <p class="subtitle">Les devoirs, en s'amusant</p>
     </header>
+    <p class="guide-intro">Espace guide : parent, orthophoniste, enseignant… Tu prépares ici les missions des enfants que tu accompagnes.</p>
     <form id="auth-form" class="card auth-card" autocomplete="on">
       <div class="auth-tabs" role="tablist">
         <button type="button" class="auth-tab active" data-mode="login">Connexion</button>
@@ -50,13 +51,13 @@
   <section id="screen-kid-login" class="screen center">
     <div class="mascot big" aria-hidden="true">🧒</div>
     <h1>Coucou !</h1>
-    <p class="subtitle">Tape le code que ton parent t'a donné.</p>
+    <p class="subtitle">Tape le code qu'on t'a donné.</p>
     <form id="kid-form" class="card kid-card" autocomplete="off">
       <input id="kid-code" class="kid-code" type="text" maxlength="20" autocapitalize="characters" spellcheck="false" aria-label="Code enfant" placeholder="CODE">
       <p id="kid-error" class="form-error" aria-live="polite"></p>
       <button id="kid-submit" type="submit" class="btn btn-giant btn-go">▶ Entrer</button>
     </form>
-    <a href="#/" class="btn btn-small btn-ghost">Je suis un parent</a>
+    <a href="#/" class="btn btn-small btn-ghost">Je suis un guide</a>
   </section>
 
   <!-- ===== Accès enfant : ses missions ===== -->
@@ -74,10 +75,10 @@
     <section id="kid-album" class="card album hidden" aria-label="Mon album d'autocollants"></section>
   </section>
 
-  <!-- ===== Tableau de bord parent ===== -->
+  <!-- ===== QG du guide (tableau de bord) ===== -->
   <section id="screen-dashboard" class="screen">
     <header class="topnav">
-      <div class="brand"><span aria-hidden="true">🎒</span> Cartable Malin</div>
+      <div class="brand"><span aria-hidden="true">🎒</span> Cartable Malin <span class="brand-qg">QG</span></div>
       <div class="me"><a id="me-email" href="#/account" title="Mon compte"></a>
         <button id="logout-btn" type="button" class="btn btn-small btn-ghost">Déconnexion</button>
       </div>
@@ -149,7 +150,7 @@
                 <span class="mode-box">
                   <span class="mode-icon">🚀</span>
                   <strong>Avancé</strong>
-                  <small>Des lettres en plus, choisies au hasard, à ne pas utiliser.</small>
+                  <small>Quelques lettres en trop se glissent parmi les bonnes, surtout des lettres qu'on confond.</small>
                 </span>
               </label>
             </div>
