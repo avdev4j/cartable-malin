@@ -2,6 +2,10 @@
 import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
 import { $, el, isLetter, displayText, show, toast, FEELINGS } from "./util.js";
+import { WORD_LISTS, LEVELS_ORDER, parseIdea } from "./wordlists.js";
+
+/** Même règle que le serveur : un mot ne diffère pas d'un autre par les majuscules ou les espaces. */
+const wordKey = (t) => String(t || "").normalize("NFC").replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
 
 const AVATARS = ["🦊", "🐼", "🦁", "🐸", "🐯", "🐨", "🦄", "🐙", "🐧", "🐶", "🐱", "🦖"];
 const TABS = ["sessions", "lists", "words", "children"];
@@ -200,6 +204,22 @@ function settingsEditor(st, rerender) {
 
 // --- Groupes de mots ---------------------------------------------------------
 function renderLists() {
+  const keys = new Set(state.words.map((w) => wordKey(w.text)));
+  ideasPanel("lists-ideas", {
+    has: (t) => keys.has(wordKey(t)),
+    add: async (idea) => {
+      // Un mot seul : on l'ajoute à « mes mots » (sans groupe).
+      const w = await run(() => api.post("/api/words", idea));
+      if (!state.words.some((x) => x.id === w.id)) state.words.push(w);
+      toast(`« ${idea.text} » ajouté à tes mots`);
+    },
+    addAll: async (ideas, name) => {
+      const l = await run(() => api.post("/api/lists", { name }));
+      for (const i of ideas) await run(() => api.post(`/api/lists/${l.id}/words`, i));
+      location.hash = "#/list/" + l.id;
+    },
+    allLabel: { needsMissing: false, text: (n, name) => `📚 Créer le groupe « ${name} »` },
+  });
   const ul = $("lists-list");
   ul.replaceChildren(...state.lists.map((l) => el("li", { className: "row" },
     el("span", { className: "row-avatar", textContent: "📚" }),
@@ -223,10 +243,12 @@ function renderLists() {
 // --- Banque de mots ----------------------------------------------------------
 function renderWordBank() {
   const f = state.wordFilter.trim().toLocaleLowerCase("fr-FR");
+  const counts = new Map();
+  state.words.forEach((w) => counts.set(wordKey(w.text), (counts.get(wordKey(w.text)) || 0) + 1));
   const words = state.words.filter((w) => !f || w.text.toLocaleLowerCase("fr-FR").includes(f));
   $("bank-words").replaceChildren(...words.map((w, i) => wordItem(w, i, {
     rerender: renderWordBank,
-    meta: w.list_count ? `dans ${plural(w.list_count, "groupe")}` : "dans aucun groupe",
+    meta: (counts.get(wordKey(w.text)) > 1 ? "⚠️ doublon · " : "") + (w.list_count ? `dans ${plural(w.list_count, "groupe")}` : "dans aucun groupe"),
     remove: {
       icon: "🗑", label: "Supprimer",
       run: async () => {
@@ -241,6 +263,18 @@ function renderWordBank() {
     },
   })));
   $("bank-empty").classList.toggle("hidden", state.words.length > 0);
+  const keys = new Set(state.words.map((w) => wordKey(w.text)));
+  const addBank = async (idea) => {
+    const w = await run(() => api.post("/api/words", idea));
+    if (!state.words.some((x) => x.id === w.id)) state.words.push(w);
+    state.words.sort((a, b) => a.text.localeCompare(b.text, "fr"));
+  };
+  ideasPanel("bank-ideas", {
+    has: (t) => keys.has(wordKey(t)),
+    add: async (idea) => { await addBank(idea); renderWordBank(); },
+    addAll: async (ideas) => { for (const i of ideas) await addBank(i); renderWordBank(); toast(`${plural(ideas.length, "mot")} ajouté${ideas.length > 1 ? "s" : ""} 👍`); },
+    allLabel: { text: (n) => (n ? `Tout ajouter à mes mots (${n})` : "Tous ces mots sont déjà là ✓") },
+  });
 }
 
 // --- Sessions ----------------------------------------------------------------
@@ -453,6 +487,13 @@ function renderWords() {
   })));
   $("list-empty").classList.toggle("hidden", editing.words.length > 0);
   renderSuggestions();
+  const keys = new Set(editing.words.map((w) => wordKey(w.text)));
+  ideasPanel("list-ideas", {
+    has: (t) => keys.has(wordKey(t)),
+    add: (idea) => addToList(idea),
+    addAll: async (ideas) => { for (const i of ideas) await addToList(i, true); },
+    allLabel: { text: (n) => (n ? `Tout ajouter au groupe (${n})` : "Tous ces mots sont déjà dans le groupe ✓") },
+  });
 }
 
 /** Mots déjà créés qui ne sont pas dans le groupe, filtrés par ce qui est tapé. */
@@ -469,13 +510,82 @@ function renderSuggestions() {
   }, el("span", { textContent: "＋" }), " ", displayText(w.text).join(""), w.has_audio ? el("span", { textContent: " 🎙" }) : null)));
 }
 
-async function addToList(payload) {
+async function addToList(payload, quiet) {
   const w = await run(() => api.post(`/api/lists/${editing.id}/words`, payload));
   if (!editing.words.some((x) => x.id === w.id)) editing.words.push(w);
-  else toast("Ce mot est déjà dans le groupe");
+  else if (!quiet) toast(`« ${w.text} » est déjà dans le groupe`);
   if (!bank.some((x) => x.id === w.id)) bank.push(w);
   $("word-input").value = "";
   renderWords();
+}
+
+// ---------------------------------------------------------------------------
+// Idées de mots : listes intégrées (sons, mots outils, thèmes) par niveau
+// ---------------------------------------------------------------------------
+const ideasState = {}; // par emplacement : { open, level, listId, random }
+
+/**
+ * Panneau repliable. has(key) : le mot est déjà là ; add(idea) / addAll(ideas, name) : ajoute.
+ * mode "group" : le bouton principal crée un groupe tout prêt.
+ */
+function ideasPanel(slot, { has, add, addAll, allLabel }) {
+  const st = (ideasState[slot] ||= { open: false, level: "", listId: null, random: null });
+  const box = $(slot);
+  const rerender = () => ideasPanel(slot, { has, add, addAll, allLabel });
+  const toggle = el("button", {
+    type: "button", className: "btn btn-small btn-ideas", "aria-expanded": String(st.open),
+    textContent: st.open ? "✨ Idées de mots ▴" : "✨ Idées de mots ▾",
+    onclick: () => { st.open = !st.open; rerender(); },
+  });
+  if (!st.open) return box.replaceChildren(toggle);
+
+  const lists = WORD_LISTS.filter((l) => !st.level || l.level === st.level);
+  const chip = (label, active, onclick) => el("button", { type: "button", className: "choice" + (active ? " active" : ""), "aria-pressed": String(active), textContent: label, onclick });
+  const levels = el("div", { className: "choices" },
+    chip("Tous niveaux", !st.level, () => { st.level = ""; st.listId = null; st.random = null; rerender(); }),
+    ...LEVELS_ORDER.map((lv) => chip(lv, st.level === lv, () => { st.level = lv; st.listId = null; st.random = null; rerender(); })));
+  const kinds = [...new Set(lists.map((l) => l.kind))];
+  const pickers = kinds.map((k) => el("div", { className: "ideas-kind" },
+    el("span", { className: "ideas-kind-title", textContent: k }),
+    el("div", { className: "choices" }, ...lists.filter((l) => l.kind === k).map((l) =>
+      chip(`${l.name} · ${l.level}`, st.listId === l.id, () => { st.listId = l.id; st.random = null; rerender(); })))));
+  const randomBtn = chip("🎲 10 mots au hasard", !!st.random, () => {
+    const pool = [...new Set(lists.flatMap((l) => l.words))].map(parseIdea).filter((w) => !has(w.text));
+    st.random = pool.sort(() => Math.random() - 0.5).slice(0, 10);
+    st.listId = null;
+    rerender();
+  });
+
+  let ideas = null, name = "";
+  if (st.random) { ideas = st.random; name = `Mots au hasard${st.level ? " " + st.level : ""}`; }
+  else if (st.listId) { const l = WORD_LISTS.find((x) => x.id === st.listId); ideas = l.words.map(parseIdea); name = l.name; }
+
+  let words = null;
+  if (ideas) {
+    const missing = ideas.filter((w) => !has(w.text));
+    words = el("div", { className: "ideas-words" },
+      el("p", { className: "hint", textContent: "Touche un mot pour l'ajouter. Les lettres muettes sont déjà grisées, tu peux les changer ensuite." }),
+      el("div", { className: "suggestions" }, ...ideas.map((w) => {
+        const there = has(w.text);
+        return el("button", {
+          type: "button", className: "suggestion idea" + (there ? " added" : ""), disabled: there,
+          "aria-label": (there ? "Déjà ajouté : " : "Ajouter ") + w.text,
+          onclick: async (e) => { e.currentTarget.disabled = true; await add(w).catch(() => {}); rerender(); },
+        }, el("span", { textContent: there ? "✓ " : "＋ " }),
+        ...displayText(w.text).map((ch, i) => el("span", { className: w.silent.includes(i) ? "idea-silent" : "", textContent: ch })));
+      })),
+      el("button", {
+        type: "button", className: "btn btn-go btn-small", disabled: allLabel.needsMissing !== false && !missing.length,
+        textContent: allLabel.text(missing.length, name),
+        onclick: async (e) => {
+          e.currentTarget.disabled = true;
+          try { await addAll(allLabel.needsMissing === false ? ideas : missing, name); } catch (_) { /* message déjà affiché */ }
+          st.random = null;
+          rerender();
+        },
+      }));
+  }
+  box.replaceChildren(el("div", { className: "ideas" }, toggle, levels, ...pickers, el("div", { className: "choices" }, randomBtn), words));
 }
 
 // ---------------------------------------------------------------------------
@@ -626,7 +736,7 @@ export function initDashboard() {
     const text = input.value.normalize("NFC").replace(/\s+/g, " ").trim();
     if (!text || !Array.from(text).some(isLetter)) return;
     const w = await run(() => api.post("/api/words", { text }));
-    if (state.words.some((x) => x.id === w.id)) toast("Ce mot existe déjà");
+    if (state.words.some((x) => x.id === w.id)) toast(`Le mot « ${w.text} » existe déjà`);
     else state.words.push(w);
     state.words.sort((a, b) => a.text.localeCompare(b.text, "fr"));
     input.value = "";

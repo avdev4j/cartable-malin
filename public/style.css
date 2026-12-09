@@ -584,3 +584,16 @@ body.syll-on .slot.syl-b { border-color: #f5a3bb; }
 .access-box .form-actions, .access-box .add-row { flex-wrap: wrap; }
 .access-box .add-row input { min-width: 0; flex: 1 1 140px; }
 .access-code { max-width: 100%; overflow-wrap: anywhere; }
+
+/* Idées de mots */
+.ideas-slot { margin: 10px 0; }
+.btn-ideas { background: #fff3c4; color: var(--ink); box-shadow: 0 4px 0 #e9cf6b; }
+.ideas { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 18px; background: #fffbea; border: 2px solid #f6e7a8; }
+.ideas .btn-ideas { align-self: flex-start; }
+.ideas-kind { display: flex; flex-direction: column; gap: 6px; }
+.ideas-kind-title { font-weight: 700; font-size: 15px; color: #7a6a2a; }
+.ideas-words { display: flex; flex-direction: column; gap: 8px; }
+.ideas-words .btn-go { align-self: flex-start; }
+.suggestion.idea { font-family: var(--font-letters); font-size: 18px; }
+.suggestion.idea .idea-silent { color: #b0b0b8; }
+.suggestion.idea.added { opacity: .55; cursor: default; }
