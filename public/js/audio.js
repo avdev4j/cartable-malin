@@ -224,7 +224,12 @@ export const speech = (() => {
 // Petits sons (WebAudio) pour le côté ludique
 // ---------------------------------------------------------------------------
 let audioCtx = null;
+let sfxEnabled = true;
+/** Active ou coupe les petits sons du jeu (réglage de l'enfant). */
+export function setSfx(on) { sfxEnabled = !!on; }
+
 function beep(notes) {
+  if (!sfxEnabled) return;
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     let t = audioCtx.currentTime;

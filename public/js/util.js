@@ -54,3 +54,88 @@ export const FEELINGS = [
   { level: 4, emoji: "🙂", label: "Facile" },
   { level: 5, emoji: "😄", label: "Très facile" },
 ];
+
+// ---------------------------------------------------------------------------
+// Aides dys
+// ---------------------------------------------------------------------------
+const VOWELS = "aeiouyàâäéèêëîïôöùûüœæ";
+const isVowel = (c) => VOWELS.includes(c);
+// Groupes de consonnes qu'on ne coupe pas (« ta-ble », « ca-pri-ce »).
+const INSEPARABLE = new Set(["bl", "br", "cl", "cr", "dr", "fl", "fr", "gl", "gr", "pl", "pr", "tr", "vr", "ch", "ph", "th", "gn"]);
+
+/**
+ * Découpe approximative en syllabes écrites (méthode scolaire, à l'oral près).
+ * Renvoie pour chaque caractère du texte le numéro de sa syllabe (-1 hors lettres).
+ */
+export function syllableIndexes(text) {
+  const chars = Array.from(text.toLocaleLowerCase("fr-FR"));
+  const out = new Array(chars.length).fill(-1);
+  let syl = 0;
+  let i = 0;
+  while (i < chars.length) {
+    if (!isLetter(chars[i])) { i++; continue; }
+    // Un mot : suite de lettres (l'apostrophe et le tiret coupent le mot).
+    let j = i;
+    while (j < chars.length && isLetter(chars[j])) j++;
+    const w = chars.slice(i, j);
+    // « u » après q, et après g devant e/i, compte comme une consonne.
+    const vowel = w.map((c, k) => isVowel(c) && !(c === "u" && (w[k - 1] === "q" || (w[k - 1] === "g" && "eéèêiî".includes(w[k + 1] || "")))));
+    // Noyaux vocaliques : suites de voyelles.
+    const nuclei = [];
+    for (let k = 0; k < w.length; k++) {
+      if (vowel[k] && (k === 0 || !vowel[k - 1])) nuclei.push([k, k]);
+      if (vowel[k]) nuclei[nuclei.length - 1][1] = k;
+    }
+    // Un « e » final après consonne (« ta-ble ») reste une syllabe ; sans noyau, un seul bloc.
+    const cuts = [];
+    for (let n = 0; n + 1 < nuclei.length; n++) {
+      const a = nuclei[n][1] + 1;      // première consonne entre les deux noyaux
+      const b = nuclei[n + 1][0];      // début du noyau suivant
+      const len = b - a;
+      if (len <= 1) { cuts.push(a); continue; }
+      const last2 = w.slice(b - 2, b).join("");
+      if (len === 2) cuts.push(INSEPARABLE.has(last2) ? a : a + 1);
+      else cuts.push(INSEPARABLE.has(last2) ? b - 2 : b - 1);
+    }
+    let k = 0;
+    for (let p = 0; p < w.length; p++) {
+      if (k < cuts.length && p === cuts[k]) { syl++; k++; }
+      out[i + p] = syl;
+    }
+    syl++;
+    i = j;
+  }
+  return out;
+}
+
+/** Lettres qui se confondent (miroir ou forme proche) : chacune a sa couleur. */
+const MIRROR = { b: "mir-b", d: "mir-d", p: "mir-p", q: "mir-q", m: "mir-m", n: "mir-n" };
+export const mirrorClass = (ch) => MIRROR[ch.toLocaleLowerCase("fr-FR")] || "";
+
+const CONFUSABLE = {
+  b: "dpq", d: "bpq", p: "qbd", q: "pbd", m: "nu", n: "mu", u: "nv", v: "uf", f: "tv", t: "fl",
+  s: "zc", z: "s", c: "sk", k: "c", g: "jq", j: "g", a: "oe", e: "ai", i: "el", o: "au", l: "it", r: "l",
+};
+/** Lettres en plus pour le niveau avancé : surtout des lettres qu'on confond avec celles du mot. */
+export function decoyLetters(word, count) {
+  const letters = Array.from(word.toLocaleLowerCase("fr-FR")).filter(isLetter);
+  const pool = [];
+  for (const c of letters) for (const x of CONFUSABLE[c] || "") pool.push(x);
+  const alphabet = "abcdefghijlmnopqrstuvz";
+  const out = [];
+  for (let n = 0; n < count; n++) {
+    const fromPool = pool.length && Math.random() < 0.7;
+    out.push(fromPool ? pool[Math.floor(Math.random() * pool.length)] : alphabet[Math.floor(Math.random() * alphabet.length)]);
+  }
+  return out;
+}
+
+/** Applique les réglages d'un enfant à la page (police, taille, fond, couleurs). */
+export function applyChildSettings(settings) {
+  const b = document.body;
+  [...b.classList].filter((c) => /^(font|size|theme)-/.test(c) || c === "mirror-on" || c === "syll-on").forEach((c) => b.classList.remove(c));
+  if (!settings) return;
+  b.classList.add("font-" + settings.font, "size-" + settings.size, "theme-" + settings.theme);
+  if (settings.mirror_colors) b.classList.add("mirror-on");
+  if (settings.syllables) b.classList.add("syll-on");
+}

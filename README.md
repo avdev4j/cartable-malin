@@ -5,15 +5,18 @@ Application ludique d'aide aux devoirs pour les enfants dys (dyslexie, dysgraphi
 ## Fonctionnement
 
 **Espace parent** (compte e-mail + mot de passe)
-- **Enfants** : prénom + avatar (modifiables), et **📊 Stats** : nombre de sessions, réussite moyenne, mots les plus difficiles, ressenti de l'enfant.
+- **Enfants** : prénom + avatar (modifiables), réglages de confort de lecture (police Andika / OpenDyslexic / Lexend, taille des lettres, fond crème / pastel / blanc / fort contraste, lettres qui se ressemblent en couleur, syllabes colorées, mot modèle montré avant, petits sons), et **📊 Stats** : nombre de sessions, réussite moyenne, mots les plus difficiles, ressenti de l'enfant.
 - **Mots** : la banque de mots, réutilisables dans plusieurs groupes. Toucher une lettre la marque **muette** (grisée pour l'enfant). 🎙 enregistre la voix du parent pour un mot, c'est elle que l'enfant entend.
 - **Groupes de mots** : on y ajoute un mot existant (suggestions) ou on en crée un nouveau. ✕ retire un mot du groupe sans le supprimer.
-- **Sessions** (modifiables) : pour un enfant, un ou plusieurs groupes de mots (dans l'ordre choisi) et un mode :
+- **Sessions** (modifiables) : pour un enfant, un ou plusieurs groupes de mots (dans l'ordre choisi), un niveau, les mots à revoir et un mode.
+  Niveaux : *Avec aide* (lettres du mot + ampoule 💡 qui place la lettre suivante), *Normal* (lettres du mot), *Avancé* (lettres en plus, surtout des lettres qu'on confond).
+  Mots à revoir : les mots ratés lors de la dernière tentative reviennent dans un groupe « Mots à revoir » en fin de session.
+  Modes :
   1. *Correction immédiate* : les lettres fausses s'affichent en rouge, les bonnes restent en place ; l'enfant corrige avant de passer au mot suivant.
   2. *Continu* : l'enfant enchaîne les mots ; le résultat s'affiche à la fin du groupe.
 
 **Jeu de l'enfant** (▶ Jouer sur une session)
-- 🔊 écoute le mot, 🐢 au ralenti. Lettres en tuiles à glisser au doigt ou à la souris (ou toucher pour poser dans la première case libre). Première lettre en majuscule, lettres muettes grisées, gros bouton Valider.
+- 🔊 écoute le mot. Aucune note ni étoile : des encouragements animés. Lettres en tuiles à glisser au doigt ou à la souris (ou toucher pour poser dans la première case libre). Première lettre en majuscule, lettres muettes grisées, gros bouton Valider.
 - À la fin de chaque groupe : résumé, puis **Groupe suivant**, **Corriger les mots ratés** ou **Réessayer tout le groupe**.
 - À la fin de la session : auto-évaluation en 5 niveaux (très difficile → très facile).
 

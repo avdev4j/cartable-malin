@@ -5,6 +5,17 @@ import { $, el, isLetter, displayText, show, toast, FEELINGS } from "./util.js";
 
 const AVATARS = ["🦊", "🐼", "🦁", "🐸", "🐯", "🐨", "🦄", "🐙", "🐧", "🐶", "🐱", "🦖"];
 const TABS = ["sessions", "lists", "words", "children"];
+const LEVELS = { help: "💡 Avec aide", normal: "✏️ Normal", advanced: "🚀 Avancé" };
+const FONTS = [
+  { v: "andika", label: "Andika", css: "Andika" },
+  { v: "opendyslexic", label: "OpenDyslexic", css: "OpenDyslexic" },
+  { v: "lexend", label: "Lexend", css: "Lexend" },
+];
+const SIZES = [{ v: "normal", label: "Normale" }, { v: "large", label: "Grande" }, { v: "xlarge", label: "Très grande" }];
+const THEMES = [
+  { v: "cream", label: "Crème" }, { v: "pastel", label: "Pastel" },
+  { v: "white", label: "Blanc" }, { v: "contrast", label: "Fort contraste" },
+];
 const state = {
   children: [], lists: [], sessions: [], words: [],
   tab: "sessions", draft: null, editChild: null, wordFilter: "",
@@ -69,12 +80,13 @@ function renderChildren() {
       return el("li", { className: "row row-edit" },
         el("div", { className: "add-row" }, input),
         avatarPicker(d.avatar, (a) => { d.avatar = a; renderChildren(); }),
+        settingsEditor(d.settings, () => renderChildren()),
         el("div", { className: "form-actions" },
           el("button", { type: "button", className: "btn btn-ghost", textContent: "Annuler", onclick: () => { state.editChild = null; renderChildren(); } }),
           el("button", {
             type: "button", className: "btn btn-go", textContent: "Enregistrer",
             onclick: async () => {
-              await run(() => api.patch(`/api/children/${c.id}`, { name: d.name, avatar: d.avatar }));
+              await run(() => api.patch(`/api/children/${c.id}`, { name: d.name, avatar: d.avatar, settings: d.settings }));
               state.editChild = null;
               showDashboard();
             },
@@ -88,8 +100,8 @@ function renderChildren() {
       el("span", { className: "row-meta", textContent: plural(state.sessions.filter((s) => s.child_id === c.id).length, "session") }),
       el("button", { type: "button", className: "btn btn-small btn-go", textContent: "📊 Stats", onclick: () => (location.hash = "#/child/" + c.id) }),
       el("button", {
-        type: "button", className: "btn btn-icon btn-secondary", textContent: "✏️", "aria-label": "Modifier " + c.name,
-        onclick: () => { state.editChild = { id: c.id, name: c.name, avatar: c.avatar }; renderChildren(); },
+        type: "button", className: "btn btn-small btn-secondary", textContent: "✏️ Modifier et réglages", "aria-label": "Modifier " + c.name,
+        onclick: () => { state.editChild = { id: c.id, name: c.name, avatar: c.avatar, settings: { ...c.settings } }; renderChildren(); },
       }),
       el("button", {
         type: "button", className: "btn btn-icon btn-del", textContent: "🗑", "aria-label": "Supprimer " + c.name,
@@ -102,6 +114,33 @@ function renderChildren() {
     );
   }));
   $("children-empty").classList.toggle("hidden", state.children.length > 0);
+}
+
+/** Réglages de confort de lecture d'un enfant, appliqués pendant ses sessions. */
+function settingsEditor(st, rerender) {
+  const choice = (key, options, renderLabel) => el("div", { className: "choices" }, ...options.map((o) => el("button", {
+    type: "button", className: "choice" + (st[key] === o.v ? " active" : ""), "aria-pressed": st[key] === o.v,
+    onclick: () => { st[key] = o.v; rerender(); },
+  }, renderLabel ? renderLabel(o) : o.label)));
+  const toggle = (key, label) => el("label", { className: "check" },
+    el("input", { type: "checkbox", checked: !!st[key], onchange: (e) => { st[key] = e.target.checked; rerender(); } }), " ", label);
+  const sample = el("div", { className: `settings-preview font-${st.font} theme-${st.theme} ${st.mirror_colors ? "mirror-on" : ""} ${st.syllables ? "syll-on" : ""}` },
+    ...[["b", "mir-b"], ["o", ""], ["n", "mir-n syl-a"], ["b", "mir-b syl-b"], ["o", "syl-b"], ["n", "mir-n syl-b"]].map(([c, cl], i) =>
+      el("span", { className: `mini ${i < 3 ? "syl-a" : "syl-b"} ${st.mirror_colors ? cl : ""}`, textContent: i === 0 ? "B" : c })),
+    el("span", { className: "preview-sep", textContent: "  " }),
+    ...["d", "p", "q", "m"].map((c) => el("span", { className: `mini ${st.mirror_colors ? "mir-" + c : ""}`, textContent: c })));
+  return el("div", { className: "settings" },
+    el("h4", { textContent: "⚙️ Confort de lecture" }),
+    sample,
+    el("div", { className: "setting" }, el("span", { textContent: "Police" }),
+      choice("font", FONTS, (o) => el("span", { style: `font-family:${o.css}`, textContent: o.label }))),
+    el("div", { className: "setting" }, el("span", { textContent: "Taille des lettres" }), choice("size", SIZES)),
+    el("div", { className: "setting" }, el("span", { textContent: "Fond" }), choice("theme", THEMES)),
+    toggle("mirror_colors", "Lettres qui se ressemblent en couleur (b, d, p, q, m, n)"),
+    toggle("syllables", "Syllabes colorées (mot modèle, corrections, cases en niveau « avec aide »)"),
+    toggle("show_model", "Montrer le mot quelques secondes avant de le recomposer"),
+    toggle("sounds", "Petits sons du jeu"),
+  );
 }
 
 // --- Groupes de mots ---------------------------------------------------------
@@ -168,7 +207,11 @@ function renderSessions() {
         return el("li", { className: "session-card" + (done >= s.list_ids.length ? " done" : "") },
           el("div", { className: "session-info" },
             el("strong", { textContent: s.name }),
-            el("span", { className: "badge", textContent: s.mode === "continuous" ? "🚀 Continu" : "🎯 Correction immédiate" }),
+            el("div", { className: "badges" },
+              el("span", { className: "badge", textContent: s.mode === "continuous" ? "⏩ Continu" : "🎯 Correction immédiate" }),
+              el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }),
+              s.review ? el("span", { className: "badge", textContent: "🔁 Mots à revoir" }) : null,
+            ),
             el("span", { className: "row-meta", textContent: s.list_ids.map(listName).join(" · ") }),
             el("span", { className: "row-meta", textContent: `${done}/${plural(s.list_ids.length, "groupe")} terminé${done > 1 ? "s" : ""}` }),
           ),
@@ -177,7 +220,7 @@ function renderSessions() {
             el("button", {
               type: "button", className: "btn btn-icon btn-secondary", textContent: "✏️", "aria-label": "Modifier " + s.name,
               onclick: () => {
-                state.draft = { id: s.id, child_id: s.child_id, mode: s.mode, list_ids: s.list_ids.slice(), name: s.name };
+                state.draft = { id: s.id, child_id: s.child_id, mode: s.mode, level: s.level || "normal", review: !!s.review, list_ids: s.list_ids.slice(), name: s.name };
                 renderSessionForm();
                 $("session-form").scrollIntoView({ behavior: "smooth", block: "start" });
               },
@@ -210,6 +253,8 @@ function renderSessionForm() {
   if (!state.children.some((c) => c.id === d.child_id)) d.child_id = state.children[0]?.id;
   sel.value = d.child_id || "";
   document.querySelectorAll('input[name="session-mode"]').forEach((r) => (r.checked = r.value === d.mode));
+  document.querySelectorAll('input[name="session-level"]').forEach((r) => (r.checked = r.value === d.level));
+  $("session-review").checked = d.review;
   d.list_ids = d.list_ids.filter((id) => state.lists.some((l) => l.id === id));
   $("session-lists").replaceChildren(...state.lists.map((l) => {
     const pos = d.list_ids.indexOf(l.id);
@@ -473,18 +518,21 @@ export function initDashboard() {
 
   // Sessions
   $("new-session-btn").addEventListener("click", () => {
-    state.draft = state.draft && !state.draft.id ? null : { child_id: state.children[0]?.id, mode: "immediate", list_ids: [], name: "" };
+    state.draft = state.draft && !state.draft.id ? null : { child_id: state.children[0]?.id, mode: "immediate", level: "normal", review: true, list_ids: [], name: "" };
     renderSessionForm();
   });
   $("session-child").addEventListener("change", (e) => { state.draft.child_id = e.target.value; });
   $("session-name").addEventListener("input", (e) => { state.draft.name = e.target.value; });
   document.querySelectorAll('input[name="session-mode"]').forEach((r) =>
     r.addEventListener("change", () => { state.draft.mode = r.value; }));
+  document.querySelectorAll('input[name="session-level"]').forEach((r) =>
+    r.addEventListener("change", () => { state.draft.level = r.value; }));
+  $("session-review").addEventListener("change", (e) => { state.draft.review = e.target.checked; });
   $("session-cancel").addEventListener("click", () => { state.draft = null; renderSessionForm(); });
   $("session-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const d = state.draft;
-    const payload = { child_id: d.child_id, mode: d.mode, list_ids: d.list_ids, name: d.name };
+    const payload = { child_id: d.child_id, mode: d.mode, level: d.level, review: d.review, list_ids: d.list_ids, name: d.name };
     if (d.id) await run(() => api.patch(`/api/sessions/${d.id}`, payload));
     else await run(() => api.post("/api/sessions", payload));
     toast(d.id ? "Session modifiée" : "Session créée 🎉", "good");
