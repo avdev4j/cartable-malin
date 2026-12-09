@@ -158,3 +158,29 @@ test("ma voix pour les consignes : enregistrer une phrase, elle est jouée comme
   await page.locator(".instruction .btn-say").click();
   await audioReq;
 });
+
+test("missions : 5 par enfant puis « Voir plus », filtre et recherche ; espace enfant : déjà faites repliées", async ({ page, browser }) => {
+  await signup(page);
+  const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
+  const words = await (await page.request.get("/api/words")).json();
+  const ids = [];
+  for (let i = 1; i <= 8; i++) ids.push((await (await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: [words[i].id], name: `Mission ${i}` } })).json()).id);
+  await page.request.post(`/api/sessions/${ids[0]}/results`, { data: { list_id: "part-1", play_id: "p1", words: [{ word_id: words[1].id, success: true, attempts: 1 }] } });
+  await page.goto("/#/sessions");
+  await expect(page.locator(".session-card")).toHaveCount(5);
+  await page.getByRole("button", { name: /Voir plus \(3 autres\)/ }).click();
+  await expect(page.locator(".session-card")).toHaveCount(8);
+  await page.getByRole("button", { name: "Déjà jouées" }).click();
+  await expect(page.locator(".session-card")).toHaveCount(1);
+  await page.getByRole("button", { name: "Toutes" }).click();
+  await page.fill("#sessions-q", "mission 7");
+  await expect(page.locator(".session-card")).toHaveCount(1);
+
+  const { access_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: { code: "LEO2026" } })).json();
+  const kid = await browser.newPage();
+  await kid.goto(`/#/enfant/${access_code}`);
+  await expect(kid.locator("#kid-sessions > .kid-session")).toHaveCount(7);
+  await expect(kid.locator(".kid-done summary")).toHaveText("✅ Missions déjà faites (1)");
+  await kid.click(".kid-done summary");
+  await expect(kid.locator(".kid-done .kid-session")).toHaveCount(1);
+});
