@@ -523,3 +523,58 @@ body.syll-on .slot.syl-b { border-color: #f5a3bb; }
 .modes-3 { grid-template-columns: repeat(3, 1fr); }
 @media (max-width: 640px) { .modes-3 { grid-template-columns: 1fr; } }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Police pendant la séance */
+.btn-font { font-family: var(--font-letters, "Andika"), sans-serif; font-weight: 700; min-width: 54px; }
+.font-panel { position: fixed; left: 50%; top: 80px; transform: translateX(-50%); z-index: 1200; width: min(92vw, 460px); display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
+.font-panel-title { margin: 0; font-size: 22px; font-weight: 700; text-align: center; }
+.font-choices { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.font-choice, .size-choice { border: 3px solid #e6e4f5; background: #fff; border-radius: 18px; cursor: pointer; color: var(--ink); padding: 10px 14px; }
+.font-choice { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.font-sample { font-size: 30px; }
+.font-choice small { font-family: var(--font-ui); color: #888; }
+.size-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.size-choice { font-family: var(--font-letters, "Andika"), sans-serif; font-weight: 700; min-height: 60px; }
+.font-choice.active, .size-choice.active { border-color: var(--purple); background: #f1efff; }
+
+/* Accès enfant */
+.btn-kid-link { display: block; text-align: center; text-decoration: none; margin: 16px auto 0; max-width: 420px; background: var(--purple, #6c5ce7); color: #fff; box-shadow: 0 6px 0 #4b3fc4; }
+.kid-card { width: min(92vw, 420px); display: flex; flex-direction: column; gap: 10px; }
+.kid-code { font-family: var(--font-ui); font-size: 40px; letter-spacing: .2em; text-align: center; text-transform: uppercase; padding: 12px; border-radius: 18px; border: 3px solid #e6e4f5; width: 100%; box-sizing: border-box; }
+.kid-code:focus { outline: none; border-color: var(--purple); }
+.kid-card .btn-giant { max-width: none; }
+.kid-sessions { list-style: none; padding: 0; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; width: min(100%, 640px); }
+.kid-session { display: flex; align-items: center; gap: 14px; }
+.kid-session-info { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.kid-session-name { font-size: 24px; font-weight: 700; }
+.kid-session-meta { color: #777; }
+.kid-session .btn-play { width: 84px; height: 84px; border-radius: 50%; font-size: 36px; padding: 0; flex: none; }
+.kid-session.done .kid-session-name::after { content: " ✅"; }
+
+/* Accès enfant côté parent */
+.access-box { border-top: 2px dashed #e6e4f5; padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.access-code { font-family: var(--font-ui); font-size: 28px; font-weight: 700; letter-spacing: .15em; background: #f1efff; border-radius: 12px; padding: 6px 14px; align-self: flex-start; }
+.access-link { word-break: break-all; font-size: 14px; color: #666; }
+
+/* Historique */
+.history { display: flex; flex-direction: column; gap: 10px; }
+.history-play { border: 2px solid #eceaf8; border-radius: 18px; padding: 10px 14px; }
+.history-play > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 700; list-style: none; }
+.history-play > summary::-webkit-details-marker { display: none; }
+.history-play > summary::before { content: "▸"; transition: transform .2s; }
+.history-play[open] > summary::before { transform: rotate(90deg); }
+.history-date { color: #777; font-weight: 400; }
+.history-score { margin-left: auto; }
+.history-group { margin-top: 10px; }
+.history-group h4 { margin: 0 0 6px; font-size: 16px; }
+.history-words { width: 100%; border-collapse: collapse; font-size: 16px; }
+.history-words th { text-align: left; font-size: 13px; color: #888; font-weight: 400; padding: 4px; }
+.history-words td { padding: 6px 4px; border-top: 1px solid #f0eef9; vertical-align: middle; }
+.history-words .hw-word { font-family: var(--font-letters, "Andika"), sans-serif; font-size: 20px; }
+.history-words .hw-answer { font-family: var(--font-letters, "Andika"), sans-serif; font-size: 20px; letter-spacing: .05em; }
+.hw-answer .err { color: var(--red); text-decoration: underline wavy; font-weight: 700; }
+.hw-answer .ok { color: #2e9e5b; }
+.hw-word .silent { color: #aaa; }
+.history-more { align-self: center; }
+.access-inner { display: flex; flex-direction: column; gap: 8px; }
+.access-box h4 { margin: 0; }

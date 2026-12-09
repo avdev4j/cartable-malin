@@ -34,6 +34,34 @@
       <p id="auth-error" class="form-error" aria-live="polite"></p>
       <button id="auth-submit" type="submit" class="btn btn-big btn-go">Se connecter</button>
     </form>
+    <a href="#/enfant" class="btn btn-big btn-kid-link">🧒 Je suis un enfant</a>
+  </section>
+
+  <!-- ===== Accès enfant : code ===== -->
+  <section id="screen-kid-login" class="screen center">
+    <div class="mascot big" aria-hidden="true">🧒</div>
+    <h1>Coucou !</h1>
+    <p class="subtitle">Tape le code que ton parent t'a donné.</p>
+    <form id="kid-form" class="card kid-card" autocomplete="off">
+      <input id="kid-code" class="kid-code" type="text" maxlength="8" autocapitalize="characters" spellcheck="false" aria-label="Code enfant" placeholder="CODE">
+      <p id="kid-error" class="form-error" aria-live="polite"></p>
+      <button id="kid-submit" type="submit" class="btn btn-giant btn-go">▶ Entrer</button>
+    </form>
+    <a href="#/" class="btn btn-small btn-ghost">Je suis un parent</a>
+  </section>
+
+  <!-- ===== Accès enfant : ses sessions ===== -->
+  <section id="screen-kid" class="screen">
+    <header class="topnav">
+      <div class="brand"><span aria-hidden="true">🎒</span> Cartable Malin</div>
+      <button id="kid-logout" type="button" class="btn btn-small btn-ghost">Sortir</button>
+    </header>
+    <header class="hero">
+      <div id="kid-avatar" class="mascot" aria-hidden="true">🦊</div>
+      <h1 id="kid-title">Salut !</h1>
+      <p class="subtitle">Choisis une session</p>
+    </header>
+    <ul id="kid-sessions" class="kid-sessions"></ul>
   </section>
 
   <!-- ===== Tableau de bord parent ===== -->
@@ -224,6 +252,13 @@
       <button id="quit-btn" class="btn btn-small btn-ghost" aria-label="Quitter la séance">✕</button>
       <div class="progress"><div id="progress-fill" class="progress-fill"></div></div>
       <div id="progress-text" class="progress-text">1/1</div>
+      <button id="font-btn" type="button" class="btn btn-small btn-ghost btn-font" aria-label="Changer la police">Aa</button>
+    </div>
+    <div id="font-panel" class="font-panel card hidden" role="dialog" aria-label="Police et taille des lettres">
+      <p class="font-panel-title">Choisis tes lettres</p>
+      <div id="font-choices" class="font-choices"></div>
+      <div id="size-choices" class="size-choices"></div>
+      <button id="font-close" type="button" class="btn btn-big btn-go">C'est bon !</button>
     </div>
     <p id="list-name" class="list-name"></p>
 

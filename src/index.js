@@ -83,6 +83,17 @@ async function ensureSchema(env) {
     "ALTER TABLE children ADD COLUMN settings TEXT NOT NULL DEFAULT '{}'",
     "ALTER TABLE sessions ADD COLUMN level TEXT NOT NULL DEFAULT 'normal'",
     "ALTER TABLE sessions ADD COLUMN review INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE children ADD COLUMN access_code TEXT",
+    "ALTER TABLE word_results ADD COLUMN play_id TEXT",
+    "ALTER TABLE word_results ADD COLUMN answer TEXT",
+    "ALTER TABLE word_results ADD COLUMN hints INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE word_results ADD COLUMN session_name TEXT",
+    "ALTER TABLE word_results ADD COLUMN list_name TEXT",
+    "ALTER TABLE word_results ADD COLUMN mode TEXT",
+    "ALTER TABLE word_results ADD COLUMN level TEXT",
+    "ALTER TABLE evals ADD COLUMN play_id TEXT",
+    `CREATE TABLE IF NOT EXISTS kid_sessions (
+      token_hash TEXT PRIMARY KEY, child_id TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
   ]) {
     try { await env.DB.prepare(alter).run(); } catch (_) { /* colonne déjà là */ }
   }
@@ -102,6 +113,11 @@ async function route(request, url, env, ctx) {
   if (p === "/api/auth/login" && m === "POST") return login(request, env);
   if (p === "/api/auth/logout" && m === "POST") return logout(request, env);
 
+  // Accès enfant (cookie séparé, droits limités à ses propres sessions)
+  if (p === "/api/kid/login" && m === "POST") return kidLogin(request, env);
+  if (p === "/api/kid/logout" && m === "POST") return kidLogout(request, env);
+  if (seg[0] === "kid") return kidRoute(request, seg.slice(1), m, env);
+
   const parent = await currentParent(request, env);
   if (!parent) fail(401, "Non connecté");
   const db = env.DB;
@@ -112,8 +128,8 @@ async function route(request, url, env, ctx) {
   // Enfants
   if (seg[0] === "children") {
     if (seg.length === 1 && m === "GET") {
-      const { results } = await db.prepare("SELECT id, name, avatar, settings FROM children WHERE parent_id = ? ORDER BY created_at").bind(pid).all();
-      return json(results.map(childOut));
+      const { results } = await db.prepare("SELECT id, name, avatar, settings, access_code FROM children WHERE parent_id = ? ORDER BY created_at").bind(pid).all();
+      return json(results.map((c) => ({ ...childOut(c), access_code: c.access_code || null })));
     }
     if (seg.length === 1 && m === "POST") {
       const b = await body(request);
@@ -122,6 +138,22 @@ async function route(request, url, env, ctx) {
       const id = crypto.randomUUID();
       await db.prepare("INSERT INTO children (id, parent_id, name, avatar, created_at) VALUES (?, ?, ?, ?, ?)").bind(id, pid, name, avatar, Date.now()).run();
       return json({ id, name, avatar, settings: cleanSettings({}) }, 201);
+    }
+    if (seg.length === 3 && seg[2] === "history" && m === "GET") {
+      const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
+      if (!child) fail(404, "Enfant introuvable");
+      return json(await childHistory(db, child.id));
+    }
+    if (seg.length === 3 && seg[2] === "access" && (m === "POST" || m === "DELETE")) {
+      const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
+      if (!child) fail(404, "Enfant introuvable");
+      // Nouveau code (l'ancien ne marche plus, et les appareils connectés sont déconnectés) ou suppression.
+      const code = m === "POST" ? newAccessCode() : null;
+      await db.batch([
+        db.prepare("UPDATE children SET access_code = ? WHERE id = ?").bind(code, child.id),
+        db.prepare("DELETE FROM kid_sessions WHERE child_id = ?").bind(child.id),
+      ]);
+      return json({ access_code: code });
     }
     if (seg.length === 3 && seg[2] === "stats" && m === "GET") {
       const child = await db.prepare("SELECT id, name, avatar FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
@@ -144,6 +176,7 @@ async function route(request, url, env, ctx) {
         ops.push(db.prepare("DELETE FROM sessions WHERE child_id = ?").bind(seg[1]));
         ops.push(db.prepare("DELETE FROM word_results WHERE child_id = ?").bind(seg[1]));
         ops.push(db.prepare("DELETE FROM evals WHERE child_id = ?").bind(seg[1]));
+        ops.push(db.prepare("DELETE FROM kid_sessions WHERE child_id = ?").bind(seg[1]));
         ops.push(db.prepare("DELETE FROM children WHERE id = ?").bind(seg[1]));
         await db.batch(ops);
         return json({ ok: true });
@@ -285,28 +318,7 @@ async function route(request, url, env, ctx) {
     }
     const s = await db.prepare("SELECT * FROM sessions WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
     if (!s) fail(404, "Session introuvable");
-    if (seg.length === 2 && m === "GET") {
-      const childRow = await db.prepare("SELECT id, name, avatar, settings FROM children WHERE id = ?").bind(s.child_id).first();
-      const ids = JSON.parse(s.list_ids);
-      const lists = [];
-      for (const lid of ids) {
-        const l = await db.prepare("SELECT id, name FROM lists WHERE id = ?").bind(lid).first();
-        if (l) lists.push({ ...l, words: await listWords(db, l.id) });
-      }
-      // Répétition espacée : les mots ratés lors de la dernière tentative reviennent en fin de session.
-      if (s.review) {
-        const inSession = new Set(lists.flatMap((l) => l.words.map((w) => w.id)));
-        const { results } = await db.prepare(
-          `SELECT w.id, w.text, w.silent, w.audio_v, (w.audio IS NOT NULL) AS has_audio
-           FROM words w JOIN (
-             SELECT word_id, success, MAX(created_at) AS last FROM word_results WHERE child_id = ? GROUP BY word_id
-           ) r ON r.word_id = w.id
-           WHERE r.success = 0 AND w.parent_id = ? ORDER BY r.last DESC LIMIT 12`).bind(s.child_id, pid).all();
-        const review = results.map(wordOut).filter((w) => !inSession.has(w.id)).slice(0, 6);
-        if (review.length) lists.push({ id: "review", name: "Mots à revoir", review: true, words: review });
-      }
-      return json({ id: s.id, name: s.name, mode: s.mode, level: s.level, child: childRow ? childOut(childRow) : null, lists });
-    }
+    if (seg.length === 2 && m === "GET") return json(await sessionPayload(db, s));
     if (seg.length === 2 && m === "PATCH") {
       const v = await validSession(db, pid, await body(request));
       await db.prepare("UPDATE sessions SET child_id = ?, name = ?, mode = ?, level = ?, review = ?, list_ids = ? WHERE id = ?")
@@ -321,39 +333,111 @@ async function route(request, url, env, ctx) {
       ]);
       return json({ ok: true });
     }
-    if (seg[2] === "results" && m === "POST") {
-      const b = await body(request);
-      const words = Array.isArray(b.words) ? b.words.slice(0, 200) : [];
-      const total = words.length || Math.max(0, Math.min(1000, Number(b.total) | 0));
-      const good = words.length ? words.filter((w) => w.success).length : Math.max(0, Math.min(total, Number(b.good) | 0));
-      const now = Date.now();
-      const listId = String(b.list_id || "");
-      const ops = [db.prepare("INSERT INTO results (id, session_id, list_id, good, total, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-        .bind(crypto.randomUUID(), s.id, listId, good, total, now)];
-      for (const w of words) {
-        ops.push(db.prepare(
-          `INSERT INTO word_results (id, session_id, child_id, list_id, word_id, success, attempts, created_at)
-           SELECT ?, ?, ?, ?, id, ?, ?, ? FROM words WHERE id = ? AND parent_id = ?`)
-          .bind(crypto.randomUUID(), s.id, s.child_id, listId, w.success ? 1 : 0,
-            Math.max(1, Math.min(99, Number(w.attempts) | 0)), now, String(w.word_id || ""), pid));
-      }
-      await db.batch(ops);
-      return json({ ok: true }, 201);
-    }
-    if (seg[2] === "eval" && m === "POST") {
-      const b = await body(request);
-      const level = Number(b.level);
-      if (!Number.isInteger(level) || level < 1 || level > 5) fail(400, "Niveau invalide");
-      await db.prepare("INSERT INTO evals (id, session_id, child_id, level, created_at) VALUES (?, ?, ?, ?, ?)")
-        .bind(crypto.randomUUID(), s.id, s.child_id, level, Date.now()).run();
-      return json({ ok: true }, 201);
-    }
+    if (seg[2] === "results" && m === "POST") return saveResults(db, s, await body(request));
+    if (seg[2] === "eval" && m === "POST") return saveEval(db, s, await body(request));
   }
 
   // Voix serveur optionnelle (Google Cloud TTS si une clé est configurée)
   if (p === "/api/tts" && m === "GET") return tts(request, url, env, ctx);
 
   fail(404, "Route inconnue");
+}
+
+// ---------------------------------------------------------------------------
+// Jeu : contenu d'une session, résultats, ressenti (partagés parent / enfant)
+// ---------------------------------------------------------------------------
+async function sessionPayload(db, s, wordsBase = "/api/words") {
+  const pid = s.parent_id;
+  const childRow = await db.prepare("SELECT id, name, avatar, settings FROM children WHERE id = ?").bind(s.child_id).first();
+  const ids = JSON.parse(s.list_ids);
+  const lists = [];
+  for (const lid of ids) {
+    const l = await db.prepare("SELECT id, name FROM lists WHERE id = ?").bind(lid).first();
+    if (l) lists.push({ ...l, words: await listWords(db, l.id) });
+  }
+  // Répétition espacée : les mots ratés lors de la dernière tentative reviennent en fin de session.
+  if (s.review) {
+    const inSession = new Set(lists.flatMap((l) => l.words.map((w) => w.id)));
+    const { results } = await db.prepare(
+      `SELECT w.id, w.text, w.silent, w.audio_v, (w.audio IS NOT NULL) AS has_audio
+       FROM words w JOIN (
+         SELECT word_id, success, MAX(created_at) AS last FROM word_results WHERE child_id = ? GROUP BY word_id
+       ) r ON r.word_id = w.id
+       WHERE r.success = 0 AND w.parent_id = ? ORDER BY r.last DESC LIMIT 12`).bind(s.child_id, pid).all();
+    const review = results.map(wordOut).filter((w) => !inSession.has(w.id)).slice(0, 6);
+    if (review.length) lists.push({ id: "review", name: "Mots à revoir", review: true, words: review });
+  }
+  return { id: s.id, name: s.name, mode: s.mode, level: s.level, child: childRow ? childOut(childRow) : null, lists, words_base: wordsBase };
+}
+
+async function saveResults(db, s, b) {
+  const words = Array.isArray(b.words) ? b.words.slice(0, 200) : [];
+  const total = words.length;
+  const good = words.filter((w) => w.success).length;
+  const now = Date.now();
+  const listId = String(b.list_id || "").slice(0, 64);
+  const playId = String(b.play_id || "").slice(0, 64) || null;
+  const ops = [db.prepare("INSERT INTO results (id, session_id, list_id, good, total, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(crypto.randomUUID(), s.id, listId, good, total, now)];
+  words.forEach((w, i) => {
+    ops.push(db.prepare(
+      `INSERT INTO word_results (id, session_id, child_id, list_id, word_id, success, attempts, created_at,
+         play_id, answer, hints, session_name, list_name, mode, level)
+       SELECT ?, ?, ?, ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM words WHERE id = ? AND parent_id = ?`)
+      .bind(crypto.randomUUID(), s.id, s.child_id, listId, w.success ? 1 : 0,
+        Math.max(1, Math.min(99, Number(w.attempts) | 0)), now + i, // +i : garde l'ordre des mots
+        playId, typeof w.answer === "string" ? w.answer.slice(0, 80) : null,
+        Math.max(0, Math.min(99, Number(w.hints) | 0)), s.name, String(b.list_name || "").slice(0, 60), s.mode, s.level,
+        String(w.word_id || ""), s.parent_id));
+  });
+  await db.batch(ops);
+  return json({ ok: true }, 201);
+}
+
+async function saveEval(db, s, b) {
+  const level = Number(b.level);
+  if (!Number.isInteger(level) || level < 1 || level > 5) fail(400, "Niveau invalide");
+  await db.prepare("INSERT INTO evals (id, session_id, child_id, level, created_at, play_id) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(crypto.randomUUID(), s.id, s.child_id, level, Date.now(), String(b.play_id || "").slice(0, 64) || null).run();
+  return json({ ok: true }, 201);
+}
+
+/** Historique des sessions jouées par un enfant : une entrée par partie (play_id). */
+async function childHistory(db, childId) {
+  const { results } = await db.prepare(
+    `SELECT r.play_id, r.session_id, r.session_name, r.list_id, r.list_name, r.mode, r.level, r.success, r.attempts,
+       r.answer, r.hints, r.created_at, w.text, w.silent, s.name AS current_name
+     FROM word_results r LEFT JOIN words w ON w.id = r.word_id LEFT JOIN sessions s ON s.id = r.session_id
+     WHERE r.child_id = ? ORDER BY r.created_at DESC LIMIT 1000`).bind(childId).all();
+  const evals = await db.prepare("SELECT play_id, session_id, level, created_at FROM evals WHERE child_id = ? ORDER BY created_at DESC LIMIT 300").bind(childId).all();
+  const plays = new Map();
+  for (const r of results) {
+    // Anciennes réponses sans play_id : on regroupe par session et par jour.
+    const key = r.play_id || `${r.session_id}:${new Date(r.created_at).toISOString().slice(0, 10)}`;
+    if (!plays.has(key)) {
+      plays.set(key, {
+        id: key, session_id: r.session_id, session_name: r.current_name || r.session_name || "Session supprimée",
+        mode: r.mode, level: r.level, started_at: r.created_at, ended_at: r.created_at, groups: new Map(), feeling: null,
+      });
+    }
+    const p = plays.get(key);
+    p.started_at = Math.min(p.started_at, r.created_at);
+    p.ended_at = Math.max(p.ended_at, r.created_at);
+    const gk = r.list_id;
+    if (!p.groups.has(gk)) p.groups.set(gk, { list_id: r.list_id, name: r.list_name || (r.list_id === "review" ? "Mots à revoir" : "Groupe"), words: [], at: r.created_at });
+    p.groups.get(gk).words.push({
+      text: r.text || "(mot supprimé)", silent: JSON.parse(r.silent || "[]"), success: !!r.success,
+      attempts: r.attempts, answer: r.answer, hints: r.hints || 0,
+    });
+  }
+  for (const e of evals.results) {
+    const p = e.play_id ? plays.get(e.play_id) : [...plays.values()].find((x) => x.session_id === e.session_id && Math.abs(x.ended_at - e.created_at) < 3 * 3600000);
+    if (p && p.feeling == null) p.feeling = e.level;
+  }
+  return [...plays.values()]
+    .sort((a, b) => b.started_at - a.started_at)
+    .slice(0, 100)
+    .map((p) => ({ ...p, groups: [...p.groups.values()].sort((a, b) => a.at - b.at).map((g) => ({ ...g, words: g.words.reverse() })) }));
 }
 
 async function listWords(db, listId) {
@@ -459,6 +543,85 @@ async function childStats(db, child) {
     evals: evalCounts,
     eval_avg: nEvals ? Object.entries(evalCounts).reduce((a, [k, v]) => a + k * v, 0) / nEvals : null,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Accès enfant
+// ---------------------------------------------------------------------------
+const KID_COOKIE = "cm_kid";
+const KID_DAYS = 365;
+const CODE_ALPHABET = "ABCDEFGHJKMNPRSTUVWXYZ23456789"; // sans lettres ni chiffres qu'on confond
+
+function newAccessCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
+}
+
+async function kidLogin(request, env) {
+  const b = await body(request);
+  const code = String(b.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (code.length !== 8) fail(400, "Code incorrect");
+  const child = await env.DB.prepare("SELECT id, name, avatar, settings FROM children WHERE access_code = ?").bind(code).first();
+  if (!child) fail(401, "Code incorrect");
+  const token = toHex(crypto.getRandomValues(new Uint8Array(32)));
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM kid_sessions WHERE expires_at < ?").bind(Date.now()),
+    env.DB.prepare("INSERT INTO kid_sessions (token_hash, child_id, expires_at) VALUES (?, ?, ?)").bind(await sha256(token), child.id, Date.now() + KID_DAYS * 86400000),
+  ]);
+  const secure = new URL(request.url).protocol === "https:" ? " Secure;" : "";
+  return json(childOut(child), 200, {
+    "Set-Cookie": `${KID_COOKIE}=${token}; Path=/; HttpOnly;${secure} SameSite=Lax; Max-Age=${KID_DAYS * 86400}`,
+  });
+}
+
+async function kidLogout(request, env) {
+  const token = getCookie(request, KID_COOKIE);
+  if (token) await env.DB.prepare("DELETE FROM kid_sessions WHERE token_hash = ?").bind(await sha256(token)).run();
+  return json({ ok: true }, 200, { "Set-Cookie": `${KID_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
+}
+
+async function currentKid(request, env) {
+  const token = getCookie(request, KID_COOKIE);
+  if (!token) return null;
+  return env.DB.prepare(
+    `SELECT c.id, c.parent_id, c.name, c.avatar, c.settings FROM kid_sessions k JOIN children c ON c.id = k.child_id
+     WHERE k.token_hash = ? AND k.expires_at > ?`).bind(await sha256(token), Date.now()).first();
+}
+
+/** Routes de l'enfant : ses sessions, le jeu, ses réglages de lecture. Rien d'autre. */
+async function kidRoute(request, seg, m, env) {
+  const kid = await currentKid(request, env);
+  if (!kid) fail(401, "Non connecté");
+  const db = env.DB;
+  if (seg[0] === "me" && m === "GET") return json(childOut(kid));
+  if (seg[0] === "settings" && m === "PATCH") {
+    const b = await body(request);
+    const merged = cleanSettings({ ...childOut(kid).settings, ...(b || {}) });
+    await db.prepare("UPDATE children SET settings = ? WHERE id = ?").bind(JSON.stringify(merged), kid.id).run();
+    return json(merged);
+  }
+  if (seg[0] === "sessions" && seg.length === 1 && m === "GET") {
+    const { results } = await db.prepare(
+      `SELECT s.id, s.name, s.mode, s.level, s.list_ids, s.created_at,
+         (SELECT COUNT(DISTINCT r.list_id) FROM results r WHERE r.session_id = s.id AND r.list_id <> 'review') AS lists_done
+       FROM sessions s WHERE s.child_id = ? ORDER BY s.created_at DESC`).bind(kid.id).all();
+    return json(results.map((s) => ({ ...s, list_ids: JSON.parse(s.list_ids) })));
+  }
+  if (seg[0] === "sessions" && seg[1]) {
+    const s = await db.prepare("SELECT * FROM sessions WHERE id = ? AND child_id = ?").bind(seg[1], kid.id).first();
+    if (!s) fail(404, "Session introuvable");
+    if (seg.length === 2 && m === "GET") return json(await sessionPayload(db, s, "/api/kid/words"));
+    if (seg[2] === "results" && m === "POST") return saveResults(db, s, await body(request));
+    if (seg[2] === "eval" && m === "POST") return saveEval(db, s, await body(request));
+  }
+  if (seg[0] === "words" && seg[1] && seg[2] === "audio" && m === "GET") {
+    const row = await db.prepare("SELECT audio, audio_type FROM words WHERE id = ? AND parent_id = ?").bind(seg[1], kid.parent_id).first();
+    if (!row || !row.audio) fail(404, "Pas d'enregistrement");
+    return withRange(request, new Response(new Uint8Array(row.audio), {
+      headers: { "Content-Type": row.audio_type || "audio/mp4", "Cache-Control": "private, max-age=31536000, immutable", "Accept-Ranges": "bytes" },
+    }));
+  }
+  fail(404, "Route inconnue");
 }
 
 // ---------------------------------------------------------------------------
