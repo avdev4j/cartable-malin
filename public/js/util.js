@@ -27,8 +27,53 @@ export function shuffle(arr) {
 }
 
 export function show(screenId) {
+  const screen = document.getElementById(screenId);
+  const changed = screen && !screen.classList.contains("active");
   document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === screenId));
   window.scrollTo(0, 0);
+  // Nouvel écran : le focus va sur son titre, pour que le clavier et les lecteurs d'écran repartent du haut.
+  const h1 = changed && screen.querySelector("h1");
+  if (h1) {
+    h1.setAttribute("tabindex", "-1");
+    h1.focus({ preventScroll: true });
+  }
+}
+
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]';
+const focusables = (root) => Array.from(root.querySelectorAll(FOCUSABLE)).filter((e) => e.offsetParent !== null || e === document.activeElement);
+
+/** Redessine une zone sans perdre le focus clavier : le même rang d'élément reçoit le focus. */
+export function keepFocus(root, render) {
+  const before = document.activeElement;
+  const i = before && root.contains(before) ? focusables(root).indexOf(before) : -1;
+  render();
+  if (i < 0 || root.contains(document.activeElement)) return;
+  const list = focusables(root);
+  list[Math.min(i, list.length - 1)]?.focus({ preventScroll: true });
+}
+
+/**
+ * Fenêtre modale : le focus entre dans la fenêtre, Tab reste dedans, et revient là où il était à la fermeture.
+ * Renvoie la fonction à appeler à la fermeture.
+ */
+export function trapFocus(root, first) {
+  const opener = document.activeElement;
+  const onKey = (e) => {
+    if (e.key !== "Tab") return;
+    const list = focusables(root);
+    if (!list.length) return;
+    const a = list[0];
+    const z = list[list.length - 1];
+    if (!root.contains(document.activeElement)) { e.preventDefault(); a.focus(); }
+    else if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+    else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+  };
+  document.addEventListener("keydown", onKey);
+  setTimeout(() => ((typeof first === "function" ? first() : first) || focusables(root)[0])?.focus({ preventScroll: true }), 50);
+  return () => {
+    document.removeEventListener("keydown", onKey);
+    if (opener && opener.isConnected && opener.focus) opener.focus({ preventScroll: true });
+  };
 }
 
 /** Crée un élément : el("button", { className: "btn", onclick }, "texte", enfant...) */

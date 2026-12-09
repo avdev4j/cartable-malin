@@ -39,9 +39,9 @@
     </header>
     <p class="guide-intro">Espace guide : parent, orthophoniste, enseignant… Tu prépares ici les missions des enfants que tu accompagnes.</p>
     <form id="auth-form" class="card auth-card" autocomplete="on">
-      <div class="auth-tabs" role="tablist" aria-label="Connexion ou création de compte">
-        <button type="button" class="auth-tab active" data-mode="login" role="tab" aria-selected="true">Connexion</button>
-        <button type="button" class="auth-tab" data-mode="signup" role="tab" aria-selected="false">Créer un compte</button>
+      <div class="auth-tabs" role="group" aria-label="Connexion ou création de compte">
+        <button type="button" class="auth-tab active" data-mode="login" aria-pressed="true">Connexion</button>
+        <button type="button" class="auth-tab" data-mode="signup" aria-pressed="false">Créer un compte</button>
       </div>
       <label class="field">E-mail
         <input id="auth-email" type="email" required autocomplete="email" inputmode="email">
@@ -67,8 +67,8 @@
     <h1 id="kid-login-title">Coucou !</h1>
     <p class="subtitle say-row"><span id="kid-login-sub">Touche tes 4 images, dans l'ordre.</span> <button type="button" class="btn-say" data-say="kid-login-title kid-login-sub" aria-label="Écouter">🔈</button></p>
     <div class="card kid-card">
-      <div id="kid-pics-chosen" class="kid-pics-chosen" aria-label="Images choisies"></div>
-      <div id="kid-pics" class="kid-pics"></div>
+      <div id="kid-pics-chosen" class="kid-pics-chosen" role="group" aria-label="Images choisies"></div>
+      <div id="kid-pics" class="kid-pics" role="group" aria-label="Images à toucher"></div>
       <button id="kid-pics-back" type="button" class="btn btn-small btn-ghost">↩ Enlever la dernière image</button>
       <p id="kid-pics-error" class="form-error" aria-live="polite"></p>
     </div>
@@ -107,12 +107,12 @@
         <button id="logout-btn" type="button" class="btn btn-small btn-ghost">Déconnexion</button>
       </div>
     </header>
-    <nav class="tabs" role="tablist" aria-label="Sections du QG">
-      <button type="button" class="tab" data-tab="sessions" role="tab">🎯 Missions</button>
-      <button type="button" class="tab" data-tab="children" role="tab">🧒 Enfants</button>
-      <button type="button" class="tab" data-tab="words" role="tab">🔤 Mots</button>
-      <button type="button" class="tab" data-tab="tags" role="tab">🏷 Tags</button>
-      <button id="tab-admin" type="button" class="tab hidden" data-tab="admin" role="tab">🛡 Admin</button>
+    <nav class="tabs" aria-label="Sections du QG">
+      <button type="button" class="tab" data-tab="sessions">🎯 Missions</button>
+      <button type="button" class="tab" data-tab="children">🧒 Enfants</button>
+      <button type="button" class="tab" data-tab="words">🔤 Mots</button>
+      <button type="button" class="tab" data-tab="tags">🏷 Tags</button>
+      <button id="tab-admin" type="button" class="tab hidden" data-tab="admin">🛡 Admin</button>
     </nav>
     <p id="recovery-nudge" class="nudge hidden">🔑 Pense à créer ton code de secours, pour ne pas perdre ton compte si tu oublies ton mot de passe. <a href="#/account">Le créer</a></p>
 
@@ -148,7 +148,7 @@
             <p id="session-novoice" class="voice-flag hidden"><span id="session-novoice-text"></span>
               <button id="session-novoice-btn" type="button" class="btn btn-small btn-secondary">🎙 Les enregistrer</button></p>
             <button id="session-clear" type="button" class="btn btn-small btn-ghost hidden">Tout retirer</button>
-            <input id="session-search" type="search" placeholder="🔍 Chercher ou créer un mot (ex. la girafe)" autocapitalize="off" spellcheck="false" autocomplete="off">
+            <input id="session-search" type="search" aria-label="Chercher ou créer un mot" placeholder="🔍 Chercher ou créer un mot (ex. la girafe)" autocapitalize="off" spellcheck="false" autocomplete="off">
             <div id="session-tags"></div>
             <div id="session-results" class="suggestions"></div>
             <p id="session-results-hint" class="hint"></p>
@@ -238,11 +238,11 @@
         <p class="hint">Plus de 400 mots sont déjà là, rangés avec des tags (niveau, son, thème). Tu peux en ajouter, et poser tes propres tags (ex. « dictée 12 »).
           Touche une lettre pour la marquer <span class="silent-demo">muette</span>, 🎙 pour enregistrer ta voix.</p>
         <form id="bank-form" class="add-row" autocomplete="off">
-          <input id="bank-input" type="text" maxlength="60" placeholder="Nouveau mot (ex. la girafe)…" autocapitalize="off" spellcheck="false">
+          <input id="bank-input" type="text" maxlength="60" aria-label="Nouveau mot" placeholder="Nouveau mot (ex. la girafe)…" autocapitalize="off" spellcheck="false">
           <button type="submit" class="btn btn-primary">Créer</button>
         </form>
         <p id="bank-create-hint" class="hint"></p>
-        <input id="bank-filter" class="filter" type="search" placeholder="🔍 Chercher un mot" autocapitalize="off" spellcheck="false">
+        <input id="bank-filter" class="filter" type="search" aria-label="Chercher un mot" placeholder="🔍 Chercher un mot" autocapitalize="off" spellcheck="false">
         <div id="bank-tags"></div>
         <form id="bank-bulk" class="add-row bulk-row hidden" autocomplete="off">
           <input id="bank-bulk-tag" type="text" maxlength="30" list="all-tags" placeholder="Tag (ex. dictée 12)" aria-label="Tag à ajouter aux mots affichés">
@@ -272,10 +272,10 @@
         <h2>Enfants</h2>
         <form id="child-form" autocomplete="off">
           <div class="add-row">
-            <input id="child-name" type="text" maxlength="40" placeholder="Prénom">
+            <input id="child-name" type="text" maxlength="40" placeholder="Prénom" aria-label="Prénom de l'enfant">
             <button type="submit" class="btn btn-primary">Ajouter</button>
           </div>
-          <div id="avatar-picker" class="avatar-picker" aria-label="Choisir un avatar"></div>
+          <div id="avatar-picker"></div>
         </form>
         <ul id="children-list" class="rows"></ul>
         <p id="children-empty" class="empty">Aucun enfant pour l'instant.</p>
@@ -314,8 +314,8 @@
     <h1 class="sr-only">Mission en cours</h1>
     <div class="topbar">
       <button id="quit-btn" class="btn btn-small btn-ghost" aria-label="Faire une pause">⏸️</button>
-      <div class="progress"><div id="progress-fill" class="progress-fill"></div></div>
-      <div id="progress-text" class="progress-text">1/1</div>
+      <div id="progress-bar" class="progress" role="progressbar" aria-label="Avancement" aria-valuemin="1"><div id="progress-fill" class="progress-fill"></div></div>
+      <div id="progress-text" class="progress-text" aria-hidden="true">1/1</div>
       <button id="font-btn" type="button" class="btn btn-small btn-ghost btn-font" aria-label="Mes réglages">⚙️</button>
     </div>
     <div id="font-backdrop" class="modal-backdrop hidden"></div>
@@ -350,11 +350,11 @@
 
     <div id="game-area" class="game-area">
       <p id="prompt" class="prompt hidden" aria-live="polite"></p>
-      <div id="slots" class="slots" aria-label="Cases du mot"></div>
-      <div id="choices" class="choices-game hidden" aria-label="Réponses possibles"></div>
+      <div id="slots" class="slots" role="group" aria-label="Cases du mot"></div>
+      <div id="choices" class="choices-game hidden" role="group" aria-label="Réponses possibles"></div>
       <div id="mult-play" class="mult-play hidden"></div>
       <p class="feedback-row say-row"><span id="feedback" class="feedback" aria-live="polite"></span> <button type="button" class="btn-say" data-say="feedback" aria-label="Écouter">🔈</button></p>
-      <div id="tray" class="tray" aria-label="Lettres disponibles"></div>
+      <div id="tray" class="tray" role="group" aria-label="Lettres disponibles"></div>
       <button id="validate-btn" class="btn btn-giant btn-validate" disabled>✔ Valider</button>
       <button id="next-word-btn" type="button" class="btn btn-giant btn-go hidden">➡ Mot suivant</button>
       <div class="game-small-actions">
@@ -395,7 +395,7 @@
       <h2 class="say-row"><span id="eval-q">C'était comment ?</span> <button type="button" class="btn-say" data-say="eval-q" aria-label="Écouter la question">🔈</button></h2>
       <div id="eval-choices" class="eval-choices"></div>
     </div>
-    <p id="eval-thanks" class="subtitle hidden">Merci ! 💜</p>
+    <p id="eval-thanks" class="subtitle hidden" role="status">Merci ! 💜</p>
     <button id="end-back-btn" type="button" class="btn btn-giant btn-go hidden">🏠 Retour</button>
   </section>
 

@@ -3,7 +3,7 @@
    Enfant : #/enfant (code), #/enfant/CODE (lien direct), #/kid (ses sessions), #/kid/play/:id */
 import { api } from "./api.js";
 import { speech } from "./audio.js";
-import { $, el, show, toast, applyChildSettings, stickerFor, KINDS, displayText, PICTURES, PICTURE_LETTERS } from "./util.js";
+import { $, el, show, keepFocus, toast, applyChildSettings, stickerFor, KINDS, displayText, PICTURES, PICTURE_LETTERS } from "./util.js";
 import { initDashboard, showDashboard, showChildStats } from "./dashboard.js";
 import { initGame, startPlay } from "./game.js";
 import { renderAccount, showRecoveryCode } from "./account.js";
@@ -143,7 +143,7 @@ async function pickKidPic(i) {
   kidPics.push(i);
   speech.say(PICTURES[i][1]);
   $("kid-pics-error").textContent = "";
-  renderKidPics();
+  keepFocus($("screen-kid-login"), renderKidPics);
   if (kidPics.length < 4) return;
   const code = "IMG" + kidPics.map((k) => PICTURE_LETTERS[k]).join("");
   try {
@@ -151,7 +151,7 @@ async function pickKidPic(i) {
     location.hash = "#/kid";
   } catch (err) {
     $("kid-pics-error").textContent = err.status === 401 ? "Ce ne sont pas les bonnes images. Essaie encore !" : err.message;
-    setTimeout(() => { kidPics = []; renderKidPics(); }, 900);
+    setTimeout(() => { kidPics = []; keepFocus($("screen-kid-login"), renderKidPics); }, 900);
   }
 }
 $("kid-pics-back").addEventListener("click", () => { kidPics.pop(); renderKidPics(); });
@@ -262,7 +262,7 @@ $("kid-logout").addEventListener("click", async () => {
 let authMode = "login";
 function setAuthMode(mode) {
   authMode = mode;
-  document.querySelectorAll(".auth-tab").forEach((t) => { t.classList.toggle("active", t.dataset.mode === mode); t.setAttribute("aria-selected", String(t.dataset.mode === mode)); });
+  document.querySelectorAll(".auth-tab").forEach((t) => { t.classList.toggle("active", t.dataset.mode === mode); t.setAttribute("aria-pressed", String(t.dataset.mode === mode)); });
   $("auth-submit").textContent = { login: "Se connecter", signup: "Créer mon compte", recover: "Changer mon mot de passe" }[mode];
   $("auth-password").autocomplete = mode === "login" ? "current-password" : "new-password";
   $("auth-password-label").textContent = mode === "recover" ? "Nouveau mot de passe" : "Mot de passe";
