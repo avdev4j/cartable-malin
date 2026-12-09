@@ -312,3 +312,4 @@ h2 { margin: 0 0 12px; font-size: 22px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.sound-hint { text-align: center; margin: 0; }
