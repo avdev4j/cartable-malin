@@ -139,3 +139,14 @@ export function applyChildSettings(settings) {
   if (settings.mirror_colors) b.classList.add("mirror-on");
   if (settings.syllables) b.classList.add("syll-on");
 }
+
+/**
+ * Longueur de l'article en tête du mot (« la girafe » -> 3, « l'école » -> 2), 0 sinon.
+ * Dans le jeu, l'article est affiché tout fait : l'enfant recompose seulement le nom.
+ */
+export function articleLength(text) {
+  const m = /^(?:(?:le|la|les|un|une|des)\s+|l['’](?=\p{L}))/iu.exec(text || "");
+  if (!m) return 0;
+  // Ne pas traiter « la » seul ou un mot sans nom derrière.
+  return Array.from(m[0]).length < Array.from(text.trim()).length ? Array.from(m[0]).length : 0;
+}
