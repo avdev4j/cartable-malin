@@ -3,10 +3,17 @@ import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
 import { el, displayText, toast } from "./util.js";
 
-const audioUrl = (w) => (w.has_audio ? `/api/words/${w.id}/audio?v=${w.audio_v}` : null);
+const wordUrl = (w) => (w.has_audio ? `/api/words/${w.id}/audio?v=${w.audio_v}` : null);
 
-/** words : les mots à enregistrer (objets de /api/words, mis à jour sur place). onClose est appelé à la fin. */
-export function recordWords(words, onClose) {
+/**
+ * words : les mots à enregistrer (objets de /api/words, mis à jour sur place). onClose est appelé à la fin.
+ * opts permet d'enregistrer autre chose que des mots (les consignes) : adresse d'écoute et d'envoi, libellé.
+ */
+export function recordWords(words, onClose, opts = {}) {
+  const audioUrl = opts.audioUrl || wordUrl;
+  const putUrl = opts.putUrl || ((w) => `/api/words/${w.id}/audio`);
+  const unit = opts.unit || "Mot";
+  const show = opts.show || ((w) => displayText(w.text).join(""));
   if (!words.length) return;
   if (!recorder.supported) { toast("Le micro n'est pas disponible sur cet appareil.", "bad"); return; }
   let i = 0;
@@ -26,10 +33,10 @@ export function recordWords(words, onClose) {
     const recording = recorder.isRecording("batch");
     const box = el("div", { className: "card record-box" },
       el("div", { className: "record-head" },
-        el("span", { className: "hint", textContent: `Mot ${i + 1} sur ${words.length}` }),
+        el("span", { className: "hint", textContent: `${unit} ${i + 1} sur ${words.length}` }),
         el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: "Fermer", onclick: close })),
-      el("p", { className: "record-word", textContent: displayText(w.text).join("") }),
-      el("p", { className: "hint", textContent: recording ? "Je t'écoute… touche ⏹ quand tu as fini." : w.has_audio ? "✅ Ta voix est enregistrée. Tu peux la réécouter ou recommencer." : "Touche 🎙 et dis le mot clairement." }),
+      el("p", { className: "record-word" + (opts.unit ? " record-phrase" : ""), textContent: show(w) }),
+      el("p", { className: "hint", textContent: recording ? "Je t'écoute… touche ⏹ quand tu as fini." : w.has_audio ? "✅ Ta voix est enregistrée. Tu peux la réécouter ou recommencer." : (opts.unit ? "Touche 🎙 et lis la phrase clairement." : "Touche 🎙 et dis le mot clairement.") }),
       el("div", { className: "record-actions" },
         el("button", {
           type: "button", className: "btn btn-giant btn-mic" + (recording ? " recording" : ""),
@@ -57,7 +64,7 @@ export function recordWords(words, onClose) {
         render();
         if (!blob) return;
         try {
-          const r = await api.put(`/api/words/${w.id}/audio`, blob);
+          const r = await api.put(putUrl(w), blob);
           if (!w.has_audio) done++;
           w.has_audio = true;
           w.audio_v = r.audio_v;
