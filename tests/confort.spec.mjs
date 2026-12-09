@@ -1,0 +1,90 @@
+import { test, expect } from "@playwright/test";
+import { signup, trackErrors } from "./helpers.mjs";
+
+const PICS = "ABCDEFGHJKMNPRST";
+const NAMES = ["chien", "chat", "lapin", "renard", "ours", "panda", "grenouille", "singe", "lion", "cochon", "vache", "poule", "poisson", "papillon", "tortue", "éléphant"];
+
+async function setup(page, settings = {}) {
+  await signup(page);
+  const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
+  if (Object.keys(settings).length) await page.request.patch(`/api/children/${child.id}`, { data: { settings: { ...child.settings, ...settings } } });
+  const words = await (await page.request.get("/api/words")).json();
+  const ids = ["le chat", "la girafe", "le lapin"].map((t) => words.find((w) => w.text === t).id);
+  const s = await (await page.request.post("/api/sessions", { data: { child_id: child.id, kind: "choose", word_ids: ids, name: "Choix" } })).json();
+  return { child, s };
+}
+
+test("code en images : l'enfant touche 4 images pour entrer", async ({ page, browser }) => {
+  const { child } = await setup(page);
+  const { access_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: { pictures: true } })).json();
+  expect(access_code).toMatch(/^IMG[A-HJKMNPRST]{4}$/);
+  await page.goto("/#/children");
+  await page.getByRole("button", { name: /Accès enfant/ }).click();
+  await expect(page.locator(".access-pics .access-pic")).toHaveCount(4);
+
+  const kid = await browser.newPage();
+  await kid.goto("/#/enfant");
+  // Mauvaises images d'abord, puis les bonnes.
+  for (let k = 0; k < 4; k++) await kid.getByRole("button", { name: NAMES[(PICS.indexOf(access_code[3]) + 1) % 16], exact: true }).click();
+  await expect(kid.locator("#kid-pics-error")).toContainText("pas les bonnes images");
+  await expect(kid.locator(".kid-pics-chosen .on")).toHaveCount(0);
+  for (const c of access_code.slice(3)) await kid.getByRole("button", { name: NAMES[PICS.indexOf(c)], exact: true }).click();
+  await expect(kid.locator("#kid-sessions")).toContainText("Choix");
+  await expect(kid.locator(".kid-session .btn-say").first()).toBeVisible();
+});
+
+test("rythme « je passe moi-même », mode calme, consigne et points de progression", async ({ page }) => {
+  const errors = trackErrors(page);
+  const { s } = await setup(page, { pace: "manual", calm: true });
+  await page.goto(`/#/play/${s.id}`);
+  await page.click("#play-intro-start");
+  await expect(page.locator("#instruction")).toContainText("bien écrit");
+  await expect(page.locator("#progress-dots span")).toHaveCount(3);
+  await expect(page.locator("#progress-dots span.current")).toHaveCount(1);
+  // La bonne réponse : celle qui correspond au mot lu (on la retrouve dans les données de la page).
+  const answers = await page.locator(".choice-answer").allTextContents();
+  const right = answers.find((a) => ["Le chat", "La girafe", "Le lapin"].includes(a));
+  await page.locator(".choice-answer").filter({ hasText: new RegExp(`^${right}$`) }).click();
+  await expect(page.locator("#next-word-btn")).toBeVisible();
+  await page.waitForTimeout(2000);
+  await expect(page.locator("#progress-dots span.done")).toHaveCount(0); // pas de passage automatique
+  await expect(page.locator("#confetti span")).toHaveCount(0); // mode calme
+  await page.click("#next-word-btn");
+  await expect(page.locator("#progress-dots span.done")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test("pause : la série reprend là où l'enfant s'était arrêté", async ({ page }) => {
+  const { s } = await setup(page);
+  await page.goto(`/#/play/${s.id}`);
+  await page.click("#play-intro-start");
+  await page.click("#skip-btn");
+  await expect(page.locator("#progress-dots span.done")).toHaveCount(1, { timeout: 5000 });
+  await page.click("#quit-btn");
+  await page.goto(`/#/play/${s.id}`);
+  await expect(page.locator("#play-intro-paused")).toContainText("1 mot déjà fait");
+  await page.click("#play-intro-resume");
+  await expect(page.locator("#progress-text")).toHaveText("2/3");
+});
+
+test("« montrer le mot avant » est une option de la mission", async ({ page }) => {
+  await signup(page);
+  const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
+  const words = await (await page.request.get("/api/words")).json();
+  const ids = [words.find((w) => w.text === "le chat").id];
+  const withModel = await (await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: ids, config: { show_model: true } } })).json();
+  const without = await (await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: ids } })).json();
+  await page.goto(`/#/play/${withModel.id}`);
+  await page.click("#play-intro-start");
+  await expect(page.locator("#model-wrap")).toBeVisible();
+  await page.click("#model-skip");
+  await expect(page.locator("#model-again")).toBeVisible();
+  await page.goto(`/#/play/${without.id}`);
+  await page.click("#play-intro-start");
+  await expect(page.locator("#slots .slot").first()).toBeVisible();
+  await expect(page.locator("#model-wrap")).toBeHidden();
+  // Dans le formulaire de mission, la case existe ; elle n'est plus dans les réglages de l'enfant.
+  await page.goto("/#/sessions");
+  await page.click("#new-session-btn");
+  await expect(page.locator("#session-model-field")).toBeVisible();
+});
