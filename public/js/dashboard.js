@@ -215,12 +215,14 @@ function settingsEditor(st, rerender) {
     el("span", { className: "preview-sep", textContent: "  " }),
     ...["d", "p", "q", "m"].map((c) => el("span", { className: `mini ${st.mirror_colors ? "mir-" + c : ""}`, textContent: c })));
   return el("div", { className: "settings" },
-    el("h3", { textContent: "⚙️ Confort de lecture" }),
+    el("h3", { textContent: "⚙️ Réglages de l'enfant" }),
+    el("p", { className: "hint", textContent: "Ce sont ses réglages de départ pour toutes ses missions. Pendant une mission, l'enfant peut les changer avec le bouton ⚙️." }),
     el("div", { className: "setting" }, el("span", { textContent: "Point de départ (tu peux ajuster ensuite)" }),
       el("div", { className: "profile-choices" }, ...PROFILES.map((p) => el("button", {
         type: "button", className: "choice", textContent: p.label, title: p.help,
         onclick: () => { Object.assign(st, p.set); rerender(); },
       })))),
+    el("h4", { className: "settings-section", textContent: "📖 Lecture" }),
     sample,
     el("div", { className: "setting" }, el("span", { textContent: "Police" }),
       choice("font", FONTS, (o) => el("span", { style: `font-family:${o.css}`, textContent: o.label }))),
@@ -230,6 +232,7 @@ function settingsEditor(st, rerender) {
     toggle("syllables", "Syllabes colorées (mot modèle, corrections, cases en niveau « avec aide »)"),
     toggle("spacing", "Lettres plus espacées"),
     toggle("lowercase", "Mots tout en minuscules (sans majuscule au début)"),
+    el("h4", { className: "settings-section", textContent: "🤝 Aides" }),
     toggle("sounds", "Petits sons du jeu"),
     toggle("calm", "Mode calme : pas de confettis ni de son d'erreur, moins d'animations"),
     toggle("read_aloud", "Lire à voix haute les consignes et les encouragements"),
