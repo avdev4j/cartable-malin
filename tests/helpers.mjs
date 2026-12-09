@@ -23,3 +23,19 @@ export function trackErrors(page) {
   page.on("pageerror", (e) => errors.push(e.message));
   return errors;
 }
+
+/**
+ * Niveau « avec aide » : l'enfant pose les lettres, valide, et l'ampoule (disponible seulement après un essai)
+ * place une bonne lettre ; on recommence jusqu'à ce que le mot soit juste.
+ */
+export async function solveWithHints(page) {
+  for (let i = 0; i < 20; i++) {
+    for (let k = 0; k < 20 && (await page.locator("#validate-btn").isDisabled()) && (await page.locator("#tray .tile").count()); k++) {
+      await page.locator("#tray .tile").first().click();
+    }
+    await page.click("#validate-btn");
+    if (await page.locator("#feedback.good").count()) return;
+    await page.click("#hint-btn");
+  }
+  throw new Error("mot non trouvé avec l'ampoule");
+}

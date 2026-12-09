@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signup, trackErrors, acceptDialogs } from "./helpers.mjs";
+import { signup, trackErrors, acceptDialogs, solveWithHints } from "./helpers.mjs";
 
 test("créer une mission et la jouer jusqu'au bout", async ({ page }) => {
   const errors = trackErrors(page);
@@ -23,10 +23,8 @@ test("créer une mission et la jouer jusqu'au bout", async ({ page }) => {
   await page.click("text=▶ Jouer >> nth=0");
   await page.click("#play-intro-start");
   for (let word = 0; word < 2; word++) {
-    // L'ampoule place les lettres une à une : on la touche jusqu'à ce que le mot soit complet.
-    for (let i = 0; i < 12 && (await page.locator("#validate-btn").isDisabled()); i++) await page.click("#hint-btn");
-    await page.click("#validate-btn");
-    if (word === 0) await page.waitForTimeout(1500);
+    await solveWithHints(page);
+    if (word === 0) await page.waitForTimeout(2200);
   }
   await expect(page.locator("#screen-results, #screen-end").first()).toBeVisible({ timeout: 10000 });
   expect(errors).toEqual([]);

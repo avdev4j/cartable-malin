@@ -2,7 +2,7 @@
  * - Fichiers de l'app : réseau d'abord (pour recevoir les mises à jour), copie locale si hors ligne.
  * - Enregistrements de voix (adresse versionnée ?v=) : copie locale d'abord.
  * - Le reste de l'API n'est jamais mis en cache. */
-const CACHE = "cm-v5";
+const CACHE = "cm-v6";
 const SHELL = ["/", "/style.css", "/js/main.js", "/js/api.js", "/js/util.js", "/js/audio.js", "/js/game.js",
   "/js/dashboard.js", "/js/wordlists.js", "/js/account.js", "/js/recordall.js", "/js/learning.js", "/js/passkey.js", "/js/admin.js", "/js/say.js", "/manifest.webmanifest", "/icons/icon-192.png"];
 
