@@ -38,6 +38,78 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Enregistrements du parent (IndexedDB) : la voix du parent, lue comme un fichier audio
+  // ---------------------------------------------------------------------------
+  const recKey = (text) => text.normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
+  const recordings = new Map(); // clé -> Blob, gardé en mémoire pour pouvoir jouer pendant le toucher (iOS)
+  const recDB = (() => {
+    let dbp = null;
+    const open = () => (dbp = dbp || new Promise((resolve, reject) => {
+      const req = indexedDB.open("cartable-malin", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("recordings");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    }));
+    const tx = async (mode, fn) => {
+      const db = await open();
+      return new Promise((resolve, reject) => {
+        const t = db.transaction("recordings", mode);
+        const r = fn(t.objectStore("recordings"));
+        t.oncomplete = () => resolve(r && r.result);
+        t.onerror = () => reject(t.error);
+      });
+    };
+    return {
+      async loadAll() {
+        try {
+          await tx("readonly", (st) => {
+            const c = st.openCursor();
+            c.onsuccess = () => { const cur = c.result; if (cur) { recordings.set(cur.key, cur.value); cur.continue(); } };
+            return c;
+          });
+        } catch (_) { /* pas d'IndexedDB : enregistrements indisponibles */ }
+      },
+      async put(key, blob) { recordings.set(key, blob); try { await tx("readwrite", (st) => st.put(blob, key)); } catch (_) { /* ignore */ } },
+      async del(key) { recordings.delete(key); try { await tx("readwrite", (st) => st.delete(key)); } catch (_) { /* ignore */ } },
+    };
+  })();
+
+  /** Micro : un toucher pour démarrer, un toucher pour arrêter (arrêt auto après 6 s). */
+  const recorder = (() => {
+    let active = null; // { mr, stream, key, timer, onDone }
+    const supported = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+    const pickType = () =>
+      ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg"].find((t) => MediaRecorder.isTypeSupported?.(t)) || "";
+    return {
+      supported,
+      isRecording: (key) => !!active && (key == null || active.key === key),
+      async start(key, onDone) {
+        if (active) this.stop();
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        const type = pickType();
+        const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+        const chunks = [];
+        mr.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
+        mr.onstop = async () => {
+          stream.getTracks().forEach((t) => t.stop());
+          const blob = new Blob(chunks, { type: mr.mimeType || type || "audio/mp4" });
+          if (blob.size > 0) await recDB.put(key, blob);
+          onDone && onDone();
+        };
+        active = { mr, stream, key, timer: setTimeout(() => this.stop(), 6000) };
+        mr.start();
+      },
+      stop() {
+        if (!active) return;
+        clearTimeout(active.timer);
+        const { mr } = active;
+        active = null;
+        if (mr.state !== "inactive") mr.stop();
+      },
+    };
+  })();
+
+  // ---------------------------------------------------------------------------
   // Synthèse vocale
   // ---------------------------------------------------------------------------
   const speech = (() => {
@@ -155,17 +227,39 @@
       if (p && p.catch) p.catch((err) => { if (err && err.name === "NotAllowedError") onEnd && onEnd(); });
     }
 
+    let blobUrl = null;
+    function playRecording(blob, slow, onEnd, text) {
+      try { synth && synth.cancel(); } catch (_) { /* ignore */ }
+      player.pause();
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+      blobUrl = URL.createObjectURL(blob);
+      player.src = blobUrl;
+      player.dataset.src = "";
+      const rate = slow ? 0.75 : 1;
+      player.defaultPlaybackRate = rate;
+      player.playbackRate = rate;
+      player.preservesPitch = true;
+      player.onplaying = () => { player.playbackRate = rate; document.getElementById("sound-hint")?.classList.add("hidden"); };
+      player.onended = () => onEnd && onEnd();
+      player.onerror = () => speakWithBrowser(text, slow, onEnd);
+      const p = player.play();
+      if (p && p.catch) p.catch((err) => { if (err && err.name === "NotAllowedError") onEnd && onEnd(); });
+    }
+
     return {
       available: true,
       say(text, { slow = false, onEnd } = {}) {
         unlock();
-        if (serverOK) speakWithServer(text, slow, onEnd);
+        const rec = recordings.get(recKey(text));
+        if (rec) playRecording(rec, slow, onEnd, text);
+        else if (serverOK) speakWithServer(text, slow, onEnd);
         else speakWithBrowser(text, slow, onEnd);
       },
       /** Prépare à l'avance l'audio des mots de la séance (le serveur le garde en cache). */
       prefetch(texts) {
         if (!serverOK) return;
-        texts.forEach((t, i) => setTimeout(() => fetch(ttsUrl(t)).catch(() => {}), i * 150));
+        texts.filter((t) => !recordings.has(recKey(t)))
+          .forEach((t, i) => setTimeout(() => fetch(ttsUrl(t)).then((r) => { if (r.status === 503) serverOK = false; }).catch(() => {}), i * 150));
       },
       stop() {
         player.pause();
@@ -270,6 +364,32 @@
       listen.setAttribute("aria-label", "Écouter " + w.text);
       listen.addEventListener("click", () => speech.say(w.text));
       if (!speech.available) listen.disabled = true;
+
+      const key = recKey(w.text);
+      const mic = document.createElement("button");
+      mic.type = "button";
+      const recording = recorder.isRecording(key);
+      const hasRec = recordings.has(key);
+      mic.className = "btn btn-icon btn-mic" + (recording ? " recording" : hasRec ? " has-rec" : "");
+      mic.textContent = recording ? "⏹" : "🎙";
+      mic.title = recording ? "Arrêter l'enregistrement" : hasRec ? "Réenregistrer ma voix" : "Enregistrer ma voix";
+      mic.setAttribute("aria-label", mic.title + " pour " + w.text);
+      if (!recorder.supported) mic.disabled = true;
+      mic.addEventListener("click", async () => {
+        if (recorder.isRecording(key)) { recorder.stop(); return; }
+        try {
+          await recorder.start(key, () => { renderParent(); speech.say(w.text); });
+          renderParent();
+        } catch (_) {
+          alertMic();
+        }
+      });
+      if (hasRec && !recording) {
+        const badge = document.createElement("span");
+        badge.className = "rec-badge";
+        badge.textContent = "ta voix";
+        chips.appendChild(badge);
+      }
       const del = document.createElement("button");
       del.type = "button";
       del.className = "btn btn-icon btn-del";
@@ -277,10 +397,11 @@
       del.setAttribute("aria-label", "Supprimer " + w.text);
       del.addEventListener("click", () => {
         store.words.splice(wi, 1);
+        if (!store.words.some((x) => recKey(x.text) === key)) recDB.del(key);
         save();
         renderParent();
       });
-      actions.append(listen, del);
+      actions.append(mic, listen, del);
 
       li.append(num, chips, actions);
       list.appendChild(li);
@@ -731,5 +852,12 @@
   $("back-parent-btn").addEventListener("click", () => { renderParent(); show("screen-parent"); });
 
   // ---------------------------------------------------------------------------
+  function alertMic() {
+    const p = $("mic-error");
+    p.classList.remove("hidden");
+    setTimeout(() => p.classList.add("hidden"), 6000);
+  }
+
   renderParent();
+  recDB.loadAll().then(renderParent);
 })();

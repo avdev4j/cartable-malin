@@ -7,7 +7,8 @@ Application ludique d'aide aux devoirs pour les enfants dys (dyslexie, dysgraphi
 **Espace parent**
 - Saisir les mots ou groupes de mots un par un (ils sont gardés dans le navigateur).
 - Toucher une lettre pour la marquer **muette** : elle apparaîtra grisée pour l'enfant.
-- 🔊 pour vérifier la prononciation de la synthèse vocale.
+- 🎙 pour enregistrer sa propre voix sur un mot (toucher encore pour arrêter) : l'enfant entendra cette voix. Les enregistrements restent sur l'appareil où ils ont été faits.
+- 🔊 pour vérifier ce que l'enfant entendra.
 - Choisir le mode, puis **Lancer la séance**.
 
 **Séance de l'enfant**
@@ -24,7 +25,9 @@ Application ludique d'aide aux devoirs pour les enfants dys (dyslexie, dysgraphi
 
 Site statique sans dépendance (`public/` : HTML, CSS, JS) servi par un Worker Cloudflare (`src/index.js`).
 
-La voix est générée côté serveur : `GET /api/tts?text=...` appelle Google Cloud Text-to-Speech (voix française) et renvoie un MP3 mis en cache. Il faut ajouter le secret `GOOGLE_TTS_API_KEY` au Worker (Cloudflare → Worker → Settings → Variables and Secrets). Un fichier audio se lit sur iPhone même en mode silencieux et parle toujours français, quelle que soit la langue de l'appareil. Si le serveur ne répond pas, l'app se rabat sur la synthèse vocale du navigateur.
+Voix utilisée, dans l'ordre : l'enregistrement du parent, sinon la voix serveur, sinon la synthèse du navigateur.
+
+La voix serveur : `GET /api/tts?text=...` appelle Google Cloud Text-to-Speech (voix française) et renvoie un MP3 mis en cache. Il faut ajouter le secret `GOOGLE_TTS_API_KEY` au Worker (Cloudflare → Worker → Settings → Variables and Secrets). Un fichier audio se lit sur iPhone même en mode silencieux et parle toujours français, quelle que soit la langue de l'appareil. Si le serveur ne répond pas, l'app se rabat sur la synthèse vocale du navigateur.
 
 ```bash
 npm install
