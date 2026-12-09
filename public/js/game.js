@@ -37,6 +37,8 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   }[play.kind] + (data.kind === "mult" && data.mult_mode === "build" ? " Tu vas faire des groupes d'objets." : data.kind === "mult" && data.mult_mode === "type" ? " Tu écris toi-même le résultat." : "");
   $("play-intro-start").disabled = nWords === 0;
   $("skip-btn").textContent = play.kind === "mult" ? "⏭ Passer ce calcul" : "⏭ Passer ce mot";
+  $("next-word-btn").textContent = play.kind === "mult" ? "➡ Calcul suivant" : "➡ Mot suivant";
+  $("speak-btn").setAttribute("aria-label", play.kind === "mult" ? "Écouter le calcul" : "Écouter le mot");
   play.mult_mode = play.kind === "mult" ? data.mult_mode || "choose" : null;
   const instrKey = play.mult_mode && play.mult_mode !== "choose" ? "instr_mult_" + play.mult_mode : "instr_" + play.kind;
   play.instrKey = instrKey;
@@ -1251,7 +1253,7 @@ const READ_TOGGLES = [
 ];
 const PLAY_TOGGLES = [
   { k: "read_aloud", label: "Lire les consignes" },
-  { k: "pace", label: "Je passe moi-même au mot suivant", on: "manual", off: "auto" },
+  { k: "pace", label: "Je passe moi-même à la suite", on: "manual", off: "auto" },
   { k: "calm", label: "Mode calme" },
   { k: "sounds", label: "Petits sons" },
 ];
