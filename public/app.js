@@ -46,10 +46,14 @@
       (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     let voice = null;
     let unlocked = false;
+    const player = new Audio();
+    player.preload = "auto";
+    player.setAttribute("playsinline", "");
     let current = null; // garde une référence : sinon certains navigateurs « oublient » la phrase
     const pickVoice = () => {
       if (!synth) return;
-      const voices = synth.getVoices().filter((v) => /^fr/i.test(v.lang) && v.localService !== false);
+      // Toutes les voix françaises (y compris « Google français », qui n'est pas locale).
+      const voices = synth.getVoices().filter((v) => /^fr/i.test(v.lang));
       const preferred = ["Amélie", "Thomas", "Audrey", "Google français", "Marie", "Denise", "Hortense", "Julie"];
       voice =
         voices.find((v) => /fr[-_]FR/i.test(v.lang) && preferred.some((p) => v.name.includes(p))) ||
@@ -69,7 +73,12 @@
       if (unlocked) return;
       unlocked = true;
       try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (_) { /* ignore */ }
-      try { const a = new Audio(SILENT_WAV); a.play().catch(() => {}); } catch (_) { /* ignore */ }
+      try {
+        // Joue un son vide sur le lecteur partagé : iOS l'autorise ensuite à jouer sans geste.
+        player.src = SILENT_WAV;
+        player.dataset.src = "";
+        player.play().catch(() => {});
+      } catch (_) { /* ignore */ }
       if (synth) {
         const u = new SpeechSynthesisUtterance(" ");
         u.volume = 0;
@@ -105,18 +114,62 @@
       }, 1500);
     }
 
+    // --- Voix générée par le serveur (fichier MP3), solution principale ---
+    const ttsUrl = (text) => "/api/tts?text=" + encodeURIComponent(text.normalize("NFC").replace(/\s+/g, " ").trim());
+    let serverOK = true;
+
+    function speakWithBrowser(text, slow, onEnd) {
+      if (!synth) { document.getElementById("sound-hint")?.classList.remove("hidden"); onEnd && onEnd(); return; }
+      if (synth.speaking || synth.pending) {
+        // Sur Safari, parler juste après cancel() est souvent ignoré : on laisse un court délai.
+        synth.cancel();
+        setTimeout(() => speakNow(text, slow, onEnd, true), 120);
+      } else {
+        speakNow(text, slow, onEnd, true);
+      }
+    }
+
+    function speakWithServer(text, slow, onEnd) {
+      const src = ttsUrl(text);
+      try { synth && synth.cancel(); } catch (_) { /* ignore */ }
+      player.pause();
+      if (player.dataset.src !== src) {
+        player.src = src;
+        player.dataset.src = src;
+      } else {
+        try { player.currentTime = 0; } catch (_) { /* ignore */ }
+      }
+      const rate = slow ? 0.65 : 1;
+      player.defaultPlaybackRate = rate;
+      player.playbackRate = rate;
+      player.preservesPitch = true;
+      player.onplaying = () => { player.playbackRate = rate; document.getElementById("sound-hint")?.classList.add("hidden"); };
+      player.onended = () => onEnd && onEnd();
+      player.onerror = () => {
+        // Serveur indisponible : on bascule sur la voix du navigateur.
+        serverOK = false;
+        player.dataset.src = "";
+        speakWithBrowser(text, slow, onEnd);
+      };
+      const p = player.play();
+      if (p && p.catch) p.catch((err) => { if (err && err.name === "NotAllowedError") onEnd && onEnd(); });
+    }
+
     return {
-      available: !!synth && typeof SpeechSynthesisUtterance !== "undefined",
+      available: true,
       say(text, { slow = false, onEnd } = {}) {
-        if (!synth) return;
         unlock();
-        if (synth.speaking || synth.pending) {
-          // Sur Safari, parler juste après cancel() est souvent ignoré : on laisse un court délai.
-          synth.cancel();
-          setTimeout(() => speakNow(text, slow, onEnd, true), 120);
-        } else {
-          speakNow(text, slow, onEnd, true);
-        }
+        if (serverOK) speakWithServer(text, slow, onEnd);
+        else speakWithBrowser(text, slow, onEnd);
+      },
+      /** Prépare à l'avance l'audio des mots de la séance (le serveur le garde en cache). */
+      prefetch(texts) {
+        if (!serverOK) return;
+        texts.forEach((t, i) => setTimeout(() => fetch(ttsUrl(t)).catch(() => {}), i * 150));
+      },
+      stop() {
+        player.pause();
+        try { synth && synth.cancel(); } catch (_) { /* ignore */ }
       },
     };
   })();
@@ -273,6 +326,7 @@
   function startSession(wordIndexes) {
     const order = store.shuffle ? shuffle(wordIndexes) : wordIndexes.slice();
     session = { order, index: 0, mode: store.mode, results: [] };
+    speech.prefetch(order.map((i) => store.words[i].text));
     show("screen-game");
     $("no-voice").classList.toggle("hidden", speech.available);
     $("speak-btn").disabled = $("speak-slow-btn").disabled = !speech.available;
@@ -572,7 +626,7 @@
   }
 
   $("quit-btn").addEventListener("click", () => {
-    window.speechSynthesis?.cancel();
+    speech.stop();
     round = null;
     show("screen-parent");
   });
