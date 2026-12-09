@@ -42,6 +42,7 @@ test("l'enfant entre avec son code et voit ses missions", async ({ page, browser
 
   const kid = await browser.newPage();
   await kid.goto("/#/enfant");
+  await kid.click(".kid-letters > summary");
   await kid.fill("#kid-code", "mia 2026");
   await kid.click("#kid-submit");
   await expect(kid.locator("#kid-sessions")).toContainText("Dictée");

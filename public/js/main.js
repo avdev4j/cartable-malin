@@ -3,12 +3,13 @@
    Enfant : #/enfant (code), #/enfant/CODE (lien direct), #/kid (ses sessions), #/kid/play/:id */
 import { api } from "./api.js";
 import { speech } from "./audio.js";
-import { $, el, show, toast, applyChildSettings, stickerFor, KINDS } from "./util.js";
+import { $, el, show, toast, applyChildSettings, stickerFor, KINDS, displayText, PICTURES, PICTURE_LETTERS } from "./util.js";
 import { initDashboard, showDashboard, showChildStats } from "./dashboard.js";
 import { initGame, startPlay } from "./game.js";
 import { renderAccount, showRecoveryCode } from "./account.js";
 import { passkeySupported, loginWithPasskey } from "./passkey.js";
 import { renderAdmin } from "./admin.js";
+import { initSayButtons, sayButton } from "./say.js";
 
 let me = null;
 let kid = null;
@@ -114,9 +115,41 @@ async function kidRoute(page, id, sub) {
 
 function showKidLogin(error = "") {
   $("kid-error").textContent = error;
+  $("kid-pics-error").textContent = error;
+  kidPics = [];
+  renderKidPics();
   show("screen-kid-login");
-  setTimeout(() => $("kid-code").focus(), 50);
 }
+
+// Code en images : l'enfant touche 4 images dans l'ordre, sans rien avoir à lire ni recopier.
+let kidPics = [];
+function renderKidPics() {
+  $("kid-pics-chosen").replaceChildren(...[0, 1, 2, 3].map((i) => {
+    const p = kidPics[i] != null ? PICTURES[kidPics[i]] : null;
+    return el("span", { className: p ? "on" : "", textContent: p ? p[0] : "", role: "img", "aria-label": p ? p[1] : "case vide" });
+  }));
+  $("kid-pics").replaceChildren(...PICTURES.map(([emoji, name], i) => el("button", {
+    type: "button", className: "kid-pic", textContent: emoji, "aria-label": name,
+    onclick: () => pickKidPic(i),
+  })));
+}
+async function pickKidPic(i) {
+  if (kidPics.length >= 4) return;
+  kidPics.push(i);
+  speech.say(PICTURES[i][1]);
+  $("kid-pics-error").textContent = "";
+  renderKidPics();
+  if (kidPics.length < 4) return;
+  const code = "IMG" + kidPics.map((k) => PICTURE_LETTERS[k]).join("");
+  try {
+    kid = await api.post("/api/kid/login", { code });
+    location.hash = "#/kid";
+  } catch (err) {
+    $("kid-pics-error").textContent = err.status === 401 ? "Ce ne sont pas les bonnes images. Essaie encore !" : err.message;
+    setTimeout(() => { kidPics = []; renderKidPics(); }, 900);
+  }
+}
+$("kid-pics-back").addEventListener("click", () => { kidPics.pop(); renderKidPics(); });
 
 async function showKidHome() {
   applyChildSettings(kid.settings);
@@ -135,12 +168,14 @@ async function showKidHome() {
   ul.replaceChildren(...sessions.map((s) => {
     const n = s.word_count;
     const done = s.plays > 0;
+    const meta = s.daily
+      ? `${n} mot${n > 1 ? "s" : ""} à revoir aujourd'hui`
+      : `${n} ${s.kind === "mult" ? "calcul" : "mot"}${n > 1 ? "s" : ""}` + (s.plays ? ` · déjà jouée ${s.plays} fois` : "");
     return el("li", { className: "card kid-session" + (done ? " done" : "") + (s.daily ? " daily" : "") },
       el("div", { className: "kid-session-info" },
         el("span", { className: "kid-session-name", textContent: (s.daily ? "🌟 " : (KINDS[s.kind] || KINDS.spell).icon + " ") + s.name }),
-        el("span", { className: "kid-session-meta", textContent: s.daily
-          ? `${n} mot${n > 1 ? "s" : ""} à revoir aujourd'hui`
-          : `${n} ${s.kind === "mult" ? "calcul" : "mot"}${n > 1 ? "s" : ""}` + (s.plays ? ` · déjà jouée ${s.plays} fois` : "") })),
+        el("span", { className: "kid-session-meta", textContent: meta })),
+      sayButton(`${s.name}. ${meta.replace("·", ".")}`, "Écouter le nom de la mission"),
       el("button", {
         type: "button", className: "btn btn-go btn-play", textContent: "▶", "aria-label": "Jouer " + s.name,
         onclick: () => (location.hash = "#/kid/play/" + s.id),
@@ -163,6 +198,18 @@ async function renderAlbum() {
       ...Array.from({ length: st.days }, (_, k) => el("span", { className: "sticker", textContent: stickerFor(k) })),
       st.today ? null : el("span", { className: "sticker next", textContent: "?" })),
   );
+  // Les mots que l'enfant connaît maintenant : une preuve concrète de ses progrès.
+  const known = kid.known || [];
+  const kbox = $("kid-known");
+  kbox.classList.toggle("hidden", !known.length);
+  if (known.length) {
+    const title = `${known.length} mot${known.length > 1 ? "s" : ""} que tu connais maintenant`;
+    kbox.replaceChildren(
+      el("h2", { className: "say-row" }, el("span", { textContent: "💪 " + title }), sayButton(title, "Écouter")),
+      el("p", { className: "hint", textContent: "Tu les as bien écrits plusieurs fois, plusieurs jours de suite." }),
+      el("div", { className: "known-words" }, ...known.map((t) => el("span", { className: "known-word", textContent: displayText(t).join("") }))),
+    );
+  }
 }
 
 $("kid-form").addEventListener("submit", async (e) => {
@@ -261,6 +308,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 
 initDashboard();
 initGame();
+initSayButtons();
 setAuthMode("login");
 window.addEventListener("hashchange", route);
 route();

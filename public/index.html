@@ -52,13 +52,22 @@
   <!-- ===== Accès enfant : code ===== -->
   <section id="screen-kid-login" class="screen center">
     <div class="mascot big" aria-hidden="true">🧒</div>
-    <h1>Coucou !</h1>
-    <p class="subtitle">Tape le code qu'on t'a donné.</p>
-    <form id="kid-form" class="card kid-card" autocomplete="off">
-      <input id="kid-code" class="kid-code" type="text" maxlength="20" autocapitalize="characters" spellcheck="false" aria-label="Code enfant" placeholder="CODE">
-      <p id="kid-error" class="form-error" aria-live="polite"></p>
-      <button id="kid-submit" type="submit" class="btn btn-giant btn-go">▶ Entrer</button>
-    </form>
+    <h1 id="kid-login-title">Coucou !</h1>
+    <p class="subtitle say-row"><span id="kid-login-sub">Touche tes 4 images, dans l'ordre.</span> <button type="button" class="btn-say" data-say="kid-login-title kid-login-sub" aria-label="Écouter">🔈</button></p>
+    <div class="card kid-card">
+      <div id="kid-pics-chosen" class="kid-pics-chosen" aria-label="Images choisies"></div>
+      <div id="kid-pics" class="kid-pics"></div>
+      <button id="kid-pics-back" type="button" class="btn btn-small btn-ghost">↩ Enlever la dernière image</button>
+      <p id="kid-pics-error" class="form-error" aria-live="polite"></p>
+    </div>
+    <details class="kid-letters">
+      <summary class="btn btn-small btn-ghost">J'ai un code en lettres</summary>
+      <form id="kid-form" class="card kid-card" autocomplete="off">
+        <input id="kid-code" class="kid-code" type="text" maxlength="20" autocapitalize="characters" spellcheck="false" aria-label="Code enfant" placeholder="CODE">
+        <p id="kid-error" class="form-error" aria-live="polite"></p>
+        <button id="kid-submit" type="submit" class="btn btn-giant btn-go">▶ Entrer</button>
+      </form>
+    </details>
     <a href="#/" class="btn btn-small btn-ghost">Je suis un guide</a>
   </section>
 
@@ -71,10 +80,11 @@
     <header class="hero">
       <div id="kid-avatar" class="mascot" aria-hidden="true">🦊</div>
       <h1 id="kid-title">Salut !</h1>
-      <p class="subtitle">Choisis une mission</p>
+      <p class="subtitle say-row"><span id="kid-sub">Choisis une mission</span> <button type="button" class="btn-say" data-say="kid-title kid-sub" aria-label="Écouter">🔈</button></p>
     </header>
     <ul id="kid-sessions" class="kid-sessions"></ul>
     <section id="kid-album" class="card album hidden" aria-label="Mon album d'autocollants"></section>
+    <section id="kid-known" class="card hidden" aria-label="Les mots que je connais"></section>
   </section>
 
   <!-- ===== QG du guide (tableau de bord) ===== -->
@@ -158,6 +168,7 @@
               </label>
             </div>
           </div>
+          <label id="session-model-field" class="check"><input type="checkbox" id="session-model"> 👀 Montrer le mot quelques secondes avant que l'enfant le recompose</label>
           <label id="session-article-field" class="check"><input type="checkbox" id="session-article"> Recomposer aussi l'article (« la », « le », « l' »…), pas seulement le nom</label>
           <div class="field">Mode
             <div class="modes">
@@ -265,7 +276,9 @@
   <section id="screen-play-intro" class="screen center">
     <div id="play-intro-avatar" class="mascot big" aria-hidden="true">🎒</div>
     <h1 id="play-intro-title">C'est parti !</h1>
-    <p id="play-intro-text" class="subtitle"></p>
+    <p class="subtitle say-row"><span id="play-intro-text"></span> <button type="button" class="btn-say" data-say="play-intro-title play-intro-text" aria-label="Écouter">🔈</button></p>
+    <p id="play-intro-paused" class="subtitle hidden"></p>
+    <button id="play-intro-resume" type="button" class="btn btn-giant btn-go hidden">⏯ Reprendre</button>
     <button id="play-intro-start" type="button" class="btn btn-giant btn-go">▶ Commencer</button>
     <button id="play-intro-back" type="button" class="btn btn-big btn-ghost">Retour</button>
   </section>
@@ -274,7 +287,7 @@
   <section id="screen-game" class="screen">
     <h1 class="sr-only">Mission en cours</h1>
     <div class="topbar">
-      <button id="quit-btn" class="btn btn-small btn-ghost" aria-label="Quitter la séance">✕</button>
+      <button id="quit-btn" class="btn btn-small btn-ghost" aria-label="Faire une pause">⏸️</button>
       <div class="progress"><div id="progress-fill" class="progress-fill"></div></div>
       <div id="progress-text" class="progress-text">1/1</div>
       <button id="font-btn" type="button" class="btn btn-small btn-ghost btn-font" aria-label="Police et confort de lecture">Aa</button>
@@ -289,12 +302,14 @@
       <div id="toggle-choices" class="toggle-choices"></div>
       <button id="font-close" type="button" class="btn btn-big btn-go">C'est bon !</button>
     </div>
+    <div id="progress-dots" class="progress-dots" aria-hidden="true"></div>
     <p id="list-name" class="list-name"></p>
 
     <div class="listen-row">
       <button id="speak-btn" class="btn btn-listen" aria-label="Écouter le mot">🔊</button>
       <button id="hint-btn" class="btn btn-listen btn-hint hidden" aria-label="Indice : placer la lettre suivante">💡</button>
     </div>
+    <p class="instruction say-row"><span id="instruction"></span> <button type="button" class="btn-say" data-say="instruction" aria-label="Écouter la consigne">🔈</button></p>
     <p id="sound-hint" class="hint sound-hint hidden">Pas de son ? Vérifie que le volume est monté et que le mode silencieux est coupé.</p>
 
     <div id="model-wrap" class="model-wrap hidden">
@@ -307,10 +322,15 @@
       <p id="prompt" class="prompt hidden" aria-live="polite"></p>
       <div id="slots" class="slots" aria-label="Cases du mot"></div>
       <div id="choices" class="choices-game hidden" aria-label="Réponses possibles"></div>
-      <p id="feedback" class="feedback" aria-live="polite"></p>
+      <p class="feedback-row say-row"><span id="feedback" class="feedback" aria-live="polite"></span> <button type="button" class="btn-say" data-say="feedback" aria-label="Écouter">🔈</button></p>
       <div id="tray" class="tray" aria-label="Lettres disponibles"></div>
       <button id="validate-btn" class="btn btn-giant btn-validate" disabled>✔ Valider</button>
-      <button id="skip-btn" type="button" class="btn btn-small btn-ghost btn-skip">⏭ Passer ce mot</button>
+      <button id="next-word-btn" type="button" class="btn btn-giant btn-go hidden">➡ Mot suivant</button>
+      <div class="game-small-actions">
+        <button id="clear-btn" type="button" class="btn btn-small btn-ghost">↩ Tout enlever</button>
+        <button id="model-again" type="button" class="btn btn-small btn-ghost hidden">👀 Revoir le mot</button>
+        <button id="skip-btn" type="button" class="btn btn-small btn-ghost btn-skip">⏭ Passer ce mot</button>
+      </div>
     </div>
     <div id="cheer" class="cheer" aria-hidden="true"></div>
   </section>
@@ -321,7 +341,7 @@
       <p id="result-group" class="list-name"></p>
       <div id="result-mascot" class="mascot" aria-hidden="true">🏆</div>
       <h1 id="result-title">Bravo !</h1>
-      <p id="result-score" class="score"></p>
+      <p class="score say-row"><span id="result-score"></span> <button type="button" class="btn-say" data-say="result-title result-score" aria-label="Écouter">🔈</button></p>
       <p id="sticker-new" class="sticker-new hidden"></p>
     </header>
     <div class="card">
@@ -339,9 +359,9 @@
   <section id="screen-end" class="screen center">
     <div id="end-avatar" class="mascot big" aria-hidden="true">🏆</div>
     <h1 id="end-title">Bravo !</h1>
-    <p class="subtitle">Mission terminée, tu as tout fait ! 🌟</p>
+    <p class="subtitle say-row"><span id="end-sub">Mission terminée, tu as tout fait ! 🌟</span> <button type="button" class="btn-say" data-say="end-title end-sub" aria-label="Écouter">🔈</button></p>
     <div id="eval-box" class="eval-box">
-      <h2>C'était comment ?</h2>
+      <h2 class="say-row"><span id="eval-q">C'était comment ?</span> <button type="button" class="btn-say" data-say="eval-q" aria-label="Écouter la question">🔈</button></h2>
       <div id="eval-choices" class="eval-choices"></div>
     </div>
     <p id="eval-thanks" class="subtitle hidden">Merci ! 💜</p>
