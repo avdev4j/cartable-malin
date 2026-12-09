@@ -41,7 +41,7 @@ const PROFILES = [
     set: { sounds: false, calm: true } },
 ];
 const state = {
-  children: [], sessions: [], words: [],
+  children: [], sessions: [], words: [], sessView: { q: "", filter: "all", shown: {} },
   tab: "sessions", draft: null, editChild: null,
   bank: { q: "", tags: [], shown: 40, tagEdit: null }, // filtres de l'onglet Mots
   tagView: { open: null, q: "" },                       // onglet Tags : tag ouvert
@@ -493,11 +493,25 @@ function renderSessions() {
   renderSessionForm();
 
   const byId = new Map(state.words.map((w) => [w.id, w]));
+  // Recherche et filtre (À jouer / Déjà jouées), puis 5 missions par enfant et « Voir plus ».
+  const sv = state.sessView;
+  $("sessions-tools").classList.toggle("hidden", state.sessions.length <= 5);
+  $("sessions-filter").replaceChildren(...[["all", "Toutes"], ["todo", "À jouer"], ["done", "Déjà jouées"]].map(([v, label]) => el("button", {
+    type: "button", className: "choice" + (sv.filter === v ? " active" : ""), "aria-pressed": String(sv.filter === v), textContent: label,
+    onclick: () => { sv.filter = v; renderSessions(); },
+  })));
+  const q = fold(sv.q.trim());
   box.replaceChildren(...state.children.map((c) => {
-    const mine = state.sessions.filter((s) => s.child_id === c.id);
+    const all = state.sessions.filter((s) => s.child_id === c.id);
+    const matching = all.filter((s) => (sv.filter === "all" || (sv.filter === "done") === !!s.plays) && (!q || fold(s.name).includes(q)));
+    const shown = sv.shown[c.id] || 5;
+    const mine = matching.slice(0, shown);
+    const more = matching.length - mine.length;
+    const empty = all.length ? "Aucune mission ne correspond." : "Pas encore de mission.";
     return el("section", { className: "child-block" },
-      el("h3", {}, el("span", { className: "row-avatar", textContent: c.avatar }), " ", c.name),
-      mine.length ? el("ul", { className: "session-list" }, ...mine.map((s) => {
+      el("h3", {}, el("span", { className: "row-avatar", textContent: c.avatar }), " ", c.name,
+        all.length ? el("small", { className: "row-meta", textContent: ` · ${plural(all.length, "mission")}` }) : null),
+      !mine.length ? el("p", { className: "empty", textContent: empty }) : el("ul", { className: "session-list" }, ...mine.map((s) => {
         const mult = s.kind === "mult";
         const words = s.word_ids.map((id) => byId.get(id)).filter(Boolean);
         const preview = words.slice(0, 8).map((w) => w.text).join(" · ") + (words.length > 8 ? " …" : "");
@@ -538,7 +552,11 @@ function renderSessions() {
             }),
           ),
         );
-      })) : el("p", { className: "empty", textContent: "Pas encore de mission." }),
+      })),
+      more > 0 ? el("button", {
+        type: "button", className: "btn btn-small btn-ghost", textContent: `Voir plus (${more} autre${more > 1 ? "s" : ""})`,
+        onclick: () => { sv.shown[c.id] = shown + 10; renderSessions(); },
+      }) : null,
     );
   }));
 }
@@ -987,6 +1005,7 @@ export function initDashboard() {
     filterWords(state.words, d.q, d.tags).forEach((w) => { if (!chosen.has(w.id)) d.word_ids.push(w.id); });
     renderWordPicker();
   });
+  $("sessions-q").addEventListener("input", (e) => { state.sessView.q = e.target.value; state.sessView.shown = {}; renderSessions(); });
   $("session-clear").addEventListener("click", () => { state.draft.word_ids = []; renderWordPicker(); });
   $("session-novoice-btn").addEventListener("click", () => {
     const byId = new Map(state.words.map((w) => [w.id, w]));
