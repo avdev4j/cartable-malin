@@ -18,6 +18,8 @@ const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toStri
 export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSettings = null }) {
   play = { ...data, listIndex: 0, onExit, apiBase, saveSettings, playId: newId() };
   play.settings = { ...((data.child && data.child.settings) || {}) };
+  // Séries courtes (réglage de l'enfant) : 5 mots par série, avec le résumé entre chaque.
+  if (play.settings.short_series) play.lists = shortLists(data);
   applyChildSettings(play.settings);
   setSfx(play.settings.sounds !== false);
   play.kind = data.kind || "spell";
@@ -50,6 +52,16 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   show("screen-play-intro");
   if (play.settings.read_aloud) setTimeout(() => sayText(`${$("play-intro-title").textContent} ${$("play-intro-text").textContent}`), 300);
   speech.prefetch(data.lists.flatMap((l) => l.words.map(audioUrl).filter(Boolean)));
+}
+
+function shortLists(data) {
+  const words = data.lists.flatMap((l) => l.words);
+  const n = Math.ceil(words.length / 5);
+  if (n <= data.lists.length) return data.lists;
+  return Array.from({ length: n }, (_, k) => {
+    const from = Math.round((k * words.length) / n), to = Math.round(((k + 1) * words.length) / n);
+    return { id: `part-${k + 1}`, name: `${data.name} · série ${k + 1}/${n}`, words: words.slice(from, to) };
+  });
 }
 
 function startList(listIndex, words, firstRun, resume = null) {
