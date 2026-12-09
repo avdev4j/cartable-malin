@@ -335,7 +335,7 @@ async function route(request, url, env, ctx) {
       return json({ id }, 201);
     }
     const s = await db.prepare("SELECT * FROM sessions WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
-    if (!s) fail(404, "Session introuvable");
+    if (!s) fail(404, "Mission introuvable");
     if (seg.length === 2 && m === "GET") return json(await sessionPayload(db, s));
     if (seg.length === 2 && m === "PATCH") {
       const v = await validSession(db, pid, await body(request));
@@ -448,7 +448,7 @@ async function childHistory(db, childId) {
     const key = r.play_id || `${r.session_id}:${new Date(r.created_at).toISOString().slice(0, 10)}`;
     if (!plays.has(key)) {
       plays.set(key, {
-        id: key, session_id: r.session_id, session_name: r.current_name || r.session_name || "Session supprimée",
+        id: key, session_id: r.session_id, session_name: r.current_name || r.session_name || "Mission supprimée",
         mode: r.mode, level: r.level, started_at: r.created_at, ended_at: r.created_at, groups: new Map(), feeling: null,
       });
     }
@@ -596,7 +596,7 @@ async function validSession(db, pid, b) {
   if (!ids.length) fail(400, "Choisis au moins un mot");
   const owned = await db.prepare(`SELECT id FROM words WHERE parent_id = ? AND id IN (${ids.map(() => "?").join(",")})`).bind(pid, ...ids).all();
   if (owned.results.length !== ids.length) fail(400, "Mot introuvable");
-  const name = (typeof b.name === "string" && b.name.trim()) ? cleanName(b.name, "Le nom") : "Session du " + new Date().toLocaleDateString("fr-FR");
+  const name = (typeof b.name === "string" && b.name.trim()) ? cleanName(b.name, "Le nom") : "Mission du " + new Date().toLocaleDateString("fr-FR");
   const level = ["help", "normal", "advanced"].includes(b.level) ? b.level : "normal";
   const review = b.review === false || b.review === 0 ? 0 : 1;
   return { child_id: child.id, mode, word_ids: ids, name, level, review };
@@ -710,7 +710,7 @@ async function kidRoute(request, seg, m, env) {
   }
   if (seg[0] === "sessions" && seg[1]) {
     const s = await db.prepare("SELECT * FROM sessions WHERE id = ? AND child_id = ?").bind(seg[1], kid.id).first();
-    if (!s) fail(404, "Session introuvable");
+    if (!s) fail(404, "Mission introuvable");
     if (seg.length === 2 && m === "GET") return json(await sessionPayload(db, s, "/api/kid/words"));
     if (seg[2] === "results" && m === "POST") return saveResults(db, s, await body(request));
     if (seg[2] === "eval" && m === "POST") return saveEval(db, s, await body(request));

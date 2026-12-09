@@ -50,7 +50,7 @@
     <a href="#/" class="btn btn-small btn-ghost">Je suis un parent</a>
   </section>
 
-  <!-- ===== Accès enfant : ses sessions ===== -->
+  <!-- ===== Accès enfant : ses missions ===== -->
   <section id="screen-kid" class="screen">
     <header class="topnav">
       <div class="brand"><span aria-hidden="true">🎒</span> Cartable Malin</div>
@@ -59,7 +59,7 @@
     <header class="hero">
       <div id="kid-avatar" class="mascot" aria-hidden="true">🦊</div>
       <h1 id="kid-title">Salut !</h1>
-      <p class="subtitle">Choisis une session</p>
+      <p class="subtitle">Choisis une mission</p>
     </header>
     <ul id="kid-sessions" class="kid-sessions"></ul>
   </section>
@@ -73,20 +73,21 @@
       </div>
     </header>
     <nav class="tabs" role="tablist">
-      <button type="button" class="tab" data-tab="sessions" role="tab">🎯 Sessions</button>
+      <button type="button" class="tab" data-tab="sessions" role="tab">🎯 Missions</button>
       <button type="button" class="tab" data-tab="words" role="tab">🔤 Mots</button>
+      <button type="button" class="tab" data-tab="tags" role="tab">🏷 Tags</button>
       <button type="button" class="tab" data-tab="children" role="tab">🧒 Enfants</button>
     </nav>
 
     <div id="panel-sessions" class="panel">
       <div class="card">
         <div class="card-head">
-          <h2>Sessions</h2>
-          <button id="new-session-btn" type="button" class="btn btn-go">+ Nouvelle session</button>
+          <h2>Missions</h2>
+          <button id="new-session-btn" type="button" class="btn btn-go">+ Nouvelle mission</button>
         </div>
         <p id="sessions-missing" class="hint hidden"></p>
         <form id="session-form" class="session-form hidden">
-          <h3 id="session-form-title">Nouvelle session</h3>
+          <h3 id="session-form-title">Nouvelle mission</h3>
           <label class="field">Pour
             <select id="session-child"></select>
           </label>
@@ -131,7 +132,7 @@
               </label>
             </div>
           </div>
-          <label class="check"><input type="checkbox" id="session-review" checked> Ajouter à la fin les mots ratés lors des sessions précédentes</label>
+          <label class="check"><input type="checkbox" id="session-review" checked> Ajouter à la fin les mots ratés lors des missions précédentes</label>
           <div class="field">Mode
             <div class="modes">
               <label class="mode">
@@ -154,11 +155,19 @@
           </div>
           <div class="form-actions">
             <button id="session-cancel" type="button" class="btn btn-ghost">Annuler</button>
-            <button id="session-create" type="submit" class="btn btn-go">Créer la session</button>
+            <button id="session-create" type="submit" class="btn btn-go">Créer la mission</button>
           </div>
         </form>
       </div>
       <div id="sessions-by-child"></div>
+    </div>
+
+    <div id="panel-tags" class="panel hidden">
+      <div class="card">
+        <h2>Tags</h2>
+        <p class="hint">Les tags rangent tes mots (niveau, son, thème, dictée de la semaine…). Ouvre un tag pour le renommer, le supprimer, ou y ajouter et retirer des mots.</p>
+        <div id="tags-body" class="tags-body"></div>
+      </div>
     </div>
 
     <div id="panel-words" class="panel hidden">
@@ -217,7 +226,7 @@
     <div id="stats-body" class="stats-body"></div>
   </section>
 
-  <!-- ===== Début de session (enfant) ===== -->
+  <!-- ===== Début de mission (enfant) ===== -->
   <section id="screen-play-intro" class="screen center">
     <div id="play-intro-avatar" class="mascot big" aria-hidden="true">🎒</div>
     <h1 id="play-intro-title">C'est parti !</h1>
@@ -283,15 +292,15 @@
       <button id="next-btn" class="btn btn-giant btn-go">➡ Suite</button>
       <button id="fix-btn" class="btn btn-big btn-secondary">✏️ Corriger les mots ratés</button>
       <button id="retry-btn" class="btn btn-big btn-primary">🔁 Tout réessayer</button>
-      <button id="results-quit-btn" class="btn btn-big btn-ghost">Arrêter la session</button>
+      <button id="results-quit-btn" class="btn btn-big btn-ghost">Arrêter la mission</button>
     </div>
   </section>
 
-  <!-- ===== Fin de session ===== -->
+  <!-- ===== Fin de mission ===== -->
   <section id="screen-end" class="screen center">
     <div id="end-avatar" class="mascot big" aria-hidden="true">🏆</div>
     <h1 id="end-title">Bravo !</h1>
-    <p class="subtitle">Session terminée, tu as tout fait ! 🌟</p>
+    <p class="subtitle">Mission terminée, tu as tout fait ! 🌟</p>
     <div id="eval-box" class="eval-box">
       <h2>C'était comment ?</h2>
       <div id="eval-choices" class="eval-choices"></div>
