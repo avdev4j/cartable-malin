@@ -5,9 +5,10 @@ Application ludique d'aide aux devoirs pour les enfants dys (dyslexie, dysgraphi
 ## Fonctionnement
 
 **Espace parent** (compte e-mail + mot de passe)
+- **Compte** (⚙️ à côté de l'e-mail) : un **code de secours** est donné à l'inscription ; il permet de choisir un nouveau mot de passe (« Mot de passe oublié ? ») et ne sert qu'une fois. On peut aussi changer son mot de passe, **télécharger ses données** (JSON) et **supprimer son compte**. Page [confidentialité](public/confidentialite.html).
 - **Enfants** : prénom + avatar (modifiables), réglages de confort de lecture (police Andika / OpenDyslexic / Lexend, taille des lettres, fond crème / pastel / blanc / fort contraste, lettres qui se ressemblent en couleur, syllabes colorées, mot modèle montré avant, petits sons), et **📊 Stats** : nombre de missions, réussite moyenne, mots les plus difficiles, ressenti de l'enfant, bouton « Remettre les stats à zéro », et **historique des missions** en lecture seule (pour chaque mot : première réponse avec les erreurs soulignées, nombre d'essais, ampoules utilisées).
 - **🔑 Accès enfant** : un code tiré au hasard ou choisi par le parent (6 lettres ou chiffres minimum, unique), ou un lien direct, permet à l'enfant d'ouvrir ses missions sans le compte parent. L'appareil reste connecté ; « Nouveau code » ou « Retirer l'accès » déconnecte les appareils.
-- **Mots** : plus de 400 mots intégrés dès la création du compte (noms avec leur article : « la girafe »), avec leurs lettres muettes et des tags : niveau (CP, CE1, CE2, CM), son (son oi, son ch…), thème (animaux, école…) et mots outils. On peut créer ses mots, poser ses propres tags (ex. « dictée 12 »), filtrer par tags, et taguer d'un coup tous les mots affichés. Toucher une lettre la marque **muette** (grisée pour l'enfant). 🎙 enregistre la voix du parent, c'est elle que l'enfant entend. Un mot n'existe qu'une fois (majuscules et espaces ignorés ; « où » et « ou » restent deux mots).
+- **Mots** : plus de 400 mots intégrés dès la création du compte (noms avec leur article : « la girafe »), avec leurs lettres muettes et des tags : niveau (CP, CE1, CE2, CM), son (son oi, son ch…), thème (animaux, école…) et mots outils. On peut créer ses mots, poser ses propres tags (ex. « dictée 12 »), filtrer par tags, et taguer d'un coup tous les mots affichés. Toucher une lettre la marque **muette** (grisée pour l'enfant). 🎙 enregistre la voix du parent, c'est elle que l'enfant entend ; « 🎙 Enregistrer ma voix » enchaîne les mots affichés qui n'en ont pas, un par un. Le formulaire de mission signale les mots sans voix enregistrée. Un mot n'existe qu'une fois (majuscules et espaces ignorés ; « où » et « ou » restent deux mots).
 - **🏷 Tags** : la liste des tags ; ouvrir un tag permet de le renommer, de le supprimer (les mots restent), et d'y ajouter ou retirer des mots (recherche, création directe).
 - **Missions** (modifiables, ⧉ pour dupliquer) : pour un enfant, des mots choisis avec une recherche (auto-complétion, création directe si le mot n'existe pas) et des filtres par tag (« Ajouter les N mots trouvés »), un niveau, les mots à revoir et un mode. Une longue mission est découpée en séries d'environ 10 mots, avec un résumé après chaque série.
   Niveaux : *Avec aide* (lettres du mot + ampoule 💡 qui place la lettre suivante), *Normal* (lettres du mot), *Avancé* (lettres en plus, surtout des lettres qu'on confond).
@@ -31,10 +32,14 @@ Voix utilisée : l'enregistrement du parent, sinon une voix serveur si `GOOGLE_T
 - `public/` : interface (HTML, CSS, modules JS sans dépendance).
 - `src/index.js` : Worker Cloudflare, API JSON `/api/*`, base **D1** (binding `DB`), schéma créé automatiquement. Mots de passe hachés (PBKDF2), mission par cookie HttpOnly.
 - La base D1 est créée automatiquement au premier déploiement (provisionnement automatique de Wrangler).
+- Sécurité : essais de connexion limités (parent, code enfant, code de secours ; 429 au-delà), en-têtes de sécurité (`public/_headers` pour l'app, CSP stricte), l'API n'accepte que du JSON.
+- Application installable (PWA) : `manifest.webmanifest`, `sw.js` (réseau d'abord, copie locale hors ligne), icônes dans `public/icons/`.
+- Tests de bout en bout Playwright dans `tests/` (`npm test`), lancés par GitHub Actions à chaque push.
 
 ```bash
 npm install
 npm run dev     # http://localhost:8787 (base D1 locale)
+npx playwright install chromium && npm test   # tests (Worker local sur le port 8788, base vide)
 npm run deploy
 ```
 

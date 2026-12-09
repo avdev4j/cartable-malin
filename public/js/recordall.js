@@ -1,0 +1,76 @@
+/* Enregistrer sa voix pour plusieurs mots à la suite : un mot à l'écran, 🎙 puis « Suivant ». */
+import { api } from "./api.js";
+import { speech, recorder } from "./audio.js";
+import { el, displayText, toast } from "./util.js";
+
+const audioUrl = (w) => (w.has_audio ? `/api/words/${w.id}/audio?v=${w.audio_v}` : null);
+
+/** words : les mots à enregistrer (objets de /api/words, mis à jour sur place). onClose est appelé à la fin. */
+export function recordWords(words, onClose) {
+  if (!words.length) return;
+  if (!recorder.supported) { toast("Le micro n'est pas disponible sur cet appareil.", "bad"); return; }
+  let i = 0;
+  let done = 0;
+  const overlay = el("div", { className: "overlay", role: "dialog", "aria-modal": "true", "aria-label": "Enregistrer ma voix" });
+  const close = () => {
+    recorder.stop();
+    overlay.remove();
+    document.removeEventListener("keydown", onKey);
+    onClose && onClose(done);
+  };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+
+  function render() {
+    const w = words[i];
+    const recording = recorder.isRecording("batch");
+    const box = el("div", { className: "card record-box" },
+      el("div", { className: "record-head" },
+        el("span", { className: "hint", textContent: `Mot ${i + 1} sur ${words.length}` }),
+        el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: "Fermer", onclick: close })),
+      el("p", { className: "record-word", textContent: displayText(w.text).join("") }),
+      el("p", { className: "hint", textContent: recording ? "Je t'écoute… touche ⏹ quand tu as fini." : w.has_audio ? "✅ Ta voix est enregistrée. Tu peux la réécouter ou recommencer." : "Touche 🎙 et dis le mot clairement." }),
+      el("div", { className: "record-actions" },
+        el("button", {
+          type: "button", className: "btn btn-giant btn-mic" + (recording ? " recording" : ""),
+          textContent: recording ? "⏹" : "🎙", "aria-label": recording ? "Arrêter" : "Enregistrer " + w.text,
+          onclick: () => toggle(w),
+        }),
+        el("button", {
+          type: "button", className: "btn btn-big btn-secondary", textContent: "🔊", "aria-label": "Écouter",
+          onclick: () => speech.say(w.text, { audioUrl: audioUrl(w) }),
+        })),
+      el("div", { className: "record-nav" },
+        el("button", { type: "button", className: "btn btn-ghost", textContent: "⬅ Précédent", disabled: i === 0 || recording, onclick: () => { i--; render(); } }),
+        el("button", {
+          type: "button", className: "btn btn-go", disabled: recording,
+          textContent: i === words.length - 1 ? "🏁 Terminer" : w.has_audio ? "Suivant ➡" : "Passer ➡",
+          onclick: () => { if (i === words.length - 1) close(); else { i++; render(); } },
+        })));
+    overlay.replaceChildren(box);
+  }
+
+  async function toggle(w) {
+    if (recorder.isRecording("batch")) { recorder.stop(); return; }
+    try {
+      await recorder.start("batch", async (blob) => {
+        render();
+        if (!blob) return;
+        try {
+          const r = await api.put(`/api/words/${w.id}/audio`, blob);
+          if (!w.has_audio) done++;
+          w.has_audio = true;
+          w.audio_v = r.audio_v;
+          render();
+          speech.say(w.text, { audioUrl: audioUrl(w) });
+        } catch (err) { toast(err.message, "bad"); }
+      });
+      render();
+    } catch (err) {
+      toast(err && err.name === "NotAllowedError" ? "Le micro est refusé : autorise-le dans les réglages du navigateur." : "Le micro n'a pas pu démarrer.", "bad");
+    }
+  }
+
+  document.body.append(overlay);
+  render();
+}

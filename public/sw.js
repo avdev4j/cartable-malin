@@ -1,0 +1,42 @@
+/* Service worker de Cartable Malin : l'app s'ouvre même avec un réseau capricieux.
+ * - Fichiers de l'app : réseau d'abord (pour recevoir les mises à jour), copie locale si hors ligne.
+ * - Enregistrements de voix (adresse versionnée ?v=) : copie locale d'abord.
+ * - Le reste de l'API n'est jamais mis en cache. */
+const CACHE = "cm-v1";
+const SHELL = ["/", "/style.css", "/js/main.js", "/js/api.js", "/js/util.js", "/js/audio.js", "/js/game.js",
+  "/js/dashboard.js", "/js/wordlists.js", "/js/account.js", "/js/recordall.js", "/manifest.webmanifest", "/icons/icon-192.png"];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+self.addEventListener("fetch", (e) => {
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== location.origin) return;
+  if (url.pathname.startsWith("/api/")) {
+    if (/\/audio$/.test(url.pathname) && url.searchParams.has("v") && !req.headers.has("range")) {
+      e.respondWith(caches.open(CACHE).then(async (c) => {
+        const hit = await c.match(req);
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok && res.status === 200) c.put(req, res.clone());
+        return res;
+      }));
+    }
+    return;
+  }
+  e.respondWith(fetch(req).then((res) => {
+    if (res.ok && res.status === 200 && res.type === "basic") {
+      const copy = res.clone();
+      caches.open(CACHE).then((c) => c.put(req.mode === "navigate" ? "/" : req, copy));
+    }
+    return res;
+  }).catch(async () => (await caches.match(req.mode === "navigate" ? "/" : req)) || Response.error()));
+});
