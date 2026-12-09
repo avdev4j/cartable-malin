@@ -33,6 +33,7 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     mult: `${nWords} calcul${s} de tables de multiplication.`,
   }[play.kind];
   $("play-intro-start").disabled = nWords === 0;
+  $("skip-btn").textContent = play.kind === "mult" ? "⏭ Passer ce calcul" : "⏭ Passer ce mot";
   $("instruction").textContent = INSTRUCTIONS[play.kind];
   play.instructionSaid = false;
   // Une pause en cours sur cette mission ? On propose de reprendre là où l'enfant s'était arrêté.
@@ -215,6 +216,7 @@ function startRound() {
   $("model-again").classList.toggle("hidden", !play.show_model);
   layoutSize();
   renderRound();
+  setHintReady(false);
   if (play.show_model) showModel();
   else setTimeout(sayFirst, 350);
 }
@@ -315,8 +317,23 @@ function hideModel() {
 }
 
 // --- Ampoule (niveau « avec aide ») : place la bonne lettre suivante ----------
+/** L'ampoule ne sert qu'après un essai : l'enfant valide d'abord, ensuite elle place une lettre. */
+function setHintReady(ready) {
+  if (!round) return;
+  round.hintReady = ready;
+  const b = $("hint-btn");
+  b.classList.toggle("waiting", !ready);
+  b.setAttribute("aria-label", ready ? "Indice : placer la lettre suivante" : "Indice : essaie d'abord, puis valide");
+}
+
 function giveHint() {
   if (!round || round.done) return;
+  if (!round.hintReady) {
+    const msg = "Essaie d'abord et valide. Ensuite, l'ampoule pourra t'aider 💡";
+    setFeedback(msg, "");
+    readFeedback(msg);
+    return;
+  }
   const i = round.slots.findIndex((s, k) => !round.locked[k] && !isRight(k));
   if (i < 0) return;
   const s = round.slots[i];
@@ -331,6 +348,7 @@ function giveHint() {
   if (occupant != null && from != null) round.placement[from] = occupant;
   round.locked[i] = true;
   round.hints++;
+  setHintReady(false);
   clearMarks();
   sfx.drop();
   renderRound();
@@ -445,6 +463,11 @@ function moveTile(tileId, targetSlot) {
   clearMarks();
   sfx.drop();
   renderRound();
+  // Mode continu : pas de correction en cours de mot, l'ampoule s'allume quand l'enfant a posé toutes ses lettres.
+  if (play.mode === "continuous") {
+    round.movedSinceHint = true;
+    setHintReady(round.placement.every((x) => x != null));
+  }
 }
 
 function clearMarks() {
@@ -646,10 +669,12 @@ function validate() {
     const n = ok.filter((g) => !g).length;
     const right = ok.filter((g, i) => g && !round.given.has(i)).length;
     const well = right ? `${right} lettre${right > 1 ? "s" : ""} bien placée${right > 1 ? "s" : ""} ✓. ` : "Presque ! ";
-    const msg = well + (n === 1 ? "Change la lettre marquée ✗." : `Change les ${n} lettres marquées ✗.`);
+    const msg = well + (n === 1 ? "Change la lettre marquée ✗." : `Change les ${n} lettres marquées ✗.`)
+      + (play.level === "help" ? " L'ampoule peut t'aider 💡" : "");
     setFeedback(msg, "bad");
     if (!calm()) sfx.bad();
     readFeedback(msg);
+    setHintReady(true);
     $("validate-btn").disabled = false;
   }
 }

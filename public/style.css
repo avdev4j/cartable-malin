@@ -834,3 +834,4 @@ body.calm .cheer, body.calm .confetti { display: none; }
 .kid-letters > summary::-webkit-details-marker { display: none; }
 .access-pics { display: flex; gap: 8px; }
 .access-pic { font-size: 40px; background: #f1efff; border-radius: 14px; padding: 4px 8px; }
+.btn-hint.waiting { opacity: .45; }
