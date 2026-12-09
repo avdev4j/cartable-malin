@@ -25,7 +25,9 @@
         <input id="word-input" type="text" placeholder="Un mot ou un groupe de mots…" maxlength="40" autocapitalize="off" spellcheck="false">
         <button type="submit" class="btn btn-primary">Ajouter</button>
       </form>
-      <p class="hint">Touche une lettre pour la marquer <span class="silent-demo">muette</span> (elle sera grisée pour l'enfant).</p>
+      <p class="hint">Touche une lettre pour la marquer <span class="silent-demo">muette</span> (elle sera grisée pour l'enfant).<br>
+        🎙 enregistre ta voix pour le mot (touche encore pour arrêter) : c'est elle que ton enfant entendra.</p>
+      <p id="mic-error" class="hint mic-error hidden">Impossible d'utiliser le micro. Autorise l'accès au micro pour ce site dans les réglages du navigateur.</p>
       <ul id="word-list" class="word-list"></ul>
       <p id="empty-list" class="empty">Aucun mot pour l'instant.</p>
     </div>
