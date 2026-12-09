@@ -848,4 +848,12 @@ body.calm .cheer, body.calm .confetti { display: none; }
 .access-pics { display: flex; gap: 8px; }
 .access-pic { font-size: 40px; background: #f1efff; border-radius: 14px; padding: 4px 8px; }
 .btn-hint.waiting { opacity: .45; }
-body.modal-open { overflow: hidden; }
+/* Fenêtre ouverte : la page derrière ne bouge plus (iOS compris, d'où le position: fixed). */
+body.modal-open { position: fixed; left: 0; right: 0; overflow: hidden; }
+.modal-backdrop { touch-action: none; }
+@media (max-width: 600px) {
+  .font-panel {
+    left: 0; top: 0; transform: none; width: 100%; height: 100dvh; max-height: none; border-radius: 0;
+    padding: max(16px, env(safe-area-inset-top)) 16px 0;
+  }
+}

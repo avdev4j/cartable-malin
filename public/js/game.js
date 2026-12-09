@@ -968,13 +968,28 @@ function renderFontPanel() {
     onclick: () => pick(t.k, t.on ? (isOn(t) ? t.off : t.on) : !st[t.k]),
   }, el("span", { className: "toggle-dot", "aria-hidden": "true" }), el("span", { textContent: t.label }))));
 }
+/** Bloque le défilement de la page derrière une fenêtre (sur iOS, overflow: hidden ne suffit pas). */
+let lockedY = null;
+function lockScroll(on) {
+  const b = document.body;
+  if (on && lockedY == null) {
+    lockedY = window.scrollY;
+    b.style.top = `-${lockedY}px`;
+    b.classList.add("modal-open");
+  } else if (!on && lockedY != null) {
+    b.classList.remove("modal-open");
+    b.style.top = "";
+    window.scrollTo(0, lockedY);
+    lockedY = null;
+  }
+}
 function toggleFontPanel(open) {
   const panel = $("font-panel");
   const show = open ?? panel.classList.contains("hidden");
   if (show) renderFontPanel();
   panel.classList.toggle("hidden", !show);
   $("font-backdrop").classList.toggle("hidden", !show);
-  document.body.classList.toggle("modal-open", show);
+  lockScroll(show);
   if (show) { panel.scrollTop = 0; setTimeout(() => $("font-close").focus({ preventScroll: true }), 50); }
 }
 
