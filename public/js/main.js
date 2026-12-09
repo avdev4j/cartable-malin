@@ -19,7 +19,7 @@ async function route() {
   if (!me) {
     try {
       me = await api.get("/api/me");
-      $("me-email").textContent = "⚙️ " + me.email;
+      showMe();
       $("recovery-nudge").classList.toggle("hidden", !!me.has_recovery);
       speech.probeServer();
     } catch (_) {
@@ -65,6 +65,12 @@ api.onUnauthorized = () => {
   me = null;
   show("screen-login");
 };
+
+/** En haut du QG : « Mon compte » sur téléphone, l'e-mail sur un grand écran. */
+function showMe() {
+  $("me-email").replaceChildren("⚙️ ", el("span", { className: "me-label", textContent: "Mon compte" }), el("span", { className: "me-mail", textContent: me.email }));
+  $("me-email").title = "Mon compte (" + me.email + ")";
+}
 
 // --- Accès enfant ------------------------------------------------------------
 async function kidRoute(page, id, sub) {
@@ -212,7 +218,7 @@ $("auth-form").addEventListener("submit", async (e) => {
       code: authMode === "recover" ? $("auth-code").value : undefined,
     });
     me.has_recovery = true;
-    $("me-email").textContent = "⚙️ " + me.email;
+    showMe();
     $("recovery-nudge").classList.add("hidden");
     $("auth-password").value = "";
     $("auth-code").value = "";
@@ -235,7 +241,7 @@ $("auth-passkey").addEventListener("click", async () => {
   try {
     me = await loginWithPasskey();
     me.has_recovery = true; // le bandeau se mettra à jour au prochain chargement
-    $("me-email").textContent = "⚙️ " + me.email;
+    showMe();
     route();
   } catch (err) {
     $("auth-error").textContent = err.message;

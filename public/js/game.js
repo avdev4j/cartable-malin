@@ -686,7 +686,9 @@ function showListResults() {
   // Pas de note : un message d'encouragement, et la liste des mots pour revoir ensemble.
   $("result-title").textContent = ratio === 1 ? "Tout est juste !" : cheer();
   $("result-mascot").textContent = ["🦉", "🏆", "🌈", "🚀", "💪", "🎉"][Math.floor(Math.random() * 6)];
-  $("result-score").textContent = ratio === 1 ? "Tu as reconstruit tous les mots. 🌟" : "Tu as bien travaillé. Regardons les mots ensemble.";
+  $("result-score").textContent = ratio === 1
+    ? { spell: "Tu as reconstruit tous les mots. 🌟", missing: "Tu as trouvé toutes les lettres. 🌟", choose: "Tu as trouvé tous les bons mots. 🌟", mult: "Tous tes calculs sont justes. 🌟" }[play.kind]
+    : play.kind === "mult" ? "Tu as bien travaillé. Regardons les calculs ensemble." : "Tu as bien travaillé. Regardons les mots ensemble.";
   const list = $("result-list");
   list.innerHTML = "";
   run.results.forEach((r) => {
