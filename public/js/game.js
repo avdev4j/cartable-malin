@@ -865,6 +865,7 @@ function showListResults() {
 
   const nextSeries = play.lists.slice(play.listIndex + 1).some((l) => l.words.length);
   $("fix-btn").classList.toggle("hidden", good === total);
+  $("fix-btn").textContent = play.kind === "mult" ? "✏️ Refaire les calculs ratés" : "✏️ Refaire les mots ratés";
   $("next-btn").textContent = nextSeries ? "➡ Série suivante" : "🏁 Terminer";
   show("screen-results");
   sfx.end();
@@ -881,9 +882,9 @@ function showEnd() {
   $("eval-thanks").classList.add("hidden");
   $("end-back-btn").classList.add("hidden");
   $("eval-choices").replaceChildren(...FEELINGS.map((f) => el("button", {
-    type: "button", className: "eval-choice", "aria-label": f.label,
+    type: "button", className: "eval-choice", "aria-label": f.say,
     onclick: (e) => chooseFeeling(f, e.currentTarget),
-  }, el("span", { textContent: f.emoji }), el("span", { textContent: f.label }))));
+  }, el("span", { textContent: f.emoji, "aria-hidden": "true" }))));
   show("screen-end");
   sfx.end();
   if (!calm()) confetti(40);
@@ -906,6 +907,7 @@ function chooseFeeling(f, btn) {
   document.querySelectorAll(".eval-choice").forEach((b) => b.classList.toggle("active", b === btn));
   document.querySelectorAll(".eval-choice").forEach((b) => (b.disabled = true));
   api.post(`${play.apiBase}/${play.id}/eval`, { level: f.level, play_id: play.playId }).catch(() => {});
+  if (play.settings.read_aloud) sayText(f.say);
   sfx.good();
   setTimeout(() => {
     $("eval-box").classList.add("hidden");
