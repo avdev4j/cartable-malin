@@ -86,6 +86,7 @@ test("« montrer le mot avant » est une option de la mission", async ({ page })
   // Dans le formulaire de mission, la case existe ; elle n'est plus dans les réglages de l'enfant.
   await page.goto("/#/sessions");
   await page.click("#new-session-btn");
+  await page.click("#session-options > summary");
   await expect(page.locator("#session-model-field")).toBeVisible();
 });
 

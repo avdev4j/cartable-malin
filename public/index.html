@@ -109,14 +109,16 @@
     </header>
     <nav class="tabs" role="tablist" aria-label="Sections du QG">
       <button type="button" class="tab" data-tab="sessions" role="tab">🎯 Missions</button>
+      <button type="button" class="tab" data-tab="children" role="tab">🧒 Enfants</button>
       <button type="button" class="tab" data-tab="words" role="tab">🔤 Mots</button>
       <button type="button" class="tab" data-tab="tags" role="tab">🏷 Tags</button>
-      <button type="button" class="tab" data-tab="children" role="tab">🧒 Enfants</button>
       <button id="tab-admin" type="button" class="tab hidden" data-tab="admin" role="tab">🛡 Admin</button>
     </nav>
     <p id="recovery-nudge" class="nudge hidden">🔑 Pense à créer ton code de secours, pour ne pas perdre ton compte si tu oublies ton mot de passe. <a href="#/account">Le créer</a></p>
 
     <div id="panel-sessions" class="panel">
+      <section id="getting-started" class="card getting-started hidden" aria-labelledby="gs-title"></section>
+      <section id="session-next" class="card session-next hidden" role="status"></section>
       <div class="card">
         <div class="card-head">
           <h2>Missions</h2>
@@ -125,7 +127,7 @@
         <p id="sessions-missing" class="hint hidden"></p>
         <form id="session-form" class="session-form hidden">
           <h3 id="session-form-title">Nouvelle mission</h3>
-          <label class="field">Pour
+          <label id="session-child-field" class="field">Pour
             <select id="session-child"></select>
           </label>
           <div class="field">Activité
@@ -140,9 +142,6 @@
               <div id="session-mult-mode" class="modes"></div>
             </div>
           </div>
-          <label class="field">Nom (facultatif)
-            <input id="session-name" type="text" maxlength="60" placeholder="ex. Dictée de jeudi">
-          </label>
           <div id="session-words-field" class="field word-picker">Mots
             <p id="session-chosen-title" class="hint"></p>
             <div id="session-chosen" class="picked-words"></div>
@@ -155,6 +154,12 @@
             <p id="session-results-hint" class="hint"></p>
             <button id="session-add-all" type="button" class="btn btn-small btn-secondary hidden">Ajouter tous les mots trouvés</button>
           </div>
+          <label class="field">Nom (facultatif)
+            <input id="session-name" type="text" maxlength="60" placeholder="ex. Dictée de jeudi">
+          </label>
+          <details id="session-options" class="session-options">
+            <summary><span class="session-options-title">⚙️ Réglages de la mission</span> <span id="session-options-sum" class="session-options-sum"></span></summary>
+            <p class="hint">Les réglages ci-dessous conviennent pour commencer. Change-les si besoin.</p>
           <div id="session-level-field" class="field">Niveau
             <div class="modes modes-3">
               <label class="mode">
@@ -205,6 +210,7 @@
               </label>
             </div>
           </div>
+          </details>
           <div class="form-actions">
             <button id="session-cancel" type="button" class="btn btn-ghost">Annuler</button>
             <button id="session-create" type="submit" class="btn btn-go">Créer la mission</button>
@@ -296,6 +302,7 @@
     <div id="play-intro-avatar" class="mascot big" aria-hidden="true">🎒</div>
     <h1 id="play-intro-title">C'est parti !</h1>
     <p class="subtitle say-row"><span id="play-intro-text"></span> <button type="button" class="btn-say" data-say="play-intro-title play-intro-text" aria-label="Écouter">🔈</button></p>
+    <ol id="play-intro-steps" class="intro-steps" aria-label="Ce que tu vas faire"></ol>
     <p id="play-intro-paused" class="subtitle hidden"></p>
     <button id="play-intro-resume" type="button" class="btn btn-giant btn-go hidden">⏯ Reprendre</button>
     <button id="play-intro-start" type="button" class="btn btn-giant btn-go">▶ Commencer</button>
