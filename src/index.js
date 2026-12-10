@@ -59,7 +59,7 @@ const fail = (status, message) => { throw new HttpError(status, message); };
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 
 async function ensureSchema(env) {
   if (schemaReady) return;
@@ -235,6 +235,14 @@ async function migrate(db, version) {
       "CREATE INDEX IF NOT EXISTS word_results_time ON word_results(created_at)",
     ]) await tryRun(sql);
   }
+  if (version < 9) {
+    // Dernière visite des guides déjà connectés avant la v8 : leur session la plus récente
+    // (ouverte SESSION_DAYS jours avant son expiration), ou à défaut le dernier jeu d'un de leurs enfants.
+    await tryRun(`UPDATE parents SET last_login_at = COALESCE(
+        (SELECT MAX(s.expires_at) - ${SESSION_DAYS * 86400000} FROM auth_sessions s WHERE s.parent_id = parents.id),
+        (SELECT MAX(r.created_at) FROM word_results r JOIN children c ON c.id = r.child_id WHERE c.parent_id = parents.id))
+      WHERE last_login_at IS NULL`);
+  }
 }
 
 /** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js). */
@@ -295,6 +303,11 @@ async function route(request, url, env, ctx) {
   if (p === "/api/me" && m === "GET") {
     // Les mots intégrés sont mis à disposition de chaque parent (une fois par version du catalogue).
     if (!parent.shared_catalog && (parent.catalog_v || 0) < CATALOG_VERSION) await seedCatalog(db, pid);
+    // Dernière visite : une session reste ouverte 90 jours, la connexion seule ne suffit pas.
+    // /api/me est appelé à chaque ouverture de l'app ; une écriture par heure au plus.
+    if (!parent.last_login_at || Date.now() - parent.last_login_at > 3600000) {
+      await db.prepare("UPDATE parents SET last_login_at = ? WHERE id = ?").bind(Date.now(), pid).run();
+    }
     // admin_check : aide à vérifier le réglage SUPERADMIN_EMAIL sans jamais révéler sa valeur.
     const adminSet = !!String(env.SUPERADMIN_EMAIL || "").trim();
     return json({ email: parent.email, has_recovery: !!parent.recovery_hash, is_admin: isAdmin(env, parent), must_reset: !!parent.must_reset,
@@ -1859,7 +1872,7 @@ async function currentParent(request, env) {
   const token = getCookie(request, SESSION_COOKIE);
   if (!token) return null;
   return env.DB.prepare(
-    `SELECT p.id, p.email, p.catalog_v, p.recovery_hash, p.shared_catalog, p.must_reset FROM auth_sessions s JOIN parents p ON p.id = s.parent_id
+    `SELECT p.id, p.email, p.catalog_v, p.recovery_hash, p.shared_catalog, p.must_reset, p.last_login_at FROM auth_sessions s JOIN parents p ON p.id = s.parent_id
      WHERE s.token_hash = ? AND s.expires_at > ? AND p.disabled_at IS NULL`).bind(await sha256(token), Date.now()).first();
 }
 

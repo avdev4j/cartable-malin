@@ -106,6 +106,7 @@ test("le superadmin voit la fiche d'un guide, ses enfants et les stats ; il peut
   const stats = await (await page.request.get("/api/admin/stats")).json();
   expect(stats.guides.total).toBeGreaterThanOrEqual(2);
   expect(stats.weeks).toHaveLength(8);
+  expect(stats.guides.login_7).toBeGreaterThanOrEqual(2);
   await page.goto("/#/admin");
   await expect(page.locator("#admin-totals")).toContainText("Guides");
   await page.fill("#admin-q", email);
