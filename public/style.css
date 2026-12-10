@@ -355,7 +355,7 @@ h2 { margin: 0 0 12px; font-size: 22px; }
 .rows { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #f7f6ff; border-radius: 16px; flex-wrap: wrap; }
 .row-avatar { font-size: 30px; }
-.row-title { flex: 1; font-size: 20px; min-width: 120px; }
+.row-title { flex: 1; font-size: 20px; min-width: 120px; overflow-wrap: anywhere; }
 .row-meta { font-size: 14px; color: var(--muted); font-family: var(--font-letters); }
 
 .avatar-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
@@ -694,6 +694,9 @@ body.syll-on .slot.syl-b { border-color: #f5a3bb; }
 .account-form { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .account-form .field { width: 100%; }
 .danger-zone { border: 2px solid #ffd0ce; }
+#account-body .add-row { flex-wrap: wrap; }
+#admin-guide-title { overflow-wrap: anywhere; }
+#account-body .add-row input { flex: 1 1 200px; }
 .nudge { margin: 0 auto 12px; max-width: 900px; padding: 10px 14px; border-radius: 12px; background: #fff3cd; font-size: 15px; }
 .nudge a { color: var(--purple-dark); font-weight: 700; }
 #auth-forgot { align-self: center; margin-top: 6px; }
@@ -727,12 +730,12 @@ body.spacing-on .fixed-char, body.spacing-on .record-word, body.spacing-on .kid-
 .box-label { font-size: 13px; color: var(--muted); }
 .box-due { font-size: 12px; font-weight: 700; color: #b35c00; }
 .box-1 { background: #ffe9e7; } .box-2 { background: #fff1db; } .box-3 { background: #fffadb; } .box-4 { background: #e9f9ee; } .box-5 { background: #dcf5ff; }
-.timeline { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; align-items: end; height: 150px; margin-top: 10px; }
+.timeline { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; align-items: end; height: 150px; margin-top: 10px; }
 .tl-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; }
 .tl-bar { width: 70%; max-width: 40px; border-radius: 8px 8px 3px 3px; background: linear-gradient(180deg, var(--purple), var(--purple-dark)); }
 .tl-bar.empty { background: #e6e3f7; }
 .tl-pct { font-size: 12px; font-weight: 700; }
-.tl-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.tl-label { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.2; }
 .err-kind { flex-wrap: wrap; }
 .err-tip { width: 100%; }
 .err-examples { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
@@ -1002,7 +1005,7 @@ body.modal-open { position: fixed; left: 0; right: 0; overflow: hidden; }
 .confirm-msg { margin: 0; font-size: 18px; line-height: 1.45; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
 /* Superadmin : écart entre les cadres, liens en forme de bouton sans soulignement, valeur absente discrète. */
-#admin-body, #admin-overview { display: flex; flex-direction: column; gap: 16px; }
+#admin-body, #admin-overview, #account-body { display: flex; flex-direction: column; gap: 16px; }
 #admin-body > .btn-ghost { align-self: flex-start; margin-bottom: 0; }
 a.btn { text-decoration: none; display: inline-block; }
 .stat-value.none { color: var(--muted); font-size: 20px; }
