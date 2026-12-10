@@ -730,12 +730,12 @@ body.spacing-on .fixed-char, body.spacing-on .record-word, body.spacing-on .kid-
 .box-label { font-size: 13px; color: var(--muted); }
 .box-due { font-size: 12px; font-weight: 700; color: #b35c00; }
 .box-1 { background: #ffe9e7; } .box-2 { background: #fff1db; } .box-3 { background: #fffadb; } .box-4 { background: #e9f9ee; } .box-5 { background: #dcf5ff; }
-.timeline { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; align-items: end; height: 150px; margin-top: 10px; }
+.timeline { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; align-items: end; height: 150px; margin-top: 10px; }
 .tl-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; }
 .tl-bar { width: 70%; max-width: 40px; border-radius: 8px 8px 3px 3px; background: linear-gradient(180deg, var(--purple), var(--purple-dark)); }
 .tl-bar.empty { background: #e6e3f7; }
 .tl-pct { font-size: 12px; font-weight: 700; }
-.tl-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.tl-label { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.2; }
 .err-kind { flex-wrap: wrap; }
 .err-tip { width: 100%; }
 .err-examples { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }

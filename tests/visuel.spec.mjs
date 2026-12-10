@@ -153,7 +153,8 @@ for (const [screen, options] of Object.entries(SCREENS)) {
 
     test(`espace enfant sur ${screen}`, async ({ page, browser }, testInfo) => {
       const { session, access_code } = await fixture(page);
-      const kid = await browser.newPage({ ...options, baseURL: testInfo.project.use.baseURL });
+      // Une adresse à part : securite.spec.mjs bloque volontairement les codes enfant de l'adresse habituelle pendant 15 min.
+      const kid = await browser.newPage({ ...options, baseURL: testInfo.project.use.baseURL, extraHTTPHeaders: { "CF-Connecting-IP": "10.0.0." + (screen === "mobile" ? 1 : 2) } });
       await kid.goto("/#/enfant");
       await check(kid, testInfo, `${screen}-enfant-code`);
       await kid.goto(`/#/enfant/${access_code}`);
