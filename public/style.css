@@ -753,6 +753,17 @@ body.spacing-on .fixed-char, body.spacing-on .record-word, body.spacing-on .kid-
   box-shadow: 0 5px 0 var(--purple-dark); transition: transform .1s;
 }
 body.spacing-on .choice-answer { letter-spacing: .12em; }
+.choice-answer { font-size: calc(clamp(30px, 8vw, 44px) * var(--tile-scale, 1)); }
+/* Mots proposés : mêmes couleurs de lettres et de syllabes que les tuiles */
+body.mirror-on .choice-answer:not(.wrong) .ch.mir-b { color: #1e6fd9; }
+body.mirror-on .choice-answer:not(.wrong) .ch.mir-d { color: #d63031; }
+body.mirror-on .choice-answer:not(.wrong) .ch.mir-p { color: #1e9e55; }
+body.mirror-on .choice-answer:not(.wrong) .ch.mir-q { color: #e17000; }
+body.mirror-on .choice-answer:not(.wrong) .ch.mir-m { color: #8e44ad; }
+body.mirror-on .choice-answer:not(.wrong) .ch.mir-n { color: #00897b; }
+body.syll-on .choice-answer .ch.syl-a { background: #dbeafe; }
+body.syll-on .choice-answer .ch.syl-b { background: #ffe4ec; }
+body.syll-on .choice-answer .ch { padding: 2px 0; }
 .choice-answer:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--purple-dark); }
 .choice-answer.number { font-size: clamp(40px, 11vw, 60px); }
 .choice-answer.wrong { border-style: dashed; border-color: var(--red); background: #ffe0de; color: #c0392b; text-decoration: line-through; box-shadow: none; }

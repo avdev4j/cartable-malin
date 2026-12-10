@@ -5,6 +5,14 @@ import { $, el } from "./util.js";
 export const CHANGELOG = [
   {
     date: "2026-12-10",
+    title: "Le bon mot parmi 3 : les mots suivent les réglages de lecture",
+    items: [
+      "Les mots proposés prennent maintenant les réglages de l'enfant : couleurs des lettres qui se ressemblent (b, d, p, q, m, n), syllabes en couleur et taille des lettres. La police, l'espacement et les minuscules marchaient déjà.",
+      "Les lettres muettes ne sont pas grisées ici : seul le bon mot en aurait, ce serait donner la réponse.",
+    ],
+  },
+  {
+    date: "2026-12-10",
     title: "Le bon mot parmi 3 : montrer le mot avant",
     items: [
       "L'option « Montrer le mot » marche aussi pour « Le bon mot parmi 3 », en mission seule ou en étape de parcours. Sans voix enregistrée, l'enfant voit le mot avant de le retrouver parmi les propositions.",
