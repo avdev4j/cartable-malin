@@ -86,8 +86,8 @@ export function learningCards(st, { onPlayDaily, onAdvance }) {
   // Réussite par tag
   if (st.by_tag.length) {
     cards.push(el("div", { className: "card" },
-      el("h2", { textContent: "🏷 Réussite par tag" }),
-      el("p", { className: "hint", textContent: "Les tags les plus difficiles en premier (au moins 3 mots joués)." }),
+      el("h2", { textContent: "🏷 Réussite par famille de mots" }),
+      el("p", { className: "hint", textContent: "Les familles les plus difficiles en premier (au moins 3 mots joués)." }),
       el("ul", { className: "feel-bars tag-bars" }, ...st.by_tag.map((t) => el("li", {},
         el("span", { className: "feel-label", textContent: t.tag }),
         el("span", { className: "bar" }, el("span", { className: "bar-fill", style: `width:${pct(t.ok, t.n)}%` })),

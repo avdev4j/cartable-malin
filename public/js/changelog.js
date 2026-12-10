@@ -5,6 +5,13 @@ import { $, el } from "./util.js";
 export const CHANGELOG = [
   {
     date: "2026-12-10",
+    title: "Les tags deviennent des familles de mots",
+    items: [
+      "Ce qu'on appelait « tags » s'appelle maintenant « familles de mots » : l'onglet « Mots et familles », la partie « Mes familles de mots » et les stats « Réussite par famille de mots ». Tes mots et tes familles ne changent pas.",
+    ],
+  },
+  {
+    date: "2026-12-10",
     title: "Fenêtres de confirmation",
     items: [
       "Avant une suppression ou un nouveau code, l'app demande confirmation dans sa propre fenêtre, et plus dans celle du navigateur. « Annuler » est choisi par défaut quand l'action ne peut pas être défaite.",
