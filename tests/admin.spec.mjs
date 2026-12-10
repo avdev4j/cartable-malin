@@ -142,3 +142,26 @@ test("nouveautés : la page est dans le QG, avec un point tant qu'elle n'a pas �
   await expect(page.locator(".changelog-entry").first()).toBeVisible();
   await expect(page.locator("#news-link")).not.toHaveClass(/unseen/);
 });
+
+test("les confirmations s'ouvrent dans une fenêtre de l'app : Annuler ne fait rien, Échap non plus", async ({ page, browser }) => {
+  const other = await browser.newPage();
+  const { email } = await signup(other);
+  await loginAdmin(page);
+  await page.goto("/#/admin");
+  await page.fill("#admin-q", email);
+  const row = page.locator(".admin-guides .row", { hasText: email });
+  await expect(row).toHaveCount(1);
+  await row.getByText("Supprimer").click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText(`Supprimer ${email} ?`);
+  await expect(dialog.locator(".confirm-cancel")).toBeFocused();
+  await dialog.locator(".confirm-cancel").click();
+  await expect(dialog).toBeHidden();
+  await row.getByText("Désactiver").click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(row).not.toContainText("Désactivé");
+  await row.getByText("Désactiver").click();
+  await dialog.locator(".confirm-ok").click();
+  await expect(row).toContainText("Désactivé");
+});

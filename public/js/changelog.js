@@ -14,6 +14,13 @@ export const CHANGELOG = [
   },
   {
     date: "2026-12-10",
+    title: "Fenêtres de confirmation",
+    items: [
+      "Avant une suppression ou un nouveau code, l'app demande confirmation dans sa propre fenêtre, et plus dans celle du navigateur. « Annuler » est choisi par défaut quand l'action ne peut pas être défaite.",
+    ],
+  },
+  {
+    date: "2026-12-10",
     title: "Page Nouveautés, comptes créés par l'administrateur",
     items: [
       "Cette page : la liste des changements de Cartable Malin, la plus récente en haut.",
