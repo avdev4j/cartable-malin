@@ -963,7 +963,7 @@ const SETTINGS_DEFAULTS = {
   short_series: false,     // séries de 5 mots au lieu de 10 (pauses plus fréquentes)
   needs: [],               // repères « Ce qui l'aide » cochés par le guide (ils ont réglé ce qui précède)
 };
-const NEEDS = ["read", "beginner", "listen", "touch", "steps", "calm", "quiet"];
+const NEEDS = ["read", "beginner", "listen", "touch", "steps", "calm"];
 function cleanSettings(v) {
   const o = typeof v === "object" && v ? v : {};
   const pick = (k, allowed) => (allowed.includes(o[k]) ? o[k] : SETTINGS_DEFAULTS[k]);
@@ -981,7 +981,8 @@ function cleanSettings(v) {
     read_aloud: bool("read_aloud"),
     lowercase: bool("lowercase"),
     short_series: bool("short_series"),
-    needs: Array.isArray(o.needs) ? NEEDS.filter((n) => o.needs.includes(n)) : [],
+    // « quiet » (Moins de bruit) a rejoint « calm » (Travailler au calme).
+    needs: Array.isArray(o.needs) ? NEEDS.filter((n) => o.needs.includes(n) || (n === "calm" && o.needs.includes("quiet"))) : [],
     // Classe de l'enfant (choisie par le guide) : sert à proposer des mots de son niveau.
     grade: pick("grade", ["", "CP", "CE1", "CE2", "CM"]),
   };
