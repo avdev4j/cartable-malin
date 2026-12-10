@@ -42,12 +42,9 @@ const NEEDS = [
   { id: "steps", label: "⏱️ Avancer par petites étapes",
     changes: ["séries courtes de 5 mots, avec une pause après chacune"],
     set: { short_series: true } },
-  { id: "calm", label: "🧘 Un écran calme",
-    changes: ["pas de confettis, moins d'animations", "fond blanc uni"],
-    set: { calm: true, theme: "white" } },
-  { id: "quiet", label: "🔇 Moins de bruit",
-    changes: ["aucun petit son (la voix qui lit les mots reste là avec 🔊)"],
-    set: { sounds: false } },
+  { id: "calm", label: "🧘 Travailler au calme",
+    changes: ["pas de confettis, moins d'animations", "fond blanc uni", "aucun petit son de jeu (la voix qui lit les mots et les consignes reste)"],
+    set: { calm: true, theme: "white", sounds: false } },
 ];
 // Quand deux repères changent le même réglage, on garde la valeur qui aide le plus (la dernière de la liste).
 const STRONGER = { size: ["normal", "large", "xlarge"], pace: ["auto", "manual"], sounds: [true, false] };
@@ -72,7 +69,7 @@ function needsPicker(st, rerender, label) {
     }));
 }
 const needsChanges = (st) => NEEDS.filter((n) => (st.needs || []).includes(n.id)).flatMap((n) => n.changes);
-const NEEDS_HINT = "Pas besoin de diagnostic : coche ce que tu remarques, tu peux en cocher plusieurs.";
+const NEEDS_HINT = "Coche ce que tu remarques chez l'enfant. Tu peux en cocher plusieurs.";
 const state = {
   children: [], sessions: [], words: [], sessView: { q: "", filter: "all", shown: {} },
   tab: "sessions", draft: null, editChild: null,
