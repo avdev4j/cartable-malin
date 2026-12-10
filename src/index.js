@@ -672,6 +672,10 @@ async function pathInfo(db, s) {
 }
 
 /** La mission telle qu'on la joue à l'étape n d'un parcours. */
+/** Temps d'affichage du mot montré avant l'exercice, en secondes. 0 : il reste jusqu'à ce que l'enfant touche le bouton. */
+const MODEL_TIMES = [0, 3, 5, 10];
+const modelTime = (v) => (MODEL_TIMES.includes(Number(v)) ? Number(v) : 0);
+
 function stepSession(s, steps, n) {
   const st = steps[n - 1];
   return { ...s, kind: st.kind, level: st.level || s.level, word_ids: st.word_ids ? JSON.stringify(st.word_ids) : s.word_ids };
@@ -716,7 +720,8 @@ async function stepPayload(db, s, wordsBase = "/api/words") {
   // Anciennes missions : le réglage était sur l'enfant, on le garde tant que la mission n'est pas modifiée.
   let showModel = config.show_model;
   if (showModel === undefined && childRow) { try { showModel = !!JSON.parse(childRow.settings || "{}").show_model; } catch (_) { showModel = false; } }
-  return { id: s.id, name: s.name, mode: s.mode, level: s.level, kind, article: !!s.article, show_model: ["spell", "missing"].includes(kind) && !!showModel,
+  return { id: s.id, name: s.name, mode: s.mode, level: s.level, kind, article: !!s.article, show_model: ["spell", "missing", "choose"].includes(kind) && !!showModel,
+    model_time: modelTime(config.model_time),
     mult_mode: kind === "mult" && ["type", "build"].includes(config.mult_mode) ? config.mult_mode : "choose",
     child: childRow ? childOut(childRow) : null, lists, words_base: wordsBase,
     phrases: await phraseVersions(db, pid), phrases_base: wordsBase.replace(/words$/, "phrases") };
@@ -1188,8 +1193,8 @@ async function validSession(db, parent, b) {
     ids = [...new Set(await materialize(db, parent, ids))]; // mots de départ copiés dans le compte
     const owned = await db.prepare("SELECT id FROM words WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))").bind(pid, JSON.stringify(ids)).all();
     if (owned.results.length !== ids.length) fail(400, "Mot introuvable");
-    // Montrer le mot quelques secondes avant de le recomposer : un choix de la mission.
-    if (kind !== "choose") config = { show_model: b.config?.show_model === true };
+    // Montrer le mot avant l'exercice : un choix de la mission, avec le temps d'affichage (0 = jusqu'au bouton).
+    config = { show_model: b.config?.show_model === true, model_time: modelTime(b.config?.model_time) };
     if (kind === "path") {
       // Parcours : 2 à 4 étapes, chacune une activité de mots et un niveau.
       const raw = (Array.isArray(b.config?.steps) ? b.config.steps : []).slice(0, MAX_STEPS);
