@@ -8,7 +8,7 @@ export const CHANGELOG = [
     title: "Parcours : plusieurs étapes sur les mêmes mots",
     items: [
       "Nouvelle activité « 📚 Parcours en étapes » : une seule mission fait travailler la même liste de mots en plusieurs étapes. Par exemple le bon mot parmi 3, puis les lettres manquantes, puis le mot à recomposer en entier.",
-      "Tu choisis de 2 à 4 étapes, et le niveau de chacune. Le bouton 📚 sur une mission existante crée un parcours avec ses mots.",
+      "Tu choisis de 2 à 4 étapes, et le niveau de chacune. Pour le bon mot parmi 3, le niveau fixe le nombre de mots proposés : 2 avec aide, 3 en normal, 4 en avancé. Le bouton 📚 sur une mission existante crée un parcours avec ses mots.",
       "L'enfant enchaîne les étapes dans la même séance et peut faire une pause entre deux. Il donne son ressenti à la fin du parcours.",
       "La Mission du jour devient aussi un parcours quand des mots sont encore fragiles (boîtes 1 et 2) : ces mots passent d'abord par le bon mot parmi 3 et les lettres manquantes, puis tous les mots sont à recomposer. Elle a alors 8 mots au plus.",
       "Seule la dernière étape fait avancer les révisions. Une mission « Le bon mot parmi 3 » ne fait plus monter un mot de boîte.",

@@ -33,7 +33,7 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   $("play-intro-text").textContent = {
     spell: `${nWords} mot${s} à reconstruire.`,
     missing: `${nWords} mot${s} à compléter : trouve les lettres qui manquent.`,
-    choose: `${nWords} mot${s} : écoute, puis trouve le mot bien écrit parmi 3.`,
+    choose: `${nWords} mot${s} : écoute, puis trouve le mot bien écrit parmi ${choiceWrong() + 1}.`,
     mult: `${nWords} calcul${s} de tables de multiplication.`,
   }[play.kind] + (data.kind === "mult" && data.mult_mode === "build" ? " Tu vas faire des groupes d'objets." : data.kind === "mult" && data.mult_mode === "type" ? " Tu écris toi-même le résultat." : "");
   // Ce qu'on attend de l'enfant, en 2 ou 3 images : compris avant même de lire la consigne.
@@ -117,6 +117,11 @@ function exitPlay() {
   play = null;
   cb && cb();
 }
+
+/** Nombre de mauvaises propositions dans « le bon mot parmi 3 », selon le niveau. */
+const CHOICE_WRONG = { help: 1, normal: 2, advanced: 3 };
+/** Une mission « Le bon mot parmi 3 » seule en propose toujours 3 ; une étape de parcours suit son niveau. */
+const choiceWrong = () => (play.path ? CHOICE_WRONG[play.level] ?? 2 : 2);
 
 /** Types de mission qui utilisent les cases et les tuiles ; les autres proposent 3 réponses. */
 const SLOT_KINDS = ["spell", "missing"];
@@ -308,7 +313,8 @@ function missingSlots(slots) {
 
 // --- Bon mot parmi 3, tables de multiplication -------------------------------
 function startChoiceRound(word) {
-  const options = play.kind === "mult" ? multOptions(word) : [word.text, ...wordDistractors(word.text, 2)];
+  // Le bon mot parmi 3 : « Avec aide » n'en propose que 2, « Avancé » en propose 4 (étape de parcours).
+  const options = play.kind === "mult" ? multOptions(word) : [word.text, ...wordDistractors(word.text, choiceWrong())];
   round = { word, choice: true, options: shuffle(options.map((text) => ({ text, wrong: false }))), attempts: 0, hints: 0, firstAnswer: null, done: false, chars: displayText(word.text), fixedUpTo: 0, slots: [] };
   renderProgress();
   $("list-name").textContent = run.list.name;

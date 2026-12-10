@@ -862,7 +862,7 @@ async function dailySession(db, child) {
     id: "daily", daily: true, parent_id: child.parent_id, child_id: child.id, name: "Mission du jour", mode: "immediate",
     kind: "spell", level, review: 0, article: 0, word_ids: JSON.stringify(ids),
     steps: fragile ? [
-      { kind: "choose", word_ids: weak },
+      { kind: "choose", level: "help", word_ids: weak },
       { kind: "missing", level: "help", word_ids: weak },
       { kind: "spell", level, word_ids: ids },
     ] : [],
@@ -1201,7 +1201,8 @@ async function validSession(db, parent, b) {
       // Parcours : 2 à 4 étapes, chacune une activité de mots et un niveau.
       const raw = (Array.isArray(b.config?.steps) ? b.config.steps : []).slice(0, MAX_STEPS);
       if (raw.some((st) => !st || !STEP_KINDS.includes(st.kind))) fail(400, "Chaque étape est une activité de mots");
-      const steps = raw.map((st) => st.kind === "choose" ? { kind: "choose" } : { kind: st.kind, level: ["help", "normal", "advanced"].includes(st.level) ? st.level : "normal" });
+      // Chaque étape a son niveau ; pour le bon mot parmi 3, il fixe le nombre de mots proposés (2, 3 ou 4).
+      const steps = raw.map((st) => ({ kind: st.kind, level: ["help", "normal", "advanced"].includes(st.level) ? st.level : "normal" }));
       if (steps.length < 2) fail(400, "Un parcours a au moins 2 étapes");
       config.steps = steps;
     }
