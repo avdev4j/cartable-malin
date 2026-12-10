@@ -39,6 +39,7 @@ async function route() {
       if (!data.lists.length) { toast("Rien à revoir aujourd'hui 🎉", "good"); location.hash = "#/child/" + id; return; }
       return startPlay(data, {
         apiBase: `/api/children/${id}`,
+        loadStep: (n) => api.get(`/api/children/${id}/daily?step=${n}`),
         saveSettings: (settings) => api.patch(`/api/children/${id}`, { settings }),
         onExit: () => (location.hash = "#/child/" + id),
       });
@@ -63,6 +64,7 @@ async function route() {
     try {
       const data = await api.get(`/api/sessions/${id}`);
       return startPlay(data, {
+        loadStep: (n) => api.get(`/api/sessions/${id}?step=${n}`),
         saveSettings: (settings) => (data.child ? api.patch(`/api/children/${data.child.id}`, { settings }) : Promise.resolve()),
         onExit: () => (location.hash = "#/sessions"),
       });
@@ -114,6 +116,7 @@ async function kidRoute(page, id, sub) {
       const data = await api.get(`/api/kid/sessions/${sub}`);
       return startPlay(data, {
         apiBase: "/api/kid/sessions",
+        loadStep: (n) => api.get(`/api/kid/sessions/${sub}?step=${n}`),
         saveSettings: async (patch) => { kid.settings = await api.patch("/api/kid/settings", patch); },
         onExit: () => (location.hash = "#/kid"),
       });
@@ -182,13 +185,15 @@ async function showKidHome() {
   const card = (s) => {
     const n = s.word_count;
     const done = s.plays > 0;
-    const meta = s.daily
+    const meta = (s.daily
       ? `${n} mot${n > 1 ? "s" : ""} à revoir aujourd'hui`
-      : `${n} ${s.kind === "mult" ? "calcul" : "mot"}${n > 1 ? "s" : ""}` + (s.plays ? ` · déjà jouée ${s.plays} fois` : "");
+      : `${n} ${s.kind === "mult" ? "calcul" : "mot"}${n > 1 ? "s" : ""}` + (s.plays ? ` · déjà jouée ${s.plays} fois` : ""))
+      + (s.path ? ` · étape ${s.path.step} sur ${s.path.total}` : "");
     return el("li", { className: "card kid-session" + (done ? " done" : "") + (s.daily ? " daily" : "") },
       el("div", { className: "kid-session-info" },
         el("span", { className: "kid-session-name", textContent: (s.daily ? "🌟 " : (KINDS[s.kind] || KINDS.spell).icon + " ") + s.name }),
-        el("span", { className: "kid-session-meta", textContent: meta })),
+        el("span", { className: "kid-session-meta", textContent: meta }),
+        s.path ? pathDots(s.path) : null),
       sayButton(`${s.name}. ${meta.replace("·", ".")}`, "Écouter le nom de la mission"),
       el("button", {
         type: "button", className: "btn btn-go btn-play", textContent: "▶", "aria-label": "Jouer " + s.name,
@@ -210,6 +215,15 @@ async function showKidHome() {
   ul.replaceChildren(
     ...(cards.length ? cards : [el("li", { className: "card empty", textContent: "Tu as fait toutes tes missions ! 🎉 Tu peux en refaire une ci-dessous." })]),
     ...(doneBox ? [doneBox] : []));
+}
+
+/** Les étapes d'un parcours sur la carte : finies ✔, en cours mise en avant. */
+function pathDots(path) {
+  const icons = { spell: "🔤", missing: "🧩", choose: "👀" };
+  return el("ol", { className: "path-dots small", "aria-hidden": "true" }, ...path.steps.map((k, i) => el("li", {
+    className: "path-dot" + (i + 1 < path.step ? " done" : i + 1 === path.step ? " now" : ""),
+    textContent: i + 1 < path.step ? "✔" : icons[k] || "🔤",
+  })));
 }
 
 /** Album d'autocollants : un par jour joué. */
