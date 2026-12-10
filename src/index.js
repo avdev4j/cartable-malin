@@ -59,7 +59,7 @@ const fail = (status, message) => { throw new HttpError(status, message); };
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 async function ensureSchema(env) {
   if (schemaReady) return;
@@ -216,6 +216,14 @@ async function migrate(db, version) {
       "DROP INDEX IF EXISTS word_results_child",
     ]) await tryRun(sql);
   }
+  if (version < 7) {
+    for (const sql of [
+      // Mots de départ partagés : un compte créé après cette version ne reçoit plus sa copie des ~400 mots.
+      "ALTER TABLE parents ADD COLUMN shared_catalog INTEGER NOT NULL DEFAULT 0",
+      // Mots de départ que le guide a supprimés (ou renommés) : ils ne lui sont plus montrés.
+      "CREATE TABLE IF NOT EXISTS catalog_hidden (parent_id TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (parent_id, key))",
+    ]) await tryRun(sql);
+  }
 }
 
 /** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js). */
@@ -273,7 +281,7 @@ async function route(request, url, env, ctx) {
 
   if (p === "/api/me" && m === "GET") {
     // Les mots intégrés sont mis à disposition de chaque parent (une fois par version du catalogue).
-    if ((parent.catalog_v || 0) < CATALOG_VERSION) await seedCatalog(db, pid);
+    if (!parent.shared_catalog && (parent.catalog_v || 0) < CATALOG_VERSION) await seedCatalog(db, pid);
     // admin_check : aide à vérifier le réglage SUPERADMIN_EMAIL sans jamais révéler sa valeur.
     const adminSet = !!String(env.SUPERADMIN_EMAIL || "").trim();
     return json({ email: parent.email, has_recovery: !!parent.recovery_hash, is_admin: isAdmin(env, parent),
@@ -425,22 +433,28 @@ async function route(request, url, env, ctx) {
     // Doublons créés avant la vérification d'unicité : signalés pour que le parent en supprime un.
     const seen = new Map();
     for (const w of results) { const k = wordKey(w.text); seen.set(k, (seen.get(k) || 0) + 1); }
-    return json(results.map((w) => ({ ...wordOut(w), duplicate: seen.get(wordKey(w.text)) > 1 })));
+    const out = results.map((w) => ({ ...wordOut(w), duplicate: seen.get(wordKey(w.text)) > 1 }));
+    const shared = await virtualCatalog(db, parent, new Set(seen.keys()));
+    if (!shared.length) return json(out);
+    for (const c of shared) out.push({ id: c.id, text: c.text, silent: c.silent, has_audio: false, audio_v: 0, tags: c.tags, session_count: 0, duplicate: false });
+    return json(out.sort((a, b) => a.text.localeCompare(b.text, "fr", { sensitivity: "base" })));
   }
   if (seg[0] === "words" && seg.length === 1 && m === "POST") {
     const b = await body(request);
-    const w = await findOrCreateWord(db, pid, b.text, b.silent, b.tags);
+    const w = await findOrCreateWord(db, parent, b.text, b.silent, b.tags);
     return json({ ...(await getWord(db, w.id)), created: w.created }, w.created ? 201 : 200);
   }
   // Ajoute (ou retire) un tag à plusieurs mots d'un coup.
   if (seg[0] === "words" && seg[1] === "tags" && seg.length === 2 && m === "POST") {
     const b = await body(request);
-    const ids = Array.isArray(b.ids) ? b.ids.map(String).slice(0, 500) : [];
+    let ids = Array.isArray(b.ids) ? b.ids.map(String).slice(0, 500) : [];
     const [add] = cleanTags([b.add]);
     const [remove] = cleanTags([b.remove]);
     if (!ids.length || (!add && !remove)) fail(400, "Rien à changer");
+    ids = await materialize(db, parent, ids);
     // « +parent_id » : SQLite passe alors par la clé primaire (quelques lignes lues) au lieu de parcourir tous les mots du guide.
-    const { results } = await db.prepare(`SELECT id, tags FROM words WHERE +parent_id = ? AND id IN (${ids.map(() => "?").join(",")})`).bind(pid, ...ids).all();
+    const { results } = await db.prepare("SELECT id, tags FROM words WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))")
+      .bind(pid, JSON.stringify(ids)).all();
     const ops = results.map((w) => {
       let tags = JSON.parse(w.tags || "[]");
       if (remove) tags = tags.filter((t) => tagKey(t) !== tagKey(remove));
@@ -451,7 +465,22 @@ async function route(request, url, env, ctx) {
     return json({ ok: true, count: ops.length });
   }
   if (seg[0] === "words" && seg[1]) {
-    const word = await db.prepare("SELECT id, audio_type, audio_v FROM words WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
+    let wordId = seg[1];
+    if (isCatalogId(wordId)) {
+      // Mot de départ : lire sa voix ou le supprimer ne demande pas de le copier dans le compte.
+      const c = catalog().byId.get(wordId);
+      const own = c && await db.prepare("SELECT id FROM words WHERE parent_id = ? AND text_key = ?").bind(pid, c.key).first();
+      if (own) wordId = own.id;
+      else if (c && parent.shared_catalog && !(await hiddenKeys(db, pid, [c.key])).size) {
+        if (seg[2] === "audio" && m === "GET") fail(404, "Pas d'enregistrement");
+        if (seg.length === 2 && m === "DELETE") {
+          await db.batch(hideCatalogKey(db, parent, c.key));
+          return json({ ok: true });
+        }
+        [wordId] = await materialize(db, parent, [wordId]);
+      }
+    }
+    const word = await db.prepare("SELECT id, text_key, audio_type, audio_v FROM words WHERE id = ? AND parent_id = ?").bind(wordId, pid).first();
     if (!word) fail(404, "Mot introuvable");
     if (seg.length === 2 && m === "PATCH") {
       const b = await body(request);
@@ -460,7 +489,10 @@ async function route(request, url, env, ctx) {
         const text = cleanWord(b.text);
         const dup = await db.prepare("SELECT text FROM words WHERE parent_id = ? AND text_key = ? AND id <> ?").bind(pid, wordKey(text), word.id).first();
         if (dup) fail(409, `Le mot « ${dup.text} » existe déjà`);
-        await db.prepare("UPDATE words SET text = ?, text_key = ?, silent = '[]' WHERE id = ?").bind(text, wordKey(text), word.id).run();
+        await db.batch([
+          db.prepare("UPDATE words SET text = ?, text_key = ?, silent = '[]' WHERE id = ?").bind(text, wordKey(text), word.id),
+          ...(wordKey(text) !== word.text_key ? hideCatalogKey(db, parent, word.text_key) : []),
+        ]);
       }
       if (b.silent !== undefined) {
         const silent = Array.isArray(b.silent) ? b.silent.filter((n) => Number.isInteger(n) && n >= 0 && n < 100) : [];
@@ -478,6 +510,7 @@ async function route(request, url, env, ctx) {
       await db.batch([
         db.prepare("DELETE FROM word_boxes WHERE word_id = ?").bind(word.id),
         db.prepare("DELETE FROM words WHERE id = ?").bind(word.id),
+        ...hideCatalogKey(db, parent, word.text_key),
         ...using.map((x) => db.prepare("UPDATE sessions SET word_ids = ? WHERE id = ?")
           .bind(JSON.stringify(JSON.parse(x.word_ids).filter((id) => id !== word.id)), x.id)),
       ]);
@@ -515,7 +548,7 @@ async function route(request, url, env, ctx) {
       return json(results.map((s) => ({ ...s, config: JSON.parse(s.config || "{}"), word_ids: JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)) })));
     }
     if (seg.length === 1 && m === "POST") {
-      const v = await validSession(db, pid, await body(request));
+      const v = await validSession(db, parent, await body(request));
       await underQuota(db, "SELECT COUNT(*) AS n FROM sessions WHERE parent_id = ?", pid, MAX_SESSIONS, "Tu as déjà 2 000 missions : supprime les anciennes pour en créer");
       const id = crypto.randomUUID();
       await db.prepare("INSERT INTO sessions (id, parent_id, child_id, name, mode, level, review, article, kind, config, word_ids, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
@@ -526,7 +559,7 @@ async function route(request, url, env, ctx) {
     if (!s) fail(404, "Mission introuvable");
     if (seg.length === 2 && m === "GET") return json(await sessionPayload(db, s));
     if (seg.length === 2 && m === "PATCH") {
-      const v = await validSession(db, pid, await body(request));
+      const v = await validSession(db, parent, await body(request));
       await db.prepare("UPDATE sessions SET child_id = ?, name = ?, mode = ?, level = ?, review = ?, article = ?, kind = ?, config = ?, word_ids = ? WHERE id = ?")
         .bind(v.child_id, v.name, v.mode, v.level, v.review, v.article, v.kind, JSON.stringify(v.config), JSON.stringify(v.word_ids), s.id).run();
       return json({ ok: true });
@@ -561,7 +594,7 @@ async function sessionPayload(db, s, wordsBase = "/api/words") {
   if (ids.length) {
     const { results } = await db.prepare(
       `SELECT id, text, silent, audio_v, (audio IS NOT NULL) AS has_audio FROM words
-       WHERE +parent_id = ? AND id IN (${ids.map(() => "?").join(",")})`).bind(pid, ...ids).all();
+       WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))`).bind(pid, JSON.stringify(ids)).all();
     const byId = new Map(results.map((w) => [w.id, wordOut(w)]));
     for (const id of ids) if (byId.has(id)) words.push(byId.get(id));
   }
@@ -585,7 +618,7 @@ async function sessionPayload(db, s, wordsBase = "/api/words") {
 }
 
 async function saveResults(db, s, b) {
-  const words = Array.isArray(b.words) ? b.words.slice(0, 200) : [];
+  const words = await ownWordIds(db, s.parent_id, Array.isArray(b.words) ? b.words.slice(0, 200) : []);
   const now = Date.now();
   const listId = String(b.list_id || "").slice(0, 64);
   const playId = String(b.play_id || "").slice(0, 64) || null;
@@ -661,8 +694,8 @@ const DAILY_MAX = 10;
 async function boxUpdates(db, childId, words, now) {
   const ids = [...new Set(words.map((w) => String(w.word_id || "")).filter(Boolean))].slice(0, 100);
   if (!ids.length) return [];
-  const { results } = await db.prepare(`SELECT word_id, box FROM word_boxes WHERE child_id = ? AND word_id IN (${ids.map(() => "?").join(",")})`)
-    .bind(childId, ...ids).all();
+  const { results } = await db.prepare("SELECT word_id, box FROM word_boxes WHERE child_id = ? AND word_id IN (SELECT value FROM json_each(?))")
+    .bind(childId, JSON.stringify(ids)).all();
   const boxes = new Map(results.map((r) => [r.word_id, r.box]));
   // ~ minuit à Paris (2 h UTC) : le dernier passé, pas celui à venir (entre 0 h et 2 h UTC, ce serait demain).
   const startOfDay = (t) => { const d = new Date(t); d.setUTCHours(2, 0, 0, 0); return d.getTime() > t ? d.getTime() - 86400000 : d.getTime(); };
@@ -754,8 +787,101 @@ async function childHistory(db, childId) {
     .map((p) => ({ ...p, groups: [...p.groups.values()].sort((a, b) => a.at - b.at).map((g) => ({ ...g, words: g.words.reverse() })) }));
 }
 
+// ---------------------------------------------------------------------------
+// Mots de départ partagés (comptes avec shared_catalog = 1)
+// Les ~400 mots intégrés ne sont pas copiés à l'inscription : ils viennent du code (wordlists.js), avec un
+// identifiant « c-… ». Un mot n'est copié dans le compte que quand le guide y touche (tags, lettres muettes,
+// voix, mission). Supprimer ou renommer un mot de départ le note dans catalog_hidden.
+// ---------------------------------------------------------------------------
+/** Empreinte courte et stable d'une clé de mot (FNV-1a sur 2 × 32 bits). */
+function keyHash(key) {
+  let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
+  for (const ch of key) {
+    const c = ch.codePointAt(0);
+    a = Math.imul(a ^ c, 0x01000193) >>> 0;
+    b = Math.imul(b ^ c, 0x5bd1e995) >>> 0;
+  }
+  return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+}
+/** Construit une fois par Worker, au premier besoin. */
+let catalogCache = null;
+function catalog() {
+  if (!catalogCache) {
+    const list = catalogWords().map((c) => {
+      const key = wordKey(c.text);
+      return { id: "c-" + keyHash(key), key, text: c.text, silent: c.silent, tags: cleanTags(c.tags) };
+    });
+    catalogCache = { list, byId: new Map(list.map((c) => [c.id, c])), byKey: new Map(list.map((c) => [c.key, c])) };
+  }
+  return catalogCache;
+}
+const isCatalogId = (id) => typeof id === "string" && id.startsWith("c-");
+
+async function hiddenKeys(db, pid, keys) {
+  const sql = keys ? "SELECT key FROM catalog_hidden WHERE parent_id = ? AND key IN (SELECT value FROM json_each(?))"
+    : "SELECT key FROM catalog_hidden WHERE parent_id = ?";
+  const st = db.prepare(sql);
+  const { results } = await (keys ? st.bind(pid, JSON.stringify(keys)) : st.bind(pid)).all();
+  return new Set(results.map((r) => r.key));
+}
+
+/** Mots de départ que le guide voit sans les avoir copiés : ni dans son compte, ni cachés. */
+async function virtualCatalog(db, parent, ownKeys) {
+  if (!parent.shared_catalog) return [];
+  const hidden = await hiddenKeys(db, parent.id);
+  return catalog().list.filter((c) => !ownKeys.has(c.key) && !hidden.has(c.key));
+}
+
+/** Note qu'un mot de départ ne doit plus être montré au guide (supprimé ou renommé). */
+function hideCatalogKey(db, parent, key) {
+  return parent.shared_catalog && catalog().byKey.has(key)
+    ? [db.prepare("INSERT OR IGNORE INTO catalog_hidden (parent_id, key) VALUES (?, ?)").bind(parent.id, key)] : [];
+}
+
+/**
+ * Remplace les identifiants « c-… » par ceux des mots du compte, en copiant les mots de départ pas encore copiés.
+ * Un mot de départ caché garde son identifiant « c-… » (il sera refusé plus loin comme mot introuvable).
+ */
+async function materialize(db, parent, ids, extraTags = {}) {
+  const wanted = [...new Set(ids.filter(isCatalogId))].map((id) => catalog().byId.get(id)).filter(Boolean);
+  if (!wanted.length || !parent.shared_catalog) return ids;
+  const keys = wanted.map((c) => c.key);
+  const ownSql = "SELECT id, text_key FROM words WHERE parent_id = ? AND text_key IN (SELECT value FROM json_each(?))";
+  const own = new Map((await db.prepare(ownSql).bind(parent.id, JSON.stringify(keys)).all()).results.map((r) => [r.text_key, r.id]));
+  const hidden = await hiddenKeys(db, parent.id, keys);
+  const missing = wanted.filter((c) => !own.has(c.key) && !hidden.has(c.key));
+  if (missing.length) {
+    // INSERT … WHERE NOT EXISTS : deux requêtes en même temps ne créent pas deux fois le même mot.
+    const ops = missing.map((c) => db.prepare(
+      `INSERT INTO words (id, list_id, parent_id, position, text, silent, text_key, tags)
+       SELECT ?, '', ?, 0, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM words WHERE parent_id = ? AND text_key = ?)`)
+      .bind(crypto.randomUUID(), parent.id, c.text, JSON.stringify(c.silent), c.key,
+        JSON.stringify(cleanTags([...c.tags, ...(extraTags[c.id] || [])])), parent.id, c.key));
+    for (let i = 0; i < ops.length; i += 100) await db.batch(ops.slice(i, i + 100));
+    const again = await db.prepare(ownSql).bind(parent.id, JSON.stringify(missing.map((c) => c.key))).all();
+    for (const r of again.results) own.set(r.text_key, r.id);
+  }
+  return ids.map((id) => (isCatalogId(id) && catalog().byId.has(id) && own.has(catalog().byId.get(id).key) ? own.get(catalog().byId.get(id).key) : id));
+}
+
+/** Résultats envoyés avec un identifiant de départ « c-… » : rattachés au mot du compte qui porte ce texte. */
+async function ownWordIds(db, pid, words) {
+  const keys = [...new Set(words.map((w) => catalog().byId.get(String(w && w.word_id || ""))).filter(Boolean).map((c) => c.key))];
+  if (!keys.length) return words;
+  const { results } = await db.prepare("SELECT id, text_key FROM words WHERE parent_id = ? AND text_key IN (SELECT value FROM json_each(?))")
+    .bind(pid, JSON.stringify(keys)).all();
+  const byKey = new Map(results.map((r) => [r.text_key, r.id]));
+  return words.map((w) => {
+    const c = catalog().byId.get(String(w && w.word_id || ""));
+    return c && byKey.has(c.key) ? { ...w, word_id: byKey.get(c.key) } : w;
+  });
+}
+
 /** Ajoute les mots intégrés au compte : nouveaux mots créés, mots existants complétés avec les tags. */
 async function seedCatalog(db, pid) {
+  // Comptes récents : les mots de départ ne sont pas copiés (voir catalogFor), rien à faire.
+  const p = await db.prepare("SELECT shared_catalog FROM parents WHERE id = ?").bind(pid).first();
+  if (!p || p.shared_catalog) return;
   // Un seul appel fait le travail, même si deux requêtes arrivent en même temps.
   const claim = await db.prepare("UPDATE parents SET catalog_v = ? WHERE id = ? AND catalog_v < ?").bind(CATALOG_VERSION, pid, CATALOG_VERSION).run();
   if (!claim.meta || !claim.meta.changes) return;
@@ -877,10 +1003,22 @@ async function sessionCounts(db, pid) {
 }
 
 /** Un même mot (sans tenir compte des majuscules ni des espaces) n'est créé qu'une fois. */
-async function findOrCreateWord(db, pid, rawText, rawSilent, rawTags) {
+async function findOrCreateWord(db, parent, rawText, rawSilent, rawTags) {
+  const pid = parent.id;
   const text = cleanWord(rawText);
   const key = wordKey(text);
   const tags = cleanTags(rawTags);
+  const c = catalog().byKey.get(key);
+  if (c && parent.shared_catalog) {
+    // Mot de départ que le guide voit déjà : on le copie dans son compte, avec les nouveaux tags.
+    const [id] = await materialize(db, parent, [c.id], { [c.id]: tags });
+    if (id !== c.id) {
+      const own = await db.prepare("SELECT id, tags FROM words WHERE id = ?").bind(id).first();
+      const merged = cleanTags([...JSON.parse(own.tags || "[]"), ...tags]);
+      if (JSON.stringify(merged) !== own.tags) await db.prepare("UPDATE words SET tags = ? WHERE id = ?").bind(JSON.stringify(merged), id).run();
+      return { id, created: false };
+    }
+  }
   const existing = await db.prepare("SELECT id, tags FROM words WHERE parent_id = ? AND text_key = ?").bind(pid, key).first();
   if (!existing) await underQuota(db, "SELECT COUNT(*) AS n FROM words WHERE parent_id = ?", pid, MAX_WORDS, "Tu ne peux pas avoir plus de 5 000 mots");
   if (existing) {
@@ -905,7 +1043,8 @@ async function underQuota(db, sql, pid, max, message) {
   if (row && row.n >= max) fail(409, message);
 }
 
-async function validSession(db, pid, b) {
+async function validSession(db, parent, b) {
+  const pid = parent.id;
   const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(String(b.child_id || ""), pid).first();
   if (!child) fail(400, "Choisis un enfant");
   const mode = b.mode === "continuous" ? "continuous" : "immediate";
@@ -921,7 +1060,8 @@ async function validSession(db, pid, b) {
   } else {
     ids = Array.isArray(b.word_ids) ? [...new Set(b.word_ids.map(String))].slice(0, 200) : [];
     if (!ids.length) fail(400, "Choisis au moins un mot");
-    const owned = await db.prepare(`SELECT id FROM words WHERE +parent_id = ? AND id IN (${ids.map(() => "?").join(",")})`).bind(pid, ...ids).all();
+    ids = [...new Set(await materialize(db, parent, ids))]; // mots de départ copiés dans le compte
+    const owned = await db.prepare("SELECT id FROM words WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))").bind(pid, JSON.stringify(ids)).all();
     if (owned.results.length !== ids.length) fail(400, "Mot introuvable");
     // Montrer le mot quelques secondes avant de le recomposer : un choix de la mission.
     if (kind !== "choose") config = { show_model: b.config?.show_model === true };
@@ -1187,8 +1327,8 @@ async function signup(request, env) {
   const hash = await hashPassword(password, salt);
   const id = crypto.randomUUID();
   const recovery = newRecoveryCode();
-  await env.DB.prepare("INSERT INTO parents (id, email, pass_hash, salt, created_at, recovery_hash) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(id, email, hash, salt, Date.now(), await sha256(normCode(recovery))).run();
+  await env.DB.prepare("INSERT INTO parents (id, email, pass_hash, salt, created_at, recovery_hash, catalog_v, shared_catalog) VALUES (?, ?, ?, ?, ?, ?, ?, 1)")
+    .bind(id, email, hash, salt, Date.now(), await sha256(normCode(recovery)), CATALOG_VERSION).run();
   return startSession(env, id, email, request, { recovery_code: recovery });
 }
 
@@ -1330,7 +1470,8 @@ async function accountRoute(request, seg, m, env, parent) {
       account: { email: parent.email },
       children: children.map((c) => ({ ...c, settings: JSON.parse(c.settings || "{}") })),
       words: (await all("SELECT id, text, silent, tags, (audio IS NOT NULL) AS has_audio FROM words WHERE parent_id = ? ORDER BY text"))
-        .map((w) => ({ ...w, silent: JSON.parse(w.silent || "[]"), tags: JSON.parse(w.tags || "[]"), has_audio: !!w.has_audio })),
+        .map((w) => ({ ...w, silent: JSON.parse(w.silent || "[]"), tags: JSON.parse(w.tags || "[]"), has_audio: !!w.has_audio }))
+        .concat(await exportCatalog(db, parent)),
       missions: (await all("SELECT id, child_id, name, mode, level, review, word_ids, created_at FROM sessions WHERE parent_id = ?"))
         .map((s) => ({ ...s, word_ids: JSON.parse(s.word_ids || "[]") })),
       results: await all(`SELECT r.child_id, r.session_name AS mission, r.word_id, r.success, r.attempts, r.hints, r.skipped, r.answer, r.created_at
@@ -1348,6 +1489,13 @@ async function accountRoute(request, seg, m, env, parent) {
   fail(404, "Route inconnue");
 }
 
+/** Mots de départ que le guide voit sans les avoir modifiés : exportés comme les autres (identifiant « c-… »). */
+async function exportCatalog(db, parent) {
+  const { results } = await db.prepare("SELECT text_key FROM words WHERE parent_id = ?").bind(parent.id).all();
+  return (await virtualCatalog(db, parent, new Set(results.map((r) => r.text_key))))
+    .map((c) => ({ id: c.id, text: c.text, silent: c.silent, tags: c.tags, has_audio: false }));
+}
+
 /** Efface un guide et tout ce qui lui appartient (enfants, mots, missions, résultats, passkeys). */
 async function deleteGuide(db, pid) {
     const kids = `SELECT id FROM children WHERE parent_id = ?1`;
@@ -1362,6 +1510,7 @@ async function deleteGuide(db, pid) {
       db.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM passkeys WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM phrases WHERE parent_id = ?").bind(pid),
+      db.prepare("DELETE FROM catalog_hidden WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM parents WHERE id = ?").bind(pid),
     ]);
 }
@@ -1546,7 +1695,7 @@ async function currentParent(request, env) {
   const token = getCookie(request, SESSION_COOKIE);
   if (!token) return null;
   return env.DB.prepare(
-    `SELECT p.id, p.email, p.catalog_v, p.recovery_hash FROM auth_sessions s JOIN parents p ON p.id = s.parent_id
+    `SELECT p.id, p.email, p.catalog_v, p.recovery_hash, p.shared_catalog FROM auth_sessions s JOIN parents p ON p.id = s.parent_id
      WHERE s.token_hash = ? AND s.expires_at > ?`).bind(await sha256(token), Date.now()).first();
 }
 

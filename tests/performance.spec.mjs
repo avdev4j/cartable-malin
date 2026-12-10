@@ -18,8 +18,10 @@ test("missions par mot : comptées sans parcourir toute la base", async ({ page 
   await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: [a.id, b.id], name: "Une" } });
   await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: [a.id], name: "Deux" } });
   const after = await (await page.request.get("/api/words")).json();
-  const count = (id) => after.find((w) => w.id === id).session_count;
-  expect([count(a.id), count(b.id), count(c.id)]).toEqual([2, 1, 0]);
+  // Les mots de départ copiés dans le compte changent d'identifiant : on les retrouve par leur texte.
+  const find = (w) => after.find((x) => x.text === w.text);
+  expect([find(a).session_count, find(b).session_count, find(c).session_count]).toEqual([2, 1, 0]);
+  [a.id, b.id] = [find(a).id, find(b).id];
   // Le mot renvoyé après une modification garde le même compte.
   const patched = await (await page.request.patch(`/api/words/${a.id}`, { data: { tags: ["essai"] } })).json();
   expect(patched.session_count).toBe(2);
