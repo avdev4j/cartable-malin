@@ -960,3 +960,17 @@ body.modal-open { position: fixed; left: 0; right: 0; overflow: hidden; }
 .session-options > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 .session-options-sum { font-weight: 400; color: var(--muted); }
 .session-options[open] > summary { margin-bottom: 8px; }
+
+/* Accès enfant : QR code du lien direct. */
+.access-qr { margin: 8px 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.access-qr svg { width: 200px; height: 200px; border-radius: 8px; }
+/* Ajout d'un enfant : classe et besoin particulier. */
+.child-setup { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.gs-child { display: flex; flex-direction: column; gap: 4px; }
+/* Onglet Mots et tags : les tags repliés en haut. */
+.tags-card > summary { cursor: pointer; }
+.tags-card-title { display: inline; margin: 0; }
+.tags-card-title small { font-weight: 400; color: var(--muted); font-size: 16px; }
+.tags-card[open] > summary { margin-bottom: 8px; }
+/* Démo du premier mot : une main montre le geste. */
+.demo-hand { position: fixed; z-index: 50; font-size: 56px; pointer-events: none; margin: -8px 0 0 -12px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.25)); }

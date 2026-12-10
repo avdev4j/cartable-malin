@@ -55,3 +55,76 @@ test("espace enfant : la mission par laquelle commencer est mise en avant", asyn
   await expect(kid.locator(".kid-session.next")).toContainText("Commence par celle-ci");
   await expect(kid.locator("#kid-sessions")).not.toContainText("null");
 });
+
+test("ajout d'un enfant : classe et profil tout de suite ; la mission d'essai prend des mots de sa classe", async ({ page }) => {
+  await signup(page);
+  await page.goto("/#/sessions");
+  const gs = page.locator("#getting-started");
+  await gs.locator("input").fill("Noé");
+  await gs.locator("button", { hasText: "CE1" }).click();
+  await gs.locator("button", { hasText: "Dyslexie" }).click();
+  await expect(gs.locator("input")).toHaveValue("Noé"); // le prénom tapé reste
+  await gs.locator("button[type=submit]").click();
+  const [kid] = await (await page.request.get("/api/children")).json();
+  expect(kid.settings.grade).toBe("CE1");
+  expect(kid.settings.font).toBe("lexend");
+  await gs.locator("text=Essayer avec 6 mots de CE1").click();
+  const [s] = await (await page.request.get("/api/sessions")).json();
+  const words = await (await page.request.get("/api/words")).json();
+  const byId = new Map(words.map((w) => [w.id, w]));
+  expect(s.word_ids.length).toBe(6);
+  expect(s.word_ids.every((id) => byId.get(id).tags.includes("CE1"))).toBeTruthy();
+  // L'enfant ne peut pas changer sa classe depuis ses réglages.
+  await page.request.post(`/api/children/${kid.id}/access`, { data: { code: "NOE2026" } });
+  const k = await page.context().browser().newContext();
+  const kp = await k.newPage();
+  await kp.request.post("/api/kid/login", { data: { code: "NOE2026" } });
+  const after = await (await kp.request.patch("/api/kid/settings", { data: { grade: "CM", size: "large" } })).json();
+  expect(after.grade).toBe("CE1");
+  expect(after.size).toBe("large");
+});
+
+test("accès enfant : un QR code du lien direct", async ({ page }) => {
+  await signup(page);
+  const child = await (await page.request.post("/api/children", { data: { name: "Mia" } })).json();
+  await page.request.post(`/api/children/${child.id}/access`, { data: { pictures: true } });
+  await page.goto("/#/children");
+  await page.click("text=🔑 Accès enfant");
+  await expect(page.locator(".access-qr svg path")).toHaveCount(1);
+  await expect(page.locator(".access-qr")).toContainText("scanne");
+});
+
+test("les tags sont dans l'onglet Mots ; #/tags l'ouvre sur les tags", async ({ page }) => {
+  await signup(page);
+  await page.goto("/#/sessions");
+  await expect(page.locator('.tab[data-tab="tags"]')).toHaveCount(0);
+  await page.goto("/#/tags");
+  await expect(page.locator("#panel-words")).toBeVisible();
+  await expect(page.locator("#tags-card")).toHaveAttribute("open", "");
+  await expect(page.locator("#tags-body")).toContainText("CP");
+});
+
+test("premier mot : une main montre le geste, une seule fois, et jamais en mode calme", async ({ page }) => {
+  await signup(page);
+  const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
+  const calm = await (await page.request.post("/api/children", { data: { name: "Zen", settings: { calm: true } } })).json();
+  const words = await (await page.request.get("/api/words")).json();
+  const ids = words.slice(0, 2).map((w) => w.id);
+  const s1 = await (await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: ids } })).json();
+  const s2 = await (await page.request.post("/api/sessions", { data: { child_id: calm.id, word_ids: ids } })).json();
+  await page.goto(`/#/play/${s1.id}`);
+  await page.click("#play-intro-start");
+  await expect(page.locator(".demo-hand")).toHaveCount(1);
+  await expect(page.locator("#feedback")).toContainText("Touche une lettre");
+  await page.locator("#tray .tile").first().click();
+  await expect(page.locator(".demo-hand")).toHaveCount(0);
+  await page.goto("/#/sessions");
+  await page.goto(`/#/play/${s1.id}`);
+  await page.click("#play-intro-start");
+  await page.waitForTimeout(1500);
+  await expect(page.locator(".demo-hand")).toHaveCount(0);
+  await page.goto(`/#/play/${s2.id}`);
+  await page.click("#play-intro-start");
+  await page.waitForTimeout(1500);
+  await expect(page.locator(".demo-hand")).toHaveCount(0);
+});
