@@ -50,6 +50,7 @@ Voix utilisée : l'enregistrement du guide, sinon une voix serveur si `GOOGLE_TT
 - Les enregistrements de voix restent dans D1 : R2 demanderait d'activer la facturation Cloudflare.
 - Quotas gratuits Cloudflare (D1 : 5 millions de lignes lues et 100 000 écrites par jour) : chaque requête passe par un index, sans parcourir les données des autres guides. `bench/` mesure les lignes lues et écrites par appel (`npx wrangler dev -c bench/wrangler.jsonc --port 8799 --persist-to bench/state`, puis `node bench/run.mjs 20`).
 - Tests de bout en bout Playwright dans `tests/` (`npm test`), lancés par GitHub Actions à chaque push.
+- Contrôle visuel (`tests/visuel.spec.mjs`) : les pages principales sont ouvertes sur téléphone (360 px) et sur ordinateur (1366 px). Le test échoue si deux blocs se chevauchent ou se collent, si un bouton ou un texte déborde, si la page est plus large que l'écran, ou si « null » s'affiche. Les captures de chaque page sont dans l'artefact `captures-ecran` de chaque passage GitHub Actions.
 
 ```bash
 npm install

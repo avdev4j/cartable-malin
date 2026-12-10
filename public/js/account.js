@@ -148,7 +148,7 @@ function passkeyCard() {
         el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: "Retirer", onclick: async () => {
           if (!(await askConfirm(`Retirer la passkey « ${k.name} » ? Elle ne permettra plus de se connecter.`, { ok: "Retirer", danger: true }))) return;
           try { await api.del(`/api/account/passkeys/${encodeURIComponent(k.id)}`); draw(); } catch (err) { toast(err.message, "bad"); }
-        } })))) : null,
+        } })))) : "",
       passkeySupported() ? add : el("p", { className: "hint", textContent: "Ce navigateur ne gère pas les passkeys." }),
     );
   };
