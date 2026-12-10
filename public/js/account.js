@@ -1,6 +1,6 @@
 /* Mon compte : code de secours, mot de passe, export des données, suppression du compte. */
 import { api } from "./api.js";
-import { $, el, toast, trapFocus } from "./util.js";
+import { $, el, toast, trapFocus, askConfirm } from "./util.js";
 import { passkeySupported, addPasskey } from "./passkey.js";
 import { PHRASES, phraseUrl } from "./say.js";
 import { recordWords } from "./recordall.js";
@@ -88,7 +88,7 @@ export function renderAccount(me) {
   const del = passwordForm({
     id: "acc-del", button: "🗑 Supprimer mon compte", danger: true,
     onSubmit: async (pw) => {
-      if (!confirm("Supprimer définitivement ton compte, tes enfants, tes mots, tes enregistrements et tous les résultats ?")) return;
+      if (!(await askConfirm("Supprimer définitivement ton compte, tes enfants, tes mots, tes enregistrements et tous les résultats ?", { ok: "Supprimer mon compte", danger: true }))) return;
       await api.del("/api/account", { password: pw });
       location.hash = "";
       location.reload();
@@ -146,7 +146,7 @@ function passkeyCard() {
         el("strong", { className: "row-title", textContent: k.name }),
         el("span", { className: "row-meta", textContent: `ajoutée le ${fmt(k.created_at)}` + (k.last_used_at ? ` · utilisée le ${fmt(k.last_used_at)}` : "") }),
         el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: "Retirer", onclick: async () => {
-          if (!confirm(`Retirer la passkey « ${k.name} » ? Elle ne permettra plus de se connecter.`)) return;
+          if (!(await askConfirm(`Retirer la passkey « ${k.name} » ? Elle ne permettra plus de se connecter.`, { ok: "Retirer", danger: true }))) return;
           try { await api.del(`/api/account/passkeys/${encodeURIComponent(k.id)}`); draw(); } catch (err) { toast(err.message, "bad"); }
         } })))) : null,
       passkeySupported() ? add : el("p", { className: "hint", textContent: "Ce navigateur ne gère pas les passkeys." }),
