@@ -5,6 +5,15 @@ import { $, el } from "./util.js";
 export const CHANGELOG = [
   {
     date: "2026-12-10",
+    title: "« Ce qui l'aide » remplace les profils",
+    items: [
+      "Dans les réglages de l'enfant, tu coches ce que tu remarques chez lui (lire plus facilement, débuter en lecture, entendre les consignes, toucher sans effort, avancer par petites étapes, un écran calme, moins de bruit). Pas besoin de diagnostic.",
+      "Tu peux en cocher plusieurs. En décocher un remet ses réglages comme avant, sauf ceux qu'un autre repère coché demande encore.",
+      "Les repères cochés restent enregistrés avec l'enfant. Les réglages des enfants déjà créés ne changent pas.",
+    ],
+  },
+  {
+    date: "2026-12-10",
     title: "Page Nouveautés, comptes créés par l'administrateur",
     items: [
       "Cette page : la liste des changements de Cartable Malin, la plus récente en haut.",
@@ -17,7 +26,7 @@ export const CHANGELOG = [
     items: [
       "Mode calme : plus aucune animation à l'écran.",
       "Les groupes d'objets des tables se jouent aussi au clavier.",
-      "En ajoutant un enfant, tu peux choisir tout de suite sa classe et un besoin particulier (dyslexie, dyspraxie, attention, sensible au bruit).",
+      "En ajoutant un enfant, tu peux choisir tout de suite sa classe et ce qui l'aide.",
       "Une mission d'essai de 6 mots, à la classe de l'enfant, se crée en un clic.",
       "Un QR code permet d'ouvrir l'accès de l'enfant sur une tablette en le scannant.",
       "Au tout premier mot, une main montre à l'enfant comment poser les lettres.",
@@ -46,7 +55,7 @@ export const CHANGELOG = [
     title: "Réglages de l'enfant",
     items: [
       "Le bouton ⚙️ « Mes réglages » regroupe la lecture et les aides, chez l'enfant comme dans le QG.",
-      "Des profils de départ (dyslexie, dyspraxie, attention, sensible au bruit) avec la liste de ce qu'ils changent.",
+      "Des réglages de départ en un clic, avec la liste de ce qu'ils changent.",
       "Nouveaux réglages : consignes lues à voix haute, rythme « je passe moi-même », mode calme, minuscules, séries courtes de 5 mots.",
       "Le code de l'enfant peut être une suite d'images, sans rien à lire.",
       "Fin de mission : l'enfant choisit un visage pour dire comment ça s'est passé.",

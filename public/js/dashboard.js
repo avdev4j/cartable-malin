@@ -22,24 +22,57 @@ const THEMES = [
   { v: "cream", label: "Crème" }, { v: "pastel", label: "Pastel" },
   { v: "white", label: "Blanc" }, { v: "contrast", label: "Fort contraste" },
 ];
-/** Réglages conseillés selon le profil de l'enfant : un point de départ, que le guide ajuste. */
-// Chaque profil repart des réglages de base, puis change ce qui aide le plus ce profil.
+/** « Ce qui l'aide » : des repères qu'on coche selon ce qu'on observe chez l'enfant, sans nom de trouble.
+ * On peut en cocher plusieurs. Chacun change quelques réglages ; le guide ajuste ensuite le reste. */
 const BASE_SETTINGS = { font: "andika", size: "normal", theme: "cream", sounds: true, mirror_colors: true, syllables: true, spacing: false,
   pace: "auto", calm: false, read_aloud: false, lowercase: false, short_series: false };
-const PROFILES = [
-  { label: "📖 Dyslexie",
-    changes: ["police Lexend, pensée pour faciliter la lecture", "grandes lettres, plus espacées", "b, d, p, q et syllabes en couleur", "consignes et encouragements lus à voix haute"],
-    set: { font: "lexend", size: "large", spacing: true, mirror_colors: true, syllables: true, read_aloud: true } },
-  { label: "✋ Dyspraxie",
-    changes: ["très grandes tuiles, plus faciles à toucher (toucher une lettre la place, pas besoin de la glisser)", "lettres espacées", "l'enfant passe lui-même au mot suivant, sans être pressé", "mode calme : moins de choses qui bougent à l'écran"],
-    set: { size: "xlarge", spacing: true, pace: "manual", calm: true } },
-  { label: "🎯 Attention (TDAH)",
-    changes: ["séries courtes de 5 mots, avec une pause après chacune", "mode calme : pas de confettis ni de son d'erreur", "consignes lues à voix haute", "fond blanc uni, sans décor"],
-    set: { short_series: true, calm: true, read_aloud: true, theme: "white" } },
-  { label: "🔇 Sensible au bruit",
-    changes: ["aucun petit son", "mode calme : pas de confettis, moins d'animations", "la voix qui lit les mots reste disponible avec 🔊"],
-    set: { sounds: false, calm: true } },
+const NEEDS = [
+  { id: "read", label: "📖 Lire plus facilement",
+    changes: ["police Lexend", "grandes lettres, plus espacées", "b, d, p, q et syllabes en couleur"],
+    set: { font: "lexend", size: "large", spacing: true, mirror_colors: true, syllables: true } },
+  { id: "beginner", label: "🌱 Débuter en lecture",
+    changes: ["syllabes en couleur", "mots tout en minuscules", "consignes lues à voix haute"],
+    set: { syllables: true, lowercase: true, read_aloud: true } },
+  { id: "listen", label: "👂 Entendre les consignes",
+    changes: ["consignes et encouragements lus à voix haute"],
+    set: { read_aloud: true } },
+  { id: "touch", label: "✋ Toucher sans effort",
+    changes: ["très grandes tuiles, espacées (toucher une lettre la pose, pas besoin de la glisser)", "l'enfant passe lui-même au mot suivant"],
+    set: { size: "xlarge", spacing: true, pace: "manual" } },
+  { id: "steps", label: "⏱️ Avancer par petites étapes",
+    changes: ["séries courtes de 5 mots, avec une pause après chacune"],
+    set: { short_series: true } },
+  { id: "calm", label: "🧘 Un écran calme",
+    changes: ["pas de confettis, moins d'animations", "fond blanc uni"],
+    set: { calm: true, theme: "white" } },
+  { id: "quiet", label: "🔇 Moins de bruit",
+    changes: ["aucun petit son (la voix qui lit les mots reste là avec 🔊)"],
+    set: { sounds: false } },
 ];
+// Quand deux repères changent le même réglage, on garde la valeur qui aide le plus (la dernière de la liste).
+const STRONGER = { size: ["normal", "large", "xlarge"], pace: ["auto", "manual"], sounds: [true, false] };
+const strength = (k, v) => (STRONGER[k] || [false, true]).indexOf(v);
+/** Coche ou décoche un repère : ses réglages s'appliquent, ou reviennent à la base si plus aucun repère coché ne les demande. */
+function toggleNeed(st, id) {
+  const had = st.needs || [];
+  const needs = had.includes(id) ? had.filter((x) => x !== id) : [...had, id];
+  const chosen = NEEDS.filter((n) => needs.includes(n.id));
+  for (const k of Object.keys(NEEDS.find((n) => n.id === id).set)) {
+    const vals = chosen.filter((n) => k in n.set).map((n) => n.set[k]);
+    st[k] = vals.length ? vals.reduce((a, b) => (strength(k, b) > strength(k, a) ? b : a)) : BASE_SETTINGS[k];
+  }
+  st.needs = needs;
+}
+function needsPicker(st, rerender, label) {
+  return el("div", { className: "profile-choices", role: "group", "aria-label": label },
+    ...NEEDS.map((n) => {
+      const on = (st.needs || []).includes(n.id);
+      return el("button", { type: "button", className: "choice" + (on ? " active" : ""), "aria-pressed": String(on), textContent: n.label,
+        onclick: () => { toggleNeed(st, n.id); rerender(); } });
+    }));
+}
+const needsChanges = (st) => NEEDS.filter((n) => (st.needs || []).includes(n.id)).flatMap((n) => n.changes);
+const NEEDS_HINT = "Pas besoin de diagnostic : coche ce que tu remarques, tu peux en cocher plusieurs.";
 const state = {
   children: [], sessions: [], words: [], sessView: { q: "", filter: "all", shown: {} },
   tab: "sessions", draft: null, editChild: null,
@@ -106,26 +139,25 @@ function avatarPicker(current, onPick) {
 // --- Enfants ---------------------------------------------------------------
 const GRADES = ["CP", "CE1", "CE2", "CM"];
 let newAvatar = AVATARS[0];
-/** Ajout d'un enfant : classe et profil facultatifs, choisis tout de suite (tout se change ensuite). */
-const newChild = { grade: "", profile: null };
+/** Ajout d'un enfant : classe et repères facultatifs, choisis tout de suite (tout se change ensuite). */
+const newChild = { grade: "", st: { ...BASE_SETTINGS, needs: [] } };
 function childSetup(rerender) {
   const chip = (label, on, onclick) => el("button", { type: "button", className: "choice" + (on ? " active" : ""), "aria-pressed": String(on), textContent: label, onclick });
-  const p = PROFILES.find((x) => x.label === newChild.profile);
+  const changes = needsChanges(newChild.st);
   return el("div", { className: "child-setup" },
     el("div", { className: "setting" }, el("span", { textContent: "Classe" }),
       el("div", { className: "choices", role: "group", "aria-label": "Classe" },
         ...GRADES.map((g) => chip(g, newChild.grade === g, () => { newChild.grade = newChild.grade === g ? "" : g; rerender(); })))),
-    el("div", { className: "setting" }, el("span", { textContent: "Besoin particulier (facultatif)" }),
-      el("div", { className: "profile-choices", role: "group", "aria-label": "Besoin particulier" },
-        ...PROFILES.map((x) => chip(x.label, newChild.profile === x.label, () => { newChild.profile = newChild.profile === x.label ? null : x.label; rerender(); })))),
-    p ? el("p", { className: "hint", textContent: `Réglages de départ : ${p.changes.join(", ")}.` }) : null);
+    el("div", { className: "setting" }, el("span", { textContent: "Ce qui l'aide (facultatif)" }),
+      el("p", { className: "hint", textContent: NEEDS_HINT }),
+      needsPicker(newChild.st, rerender, "Ce qui l'aide")),
+    changes.length ? el("p", { className: "hint", textContent: `Réglages de départ : ${changes.join(", ")}.` }) : null);
 }
 async function createChild(name, avatar) {
-  const p = PROFILES.find((x) => x.label === newChild.profile);
-  const settings = { ...BASE_SETTINGS, ...(p ? p.set : {}), grade: newChild.grade };
+  const settings = { ...newChild.st, grade: newChild.grade };
   const c = await run(() => api.post("/api/children", { name, avatar, settings }));
   newChild.grade = "";
-  newChild.profile = null;
+  newChild.st = { ...BASE_SETTINGS, needs: [] };
   return c;
 }
 
@@ -287,20 +319,13 @@ function settingsEditor(st, rerender) {
   return el("div", { className: "settings" },
     el("h3", { textContent: "⚙️ Réglages de l'enfant" }),
     el("p", { className: "hint", textContent: "Ce sont ses réglages de départ pour toutes ses missions. Pendant une mission, l'enfant peut les changer avec le bouton ⚙️." }),
-    el("div", { className: "setting" }, el("span", { textContent: "Point de départ (tu peux ajuster ensuite)" }),
-      el("div", { className: "profile-choices" }, ...PROFILES.map((p) => el("button", {
-        type: "button", className: "choice" + (st._profile === p.label ? " active" : ""), textContent: p.label,
-        onclick: () => {
-          const grade = st.grade || "";
-          Object.keys(st).forEach((k) => delete st[k]);
-          Object.assign(st, BASE_SETTINGS, p.set, { _profile: p.label, grade });
-          rerender();
-        },
-      }))),
-      st._profile ? el("div", { className: "profile-summary", role: "status" },
-        el("strong", { textContent: `${st._profile} appliqué :` }),
-        el("ul", {}, ...PROFILES.find((p) => p.label === st._profile).changes.map((c) => el("li", { textContent: c }))),
-        el("span", { className: "hint", textContent: "Pense à enregistrer. Tu peux encore ajuster chaque réglage ci-dessous." })) : null),
+    el("div", { className: "setting" }, el("span", { textContent: "Ce qui l'aide" }),
+      el("p", { className: "hint", textContent: NEEDS_HINT + " Chaque réglage reste modifiable plus bas." }),
+      needsPicker(st, rerender, "Ce qui l'aide"),
+      (st.needs || []).length ? el("div", { className: "profile-summary", role: "status" },
+        el("strong", { textContent: "Ce que ça change :" }),
+        el("ul", {}, ...needsChanges(st).map((c) => el("li", { textContent: c }))),
+        el("span", { className: "hint", textContent: "Pense à enregistrer." })) : null),
     el("div", { className: "setting" }, el("span", { textContent: "Classe (pour proposer des mots de son niveau)" }),
       choice("grade", [{ v: "", label: "Non précisée" }, ...GRADES.map((g) => ({ v: g, label: g }))])),
     el("h4", { className: "settings-section", textContent: "📖 Lecture" }),
