@@ -5,6 +5,15 @@ import { $, el } from "./util.js";
 export const CHANGELOG = [
   {
     date: "2026-12-10",
+    title: "Réglages de l'enfant mieux rangés",
+    items: [
+      "Les réglages sont rangés en quatre parties : aide à la lecture, écran, sons et voix, rythme. Le panneau ⚙️ de l'enfant suit le même ordre.",
+      "« Petits sons du jeu » s'appelle maintenant « Bruitages » : un petit son quand l'enfant pose une lettre, quand c'est juste et quand c'est faux.",
+      "Les repères « Ce qui l'aide » et le choix de la classe sont retirés : chaque réglage se fait directement. La mission d'essai prend des mots de CP.",
+    ],
+  },
+  {
+    date: "2026-12-10",
     title: "Mes réglages : chaque bouton montre le choix fait",
     items: [
       "Pendant une mission « Le bon mot parmi 3 » ou de tables, un bouton de « Mes réglages » gardait son ancien aspect une fois touché, alors que le réglage s'appliquait bien. Le choix n'était pas non plus gardé pour la séance suivante. Les deux sont réparés.",
