@@ -15,8 +15,9 @@ const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toStri
  * Lance une session (données de GET /api/sessions/:id ou /api/kid/sessions/:id).
  * apiBase : où envoyer résultats et ressenti ; saveSettings : enregistre police/taille choisies en cours de séance.
  */
-export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSettings = null }) {
-  play = { ...data, listIndex: 0, onExit, apiBase, saveSettings, playId: newId() };
+export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSettings = null, loadStep = null, playId = null }) {
+  // Parcours : toutes les étapes d'une même séance gardent le même identifiant de partie (reprise après une pause comprise).
+  play = { ...data, listIndex: 0, onExit, apiBase, saveSettings, loadStep, playId: playId || (data.path && data.path.play_id) || newId() };
   play.settings = { ...((data.child && data.child.settings) || {}) };
   // Séries courtes (réglage de l'enfant) : 5 mots par série, avec le résumé entre chaque.
   if (play.settings.short_series) play.lists = shortLists(data);
@@ -44,6 +45,8 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     mult_type: [["👀", "Je lis le calcul"], ["⌨️", "J'écris le résultat"], ["✔", "Je valide"]],
     mult_build: [["🧺", "Je fais les groupes"], ["🍎", "Je mets les objets dedans"], ["✔", "Je valide"]],
   }[play.kind === "mult" && data.mult_mode && data.mult_mode !== "choose" ? "mult_" + data.mult_mode : play.kind] || [];
+  if (data.path) $("play-intro-text").textContent = `Étape ${data.path.step} sur ${data.path.total}. ` + $("play-intro-text").textContent;
+  renderPathDots($("play-intro-path"), data.path, false);
   $("play-intro-steps").replaceChildren(...steps.map(([icon, text], i) => el("li", { className: "intro-step" },
     el("span", { className: "intro-step-icon", "aria-hidden": "true", textContent: icon }),
     el("span", { className: "intro-step-text", textContent: `${i + 1}. ${text}` }))));
@@ -128,7 +131,7 @@ const INSTRUCTIONS = {
 };
 
 // --- Pause : la série en cours est gardée sur l'appareil pour la reprendre plus tard ---
-const pauseKey = () => `cm-pause-${play.id}`;
+const pauseKey = () => `cm-pause-${play.id}` + (play.path ? `-e${play.path.step}` : "");
 function savePause() {
   if (!play || !run || !run.firstRun || !run.results.length || run.index >= run.words.length) {
     if (play && run && run.index >= run.words.length) localStorage.removeItem(pauseKey());
@@ -1244,6 +1247,7 @@ function showListResults() {
       list_id: run.list.id,
       list_name: run.list.name,
       play_id: play.playId,
+      step: play.path ? play.path.step : undefined,
       words: run.results.map((r) => ({
         word_id: r.word.id, success: r.success, attempts: r.attempts || 1, hints: r.hints || 0, answer: r.firstAnswer,
         skipped: !!r.skipped,
@@ -1308,11 +1312,68 @@ function showListResults() {
   if (play.settings.read_aloud) setTimeout(() => sayText(`${$("result-title").textContent} ${$("result-score").textContent}`), 400);
 }
 
-function showEnd() {
+/** Étapes d'un parcours : ① ✔, l'étape en cours mise en avant, les suivantes à venir. Pas de note, juste où on en est. */
+function renderPathDots(box, path, currentDone) {
+  box.classList.toggle("hidden", !path);
+  if (!path) return box.replaceChildren();
+  box.replaceChildren(...path.steps.map((st, i) => {
+    const n = i + 1;
+    const done = n < path.step || (n === path.step && currentDone);
+    const now = n === path.step && !currentDone;
+    const kind = KIND_ICONS[st.kind] || "🔤";
+    return el("li", { className: "path-dot" + (done ? " done" : "") + (now ? " now" : ""), "aria-current": now ? "step" : null,
+      "aria-label": `Étape ${n}${done ? ", finie" : now ? ", en cours" : ""}` },
+    el("span", { "aria-hidden": "true", textContent: done ? "✔" : kind }));
+  }));
+}
+const KIND_ICONS = { spell: "🔤", missing: "🧩", choose: "👀" };
+const STEP_NAMES = { spell: "Recomposer le mot", missing: "Lettres manquantes", choose: "Le bon mot parmi 3" };
+
+/** Fin d'une étape de parcours (pas la dernière) : on enchaîne, ou on fait une pause. */
+function showStepDone() {
   run = null;
   round = null;
+  const path = play.path;
+  const next = path.steps[path.step];
+  $("end-avatar").textContent = play.child ? play.child.avatar : "🏆";
+  $("end-title").textContent = `Étape ${path.step} finie !`;
+  $("end-sub").textContent = play.child ? `Bravo ${play.child.name} ! 🌟` : "Bravo ! 🌟";
+  $("path-next-text").textContent = `La suite : ${KIND_ICONS[next.kind] || ""} ${STEP_NAMES[next.kind] || ""}`;
+  renderPathDots($("path-next-dots"), path, true);
+  $("path-next").classList.remove("hidden");
+  $("eval-box").classList.add("hidden");
+  $("eval-thanks").classList.add("hidden");
+  $("end-back-btn").classList.add("hidden");
+  show("screen-end");
+  sfx.end();
+  if (!calm()) confetti(30);
+  if (play.settings.read_aloud) setTimeout(() => sayText(`${$("end-title").textContent} ${$("path-next-text").textContent}`), 400);
+  $("path-continue").focus({ preventScroll: true });
+}
+
+async function continuePath() {
+  if (!play || !play.path || !play.loadStep) return;
+  const btn = $("path-continue");
+  btn.disabled = true;
+  const { onExit, apiBase, saveSettings, loadStep, playId } = play;
+  try {
+    const data = await loadStep(play.path.step + 1);
+    $("path-next").classList.add("hidden");
+    startPlay(data, { onExit, apiBase, saveSettings, loadStep, playId });
+  } catch (_) { /* hors ligne : l'enfant peut réessayer ou faire une pause */ }
+  btn.disabled = false;
+}
+
+function showEnd() {
+  if (play.path && play.path.step < play.path.total && play.loadStep) return showStepDone();
+  run = null;
+  round = null;
+  $("path-next").classList.add("hidden");
   $("end-avatar").textContent = play.child ? play.child.avatar : "🏆";
   $("end-title").textContent = play.child ? `Bravo ${play.child.name} !` : "Bravo !";
+  $("end-sub").textContent = play.path ? "Parcours fini, tu as fait toutes les étapes ! 🌟" : END_SUB;
+  // La phrase « fin de mission » enregistrée ne correspond plus au texte d'un parcours.
+  $("end-sub").parentElement.querySelector(".btn-say").dataset.key = play.path ? "" : "end";
   $("eval-box").classList.remove("hidden");
   $("eval-thanks").classList.add("hidden");
   $("end-back-btn").classList.add("hidden");
@@ -1323,9 +1384,10 @@ function showEnd() {
   show("screen-end");
   sfx.end();
   if (!calm()) confetti(40);
-  if (play.settings.read_aloud) setTimeout(() => sayText(`${$("end-title").textContent} ${$("end-sub").textContent} ${$("eval-q").textContent}`, "end"), 400);
+  if (play.settings.read_aloud) setTimeout(() => sayText(`${$("end-title").textContent} ${$("end-sub").textContent} ${$("eval-q").textContent}`, play.path ? undefined : "end"), 400);
 }
 
+const END_SUB = "Mission terminée, tu as tout fait ! 🌟";
 const CHEERS = ["Bravo !", "Super !", "Génial !", "Bien joué !", "Trop fort !", "Excellent !", "Tu y es arrivé !", "Champion !"];
 const cheer = () => CHEERS[Math.floor(Math.random() * CHEERS.length)] + " " + ["🎉", "🌟", "✨", "💪", "🚀"][Math.floor(Math.random() * 5)];
 function cheerMascot() {
@@ -1484,4 +1546,6 @@ export function initGame() {
   $("next-btn").addEventListener("click", nextList);
   $("results-quit-btn").addEventListener("click", exitPlay);
   $("end-back-btn").addEventListener("click", exitPlay);
+  $("path-continue").addEventListener("click", continuePath);
+  $("path-pause").addEventListener("click", () => { $("path-next").classList.add("hidden"); exitPlay(); });
 }

@@ -157,6 +157,11 @@
           <div class="field">Activité
             <div id="session-kinds" class="kind-groups" role="radiogroup" aria-label="Type de mission"></div>
           </div>
+          <div id="session-path" class="field hidden">Étapes
+            <p class="hint">L'enfant fait les étapes l'une après l'autre, sur les mêmes mots et dans la même séance. Il peut faire une pause entre deux étapes. Seule la dernière étape compte pour les révisions.</p>
+            <ol id="session-steps" class="path-steps"></ol>
+            <button id="session-step-add" type="button" class="btn btn-small btn-secondary">＋ Ajouter une étape</button>
+          </div>
           <div id="session-mult" class="field hidden">Tables
             <div id="session-tables" class="table-choices"></div>
             <label class="field">Nombre de calculs
@@ -327,6 +332,7 @@
   <section id="screen-play-intro" class="screen center">
     <div id="play-intro-avatar" class="mascot big" aria-hidden="true">🎒</div>
     <h1 id="play-intro-title">C'est parti !</h1>
+    <ol id="play-intro-path" class="path-dots hidden" aria-label="Les étapes"></ol>
     <p class="subtitle say-row"><span id="play-intro-text"></span> <button type="button" class="btn-say" data-say="play-intro-title play-intro-text" aria-label="Écouter">🔈</button></p>
     <ol id="play-intro-steps" class="intro-steps" aria-label="Ce que tu vas faire"></ol>
     <p id="play-intro-paused" class="subtitle hidden"></p>
@@ -421,6 +427,12 @@
     <div id="eval-box" class="eval-box">
       <h2 class="say-row"><span id="eval-q">C'était comment ?</span> <button type="button" class="btn-say" data-say="eval-q" aria-label="Écouter la question">🔈</button></h2>
       <div id="eval-choices" class="eval-choices"></div>
+    </div>
+    <div id="path-next" class="path-next hidden">
+      <ol id="path-next-dots" class="path-dots" aria-label="Les étapes"></ol>
+      <p class="subtitle say-row"><span id="path-next-text"></span> <button type="button" class="btn-say" data-say="end-title path-next-text" aria-label="Écouter">🔈</button></p>
+      <button id="path-continue" type="button" class="btn btn-giant btn-go">➡ Continuer</button>
+      <button id="path-pause" type="button" class="btn btn-big btn-ghost">⏸️ Faire une pause</button>
     </div>
     <p id="eval-thanks" class="subtitle hidden" role="status">Merci ! 💜</p>
     <button id="end-back-btn" type="button" class="btn btn-giant btn-go hidden">🏠 Retour</button>
