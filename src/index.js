@@ -662,7 +662,8 @@ async function boxUpdates(db, childId, words, now) {
   const { results } = await db.prepare(`SELECT word_id, box FROM word_boxes WHERE child_id = ? AND word_id IN (${ids.map(() => "?").join(",")})`)
     .bind(childId, ...ids).all();
   const boxes = new Map(results.map((r) => [r.word_id, r.box]));
-  const startOfDay = (t) => { const d = new Date(t); d.setUTCHours(2, 0, 0, 0); return d.getTime(); }; // ~ minuit à Paris
+  // ~ minuit à Paris (2 h UTC) : le dernier passé, pas celui à venir (entre 0 h et 2 h UTC, ce serait demain).
+  const startOfDay = (t) => { const d = new Date(t); d.setUTCHours(2, 0, 0, 0); return d.getTime() > t ? d.getTime() - 86400000 : d.getTime(); };
   return words.filter((w) => ids.includes(String(w.word_id))).map((w) => {
     const id = String(w.word_id);
     const before = boxes.get(id) || 1; // un nouveau mot part de la boîte 1
