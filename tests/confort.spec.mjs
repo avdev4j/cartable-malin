@@ -210,7 +210,7 @@ for (const [name, data] of [
     await page.goto(`/#/play/${s.id}`);
     await page.click("#play-intro-start");
     await page.click("#font-btn");
-    const sw = page.locator("#toggle-choices .toggle-choice").filter({ hasText: "Mode calme" });
+    const sw = page.locator("#screen-toggles .toggle-choice").filter({ hasText: "Mode calme" });
     await expect(sw).toHaveAttribute("aria-checked", "false");
     await sw.click();
     await expect(sw).toHaveAttribute("aria-checked", "true");
