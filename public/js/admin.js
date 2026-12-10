@@ -225,7 +225,7 @@ export async function renderAdminGuide(id) {
       el("h2", { textContent: `🧒 Enfants (${r.children.length})` }),
       r.children.length ? el("ul", { className: "rows admin-children" }, ...r.children.map((c) => el("li", { className: "row" },
         el("span", { className: "row-avatar", "aria-hidden": "true", textContent: c.avatar }),
-        el("strong", { className: "row-title", textContent: c.name + (c.grade ? ` · ${c.grade}` : "") }),
+        el("strong", { className: "row-title", textContent: c.name }),
         el("span", { className: "row-meta", textContent: [
           `ajouté le ${fmt(c.created_at)}`, c.has_access ? "accès enfant ✓" : "sans accès enfant", plural(c.missions, "mission"),
           `${c.words_played} joués`, c.words_played ? `réussis : ${pct(c.success_rate)}` : null, `dernier jeu : ${fmt(c.last_played)}`,

@@ -112,34 +112,29 @@ test("ampoule : un indice tout de suite, puis une lettre posée avant chaque nou
   await expect(page.locator("#skip-btn")).toHaveText("⏭ Passer ce calcul");
 });
 
-test("ce qui l'aide : repères cumulables, décocher remet les réglages ; séries courtes de 5", async ({ page }) => {
+test("réglages de l'enfant rangés en quatre parties ; séries courtes de 5", async ({ page }) => {
   await signup(page);
   const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
   await page.goto("/#/children");
   await page.getByRole("button", { name: "Modifier Léo" }).click();
   const edit = page.locator(".row-edit");
-  await edit.getByRole("button", { name: "Avancer par petites étapes" }).click();
-  await edit.getByRole("button", { name: "Travailler au calme" }).click();
-  await edit.getByRole("button", { name: "Entendre les consignes" }).click();
-  await edit.getByRole("button", { name: "Débuter en lecture" }).click();
-  await expect(page.locator(".profile-summary")).toContainText("séries courtes de 5 mots");
-  // Décocher « Entendre les consignes » : la lecture à voix haute reste, « Débuter en lecture » la demande aussi.
-  await edit.getByRole("button", { name: "Entendre les consignes" }).click();
-  await expect(edit.getByRole("button", { name: "Entendre les consignes" })).toHaveAttribute("aria-pressed", "false");
-  // Décocher « Débuter en lecture » : les minuscules et la voix reviennent à la base.
-  await edit.getByRole("button", { name: "Débuter en lecture" }).click();
+  await expect(edit.locator(".settings-section")).toHaveText(["📖 Aide à la lecture", "🎨 Écran", "🔊 Sons et voix", "⏱️ Rythme"]);
+  await expect(edit).not.toContainText("Ce qui l'aide");
+  await expect(edit).not.toContainText("Classe");
+  await edit.getByLabel(/Séries courtes/).check();
+  await edit.getByLabel(/Bruitages/).uncheck();
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await page.waitForTimeout(500);
   const kids = await (await page.request.get("/api/children")).json();
-  expect(kids[0].settings).toMatchObject({ short_series: true, calm: true, read_aloud: false, lowercase: false, theme: "white", sounds: false, needs: ["steps", "calm"] });
-  // L'ancien repère « Moins de bruit » (quiet) est repris par « Travailler au calme ».
-  const old = await (await page.request.post("/api/children", { data: { name: "Zoé", settings: { needs: ["quiet", "steps"] } } })).json();
-  expect(old.settings.needs).toEqual(["steps", "calm"]);
+  expect(kids[0].settings).toMatchObject({ short_series: true, sounds: false });
   const words = await (await page.request.get("/api/words")).json();
   const s = await (await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: words.slice(0, 7).map((w) => w.id) } })).json();
   await page.goto(`/#/play/${s.id}`);
   await page.click("#play-intro-start");
   await expect(page.locator("#progress-dots span")).toHaveCount(4);
+  await page.click("#font-btn");
+  await expect(page.locator("#font-panel .font-panel-section")).toHaveText(["📖 Aide à la lecture", "🎨 Écran", "🔊 Sons et voix", "⏱️ Rythme"]);
+  await expect(page.locator("#sound-toggles")).toContainText("Bruitages");
 });
 
 test("ma voix pour les consignes : enregistrer une phrase, elle est jouée comme fichier audio", async ({ page, browser }) => {
@@ -197,3 +192,32 @@ test("missions : 5 par enfant puis « Voir plus », filtre et recherche ; espace
   await kid.click(".kid-done summary");
   await expect(kid.locator(".kid-done .kid-session")).toHaveCount(1);
 });
+
+// Les boutons de « Mes réglages » montrent leur nouvel état quelle que soit l'activité.
+for (const [name, data] of [
+  ["choix du mot", { kind: "choose", texts: ["le chat", "la girafe"] }],
+  ["tables, 3 réponses", { kind: "mult", config: { tables: [3], count: 10 } }],
+  ["tables, pavé de chiffres", { kind: "mult", config: { tables: [3], count: 10, mult_mode: "type" } }],
+  ["tables, groupes", { kind: "mult", config: { tables: [3], count: 10, mult_mode: "build" } }],
+]) {
+  test(`réglages pendant la mission : les boutons changent d'état (${name})`, async ({ page }) => {
+    const errors = trackErrors(page);
+    await signup(page);
+    const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
+    const words = await (await page.request.get("/api/words")).json();
+    const word_ids = (data.texts || []).map((t) => words.find((w) => w.text === t).id);
+    const s = await (await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids, ...data } })).json();
+    await page.goto(`/#/play/${s.id}`);
+    await page.click("#play-intro-start");
+    await page.click("#font-btn");
+    const sw = page.locator("#screen-toggles .toggle-choice").filter({ hasText: "Mode calme" });
+    await expect(sw).toHaveAttribute("aria-checked", "false");
+    await sw.click();
+    await expect(sw).toHaveAttribute("aria-checked", "true");
+    await page.locator("#size-choices button").nth(2).click();
+    await expect(page.locator("#size-choices button").nth(2)).toHaveAttribute("aria-pressed", "true");
+    await page.locator("#theme-choices button").filter({ hasText: "Contraste" }).click();
+    await expect(page.locator("#theme-choices button").filter({ hasText: "Contraste" })).toHaveAttribute("aria-pressed", "true");
+    expect(errors).toEqual([]);
+  });
+}

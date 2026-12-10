@@ -833,7 +833,6 @@ main { display: block; }
 /* Mode calme : plus rien ne bouge tout seul (mascotte, 🔊, tremblement d'une lettre fausse, apparitions). */
 body.calm *, body.calm *::before, body.calm *::after { animation: none !important; }
 body.calm .cheer, body.calm .confetti { display: none; }
-.profile-choices { display: flex; flex-wrap: wrap; gap: 6px; }
 .kid-session .btn-say { width: 52px; height: 52px; }
 #kid-known { width: min(100%, 640px); margin: 0 auto; }
 #kid-known h2 { justify-content: flex-start; }
@@ -974,7 +973,6 @@ body.modal-open { position: fixed; left: 0; right: 0; overflow: hidden; }
 .access-qr { margin: 8px 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .access-qr svg { width: 200px; height: 200px; border-radius: 8px; }
 /* Ajout d'un enfant : classe et besoin particulier. */
-.child-setup { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .gs-child { display: flex; flex-direction: column; gap: 4px; }
 /* Onglet Mots et tags : les tags repliés en haut. */
 .tags-card > summary { cursor: pointer; }

@@ -12,6 +12,8 @@ const wordKey = (t) => String(t || "").normalize("NFC").replace(/[’ʼ]/g, "'")
 const AVATARS = ["🦊", "🐼", "🦁", "🐸", "🐯", "🐨", "🦄", "🐙", "🐧", "🐶", "🐱", "🦖"];
 const TABS = ["sessions", "words", "tags", "children", "account", "admin", "news"];
 const LEVELS = { help: "💡 Avec aide", normal: "✏️ Normal", advanced: "🚀 Avancé" };
+/** Niveaux du bon mot parmi 3, dans un parcours : le nombre de mots proposés. */
+const CHOICE_LEVELS = { help: "💡 Avec aide (2 mots)", normal: "✏️ Normal (3 mots)", advanced: "🚀 Avancé (4 mots)" };
 const FONTS = [
   { v: "andika", label: "Andika", css: "Andika" },
   { v: "opendyslexic", label: "OpenDyslexic", css: "OpenDyslexic" },
@@ -22,54 +24,6 @@ const THEMES = [
   { v: "cream", label: "Crème" }, { v: "pastel", label: "Pastel" },
   { v: "white", label: "Blanc" }, { v: "contrast", label: "Fort contraste" },
 ];
-/** « Ce qui l'aide » : des repères qu'on coche selon ce qu'on observe chez l'enfant, sans nom de trouble.
- * On peut en cocher plusieurs. Chacun change quelques réglages ; le guide ajuste ensuite le reste. */
-const BASE_SETTINGS = { font: "andika", size: "normal", theme: "cream", sounds: true, mirror_colors: true, syllables: true, spacing: false,
-  pace: "auto", calm: false, read_aloud: false, lowercase: false, short_series: false };
-const NEEDS = [
-  { id: "read", label: "📖 Lire plus facilement",
-    changes: ["police Lexend", "grandes lettres, plus espacées", "b, d, p, q et syllabes en couleur"],
-    set: { font: "lexend", size: "large", spacing: true, mirror_colors: true, syllables: true } },
-  { id: "beginner", label: "🌱 Débuter en lecture",
-    changes: ["syllabes en couleur", "mots tout en minuscules", "consignes lues à voix haute"],
-    set: { syllables: true, lowercase: true, read_aloud: true } },
-  { id: "listen", label: "👂 Entendre les consignes",
-    changes: ["consignes et encouragements lus à voix haute"],
-    set: { read_aloud: true } },
-  { id: "touch", label: "✋ Toucher sans effort",
-    changes: ["très grandes tuiles, espacées", "l'enfant passe lui-même au mot suivant"],
-    set: { size: "xlarge", spacing: true, pace: "manual" } },
-  { id: "steps", label: "⏱️ Avancer par petites étapes",
-    changes: ["séries courtes de 5 mots, avec une pause après chacune"],
-    set: { short_series: true } },
-  { id: "calm", label: "🧘 Travailler au calme",
-    changes: ["pas de confettis, moins d'animations", "fond blanc uni", "aucun petit son de jeu (la voix qui lit les mots et les consignes reste)"],
-    set: { calm: true, theme: "white", sounds: false } },
-];
-// Quand deux repères changent le même réglage, on garde la valeur qui aide le plus (la dernière de la liste).
-const STRONGER = { size: ["normal", "large", "xlarge"], pace: ["auto", "manual"], sounds: [true, false] };
-const strength = (k, v) => (STRONGER[k] || [false, true]).indexOf(v);
-/** Coche ou décoche un repère : ses réglages s'appliquent, ou reviennent à la base si plus aucun repère coché ne les demande. */
-function toggleNeed(st, id) {
-  const had = st.needs || [];
-  const needs = had.includes(id) ? had.filter((x) => x !== id) : [...had, id];
-  const chosen = NEEDS.filter((n) => needs.includes(n.id));
-  for (const k of Object.keys(NEEDS.find((n) => n.id === id).set)) {
-    const vals = chosen.filter((n) => k in n.set).map((n) => n.set[k]);
-    st[k] = vals.length ? vals.reduce((a, b) => (strength(k, b) > strength(k, a) ? b : a)) : BASE_SETTINGS[k];
-  }
-  st.needs = needs;
-}
-function needsPicker(st, rerender, label) {
-  return el("div", { className: "profile-choices", role: "group", "aria-label": label },
-    ...NEEDS.map((n) => {
-      const on = (st.needs || []).includes(n.id);
-      return el("button", { type: "button", className: "choice" + (on ? " active" : ""), "aria-pressed": String(on), textContent: n.label,
-        onclick: () => { toggleNeed(st, n.id); rerender(); } });
-    }));
-}
-const needsChanges = (st) => NEEDS.filter((n) => (st.needs || []).includes(n.id)).flatMap((n) => n.changes);
-const NEEDS_HINT = "Coche ce que tu remarques chez l'enfant. Tu peux en cocher plusieurs.";
 const state = {
   children: [], sessions: [], words: [], sessView: { q: "", filter: "all", shown: {} },
   tab: "sessions", draft: null, editChild: null,
@@ -135,33 +89,13 @@ function avatarPicker(current, onPick) {
 }
 
 // --- Enfants ---------------------------------------------------------------
-const GRADES = ["CP", "CE1", "CE2", "CM"];
 let newAvatar = AVATARS[0];
-/** Ajout d'un enfant : classe et repères facultatifs, choisis tout de suite (tout se change ensuite). */
-const newChild = { grade: "", st: { ...BASE_SETTINGS, needs: [] } };
-function childSetup(rerender) {
-  const chip = (label, on, onclick) => el("button", { type: "button", className: "choice" + (on ? " active" : ""), "aria-pressed": String(on), textContent: label, onclick });
-  const changes = needsChanges(newChild.st);
-  return el("div", { className: "child-setup" },
-    el("div", { className: "setting" }, el("span", { textContent: "Classe" }),
-      el("div", { className: "choices", role: "group", "aria-label": "Classe" },
-        ...GRADES.map((g) => chip(g, newChild.grade === g, () => { newChild.grade = newChild.grade === g ? "" : g; rerender(); })))),
-    el("div", { className: "setting" }, el("span", { textContent: "Ce qui l'aide (facultatif)" }),
-      el("p", { className: "hint", textContent: NEEDS_HINT }),
-      needsPicker(newChild.st, rerender, "Ce qui l'aide")),
-    changes.length ? el("p", { className: "hint", textContent: `Réglages de départ : ${changes.join(", ")}.` }) : null);
-}
 async function createChild(name, avatar) {
-  const settings = { ...newChild.st, grade: newChild.grade };
-  const c = await run(() => api.post("/api/children", { name, avatar, settings }));
-  newChild.grade = "";
-  newChild.st = { ...BASE_SETTINGS, needs: [] };
-  return c;
+  return run(() => api.post("/api/children", { name, avatar }));
 }
 
 function renderChildren() {
   $("avatar-picker").replaceChildren(avatarPicker(newAvatar, (a) => { newAvatar = a; keepFocus($("panel-children"), renderChildren); }));
-  $("child-setup").replaceChildren(childSetup(() => keepFocus($("panel-children"), renderChildren)));
   const ul = $("children-list");
   ul.replaceChildren(...state.children.flatMap((c) => {
     if (state.editChild && state.editChild.id === c.id) {
@@ -188,7 +122,7 @@ function renderChildren() {
     const row = el("li", { className: "row" },
       el("span", { className: "row-avatar", textContent: c.avatar }),
       el("strong", { className: "row-title", textContent: c.name }),
-      el("span", { className: "row-meta", textContent: (c.settings && c.settings.grade ? c.settings.grade + " · " : "") + (n => n ? plural(n, "mission") : "aucune mission")(state.sessions.filter((s) => s.child_id === c.id).length) }),
+      el("span", { className: "row-meta", textContent: (n => n ? plural(n, "mission") : "aucune mission")(state.sessions.filter((s) => s.child_id === c.id).length) }),
       el("button", { type: "button", className: "btn btn-small btn-go", textContent: "📊 Stats", onclick: () => (location.hash = "#/child/" + c.id) }),
       el("button", {
         type: "button", className: "btn btn-small btn-secondary", textContent: c.access_code ? "🔑 Accès enfant ✓" : "🔑 Accès enfant",
@@ -317,31 +251,24 @@ function settingsEditor(st, rerender) {
   return el("div", { className: "settings" },
     el("h3", { textContent: "⚙️ Réglages de l'enfant" }),
     el("p", { className: "hint", textContent: "Ce sont ses réglages de départ pour toutes ses missions. Pendant une mission, l'enfant peut les changer avec le bouton ⚙️." }),
-    el("div", { className: "setting" }, el("span", { textContent: "Ce qui l'aide" }),
-      el("p", { className: "hint", textContent: NEEDS_HINT + " Chaque réglage reste modifiable plus bas." }),
-      needsPicker(st, rerender, "Ce qui l'aide"),
-      (st.needs || []).length ? el("div", { className: "profile-summary", role: "status" },
-        el("strong", { textContent: "Ce que ça change :" }),
-        el("ul", {}, ...needsChanges(st).map((c) => el("li", { textContent: c }))),
-        el("span", { className: "hint", textContent: "Pense à enregistrer." })) : null),
-    el("div", { className: "setting" }, el("span", { textContent: "Classe (pour proposer des mots de son niveau)" }),
-      choice("grade", [{ v: "", label: "Non précisée" }, ...GRADES.map((g) => ({ v: g, label: g }))])),
-    el("h4", { className: "settings-section", textContent: "📖 Lecture" }),
     sample,
+    el("h4", { className: "settings-section", textContent: "📖 Aide à la lecture" }),
     el("div", { className: "setting" }, el("span", { textContent: "Police" }),
       choice("font", FONTS, (o) => el("span", { style: `font-family:${o.css}`, textContent: o.label }))),
     el("div", { className: "setting" }, el("span", { textContent: "Taille des lettres" }), choice("size", SIZES)),
-    el("div", { className: "setting" }, el("span", { textContent: "Fond" }), choice("theme", THEMES)),
-    toggle("mirror_colors", "Lettres qui se ressemblent en couleur (b, d, p, q, m, n)"),
-    toggle("syllables", "Syllabes colorées (mot modèle, corrections, cases en niveau « avec aide »)"),
     toggle("spacing", "Lettres plus espacées"),
+    toggle("mirror_colors", "Lettres qui se ressemblent en couleur (b, d, p, q, m, n)"),
+    toggle("syllables", "Syllabes en couleur (mot modèle, corrections, cases en niveau « avec aide »)"),
     toggle("lowercase", "Mots tout en minuscules (sans majuscule au début)"),
-    el("h4", { className: "settings-section", textContent: "🤝 Aides" }),
-    toggle("sounds", "Petits sons du jeu"),
+    el("h4", { className: "settings-section", textContent: "🎨 Écran" }),
+    el("div", { className: "setting" }, el("span", { textContent: "Fond" }), choice("theme", THEMES)),
     toggle("calm", "Mode calme : pas de confettis ni de son d'erreur, moins d'animations"),
+    el("h4", { className: "settings-section", textContent: "🔊 Sons et voix" }),
     toggle("read_aloud", "Lire à voix haute les consignes et les encouragements"),
     el("p", { className: "hint" }, "Tu peux aussi les enregistrer avec ta voix : ",
       el("a", { href: "#/account", textContent: "Mon compte → Ma voix pour les consignes" }), "."),
+    toggle("sounds", "Bruitages : un petit son quand l'enfant pose une lettre, quand c'est juste et quand c'est faux"),
+    el("h4", { className: "settings-section", textContent: "⏱️ Rythme" }),
     toggle("short_series", "Séries courtes : 5 mots, puis une pause (au lieu de 10)"),
     el("label", { className: "check" },
       el("input", { type: "checkbox", checked: st.pace === "manual", onchange: (e) => { st.pace = e.target.checked ? "manual" : "auto"; rerender(); } }),
@@ -706,15 +633,10 @@ function renderGettingStarted() {
     try { await createChild(nameInput.value, AVATARS[Math.floor(Math.random() * AVATARS.length)]); } catch (_) { return; }
     showDashboard("sessions");
   } }, nameInput, el("button", { type: "submit", className: "btn btn-go", textContent: "Ajouter" }));
-  const addChildBox = el("div", { className: "gs-child" }, addChild, childSetup(() => {
-    const typed = nameInput.value;
-    keepFocus($("getting-started"), renderGettingStarted);
-    const again = $("getting-started").querySelector("form input");
-    if (again) again.value = typed;
-  }));
+  const addChildBox = el("div", { className: "gs-child" }, addChild);
 
   // Étape 2 : choisir ses mots, ou essayer tout de suite avec des mots de CP.
-  const grade = (child && child.settings && child.settings.grade) || "CP";
+  const grade = "CP";
   const cpWords = state.words.filter((w) => (w.tags || []).includes(grade));
   const mission = el("div", { className: "form-actions gs-actions" },
     el("button", { type: "button", className: "btn btn-go", textContent: "＋ Choisir les mots", onclick: () => {
@@ -856,12 +778,12 @@ function renderSteps() {
     el("span", { className: "path-step-n", textContent: `Étape ${i + 1}` }),
     el("select", {
       "aria-label": `Activité de l'étape ${i + 1}`,
-      onchange: (e) => { st.kind = e.target.value; if (st.kind === "choose") delete st.level; else st.level = st.level || "normal"; renderSteps(); renderOptionsSummary(); },
+      onchange: (e) => { st.kind = e.target.value; st.level = st.level || "normal"; renderSteps(); renderOptionsSummary(); },
     }, ...STEP_KINDS.map((k) => el("option", { value: k, selected: st.kind === k, textContent: `${KINDS[k].icon} ${KINDS[k].label}` }))),
-    st.kind === "choose" ? el("span", { className: "path-step-level hint", textContent: "Avec toutes les aides" }) : el("select", {
+    el("select", {
       "aria-label": `Niveau de l'étape ${i + 1}`,
       onchange: (e) => { st.level = e.target.value; },
-    }, ...Object.entries(LEVELS).map(([v, label]) => el("option", { value: v, selected: (st.level || "normal") === v, textContent: label }))),
+    }, ...Object.entries(st.kind === "choose" ? CHOICE_LEVELS : LEVELS).map(([v, label]) => el("option", { value: v, selected: (st.level || "normal") === v, textContent: label }))),
     el("button", {
       type: "button", className: "btn btn-icon btn-del", textContent: "✕", "aria-label": `Retirer l'étape ${i + 1}`,
       disabled: steps.length <= 2, onclick: () => { steps.splice(i, 1); renderSteps(); renderOptionsSummary(); },

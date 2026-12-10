@@ -353,7 +353,7 @@ async function route(request, url, env, ctx) {
       const name = cleanName(b.name, "Le prénom");
       const avatar = cleanAvatar(b.avatar);
       const id = crypto.randomUUID();
-      // Réglages de départ facultatifs (profil et classe choisis à l'ajout).
+      // Réglages de départ facultatifs (sinon ceux par défaut).
       const settings = cleanSettings(b.settings);
       await db.prepare("INSERT INTO children (id, parent_id, name, avatar, settings, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(id, pid, name, avatar, JSON.stringify(settings), Date.now()).run();
       return json({ id, name, avatar, settings, access_code: null }, 201);
@@ -862,7 +862,7 @@ async function dailySession(db, child) {
     id: "daily", daily: true, parent_id: child.parent_id, child_id: child.id, name: "Mission du jour", mode: "immediate",
     kind: "spell", level, review: 0, article: 0, word_ids: JSON.stringify(ids),
     steps: fragile ? [
-      { kind: "choose", word_ids: weak },
+      { kind: "choose", level: "help", word_ids: weak },
       { kind: "missing", level: "help", word_ids: weak },
       { kind: "spell", level, word_ids: ids },
     ] : [],
@@ -1050,7 +1050,6 @@ async function liveWordIds(db, parentId, sessions) {
 
 
 const SETTINGS_DEFAULTS = {
-  grade: "",               // "" | CP | CE1 | CE2 | CM
   font: "andika",          // andika | opendyslexic | lexend
   size: "normal",          // normal | large | xlarge
   theme: "cream",          // cream | pastel | white | contrast
@@ -1063,9 +1062,7 @@ const SETTINGS_DEFAULTS = {
   read_aloud: false,       // consignes et encouragements lus à voix haute
   lowercase: false,        // mots tout en minuscules (pas de majuscule au début)
   short_series: false,     // séries de 5 mots au lieu de 10 (pauses plus fréquentes)
-  needs: [],               // repères « Ce qui l'aide » cochés par le guide (ils ont réglé ce qui précède)
 };
-const NEEDS = ["read", "beginner", "listen", "touch", "steps", "calm"];
 function cleanSettings(v) {
   const o = typeof v === "object" && v ? v : {};
   const pick = (k, allowed) => (allowed.includes(o[k]) ? o[k] : SETTINGS_DEFAULTS[k]);
@@ -1083,10 +1080,6 @@ function cleanSettings(v) {
     read_aloud: bool("read_aloud"),
     lowercase: bool("lowercase"),
     short_series: bool("short_series"),
-    // « quiet » (Moins de bruit) a rejoint « calm » (Travailler au calme).
-    needs: Array.isArray(o.needs) ? NEEDS.filter((n) => o.needs.includes(n) || (n === "calm" && o.needs.includes("quiet"))) : [],
-    // Classe de l'enfant (choisie par le guide) : sert à proposer des mots de son niveau.
-    grade: pick("grade", ["", "CP", "CE1", "CE2", "CM"]),
   };
 }
 function childOut(c) {
@@ -1201,7 +1194,8 @@ async function validSession(db, parent, b) {
       // Parcours : 2 à 4 étapes, chacune une activité de mots et un niveau.
       const raw = (Array.isArray(b.config?.steps) ? b.config.steps : []).slice(0, MAX_STEPS);
       if (raw.some((st) => !st || !STEP_KINDS.includes(st.kind))) fail(400, "Chaque étape est une activité de mots");
-      const steps = raw.map((st) => st.kind === "choose" ? { kind: "choose" } : { kind: st.kind, level: ["help", "normal", "advanced"].includes(st.level) ? st.level : "normal" });
+      // Chaque étape a son niveau ; pour le bon mot parmi 3, il fixe le nombre de mots proposés (2, 3 ou 4).
+      const steps = raw.map((st) => ({ kind: st.kind, level: ["help", "normal", "advanced"].includes(st.level) ? st.level : "normal" }));
       if (steps.length < 2) fail(400, "Un parcours a au moins 2 étapes");
       config.steps = steps;
     }
@@ -1416,8 +1410,7 @@ async function kidRoute(request, seg, m, env) {
   if (seg[0] === "settings" && m === "PATCH") {
     const b = await body(request);
     const current = childOut(kid).settings;
-    // L'enfant change son confort de lecture, pas sa classe ni les repères choisis par le guide.
-    const merged = cleanSettings({ ...current, ...(b || {}), grade: current.grade, needs: current.needs });
+    const merged = cleanSettings({ ...current, ...(b || {}) });
     await db.prepare("UPDATE children SET settings = ? WHERE id = ?").bind(JSON.stringify(merged), kid.id).run();
     return json(merged);
   }
@@ -1756,7 +1749,7 @@ async function adminRoute(request, seg, m, env, admin) {
     return json({
       guide: { ...adminGuideOut(env, g), words: g.words, recordings: g.recordings, phrases: g.phrases },
       children: children.map((c) => ({
-        id: c.id, name: c.name, avatar: c.avatar, grade: childOut(c).settings.grade, created_at: c.created_at,
+        id: c.id, name: c.name, avatar: c.avatar, created_at: c.created_at,
         has_access: !!c.has_access, missions: c.missions, words_played: c.words_played,
         success_rate: c.words_played ? c.words_ok / c.words_played : null, last_played: c.last_played,
         feelings: c.feelings, feeling_avg: c.feeling_avg,
