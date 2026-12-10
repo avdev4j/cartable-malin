@@ -60,3 +60,7 @@ npm run deploy
 ```
 
 Déploiement automatique : chaque push sur `main` est déployé par Cloudflare (Workers Builds).
+
+## Contribuer
+
+Chaque commit porte la ligne `Co-authored-by: Anthony <37835668+avdev4j@users.noreply.github.com>`, squash de PR compris. Voir [CLAUDE.md](CLAUDE.md). Pour l'ajouter automatiquement : `git config core.hooksPath .githooks`.
