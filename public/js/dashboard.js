@@ -1,7 +1,7 @@
 /* QG du guide (parent, orthophoniste, enseignant…) : missions, mots tagués, enfants, statistiques. */
 import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
-import { $, el, keepFocus, askConfirm, isLetter, displayText, show, toast, FEELINGS, KINDS, KIND_GROUPS, pictureCode } from "./util.js";
+import { $, el, keepFocus, askConfirm, isLetter, displayText, show, toast, FEELINGS, KINDS, KIND_GROUPS, STEP_KINDS, DEFAULT_STEPS, pictureCode } from "./util.js";
 import { LEVELS_ORDER } from "./wordlists.js";
 import { recordWords } from "./recordall.js";
 import { learningCards } from "./learning.js";
@@ -635,6 +635,7 @@ function renderSessions() {
               el("span", { className: "badge", textContent: `${kind.icon} ${kind.label}` }),
               el("span", { className: "badge", textContent: s.mode === "continuous" ? "⏩ Continu" : "🎯 Correction immédiate" }),
               ["spell", "missing"].includes(s.kind || "spell") ? el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }) : null,
+              s.kind === "path" ? el("span", { className: "badge", textContent: stepsText(s.config.steps) }) : null,
               mult ? el("span", { className: "badge", textContent: { type: "⌨️ Écrire la réponse", build: "🧺 Construire des groupes" }[s.config.mult_mode] || "🎯 Trouver la réponse" }) : null,
             ),
             mult
@@ -643,6 +644,7 @@ function renderSessions() {
               ? el("span", { className: "row-meta", textContent: `${plural(words.length, "mot")} : ${preview}` })
               : el("span", { className: "row-meta warn", textContent: "⚠️ Aucun mot : modifie la mission pour en ajouter." }),
             el("span", { className: "row-meta", textContent: s.plays ? `Jouée ${s.plays} fois` : "Pas encore jouée" }),
+            s.path && s.path.step > 1 ? el("span", { className: "row-meta", textContent: `En cours : étape ${s.path.step} sur ${s.path.total}` }) : null,
           ),
           el("div", { className: "session-actions" },
             el("button", { type: "button", className: "btn btn-go", textContent: "▶ Jouer", disabled: !playable, onclick: () => (location.hash = "#/play/" + s.id) }),
@@ -654,6 +656,11 @@ function renderSessions() {
               type: "button", className: "btn btn-icon btn-secondary", textContent: "⧉", "aria-label": "Dupliquer " + s.name, title: "Dupliquer",
               onclick: () => openDraft(s, true),
             }),
+            !mult && s.kind !== "path" && words.length ? el("button", {
+              type: "button", className: "btn btn-icon btn-secondary", textContent: "📚", "aria-label": "Faire un parcours avec les mots de " + s.name,
+              title: "Faire un parcours avec ces mots",
+              onclick: () => openDraft(s, true, "path"),
+            }) : null,
             el("button", {
               type: "button", className: "btn btn-icon btn-del", textContent: "🗑", "aria-label": "Supprimer " + s.name,
               onclick: async () => {
@@ -779,22 +786,25 @@ function renderOptionsSummary() {
   if (!d) return;
   const parts = [];
   if (["spell", "missing"].includes(d.kind)) parts.push(LEVELS[d.level] || LEVELS.normal);
+  if (d.kind === "path") parts.push(`${d.config.steps.length} étapes`);
   parts.push(d.mode === "continuous" ? "⏩ Continu" : "🎯 Correction immédiate");
-  if (["spell", "missing"].includes(d.kind) && d.config.show_model) parts.push("👀 mot montré avant");
-  if (["spell", "missing"].includes(d.kind) && d.article) parts.push("article à recomposer");
+  if (["spell", "missing", "path"].includes(d.kind) && d.config.show_model) parts.push("👀 mot montré avant");
+  if (["spell", "missing", "path"].includes(d.kind) && d.article) parts.push("article à recomposer");
   $("session-options-sum").textContent = parts.join(" · ");
 }
 
 function newDraft() {
-  return { child_id: state.children[0]?.id, kind: "spell", config: { tables: [2], count: 10, show_model: false }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
+  return { child_id: state.children[0]?.id, kind: "spell", config: { tables: [2], count: 10, show_model: false, steps: cloneSteps(DEFAULT_STEPS) }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
 }
 /** Ouvre le formulaire pour modifier une session, ou pour la dupliquer (nouvelle session pré-remplie). */
-function openDraft(s, copy) {
+function openDraft(s, copy, kind = null) {
   state.draft = {
     id: copy ? undefined : s.id, child_id: s.child_id, mode: s.mode, level: s.level || "normal", article: !!s.article,
-    kind: s.kind || "spell", config: { tables: [2], count: 10, ...(s.config || {}) },
+    kind: s.kind || "spell", config: { tables: [2], count: 10, ...(s.config || {}), steps: cloneSteps(s.config?.steps || DEFAULT_STEPS) },
     word_ids: s.word_ids.slice(), name: copy ? `${s.name} (copie)` : s.name, q: "", tags: [],
   };
+  // « Faire un parcours avec ces mots » : mêmes mots, en étapes.
+  if (kind) { state.draft.kind = kind; state.draft.name = `${s.name} (parcours)`; }
   renderSessionForm();
   $("session-form").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -832,6 +842,33 @@ function updateCreateButton() {
   $("session-create").disabled = !d.child_id || (d.kind === "mult" ? !d.config.tables.length : !d.word_ids.length);
 }
 
+const cloneSteps = (steps) => steps.map((st) => ({ ...st }));
+/** « 👀 → 🧩 → 🔤 » : les étapes d'un parcours en un coup d'œil. */
+function stepsText(steps = []) {
+  return steps.map((st) => (KINDS[st.kind] || KINDS.spell).icon).join(" → ") + ` · ${steps.length} étapes`;
+}
+
+/** Étapes d'un parcours : une activité et un niveau chacune, de 2 à 4 étapes. */
+function renderSteps() {
+  const d = state.draft;
+  const steps = d.config.steps;
+  $("session-steps").replaceChildren(...steps.map((st, i) => el("li", { className: "path-step" },
+    el("span", { className: "path-step-n", textContent: `Étape ${i + 1}` }),
+    el("select", {
+      "aria-label": `Activité de l'étape ${i + 1}`,
+      onchange: (e) => { st.kind = e.target.value; if (st.kind === "choose") delete st.level; else st.level = st.level || "normal"; renderSteps(); renderOptionsSummary(); },
+    }, ...STEP_KINDS.map((k) => el("option", { value: k, selected: st.kind === k, textContent: `${KINDS[k].icon} ${KINDS[k].label}` }))),
+    st.kind === "choose" ? el("span", { className: "path-step-level hint", textContent: "Avec toutes les aides" }) : el("select", {
+      "aria-label": `Niveau de l'étape ${i + 1}`,
+      onchange: (e) => { st.level = e.target.value; },
+    }, ...Object.entries(LEVELS).map(([v, label]) => el("option", { value: v, selected: (st.level || "normal") === v, textContent: label }))),
+    el("button", {
+      type: "button", className: "btn btn-icon btn-del", textContent: "✕", "aria-label": `Retirer l'étape ${i + 1}`,
+      disabled: steps.length <= 2, onclick: () => { steps.splice(i, 1); renderSteps(); renderOptionsSummary(); },
+    }))));
+  $("session-step-add").disabled = steps.length >= 4;
+}
+
 /** Type d'activité : montre seulement les réglages utiles. */
 function renderKind() {
   const d = state.draft;
@@ -844,8 +881,10 @@ function renderKind() {
   const mult = d.kind === "mult";
   $("session-mult").classList.toggle("hidden", !mult);
   $("session-words-field").classList.toggle("hidden", mult);
-  $("session-level-field").classList.toggle("hidden", mult || d.kind === "choose");
+  $("session-level-field").classList.toggle("hidden", mult || d.kind === "choose" || d.kind === "path");
   $("session-article-field").classList.toggle("hidden", mult || d.kind === "choose");
+  $("session-path").classList.toggle("hidden", d.kind !== "path");
+  if (d.kind === "path") renderSteps();
   $("session-model-field").classList.toggle("hidden", mult || d.kind === "choose");
   $("session-tables").replaceChildren(...Array.from({ length: 10 }, (_, i) => i + 1).map((t) => {
     const on = d.config.tables.includes(t);
@@ -1226,6 +1265,12 @@ export function initDashboard() {
   $("session-model").addEventListener("change", (e) => { state.draft.config.show_model = e.target.checked; renderOptionsSummary(); });
   $("session-count").addEventListener("change", (e) => { state.draft.config.count = Number(e.target.value); });
   $("session-cancel").addEventListener("click", () => { state.draft = null; renderSessionForm(); });
+  $("session-step-add").addEventListener("click", () => {
+    const steps = state.draft.config.steps;
+    if (steps.length < 4) steps.push({ kind: "spell", level: "advanced" });
+    renderSteps();
+    renderOptionsSummary();
+  });
   $("session-search").addEventListener("input", (e) => { state.draft.q = e.target.value; renderWordPicker(); });
   $("session-search").addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;

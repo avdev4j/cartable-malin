@@ -59,7 +59,7 @@ const fail = (status, message) => { throw new HttpError(status, message); };
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 
 async function ensureSchema(env) {
   if (schemaReady) return;
@@ -243,6 +243,10 @@ async function migrate(db, version) {
         (SELECT MAX(r.created_at) FROM word_results r JOIN children c ON c.id = r.child_id WHERE c.parent_id = parents.id))
       WHERE last_login_at IS NULL`);
   }
+  if (version < 10) {
+    // Parcours : numéro de l'étape jouée (vide pour une mission simple).
+    await tryRun("ALTER TABLE word_results ADD COLUMN step INTEGER");
+  }
 }
 
 /** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js). */
@@ -412,7 +416,7 @@ async function route(request, url, env, ctx) {
       const child = await db.prepare("SELECT id, parent_id FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
       if (!child) fail(404, "Enfant introuvable");
       const s = await dailySession(db, child);
-      if (seg.length === 3 && m === "GET") return json(await sessionPayload(db, s));
+      if (seg.length === 3 && m === "GET") return json(await sessionPayload(db, s, "/api/words", stepParam(request)));
       if (seg[3] === "results" && m === "POST") return saveResults(db, s, await body(request));
       if (seg[3] === "eval" && m === "POST") return saveEval(db, s, await body(request));
     }
@@ -568,10 +572,15 @@ async function route(request, url, env, ctx) {
     if (seg.length === 1 && m === "GET") {
       const { results } = await db.prepare(
         `SELECT s.id, s.child_id, s.name, s.mode, s.level, s.review, s.article, s.kind, s.config, s.word_ids, s.created_at,
-           (SELECT COUNT(DISTINCT r.play_id) FROM word_results r WHERE r.session_id = s.id) AS plays
+           (SELECT COUNT(DISTINCT r.play_id) FROM word_results r WHERE r.session_id = s.id AND ${FINISHED}) AS plays
          FROM sessions s WHERE s.parent_id = ? ORDER BY s.created_at DESC`).bind(pid).all();
       const live = await liveWordIds(db, pid, results); // ignore les mots supprimés
-      return json(results.map((s) => ({ ...s, config: JSON.parse(s.config || "{}"), word_ids: JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)) })));
+      const out = [];
+      for (const s of results) {
+        out.push({ ...s, config: JSON.parse(s.config || "{}"), word_ids: JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)),
+          path: s.kind === "path" ? await pathInfo(db, { ...s, parent_id: pid }) : null });
+      }
+      return json(out);
     }
     if (seg.length === 1 && m === "POST") {
       const v = await validSession(db, parent, await body(request));
@@ -583,7 +592,7 @@ async function route(request, url, env, ctx) {
     }
     const s = await db.prepare("SELECT * FROM sessions WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
     if (!s) fail(404, "Mission introuvable");
-    if (seg.length === 2 && m === "GET") return json(await sessionPayload(db, s));
+    if (seg.length === 2 && m === "GET") return json(await sessionPayload(db, s, "/api/words", stepParam(request)));
     if (seg.length === 2 && m === "PATCH") {
       const v = await validSession(db, parent, await body(request));
       await db.prepare("UPDATE sessions SET child_id = ?, name = ?, mode = ?, level = ?, review = ?, article = ?, kind = ?, config = ?, word_ids = ? WHERE id = ?")
@@ -611,7 +620,77 @@ async function route(request, url, env, ctx) {
 /** Taille d'une série : le résumé arrive tous les SERIES mots (et à la fin). */
 const SERIES = 10;
 
-async function sessionPayload(db, s, wordsBase = "/api/words") {
+// ---------------------------------------------------------------------------
+// Parcours : plusieurs étapes sur la même liste de mots, enchaînées dans la même séance
+// ---------------------------------------------------------------------------
+/** Activités possibles pour une étape de parcours (jamais les tables : on ne mélange pas mots et calcul). */
+const STEP_KINDS = ["choose", "missing", "spell"];
+const MAX_STEPS = 4;
+/** Une partie de parcours est finie quand elle a des résultats à la dernière étape. */
+const FINISHED = "(s.kind != 'path' OR r.step = json_array_length(json_extract(s.config, '$.steps')))";
+
+/** Étapes d'une mission : celles d'un parcours, ou null pour une mission simple. */
+function pathSteps(s) {
+  if (Array.isArray(s.steps)) return s.steps.length > 1 ? s.steps : null; // mission du jour
+  if (s.kind !== "path") return null;
+  try { const st = JSON.parse(s.config || "{}").steps; return Array.isArray(st) && st.length ? st : null; } catch (_) { return null; }
+}
+
+/** Le numéro d'étape demandé (?step=2), ou 0. */
+const stepParam = (request) => Number(new URL(request.url).searchParams.get("step")) | 0;
+
+/** ~ minuit à Paris (2 h UTC) : le dernier passé, pas celui à venir (entre 0 h et 2 h UTC, ce serait demain). */
+const startOfDay = (t) => { const d = new Date(t); d.setUTCHours(2, 0, 0, 0); return d.getTime() > t ? d.getTime() - 86400000 : d.getTime(); };
+
+/**
+ * Où en est l'enfant dans un parcours : la dernière partie, et l'étape à jouer.
+ * Une étape jouée jusqu'au bout ouvre la suivante ; une étape commencée se reprend ; un parcours fini recommence à l'étape 1.
+ */
+async function pathProgress(db, s, steps) {
+  const since = s.daily ? startOfDay(Date.now()) : 0; // la mission du jour change chaque jour
+  const last = await db.prepare(
+    `SELECT play_id, MAX(step) AS step FROM word_results WHERE child_id = ? AND session_id = ? AND created_at >= ? AND step IS NOT NULL
+     GROUP BY play_id ORDER BY MAX(created_at) DESC LIMIT 1`).bind(s.child_id, s.id, since).first();
+  if (!last || !last.play_id) return { next: 1, play_id: null };
+  const k = Math.min(last.step, steps.length);
+  const done = await db.prepare("SELECT COUNT(DISTINCT word_id) AS n FROM word_results WHERE child_id = ? AND session_id = ? AND play_id = ? AND step = ?")
+    .bind(s.child_id, s.id, last.play_id, k).first();
+  const ids = steps[k - 1].word_ids || JSON.parse(s.word_ids || "[]");
+  const live = await db.prepare("SELECT COUNT(*) AS n FROM words WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))")
+    .bind(s.parent_id, JSON.stringify(ids)).first(); // mots supprimés depuis : ils ne comptent plus
+  const expected = live.n;
+  const complete = done.n >= expected;
+  if (complete && k >= steps.length) return { next: 1, play_id: null };
+  return { next: complete ? k + 1 : k, play_id: last.play_id };
+}
+
+/** Pour la carte d'une mission : ses étapes et celle à jouer (null pour une mission simple). */
+async function pathInfo(db, s) {
+  const steps = pathSteps(s);
+  if (!steps) return null;
+  return { step: (await pathProgress(db, s, steps)).next, total: steps.length, steps: steps.map((st) => st.kind) };
+}
+
+/** La mission telle qu'on la joue à l'étape n d'un parcours. */
+function stepSession(s, steps, n) {
+  const st = steps[n - 1];
+  return { ...s, kind: st.kind, level: st.level || s.level, word_ids: st.word_ids ? JSON.stringify(st.word_ids) : s.word_ids };
+}
+
+/** Contenu d'une mission ; pour un parcours, celui d'une étape (demandée, ou celle où en est l'enfant). */
+async function sessionPayload(db, s, wordsBase = "/api/words", step = 0) {
+  const steps = pathSteps(s);
+  if (!steps) return stepPayload(db, s, wordsBase);
+  const progress = await pathProgress(db, s, steps);
+  const n = step >= 1 && step <= steps.length ? step : progress.next;
+  const out = await stepPayload(db, stepSession(s, steps, n), wordsBase);
+  const label = `${s.name} · étape ${n}/${steps.length}`;
+  out.lists = out.lists.map((l, i) => ({ ...l, id: `e${n}-${l.id}`, name: out.lists.length > 1 ? `${label} · série ${i + 1}/${out.lists.length}` : label }));
+  out.path = { step: n, total: steps.length, steps: steps.map((st) => ({ kind: st.kind, level: st.level || null })), play_id: n > 1 ? progress.play_id : null };
+  return out;
+}
+
+async function stepPayload(db, s, wordsBase = "/api/words") {
   const pid = s.parent_id;
   const childRow = await db.prepare("SELECT id, name, avatar, settings FROM children WHERE id = ?").bind(s.child_id).first();
   const kind = s.kind || "spell";
@@ -644,6 +723,11 @@ async function sessionPayload(db, s, wordsBase = "/api/words") {
 }
 
 async function saveResults(db, s, b) {
+  // Parcours : on garde le numéro d'étape ; seule la dernière (le mot écrit en entier) fait changer les boîtes.
+  const steps = pathSteps(s);
+  const step = steps ? Math.max(1, Math.min(steps.length, Number(b.step) | 0 || 1)) : null;
+  if (steps) s = stepSession(s, steps, step);
+  const moveBoxes = !steps || step === steps.length;
   const words = await ownWordIds(db, s.parent_id, Array.isArray(b.words) ? b.words.slice(0, 200) : []);
   const now = Date.now();
   const listId = String(b.list_id || "").slice(0, 64);
@@ -666,15 +750,16 @@ async function saveResults(db, s, b) {
     }
     ops.push(db.prepare(
       `INSERT INTO word_results (id, session_id, child_id, list_id, word_id, success, attempts, created_at,
-         play_id, answer, hints, session_name, list_name, mode, level, skipped)
-       SELECT ?, ?, ?, ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM words WHERE id = ? AND parent_id = ?`)
+         play_id, answer, hints, session_name, list_name, mode, level, skipped, step)
+       SELECT ?, ?, ?, ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM words WHERE id = ? AND parent_id = ?`)
       .bind(crypto.randomUUID(), s.id, s.child_id, listId, w.success ? 1 : 0,
         Math.max(1, Math.min(99, Number(w.attempts) | 0)), now + i, // +i : garde l'ordre des mots
         playId, typeof w.answer === "string" ? w.answer.slice(0, 80) : null,
         Math.max(0, Math.min(99, Number(w.hints) | 0)), s.name, String(b.list_name || "").slice(0, 60), s.mode, s.level,
-        w.skipped ? 1 : 0, String(w.word_id || ""), s.parent_id));
+        w.skipped ? 1 : 0, step, String(w.word_id || ""), s.parent_id));
   });
-  ops.push(...(await boxUpdates(db, s.child_id, words.filter((w) => !String(w.word_id || "").startsWith("mult:")), now)));
+  // « Le bon mot parmi 3 » seul : reconnaître le mot ne le fait pas monter de boîte (un échec le fait redescendre).
+  if (moveBoxes) ops.push(...(await boxUpdates(db, s.child_id, words.filter((w) => !String(w.word_id || "").startsWith("mult:")), now, { promote: s.kind !== "choose" })));
   if (ops.length) await db.batch(ops);
   // Un autocollant par jour où l'enfant joue (la régularité, pas la note).
   return json({ ok: true, sticker: { days: sticker.today ? sticker.days : sticker.days + 1, new: !sticker.today && ops.length > 0 } }, 201);
@@ -683,7 +768,7 @@ async function saveResults(db, s, b) {
 // ---------------------------------------------------------------------------
 // Types de mission, tables de multiplication, autocollants
 // ---------------------------------------------------------------------------
-const KINDS = ["spell", "missing", "choose", "mult"];
+const KINDS = ["spell", "missing", "choose", "mult", "path"];
 
 /** Questions de tables de multiplication, tirées au hasard dans les tables choisies (sans doublon tant que possible). */
 function multQuestions(config) {
@@ -717,19 +802,17 @@ const BOX_DAYS = [0, 1, 2, 4, 8, 16];
 const DAILY_MAX = 10;
 
 /** Réussi du premier coup sans aide : boîte suivante. Réussi avec de l'aide : même boîte. Raté ou passé : boîte 1. */
-async function boxUpdates(db, childId, words, now) {
+async function boxUpdates(db, childId, words, now, { promote = true } = {}) {
   const ids = [...new Set(words.map((w) => String(w.word_id || "")).filter(Boolean))].slice(0, 100);
   if (!ids.length) return [];
   const { results } = await db.prepare("SELECT word_id, box FROM word_boxes WHERE child_id = ? AND word_id IN (SELECT value FROM json_each(?))")
     .bind(childId, JSON.stringify(ids)).all();
   const boxes = new Map(results.map((r) => [r.word_id, r.box]));
-  // ~ minuit à Paris (2 h UTC) : le dernier passé, pas celui à venir (entre 0 h et 2 h UTC, ce serait demain).
-  const startOfDay = (t) => { const d = new Date(t); d.setUTCHours(2, 0, 0, 0); return d.getTime() > t ? d.getTime() - 86400000 : d.getTime(); };
   return words.filter((w) => ids.includes(String(w.word_id))).map((w) => {
     const id = String(w.word_id);
     const before = boxes.get(id) || 1; // un nouveau mot part de la boîte 1
     const clean = w.success && !w.skipped && (Number(w.attempts) | 0) <= 1 && !(Number(w.hints) | 0);
-    const box = !w.success || w.skipped ? 1 : clean ? Math.min(5, before + 1) : Math.max(1, before);
+    const box = !w.success || w.skipped ? 1 : clean && promote ? Math.min(5, before + 1) : Math.max(1, before);
     boxes.set(id, box);
     return db.prepare(
       `INSERT INTO word_boxes (child_id, word_id, box, due_at, updated_at) VALUES (?, ?, ?, ?, ?)
@@ -757,13 +840,32 @@ async function knownWords(db, child) {
   return results.map((r) => r.text);
 }
 
-/** La mission du jour : une mission virtuelle, faite des mots à revoir aujourd'hui. */
+/** Mots encore fragiles (boîtes 1 et 2) : dans la mission du jour, ils passent par les étapes avec aides. */
+const FRAGILE_BOX = 2;
+/** Mission du jour en 3 étapes : moins de mots, pour que la séance reste courte. */
+const DAILY_PATH_MAX = 8;
+
+/**
+ * La mission du jour : une mission virtuelle, faite des mots à revoir aujourd'hui.
+ * S'il y a des mots fragiles, c'est un parcours : le bon mot parmi 3 et lettres manquantes pour eux,
+ * puis tous les mots à recomposer en entier.
+ */
 async function dailySession(db, child) {
-  const last = await db.prepare("SELECT level FROM sessions WHERE child_id = ? ORDER BY created_at DESC LIMIT 1").bind(child.id).first();
-  const words = await dueWords(db, child);
+  const last = await db.prepare("SELECT level FROM sessions WHERE child_id = ? AND kind IN ('spell', 'missing') ORDER BY created_at DESC LIMIT 1").bind(child.id).first();
+  const level = last ? last.level : "normal";
+  let words = await dueWords(db, child);
+  const fragile = words.some((w) => w.box <= FRAGILE_BOX);
+  if (fragile) words = words.slice(0, DAILY_PATH_MAX); // les plus fragiles d'abord
+  const ids = words.map((w) => w.id);
+  const weak = words.filter((w) => w.box <= FRAGILE_BOX).map((w) => w.id);
   return {
     id: "daily", daily: true, parent_id: child.parent_id, child_id: child.id, name: "Mission du jour", mode: "immediate",
-    level: last ? last.level : "normal", review: 0, article: 0, word_ids: JSON.stringify(words.map((w) => w.id)),
+    kind: "spell", level, review: 0, article: 0, word_ids: JSON.stringify(ids),
+    steps: fragile ? [
+      { kind: "choose", word_ids: weak },
+      { kind: "missing", level: "help", word_ids: weak },
+      { kind: "spell", level, word_ids: ids },
+    ] : [],
   };
 }
 
@@ -1095,6 +1197,14 @@ async function validSession(db, parent, b) {
     if (owned.results.length !== ids.length) fail(400, "Mot introuvable");
     // Montrer le mot quelques secondes avant de le recomposer : un choix de la mission.
     if (kind !== "choose") config = { show_model: b.config?.show_model === true };
+    if (kind === "path") {
+      // Parcours : 2 à 4 étapes, chacune une activité de mots et un niveau.
+      const raw = (Array.isArray(b.config?.steps) ? b.config.steps : []).slice(0, MAX_STEPS);
+      if (raw.some((st) => !st || !STEP_KINDS.includes(st.kind))) fail(400, "Chaque étape est une activité de mots");
+      const steps = raw.map((st) => st.kind === "choose" ? { kind: "choose" } : { kind: st.kind, level: ["help", "normal", "advanced"].includes(st.level) ? st.level : "normal" });
+      if (steps.length < 2) fail(400, "Un parcours a au moins 2 étapes");
+      config.steps = steps;
+    }
   }
   const name = (typeof b.name === "string" && b.name.trim()) ? cleanName(b.name, "Le nom") : "Mission du " + new Date().toLocaleDateString("fr-FR");
   const level = ["help", "normal", "advanced"].includes(b.level) ? b.level : "normal";
@@ -1214,7 +1324,7 @@ async function learningStats(db, child) {
   return {
     errors, errors_analysed: analysed,
     by_tag: [...tags.values()].filter((t) => t.n >= 3).sort((a, b) => a.ok / a.n - b.ok / b.n || b.n - a.n).slice(0, 12),
-    timeline, boxes, due_today: Math.min(DAILY_MAX, boxes.reduce((a, b) => a + b.due, 0)),
+    timeline, boxes, due_today: Math.min(boxes.some((b) => b.box <= FRAGILE_BOX && b.due) ? DAILY_PATH_MAX : DAILY_MAX, boxes.reduce((a, b) => a + b.due, 0)),
     by_table: [...tables.values()].sort((a, b) => a.table - b.table),
     stickers: await stickers(db, child.id),
   };
@@ -1314,21 +1424,26 @@ async function kidRoute(request, seg, m, env) {
   if (seg[0] === "sessions" && seg.length === 1 && m === "GET") {
     const { results } = await db.prepare(
       `SELECT s.id, s.name, s.mode, s.level, s.kind, s.config, s.word_ids, s.created_at,
-         (SELECT COUNT(DISTINCT r.play_id) FROM word_results r WHERE r.session_id = s.id) AS plays
+         (SELECT COUNT(DISTINCT r.play_id) FROM word_results r WHERE r.session_id = s.id AND ${FINISHED}) AS plays
        FROM sessions s WHERE s.child_id = ? ORDER BY s.created_at DESC`).bind(kid.id).all();
     const live = await liveWordIds(db, kid.parent_id, results);
-    const due = (await dueWords(db, kid)).length;
-    const daily = due ? [{ id: "daily", daily: true, name: "Mission du jour", mode: "immediate", word_count: due, plays: 0 }] : [];
-    return json(daily.concat(results.map((s) => {
+    const ds = await dailySession(db, kid);
+    const due = JSON.parse(ds.word_ids).length;
+    const daily = due ? [{ id: "daily", daily: true, name: "Mission du jour", mode: "immediate", word_count: due, plays: 0, path: await pathInfo(db, ds) }] : [];
+    const out = [];
+    for (const s of results) {
       const n = s.kind === "mult" ? JSON.parse(s.config || "{}").count || 10 : JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)).length;
-      return { id: s.id, name: s.name, mode: s.mode, level: s.level, kind: s.kind, created_at: s.created_at, plays: s.plays, word_count: n };
-    }).filter((s) => s.word_count)));
+      if (!n) continue;
+      out.push({ id: s.id, name: s.name, mode: s.mode, level: s.level, kind: s.kind, created_at: s.created_at, plays: s.plays, word_count: n,
+        path: await pathInfo(db, { ...s, child_id: kid.id, parent_id: kid.parent_id }) });
+    }
+    return json(daily.concat(out));
   }
   if (seg[0] === "sessions" && seg[1]) {
     const s = seg[1] === "daily" ? await dailySession(db, kid)
       : await db.prepare("SELECT * FROM sessions WHERE id = ? AND child_id = ?").bind(seg[1], kid.id).first();
     if (!s) fail(404, "Mission introuvable");
-    if (seg.length === 2 && m === "GET") return json(await sessionPayload(db, s, "/api/kid/words"));
+    if (seg.length === 2 && m === "GET") return json(await sessionPayload(db, s, "/api/kid/words", stepParam(request)));
     if (seg[2] === "results" && m === "POST") return saveResults(db, s, await body(request));
     if (seg[2] === "eval" && m === "POST") return saveEval(db, s, await body(request));
   }
