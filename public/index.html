@@ -165,11 +165,22 @@
           <div id="session-mult" class="field hidden">Tables
             <div id="session-tables" class="table-choices"></div>
             <label class="field">Nombre de calculs
-              <select id="session-count"><option value="10">10</option><option value="20">20</option><option value="30">30</option></select>
+              <select id="session-count"><option value="3">3</option><option value="5">5</option><option value="10">10</option><option value="15">15</option><option value="20">20</option><option value="30">30</option></select>
             </label>
-            <div class="field">Façon de jouer
-              <div id="session-mult-mode" class="modes"></div>
+            <p class="hint">S'il y a moins de calculs que dans la table, ils sont tirés au hasard.</p>
+            <label class="field">Jusqu'où va la table
+              <select id="session-max"><option value="5">× 5</option><option value="10">× 10</option><option value="12">× 12</option></select>
+            </label>
+            <p id="session-max-hint" class="hint"></p>
+            <div class="field">Façons de jouer chaque calcul
+              <p id="session-mult-hint" class="hint"></p>
+              <div id="session-mult-mode" class="modes modes-3"></div>
             </div>
+            <div id="session-mult-order-field" class="field">Comment lire 4 × 3 ?
+              <p class="hint">Fais comme en classe. La consigne le dit toujours en toutes lettres, par exemple « Fais 4 paniers de 3 pommes ».</p>
+              <div id="session-mult-order" class="modes"></div>
+            </div>
+            <label id="session-mult-help-field" class="check"><input type="checkbox" id="session-mult-help"> 💡 Avec aide : pour « Trouver le résultat », une image des groupes s'affiche à côté du calcul.</label>
           </div>
           <div id="session-words-field" class="field word-picker">Mots
             <p id="session-chosen-title" class="hint"></p>
@@ -384,6 +395,7 @@
       <button id="speak-btn" class="btn btn-listen" aria-label="Écouter le mot">🔊</button>
       <button id="hint-btn" class="btn btn-listen btn-hint hidden" aria-label="Indice : placer la lettre suivante">💡</button>
     </div>
+    <ol id="mult-stages" class="path-dots mult-stages hidden" aria-label="Façons de jouer ce calcul"></ol>
     <p class="instruction say-row"><span id="instruction"></span> <button type="button" class="btn-say" data-say="instruction" aria-label="Écouter la consigne">🔈</button></p>
     <p id="sound-hint" class="hint sound-hint hidden">Pas de son ? Vérifie que le volume est monté et que le mode silencieux est coupé.</p>
 

@@ -563,10 +563,10 @@ function renderSessions() {
               el("span", { className: "badge", textContent: s.mode === "continuous" ? "⏩ Continu" : "🎯 Correction immédiate" }),
               ["spell", "missing"].includes(s.kind || "spell") ? el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }) : null,
               s.kind === "path" ? el("span", { className: "badge", textContent: stepsText(s.config.steps) }) : null,
-              mult ? el("span", { className: "badge", textContent: { type: "⌨️ Écrire la réponse", build: "🧺 Construire des groupes" }[s.config.mult_mode] || "🎯 Trouver la réponse" }) : null,
+              mult ? el("span", { className: "badge", textContent: multStepsText(multStepsOf(s.config)) }) : null,
             ),
             mult
-              ? el("span", { className: "row-meta", textContent: `Tables de ${(s.config.tables || []).join(", ")} · ${plural(s.config.count || 10, "calcul")}` })
+              ? el("span", { className: "row-meta", textContent: `Tables de ${(s.config.tables || []).join(", ")} · ${plural(s.config.count || 10, "calcul")}` + (s.config.max && s.config.max !== 10 ? ` · jusqu'à × ${s.config.max}` : "") })
               : words.length
               ? el("span", { className: "row-meta", textContent: `${plural(words.length, "mot")} : ${preview}` })
               : el("span", { className: "row-meta warn", textContent: "⚠️ Aucun mot : modifie la mission pour en ajouter." }),
@@ -709,6 +709,7 @@ function renderOptionsSummary() {
   const parts = [];
   if (["spell", "missing"].includes(d.kind)) parts.push(LEVELS[d.level] || LEVELS.normal);
   if (d.kind === "path") parts.push(`${d.config.steps.length} étapes`);
+  if (d.kind === "mult" && d.level === "help" && d.config.mult_steps.includes("choose")) parts.push("💡 image d'aide");
   parts.push(d.mode === "continuous" ? "⏩ Continu" : "🎯 Correction immédiate");
   if (d.kind !== "mult" && d.config.show_model) parts.push(d.config.model_time ? `👀 mot montré ${d.config.model_time} s` : "👀 mot montré avant");
   if (["spell", "missing", "path"].includes(d.kind) && d.article) parts.push("article à recomposer");
@@ -716,15 +717,16 @@ function renderOptionsSummary() {
 }
 
 function newDraft() {
-  return { child_id: state.children[0]?.id, kind: "spell", config: { tables: [2], count: 10, show_model: false, model_time: 0, steps: cloneSteps(DEFAULT_STEPS) }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
+  return { child_id: state.children[0]?.id, kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups" }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
 }
 /** Ouvre le formulaire pour modifier une session, ou pour la dupliquer (nouvelle session pré-remplie). */
 function openDraft(s, copy, kind = null) {
   state.draft = {
     id: copy ? undefined : s.id, child_id: s.child_id, mode: s.mode, level: s.level || "normal", article: !!s.article,
-    kind: s.kind || "spell", config: { tables: [2], count: 10, ...(s.config || {}), steps: cloneSteps(s.config?.steps || DEFAULT_STEPS) },
+    kind: s.kind || "spell", config: { tables: [2], count: 5, max: 10, ...(s.config || {}), steps: cloneSteps(s.config?.steps || DEFAULT_STEPS) },
     word_ids: s.word_ids.slice(), name: copy ? `${s.name} (copie)` : s.name, q: "", tags: [],
   };
+  state.draft.config.mult_steps = s.kind === "mult" ? multStepsOf(s.config || {}) : MULT_STEPS.slice();
   // « Faire un parcours avec ces mots » : mêmes mots, en étapes.
   if (kind) { state.draft.kind = kind; state.draft.name = `${s.name} (parcours)`; }
   renderSessionForm();
@@ -763,10 +765,27 @@ function renderSessionForm() {
 function updateCreateButton() {
   const d = state.draft;
   if (!d) return;
-  $("session-create").disabled = !d.child_id || (d.kind === "mult" ? !d.config.tables.length : !d.word_ids.length);
+  $("session-create").disabled = !d.child_id || (d.kind === "mult" ? !d.config.tables.length || !d.config.mult_steps.length : !d.word_ids.length);
 }
 
 const cloneSteps = (steps) => steps.map((st) => ({ ...st }));
+
+/** Tables : les façons de jouer chaque calcul, toujours dans cet ordre (construire, trouver parmi 3, écrire). */
+const MULT_STEPS = ["build", "choose", "type"];
+const MULT_STEP_INFO = {
+  build: ["🧺", "Construire les groupes", "L'enfant remplit un groupe en y glissant des objets, puis le copie autant de fois qu'il faut. Sous chaque groupe, le total monte : 3, 6, 9…"],
+  choose: ["🎯", "Trouver le résultat", "L'enfant voit le calcul et touche le bon résultat parmi 3."],
+  type: ["⌨️", "Écrire le résultat", "L'enfant tape le résultat sur un pavé de chiffres, sans propositions."],
+};
+const multStepsOf = (config) => {
+  const raw = Array.isArray(config.mult_steps) ? config.mult_steps : [config.mult_mode || "choose"];
+  return MULT_STEPS.filter((m) => raw.includes(m));
+};
+/** « 🧺 → 🎯 → ⌨️ · 3 étapes », ou le nom de la seule étape. */
+function multStepsText(steps) {
+  if (steps.length === 1) return MULT_STEP_INFO[steps[0]].slice(0, 2).join(" ");
+  return steps.map((m) => MULT_STEP_INFO[m][0]).join(" → ") + " pour chaque calcul";
+}
 /** « 👀 → 🧩 → 🔤 » : les étapes d'un parcours en un coup d'œil. */
 function stepsText(steps = []) {
   return steps.map((st) => (KINDS[st.kind] || KINDS.spell).icon).join(" → ") + ` · ${steps.length} étapes`;
@@ -818,14 +837,32 @@ function renderKind() {
     });
   }));
   $("session-count").value = String(d.config.count || 10);
-  const mm = d.config.mult_mode || "choose";
-  $("session-mult-mode").replaceChildren(...[
-    ["choose", "🎯", "Trouver la réponse", "Le calcul est affiché, l'enfant touche le bon résultat parmi 3."],
-    ["type", "⌨️", "Écrire la réponse", "L'enfant tape le résultat sur un pavé de chiffres, sans propositions."],
-    ["build", "🧺", "Construire des groupes", "Pour 3 × 4, l'enfant fait 3 groupes de 4 objets (sacs de ballons, paniers de pommes…), un groupe après l'autre. Le calcul s'affiche à la fin."],
-  ].map(([v, icon, title, help]) => el("label", { className: "mode" },
-    el("input", { type: "radio", name: "session-mult-mode", value: v, checked: mm === v, onchange: () => { d.config.mult_mode = v; } }),
-    el("span", { className: "mode-box" }, el("span", { className: "mode-icon", textContent: icon }), el("strong", { textContent: title }), el("small", { textContent: help })))));
+  $("session-max").value = String(d.config.max || 10);
+  // Façons de jouer : l'adulte peut en retirer (par exemple la construction, pour un enfant qui a compris).
+  const ms = d.config.mult_steps;
+  $("session-mult-mode").replaceChildren(...MULT_STEPS.map((v, i) => {
+    const [icon, title, help] = MULT_STEP_INFO[v];
+    const on = ms.includes(v);
+    return el("label", { className: "mode" },
+      el("input", { type: "checkbox", value: v, checked: on, disabled: on && ms.length === 1,
+        onchange: (e) => { d.config.mult_steps = MULT_STEPS.filter((m) => (m === v ? e.target.checked : ms.includes(m))); renderKind(); } }),
+      el("span", { className: "mode-box" }, el("span", { className: "mode-icon", textContent: icon }), el("strong", { textContent: `${i + 1}. ${title}` }), el("small", { textContent: help })));
+  }));
+  $("session-mult-hint").textContent = ms.length > 1
+    ? "Chaque calcul passe par ces façons de jouer, l'une après l'autre. Ensuite, on passe au calcul suivant."
+    : "Une seule façon de jouer pour tous les calculs.";
+  const order = d.config.mult_order === "items" ? "items" : "groups";
+  $("session-mult-order").replaceChildren(...[
+    ["groups", "4 groupes de 3", "4 × 3, c'est 4 fois 3 : 4 paniers de 3 pommes."],
+    ["items", "3 groupes de 4", "4 × 3, c'est 3 fois 4 : 3 paniers de 4 pommes."],
+  ].map(([v, title, help]) => el("label", { className: "mode" },
+    el("input", { type: "radio", name: "session-mult-order", value: v, checked: order === v, onchange: () => { d.config.mult_order = v; } }),
+    el("span", { className: "mode-box" }, el("strong", { textContent: title }), el("small", { textContent: help })))));
+  $("session-mult-order-field").classList.toggle("hidden", !ms.includes("build") && !ms.includes("choose"));
+  $("session-mult-help-field").classList.toggle("hidden", !ms.includes("choose"));
+  const t = d.config.tables[0] || 4, max = d.config.max || 10;
+  $("session-max-hint").textContent = `Avec ${max}, on ne va pas plus loin que ${t} × ${max}.`;
+  $("session-mult-help").checked = d.level === "help";
   updateCreateButton();
   renderOptionsSummary();
 }
@@ -1193,6 +1230,8 @@ export function initDashboard() {
   });
   $("session-model-time").addEventListener("change", (e) => { state.draft.config.model_time = Number(e.target.value); renderOptionsSummary(); });
   $("session-count").addEventListener("change", (e) => { state.draft.config.count = Number(e.target.value); });
+  $("session-max").addEventListener("change", (e) => { state.draft.config.max = Number(e.target.value); renderKind(); });
+  $("session-mult-help").addEventListener("change", (e) => { state.draft.level = e.target.checked ? "help" : "normal"; renderOptionsSummary(); });
   $("session-cancel").addEventListener("click", () => { state.draft = null; renderSessionForm(); });
   $("session-step-add").addEventListener("click", () => {
     const steps = state.draft.config.steps;
