@@ -1019,3 +1019,17 @@ a.btn { text-decoration: none; display: inline-block; }
 .kb-bar { grid-area: bar; }
 .session-group + .session-group { margin-top: 14px; }
 .session-group .kind-group-title { margin: 4px 0 8px; }
+
+/* Parcours : étapes d'une même liste de mots */
+.path-steps { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.path-step { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border: 2px solid #e4e1fb; border-radius: 12px; background: #fff; }
+.path-step-n { font-weight: 700; min-width: 64px; }
+.path-step select { padding: 8px 10px; border: 2px solid #ddd; border-radius: 10px; font: inherit; background: #fff; }
+.path-step-level { margin: 0; }
+.path-dots { list-style: none; padding: 0; margin: 6px auto 12px; display: flex; justify-content: center; gap: 8px; }
+.path-dot { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; background: #fff; border: 3px solid #e4e1fb; }
+.path-dot.done { background: #e5f6ec; border-color: var(--green-dark); color: var(--green-dark); }
+.path-dot.now { border-color: var(--purple); background: #f1efff; transform: scale(1.12); }
+.path-dots.small { justify-content: flex-start; margin: 4px 0 0; gap: 5px; }
+.path-dots.small .path-dot { width: 30px; height: 30px; font-size: 15px; border-width: 2px; }
+.path-next { display: grid; gap: 12px; justify-items: center; }
