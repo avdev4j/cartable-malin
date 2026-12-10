@@ -110,8 +110,7 @@
     <nav class="tabs" aria-label="Sections du QG">
       <button type="button" class="tab" data-tab="sessions">🎯 Missions</button>
       <button type="button" class="tab" data-tab="children">🧒 Enfants</button>
-      <button type="button" class="tab" data-tab="words">🔤 Mots</button>
-      <button type="button" class="tab" data-tab="tags">🏷 Tags</button>
+      <button type="button" class="tab" data-tab="words">🔤 Mots et tags</button>
       <button id="tab-admin" type="button" class="tab hidden" data-tab="admin">🛡 Admin</button>
     </nav>
     <p id="recovery-nudge" class="nudge hidden">🔑 Pense à créer ton code de secours, pour ne pas perdre ton compte si tu oublies ton mot de passe. <a href="#/account">Le créer</a></p>
@@ -224,15 +223,12 @@
       <div id="sessions-by-child"></div>
     </div>
 
-    <div id="panel-tags" class="panel hidden">
-      <div class="card">
-        <h2>Tags</h2>
+    <div id="panel-words" class="panel hidden">
+      <details id="tags-card" class="card tags-card">
+        <summary><h2 class="tags-card-title">🏷 Mes tags <small id="tags-count"></small></h2></summary>
         <p class="hint">Les tags rangent tes mots (niveau, son, thème, dictée de la semaine…). Ouvre un tag pour le renommer, le supprimer, ou y ajouter et retirer des mots.</p>
         <div id="tags-body" class="tags-body"></div>
-      </div>
-    </div>
-
-    <div id="panel-words" class="panel hidden">
+      </details>
       <div class="card">
         <h2>Mots</h2>
         <p class="hint">Plus de 400 mots sont déjà là, rangés avec des tags (niveau, son, thème). Tu peux en ajouter, et poser tes propres tags (ex. « dictée 12 »).
@@ -276,6 +272,7 @@
             <button type="submit" class="btn btn-primary">Ajouter</button>
           </div>
           <div id="avatar-picker"></div>
+          <div id="child-setup"></div>
         </form>
         <ul id="children-list" class="rows"></ul>
         <p id="children-empty" class="empty">Aucun enfant pour l'instant.</p>

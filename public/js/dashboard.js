@@ -54,6 +54,8 @@ const plural = (n, s, p = s + "s") => `${n} ${n > 1 ? p : s}`;
 // Tableau de bord
 // ---------------------------------------------------------------------------
 export async function showDashboard(tab) {
+  // Les tags sont rangés dans l'onglet Mots : #/tags y mène, la partie tags ouverte.
+  if (tab === "tags") { tab = "words"; state.tagsOpen = true; }
   if (TABS.includes(tab)) state.tab = tab;
   show("screen-dashboard");
   renderTabs();
@@ -94,9 +96,34 @@ function avatarPicker(current, onPick) {
 }
 
 // --- Enfants ---------------------------------------------------------------
+const GRADES = ["CP", "CE1", "CE2", "CM"];
 let newAvatar = AVATARS[0];
+/** Ajout d'un enfant : classe et profil facultatifs, choisis tout de suite (tout se change ensuite). */
+const newChild = { grade: "", profile: null };
+function childSetup(rerender) {
+  const chip = (label, on, onclick) => el("button", { type: "button", className: "choice" + (on ? " active" : ""), "aria-pressed": String(on), textContent: label, onclick });
+  const p = PROFILES.find((x) => x.label === newChild.profile);
+  return el("div", { className: "child-setup" },
+    el("div", { className: "setting" }, el("span", { textContent: "Classe" }),
+      el("div", { className: "choices", role: "group", "aria-label": "Classe" },
+        ...GRADES.map((g) => chip(g, newChild.grade === g, () => { newChild.grade = newChild.grade === g ? "" : g; rerender(); })))),
+    el("div", { className: "setting" }, el("span", { textContent: "Besoin particulier (facultatif)" }),
+      el("div", { className: "profile-choices", role: "group", "aria-label": "Besoin particulier" },
+        ...PROFILES.map((x) => chip(x.label, newChild.profile === x.label, () => { newChild.profile = newChild.profile === x.label ? null : x.label; rerender(); })))),
+    p ? el("p", { className: "hint", textContent: `Réglages de départ : ${p.changes.join(", ")}.` }) : null);
+}
+async function createChild(name, avatar) {
+  const p = PROFILES.find((x) => x.label === newChild.profile);
+  const settings = { ...BASE_SETTINGS, ...(p ? p.set : {}), grade: newChild.grade };
+  const c = await run(() => api.post("/api/children", { name, avatar, settings }));
+  newChild.grade = "";
+  newChild.profile = null;
+  return c;
+}
+
 function renderChildren() {
   $("avatar-picker").replaceChildren(avatarPicker(newAvatar, (a) => { newAvatar = a; keepFocus($("panel-children"), renderChildren); }));
+  $("child-setup").replaceChildren(childSetup(() => keepFocus($("panel-children"), renderChildren)));
   const ul = $("children-list");
   ul.replaceChildren(...state.children.flatMap((c) => {
     if (state.editChild && state.editChild.id === c.id) {
@@ -123,7 +150,7 @@ function renderChildren() {
     const row = el("li", { className: "row" },
       el("span", { className: "row-avatar", textContent: c.avatar }),
       el("strong", { className: "row-title", textContent: c.name }),
-      el("span", { className: "row-meta", textContent: (n => n ? plural(n, "mission") : "aucune mission")(state.sessions.filter((s) => s.child_id === c.id).length) }),
+      el("span", { className: "row-meta", textContent: (c.settings && c.settings.grade ? c.settings.grade + " · " : "") + (n => n ? plural(n, "mission") : "aucune mission")(state.sessions.filter((s) => s.child_id === c.id).length) }),
       el("button", { type: "button", className: "btn btn-small btn-go", textContent: "📊 Stats", onclick: () => (location.hash = "#/child/" + c.id) }),
       el("button", {
         type: "button", className: "btn btn-small btn-secondary", textContent: c.access_code ? "🔑 Accès enfant ✓" : "🔑 Accès enfant",
@@ -182,6 +209,7 @@ function accessBox(c) {
             pics
               ? el("span", { className: "access-pics", "aria-label": "Code en images : " + pics.map((p) => p[1]).join(", ") }, ...pics.map((p) => el("span", { className: "access-pic", textContent: p[0] })))
               : el("span", { className: "access-code", textContent: c.access_code }),
+            qrBox(link, c.name),
             el("span", { className: "access-link", textContent: link }),
             el("div", { className: "form-actions" },
               el("button", { type: "button", className: "btn btn-small btn-go", textContent: "📋 Copier le lien", onclick: copy }),
@@ -208,6 +236,33 @@ function accessBox(c) {
     ));
 }
 
+/** QR code du lien direct : la tablette de l'enfant le scanne avec son appareil photo et reste connectée. */
+function qrBox(link, name) {
+  const box = el("figure", { className: "access-qr" },
+    el("figcaption", { className: "hint", textContent: `📷 Ou scanne ce QR code avec l'appareil photo de la tablette de ${name}.` }));
+  import("./vendor/qrcode.js").then(({ default: qrcode }) => {
+    const qr = qrcode(0, "M");
+    qr.addData(link);
+    qr.make();
+    const n = qr.getModuleCount(), q = 4; // marge blanche de 4 modules, exigée par les lecteurs
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", `0 0 ${n + 2 * q} ${n + 2 * q}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", `QR code du lien d'accès de ${name}`);
+    svg.setAttribute("shape-rendering", "crispEdges");
+    let d = "";
+    for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) if (qr.isDark(r, col)) d += `M${col + q} ${r + q}h1v1h-1z`;
+    const bg = document.createElementNS(ns, "rect");
+    bg.setAttribute("width", "100%"); bg.setAttribute("height", "100%"); bg.setAttribute("fill", "#fff");
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", d); path.setAttribute("fill", "#000");
+    svg.append(bg, path);
+    box.prepend(svg);
+  }).catch(() => box.remove());
+  return box;
+}
+
 /** Réglages de confort de lecture d'un enfant, appliqués pendant ses sessions. */
 function settingsEditor(st, rerender) {
   const choice = (key, options, renderLabel) => el("div", { className: "choices" }, ...options.map((o) => el("button", {
@@ -228,8 +283,9 @@ function settingsEditor(st, rerender) {
       el("div", { className: "profile-choices" }, ...PROFILES.map((p) => el("button", {
         type: "button", className: "choice" + (st._profile === p.label ? " active" : ""), textContent: p.label,
         onclick: () => {
+          const grade = st.grade || "";
           Object.keys(st).forEach((k) => delete st[k]);
-          Object.assign(st, BASE_SETTINGS, p.set, { _profile: p.label });
+          Object.assign(st, BASE_SETTINGS, p.set, { _profile: p.label, grade });
           rerender();
         },
       }))),
@@ -237,6 +293,8 @@ function settingsEditor(st, rerender) {
         el("strong", { textContent: `${st._profile} appliqué :` }),
         el("ul", {}, ...PROFILES.find((p) => p.label === st._profile).changes.map((c) => el("li", { textContent: c }))),
         el("span", { className: "hint", textContent: "Pense à enregistrer. Tu peux encore ajuster chaque réglage ci-dessous." })) : null),
+    el("div", { className: "setting" }, el("span", { textContent: "Classe (pour proposer des mots de son niveau)" }),
+      choice("grade", [{ v: "", label: "Non précisée" }, ...GRADES.map((g) => ({ v: g, label: g }))])),
     el("h4", { className: "settings-section", textContent: "📖 Lecture" }),
     sample,
     el("div", { className: "setting" }, el("span", { textContent: "Police" }),
@@ -394,6 +452,8 @@ const wordsWithTag = (tag) => state.words.filter((w) => (w.tags || []).some((t) 
 function renderTags() {
   const tv = state.tagView;
   const box = $("tags-body");
+  if (state.tagsOpen || tv.open) { $("tags-card").open = true; state.tagsOpen = false; }
+  $("tags-count").textContent = `(${allTags(state.words).length})`;
   if (!tv.open) {
     const tags = allTags(state.words);
     box.replaceChildren(
@@ -587,23 +647,30 @@ function renderGettingStarted() {
   const addChild = el("form", { className: "add-row", onsubmit: async (e) => {
     e.preventDefault();
     if (!nameInput.value.trim()) { nameInput.focus(); return; }
-    try { await run(() => api.post("/api/children", { name: nameInput.value, avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)] })); } catch (_) { return; }
+    try { await createChild(nameInput.value, AVATARS[Math.floor(Math.random() * AVATARS.length)]); } catch (_) { return; }
     showDashboard("sessions");
   } }, nameInput, el("button", { type: "submit", className: "btn btn-go", textContent: "Ajouter" }));
+  const addChildBox = el("div", { className: "gs-child" }, addChild, childSetup(() => {
+    const typed = nameInput.value;
+    keepFocus($("getting-started"), renderGettingStarted);
+    const again = $("getting-started").querySelector("form input");
+    if (again) again.value = typed;
+  }));
 
   // Étape 2 : choisir ses mots, ou essayer tout de suite avec des mots de CP.
-  const cpWords = state.words.filter((w) => (w.tags || []).includes("CP"));
+  const grade = (child && child.settings && child.settings.grade) || "CP";
+  const cpWords = state.words.filter((w) => (w.tags || []).includes(grade));
   const mission = el("div", { className: "form-actions gs-actions" },
     el("button", { type: "button", className: "btn btn-go", textContent: "＋ Choisir les mots", onclick: () => {
       state.draft = { ...newDraft(), child_id: child.id, scroll: true };
       renderSessionForm();
       $("session-search").focus();
     } }),
-    cpWords.length >= 6 ? el("button", { type: "button", className: "btn btn-secondary", textContent: "⚡ Essayer avec 6 mots de CP", onclick: async (e) => {
+    cpWords.length >= 6 ? el("button", { type: "button", className: "btn btn-secondary", textContent: `⚡ Essayer avec 6 mots de ${grade}`, onclick: async (e) => {
       e.target.disabled = true;
       const ids = shuffleCopy(cpWords).slice(0, 6).map((w) => w.id);
       let s;
-      try { s = await run(() => api.post("/api/sessions", { child_id: child.id, kind: "spell", mode: "immediate", level: "help", word_ids: ids, name: "Premiers mots" })); }
+      try { s = await run(() => api.post("/api/sessions", { child_id: child.id, kind: "spell", mode: "immediate", level: "help", word_ids: ids, name: `Premiers mots (${grade})` })); }
       catch (_) { e.target.disabled = false; return; }
       state.next = { id: s.id, child_id: child.id };
       showDashboard("sessions");
@@ -623,7 +690,7 @@ function renderGettingStarted() {
       } })),
     el("p", { className: "hint", textContent: "En trois étapes, l'enfant peut jouer. Plus de 400 mots sont déjà prêts à l'emploi." }),
     el("ol", { className: "gs-steps" },
-      step(0, "Ajouter un enfant", addChild),
+      step(0, "Ajouter un enfant", addChildBox),
       step(1, child ? `Préparer une mission pour ${child.name}` : "Préparer une mission", mission),
       step(2, child ? `Lancer la mission avec ${child.name}` : "Lancer la mission", launch)));
   if (current === 0 && document.activeElement === document.body) setTimeout(() => nameInput.focus(), 0);
@@ -1060,7 +1127,7 @@ export function initDashboard() {
     e.preventDefault();
     const input = $("child-name");
     if (!input.value.trim()) return;
-    await run(() => api.post("/api/children", { name: input.value, avatar: newAvatar }));
+    await createChild(input.value, newAvatar);
     input.value = "";
     showDashboard();
   });
