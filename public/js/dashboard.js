@@ -177,7 +177,7 @@ function accessBox(c) {
       c.access_code
         ? el("div", { className: "access-inner" },
             pics
-              ? el("p", { className: "hint", textContent: `${c.name} ouvre Cartable Malin, touche « Je suis un enfant » puis touche ces 4 images dans l'ordre. Ou ouvre directement le lien sur sa tablette : l'appareil reste connecté.` })
+              ? el("p", { className: "hint", textContent: `${c.name} ouvre Cartable Malin, touche « Je suis un enfant » puis touche ces 5 images dans l'ordre. Ou ouvre directement le lien sur sa tablette : l'appareil reste connecté.` })
               : el("p", { className: "hint", textContent: `${c.name} ouvre Cartable Malin, touche « Je suis un enfant » et tape ce code. Ou ouvre directement le lien sur sa tablette : l'appareil reste connecté.` }),
             pics
               ? el("span", { className: "access-pics", "aria-label": "Code en images : " + pics.map((p) => p[1]).join(", ") }, ...pics.map((p) => el("span", { className: "access-pic", textContent: p[0] })))
