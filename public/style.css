@@ -655,6 +655,8 @@ body.syll-on .slot.syl-b { border-color: #f5a3bb; }
 .tag-choice small { color: var(--muted); }
 .bulk-row { margin: 6px 0; }
 #bank-more { align-self: center; margin-top: 8px; }
+/* Bouton « Enregistrer ma voix » : de l'air sous son ombre, pour ne pas toucher la carte du premier mot. */
+#bank-record { display: block; max-width: 100%; margin: 4px 0 18px; }
 .word-picker { display: flex; flex-direction: column; gap: 8px; }
 .word-picker input[type="search"] { padding: 12px 14px; border-radius: 14px; border: 3px solid #e6e4f5; font-size: 17px; }
 .picked-words { display: flex; flex-wrap: wrap; gap: 6px; }
