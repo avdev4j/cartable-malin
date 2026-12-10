@@ -992,3 +992,18 @@ body.modal-open { position: fixed; left: 0; right: 0; overflow: hidden; }
 .admin-children .row-meta { width: 100%; }
 .admin-message { white-space: pre-wrap; font-family: inherit; background: #fff; border-radius: 10px; padding: 10px; margin: 8px 0; }
 #admin-body > .btn-ghost { margin-bottom: 10px; display: inline-block; }
+/* Fenêtre de confirmation (askConfirm) */
+.confirm-overlay { z-index: 60; }
+.confirm-box { width: min(460px, 100%); display: flex; flex-direction: column; gap: 12px; }
+.confirm-box h2 { margin: 0; }
+.confirm-msg { margin: 0; font-size: 18px; line-height: 1.45; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+/* Superadmin : écart entre les cadres, liens en forme de bouton sans soulignement, valeur absente discrète. */
+#admin-body, #admin-overview { display: flex; flex-direction: column; gap: 16px; }
+#admin-body > .btn-ghost { align-self: flex-start; margin-bottom: 0; }
+a.btn { text-decoration: none; display: inline-block; }
+.stat-value.none { color: var(--muted); font-size: 20px; }
+.confirm-box h2 { overflow-wrap: anywhere; font-size: 22px; }
+.confirm-actions .btn { flex: 1 1 auto; }
+#admin-body .stat-tiles { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+#admin-body .stat-value { font-size: 32px; }
