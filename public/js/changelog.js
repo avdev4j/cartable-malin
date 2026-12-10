@@ -17,6 +17,7 @@ export const CHANGELOG = [
     title: "Activités rangées par type",
     items: [
       "Quand tu prépares une mission, les activités sont rangées sous deux titres : Mots et Maths.",
+      "Sur la page Missions, les missions de chaque enfant sont rangées de la même façon.",
     ],
   },
   {
