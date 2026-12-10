@@ -90,6 +90,39 @@ test("« montrer le mot avant » est une option de la mission", async ({ page })
   await expect(page.locator("#session-model-field")).toBeVisible();
 });
 
+test("« montrer le mot avant » : bon mot parmi 3, et temps d'affichage", async ({ page }) => {
+  await signup(page);
+  const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
+  const words = await (await page.request.get("/api/words")).json();
+  const ids = [words.find((w) => w.text === "le chat").id];
+  // Par défaut, le mot reste jusqu'au bouton, puis les propositions arrivent.
+  const choose = await (await page.request.post("/api/sessions", { data: { child_id: child.id, kind: "choose", word_ids: ids, config: { show_model: true } } })).json();
+  await page.goto(`/#/play/${choose.id}`);
+  await page.click("#play-intro-start");
+  await expect(page.locator("#model-wrap")).toBeVisible();
+  await page.waitForTimeout(6000);
+  await expect(page.locator("#model-wrap")).toBeVisible();
+  await page.click("#model-skip");
+  await expect(page.locator("#choices .choice-answer").first()).toBeVisible();
+  await expect(page.locator("#model-again")).toBeVisible();
+  // Avec un temps choisi, le mot se ferme seul.
+  const timed = await (await page.request.post("/api/sessions", { data: { child_id: child.id, kind: "choose", word_ids: ids, config: { show_model: true, model_time: 3 } } })).json();
+  await page.goto(`/#/play/${timed.id}`);
+  await page.click("#play-intro-start");
+  await expect(page.locator("#model-wrap")).toBeVisible();
+  await expect(page.locator("#model-wrap")).toBeHidden({ timeout: 6000 });
+  await expect(page.locator("#choices .choice-answer").first()).toBeVisible();
+  // Dans le formulaire, la case et le temps existent pour le bon mot parmi 3.
+  await page.goto("/#/sessions");
+  await page.click("#new-session-btn");
+  await page.click("#session-options > summary");
+  await page.getByRole("radio", { name: /Le bon mot parmi 3/ }).click();
+  await expect(page.locator("#session-model-field")).toBeVisible();
+  await expect(page.locator("#session-model-time-field")).toBeHidden();
+  await page.check("#session-model");
+  await expect(page.locator("#session-model-time")).toHaveValue("0");
+});
+
 test("ampoule : un indice tout de suite, puis une lettre posée avant chaque nouvel indice ; tables : « Passer ce calcul »", async ({ page }) => {
   await signup(page);
   const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
