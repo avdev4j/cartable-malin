@@ -12,9 +12,10 @@ export async function signup(page) {
   return { email, ...(await res.json()) };
 }
 
-/** Ignore les messages de confirmation (confirm). */
+/** Accepte les fenêtres de confirmation de l'app (askConfirm) et celles du navigateur. */
 export function acceptDialogs(page) {
   page.on("dialog", (d) => d.accept());
+  page.addLocatorHandler(page.locator(".confirm-overlay"), async (overlay) => { await overlay.locator(".confirm-ok").click(); }, { noWaitAfter: false });
 }
 
 /** Erreurs JavaScript de la page : le test échoue s'il y en a. */

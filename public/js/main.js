@@ -3,7 +3,7 @@
    Enfant : #/enfant (code), #/enfant/CODE (lien direct), #/kid (ses sessions), #/kid/play/:id */
 import { api } from "./api.js";
 import { speech } from "./audio.js";
-import { $, el, show, keepFocus, labelEmojiButtons, toast, applyChildSettings, stickerFor, KINDS, displayText, PICTURES, PICTURE_LETTERS, PICTURE_COUNT } from "./util.js";
+import { $, el, show, keepFocus, askConfirm, labelEmojiButtons, toast, applyChildSettings, stickerFor, KINDS, displayText, PICTURES, PICTURE_LETTERS, PICTURE_COUNT } from "./util.js";
 import { initDashboard, showDashboard, showChildStats } from "./dashboard.js";
 import { initGame, startPlay } from "./game.js";
 import { renderAccount, showRecoveryCode } from "./account.js";
@@ -259,7 +259,7 @@ $("kid-form").addEventListener("submit", async (e) => {
   }
 });
 $("kid-logout").addEventListener("click", async () => {
-  if (!confirm("Sortir ? Il faudra retaper le code pour revenir.")) return;
+  if (!(await askConfirm("Sortir ? Il faudra retaper le code pour revenir.", { ok: "Sortir", cancel: "Rester" }))) return;
   await api.post("/api/kid/logout").catch(() => {});
   kid = null;
   applyChildSettings(null);

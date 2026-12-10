@@ -313,3 +313,32 @@ export function pictureCode(code) {
   const m = /^IMG([A-HJKMNPRST]{4,5})$/.exec(code || "");
   return m ? Array.from(m[1], (c) => PICTURES[PICTURE_LETTERS.indexOf(c)]) : null;
 }
+
+/**
+ * Fenêtre de confirmation aux couleurs de l'app (à la place de confirm() du navigateur).
+ * Renvoie une promesse : true si la personne confirme, false sinon (Annuler, Échap ou clic à côté).
+ */
+export function askConfirm(message, { ok = "Confirmer", cancel = "Annuler", danger = false, title = "" } = {}) {
+  return new Promise((resolve) => {
+    const overlay = el("div", { className: "overlay confirm-overlay", role: "alertdialog", "aria-modal": "true", "aria-labelledby": "confirm-msg" });
+    let release = () => {};
+    const close = (answer) => {
+      document.removeEventListener("keydown", onKey);
+      release();
+      overlay.remove();
+      resolve(answer);
+    };
+    const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); close(false); } };
+    const no = el("button", { type: "button", className: "btn btn-ghost confirm-cancel", textContent: cancel, onclick: () => close(false) });
+    const yes = el("button", { type: "button", className: "btn confirm-ok " + (danger ? "btn-del" : "btn-go"), textContent: ok, onclick: () => close(true) });
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(false); });
+    overlay.append(el("div", { className: "card confirm-box" },
+      title ? el("h2", { textContent: title }) : null,
+      el("p", { id: "confirm-msg", className: "confirm-msg", textContent: message }),
+      el("div", { className: "confirm-actions" }, no, yes)));
+    document.body.append(overlay);
+    document.addEventListener("keydown", onKey);
+    // Le focus va sur « Annuler » : Entrée par réflexe ne lance pas une action qu'on ne peut pas défaire.
+    release = trapFocus(overlay, danger ? no : yes);
+  });
+}
