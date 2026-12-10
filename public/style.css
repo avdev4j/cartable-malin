@@ -942,6 +942,24 @@ body.modal-open { position: fixed; left: 0; right: 0; overflow: hidden; }
 .drag-item.dragging-origin { opacity: .25; }
 .drag-ghost.drag-item { background: transparent; box-shadow: none; }
 .build-summary { font-size: 22px; font-weight: 700; text-align: center; color: var(--green-dark); margin: 0; }
+/* Copie des groupes : le total qui monte sous chaque groupe, et un petit rebond à chaque copie. */
+.group-card { position: relative; }
+.group-total {
+  display: inline-block; margin-top: 4px; min-width: 40px; padding: 2px 10px; border-radius: 999px;
+  background: var(--purple); color: #fff; font-family: var(--font-letters); font-size: 22px; font-weight: 700;
+}
+.group-card.ok .group-total { background: var(--green-dark); }
+.group-card.off .group-total { background: var(--go-dark); }
+.groups-done.wrong .group-card { border-style: dashed; border-color: var(--red); }
+.group-card.pop { animation: group-pop .45s cubic-bezier(.3, 1.6, .5, 1); }
+.group-card.pop::after { content: "✨"; position: absolute; top: -14px; right: -10px; font-size: 26px; animation: group-sparkle .9s ease-out forwards; }
+@keyframes group-pop { from { transform: scale(.2) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes group-sparkle { from { opacity: 1; transform: scale(.6); } to { opacity: 0; transform: scale(1.4) translateY(-10px); } }
+@media (prefers-reduced-motion: reduce) { .group-card.pop, .group-card.pop::after { animation: none; } .group-card.pop::after { content: none; } }
+.copy-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; }
+.groups-picture .group-card { padding: 4px 6px; }
+.groups-picture .group-items { font-size: 16px; }
+.groups-picture .group-icon { font-size: 20px; }
 
 /* Écran de départ : ce que l'enfant va faire, en images. */
 .intro-steps { list-style: none; padding: 0; margin: 4px auto 18px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; width: min(100%, 560px); }
@@ -1033,6 +1051,8 @@ a.btn { text-decoration: none; display: inline-block; }
 .path-dot { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; background: #fff; border: 3px solid #e4e1fb; }
 .path-dot.done { background: #e5f6ec; border-color: var(--green-dark); color: var(--green-dark); }
 .path-dot.now { border-color: var(--purple); background: #f1efff; transform: scale(1.12); }
+.mult-stages { margin: 2px auto 6px; }
+.mult-stages .path-dot { width: 38px; height: 38px; font-size: 19px; }
 .path-dots.small { justify-content: flex-start; margin: 4px 0 0; gap: 5px; }
 .path-dots.small .path-dot { width: 30px; height: 30px; font-size: 15px; border-width: 2px; }
 .path-next { display: grid; gap: 12px; justify-items: center; }
