@@ -14,6 +14,13 @@ export const CHANGELOG = [
   },
   {
     date: "2026-12-10",
+    title: "Mes réglages : chaque bouton montre le choix fait",
+    items: [
+      "Pendant une mission « Le bon mot parmi 3 » ou de tables, un bouton de « Mes réglages » gardait son ancien aspect une fois touché, alors que le réglage s'appliquait bien. Le choix n'était pas non plus gardé pour la séance suivante. Les deux sont réparés.",
+    ],
+  },
+  {
+    date: "2026-12-10",
     title: "Parcours : plusieurs étapes sur les mêmes mots",
     items: [
       "Nouvelle activité « 📚 Parcours en étapes » : une seule mission fait travailler la même liste de mots en plusieurs étapes. Par exemple le bon mot parmi 3, puis les lettres manquantes, puis le mot à recomposer en entier.",
