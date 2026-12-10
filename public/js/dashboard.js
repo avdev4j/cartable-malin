@@ -607,7 +607,11 @@ function renderSessions() {
   const q = fold(sv.q.trim());
   box.replaceChildren(...state.children.map((c) => {
     const all = state.sessions.filter((s) => s.child_id === c.id);
-    const matching = all.filter((s) => (sv.filter === "all" || (sv.filter === "done") === !!s.plays) && (!q || fold(s.name).includes(q)));
+    const groupOf = (s) => (KINDS[s.kind] || KINDS.spell).group;
+    const order = Object.keys(KIND_GROUPS);
+    // Rangées par type (Mots, puis Maths), dans l'ordre d'origine à l'intérieur de chaque type.
+    const matching = all.filter((s) => (sv.filter === "all" || (sv.filter === "done") === !!s.plays) && (!q || fold(s.name).includes(q)))
+      .map((s, i) => [s, i]).sort((a, b) => order.indexOf(groupOf(a[0])) - order.indexOf(groupOf(b[0])) || a[1] - b[1]).map(([s]) => s);
     const shown = sv.shown[c.id] || 5;
     const mine = matching.slice(0, shown);
     const more = matching.length - mine.length;
@@ -615,7 +619,10 @@ function renderSessions() {
     return el("section", { className: "child-block" },
       el("h3", {}, el("span", { className: "row-avatar", textContent: c.avatar }), " ", c.name,
         all.length ? el("small", { className: "row-meta", textContent: ` · ${plural(all.length, "mission")}` }) : null),
-      !mine.length ? el("p", { className: "empty", textContent: empty }) : el("ul", { className: "session-list" }, ...mine.map((s) => {
+      !mine.length ? el("p", { className: "empty", textContent: empty }) : null,
+      ...order.map((g) => mine.filter((s) => groupOf(s) === g)).filter((list) => list.length).map((list) => el("div", { className: "session-group" },
+        el("h4", { className: "kind-group-title", textContent: KIND_GROUPS[groupOf(list[0])] }),
+        el("ul", { className: "session-list" }, ...list.map((s) => {
         const mult = s.kind === "mult";
         const words = s.word_ids.map((id) => byId.get(id)).filter(Boolean);
         const preview = words.slice(0, 8).map((w) => w.text).join(" · ") + (words.length > 8 ? " …" : "");
@@ -657,7 +664,7 @@ function renderSessions() {
             }),
           ),
         );
-      })),
+      })))),
       more > 0 ? el("button", {
         type: "button", className: "btn btn-small btn-ghost", textContent: `Voir plus (${more} autre${more > 1 ? "s" : ""})`,
         onclick: () => { sv.shown[c.id] = shown + 10; renderSessions(); },

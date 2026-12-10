@@ -171,3 +171,17 @@ test("fin de mission : pas d'enchaînement, la mission du jour se teste depuis l
   await page.click("text=Jouer la mission du jour (2 mots)");
   await expect(page.locator("#play-intro-text")).toContainText("2 mots");
 });
+
+test("page Missions : les missions sont rangées sous Mots et Maths", async ({ page }) => {
+  const { child } = await mission(page, { kind: "mult", name: "Tables du 3", config: { tables: [3], count: 10 } });
+  const words = await (await page.request.get("/api/words")).json();
+  await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: [words[0].id], name: "Dictée", kind: "spell", review: false } });
+  await page.goto("/#/sessions");
+  const groups = page.locator("#sessions-by-child .session-group");
+  await expect(groups).toHaveCount(2);
+  await expect(groups.nth(0).locator(".kind-group-title")).toHaveText("Mots");
+  await expect(groups.nth(0)).toContainText("Dictée");
+  await expect(groups.nth(1).locator(".kind-group-title")).toHaveText("Maths");
+  await expect(groups.nth(1)).toContainText("Tables du 3");
+  if (process.env.SHOT) await groups.first().locator("xpath=..").screenshot({ path: process.env.SHOT });
+});
