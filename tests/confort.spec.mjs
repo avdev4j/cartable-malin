@@ -123,6 +123,20 @@ test("« montrer le mot avant » : bon mot parmi 3, et temps d'affichage", async
   await expect(page.locator("#session-model-time")).toHaveValue("0");
 });
 
+test("le bon mot parmi 3 : les mots proposés suivent les réglages de lecture", async ({ page }) => {
+  const { s } = await setup(page, { mirror_colors: true, syllables: true, size: "xlarge" });
+  await page.goto(`/#/play/${s.id}`);
+  await page.click("#play-intro-start");
+  const first = page.locator(".choice-answer").first();
+  await expect(first).toBeVisible();
+  // Syllabes en couleur, comme sur les tuiles ; pas de lettres muettes grisées (ce serait donner la réponse).
+  await expect(first.locator(".ch.syl-a").first()).toHaveCSS("background-color", "rgb(219, 234, 254)");
+  await expect(page.locator(".choice-answer .ch.silent")).toHaveCount(0);
+  // Lettres qui se ressemblent : un « p » proposé prend sa couleur.
+  const p = page.locator(".choice-answer .ch.mir-p");
+  if (await p.count()) await expect(p.first()).toHaveCSS("color", "rgb(30, 158, 85)");
+});
+
 test("ampoule : un indice tout de suite, puis une lettre posée avant chaque nouvel indice ; tables : « Passer ce calcul »", async ({ page }) => {
   await signup(page);
   const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
