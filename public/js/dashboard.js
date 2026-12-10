@@ -436,6 +436,18 @@ function tagEditor(w, rerender) {
   return box;
 }
 
+/**
+ * Met à jour un mot dans la liste, ou l'ajoute. Un mot de départ (identifiant « c-… ») copié dans le compte
+ * revient avec un nouvel identifiant : on le retrouve par son texte. Renvoie true si le mot est nouveau.
+ */
+function upsertWord(w) {
+  const old = state.words.find((x) => x.id === w.id) || state.words.find((x) => wordKey(x.text) === wordKey(w.text));
+  if (old) Object.assign(old, w);
+  else state.words.push(w);
+  state.words.sort((a, b) => a.text.localeCompare(b.text, "fr"));
+  return !old;
+}
+
 // --- Tags --------------------------------------------------------------------
 /** Ajoute / retire / renomme un tag sur des mots, côté serveur puis dans la page. */
 async function changeTag(words, { add, remove }) {
@@ -501,8 +513,7 @@ function renderTags() {
     results.push(el("button", { type: "button", className: "suggestion create", onclick: async () => {
       let w;
       try { w = await run(() => api.post("/api/words", { text: q, tags: [tag] })); } catch (_) { return; }
-      if (!state.words.some((x) => x.id === w.id)) { state.words.push(w); state.words.sort((a, b) => a.text.localeCompare(b.text, "fr")); }
-      else Object.assign(state.words.find((x) => x.id === w.id), w);
+      upsertWord(w);
       tv.q = "";
       renderPanels();
       focusTagSearch();
@@ -867,10 +878,9 @@ async function createAndPick(text) {
   const d = state.draft;
   let w;
   try { w = await run(() => api.post("/api/words", { text, tags: d.tags })); } catch (_) { return; }
-  if (!state.words.some((x) => x.id === w.id)) {
-    state.words.push(w);
-    state.words.sort((a, b) => a.text.localeCompare(b.text, "fr"));
-  }
+  const before = state.words.find((x) => x.id !== w.id && wordKey(x.text) === wordKey(w.text));
+  if (before) d.word_ids = d.word_ids.filter((id) => id !== before.id); // mot de départ : il vient de changer d'identifiant
+  upsertWord(w);
   if (!d.word_ids.includes(w.id)) d.word_ids.push(w.id);
   d.q = "";
   $("session-search").value = "";
@@ -1139,11 +1149,7 @@ export function initDashboard() {
     const text = input.value.normalize("NFC").replace(/\s+/g, " ").trim();
     if (!text || !Array.from(text).some(isLetter)) return;
     const w = await run(() => api.post("/api/words", { text, tags: state.bank.tags }));
-    if (state.words.some((x) => x.id === w.id)) {
-      toast(`Le mot « ${w.text} » existe déjà`);
-      Object.assign(state.words.find((x) => x.id === w.id), w);
-    } else state.words.push(w);
-    state.words.sort((a, b) => a.text.localeCompare(b.text, "fr"));
+    if (!upsertWord(w)) toast(`Le mot « ${w.text} » existe déjà`);
     input.value = "";
     state.bank.q = w.text;
     $("bank-filter").value = w.text;
