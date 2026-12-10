@@ -1,7 +1,7 @@
 /* QG du guide (parent, orthophoniste, enseignant…) : missions, mots tagués, enfants, statistiques. */
 import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
-import { $, el, keepFocus, isLetter, displayText, show, toast, FEELINGS, KINDS, pictureCode } from "./util.js";
+import { $, el, keepFocus, isLetter, displayText, show, toast, FEELINGS, KINDS, KIND_GROUPS, pictureCode } from "./util.js";
 import { LEVELS_ORDER } from "./wordlists.js";
 import { recordWords } from "./recordall.js";
 import { learningCards } from "./learning.js";
@@ -805,10 +805,12 @@ function updateCreateButton() {
 /** Type d'activité : montre seulement les réglages utiles. */
 function renderKind() {
   const d = state.draft;
-  $("session-kinds").replaceChildren(...Object.entries(KINDS).map(([k, v]) => el("button", {
-    type: "button", role: "radio", "aria-checked": String(d.kind === k), className: "kind-choice" + (d.kind === k ? " active" : ""),
-    onclick: () => { d.kind = k; renderKind(); },
-  }, el("span", { className: "kind-icon", textContent: v.icon }), el("span", { textContent: v.label }))));
+  $("session-kinds").replaceChildren(...Object.entries(KIND_GROUPS).map(([g, title]) => el("div", { className: "kind-group", role: "group", "aria-label": title },
+    el("p", { className: "kind-group-title", "aria-hidden": "true", textContent: title }),
+    el("div", { className: "kind-choices" }, ...Object.entries(KINDS).filter(([, v]) => v.group === g).map(([k, v]) => el("button", {
+      type: "button", role: "radio", "aria-checked": String(d.kind === k), className: "kind-choice" + (d.kind === k ? " active" : ""),
+      onclick: () => { d.kind = k; renderKind(); },
+    }, el("span", { className: "kind-icon", textContent: v.icon }), el("span", { textContent: v.label })))))));
   const mult = d.kind === "mult";
   $("session-mult").classList.toggle("hidden", !mult);
   $("session-words-field").classList.toggle("hidden", mult);

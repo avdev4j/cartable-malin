@@ -5,6 +5,13 @@ import { $, el } from "./util.js";
 export const CHANGELOG = [
   {
     date: "2026-12-10",
+    title: "Activités rangées par type",
+    items: [
+      "Quand tu prépares une mission, les activités sont rangées en deux familles : Mots et Maths.",
+    ],
+  },
+  {
+    date: "2026-12-10",
     title: "Page Nouveautés, comptes créés par l'administrateur",
     items: [
       "Cette page : la liste des changements de Cartable Malin, la plus récente en haut.",
