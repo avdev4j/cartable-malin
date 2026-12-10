@@ -1,0 +1,4 @@
+#!/bin/sh
+# Ajoute le trailer co-auteur d'Anthony s'il manque.
+git interpret-trailers --in-place --if-exists addIfDifferent \
+  --trailer "Co-authored-by: Anthony <37835668+avdev4j@users.noreply.github.com>" "$1"
