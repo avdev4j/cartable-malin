@@ -59,7 +59,7 @@ const fail = (status, message) => { throw new HttpError(status, message); };
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 async function ensureSchema(env) {
   if (schemaReady) return;
@@ -224,6 +224,17 @@ async function migrate(db, version) {
       "CREATE TABLE IF NOT EXISTS catalog_hidden (parent_id TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (parent_id, key))",
     ]) await tryRun(sql);
   }
+  if (version < 8) {
+    for (const sql of [
+      // Compte désactivé par le superadmin : plus de connexion, ni pour le guide ni pour ses enfants (rien n'est effacé).
+      "ALTER TABLE parents ADD COLUMN disabled_at INTEGER",
+      // Compte créé par le superadmin avec un mot de passe provisoire : le guide en choisit un autre à la première connexion.
+      "ALTER TABLE parents ADD COLUMN must_reset INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE parents ADD COLUMN last_login_at INTEGER",
+      // Stats globales du superadmin par période, sans parcourir toute la table pour chaque semaine.
+      "CREATE INDEX IF NOT EXISTS word_results_time ON word_results(created_at)",
+    ]) await tryRun(sql);
+  }
 }
 
 /** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js). */
@@ -279,12 +290,14 @@ async function route(request, url, env, ctx) {
   const db = env.DB;
   const pid = parent.id;
 
+  // Mot de passe provisoire (compte créé par le superadmin) : rien d'autre tant qu'il n'est pas changé.
+  if (parent.must_reset && p !== "/api/me" && p !== "/api/account/first-password") fail(403, "Choisis d'abord ton nouveau mot de passe");
   if (p === "/api/me" && m === "GET") {
     // Les mots intégrés sont mis à disposition de chaque parent (une fois par version du catalogue).
     if (!parent.shared_catalog && (parent.catalog_v || 0) < CATALOG_VERSION) await seedCatalog(db, pid);
     // admin_check : aide à vérifier le réglage SUPERADMIN_EMAIL sans jamais révéler sa valeur.
     const adminSet = !!String(env.SUPERADMIN_EMAIL || "").trim();
-    return json({ email: parent.email, has_recovery: !!parent.recovery_hash, is_admin: isAdmin(env, parent),
+    return json({ email: parent.email, has_recovery: !!parent.recovery_hash, is_admin: isAdmin(env, parent), must_reset: !!parent.must_reset,
       admin_check: !adminSet ? "absent" : isAdmin(env, parent) ? "toi" : "autre" });
   }
   if (seg[0] === "admin") {
@@ -1234,12 +1247,13 @@ async function kidLogin(request, env) {
   for (const g of KID_GLOBAL) await checkLimit(env, g.key, Number(env[g.env]) || g.max);
   const code = normCode(b.code);
   const child = code.length >= 6 && code.length <= 20
-    ? await env.DB.prepare("SELECT id, name, avatar, settings FROM children WHERE access_code = ?").bind(code).first() : null;
+    ? await env.DB.prepare("SELECT c.id, c.name, c.avatar, c.settings, p.disabled_at FROM children c JOIN parents p ON p.id = c.parent_id WHERE c.access_code = ?").bind(code).first() : null;
   if (!child) {
     await countFailure(env, ipKey);
     for (const g of KID_GLOBAL) await countFailure(env, g.key, g.minutes);
     fail(401, "Code incorrect");
   }
+  if (child.disabled_at) fail(403, "Ce code ne marche plus pour l'instant. Demande à ton guide.");
   const token = toHex(crypto.getRandomValues(new Uint8Array(32)));
   await env.DB.batch([
     env.DB.prepare("DELETE FROM kid_sessions WHERE expires_at < ?").bind(Date.now()),
@@ -1262,7 +1276,8 @@ async function currentKid(request, env) {
   if (!token) return null;
   return env.DB.prepare(
     `SELECT c.id, c.parent_id, c.name, c.avatar, c.settings FROM kid_sessions k JOIN children c ON c.id = k.child_id
-     WHERE k.token_hash = ? AND k.expires_at > ?`).bind(await sha256(token), Date.now()).first();
+     JOIN parents p ON p.id = c.parent_id
+     WHERE k.token_hash = ? AND k.expires_at > ? AND p.disabled_at IS NULL`).bind(await sha256(token), Date.now()).first();
 }
 
 /** Routes de l'enfant : ses sessions, le jeu, ses réglages de lecture. Rien d'autre. */
@@ -1339,7 +1354,7 @@ async function login(request, env) {
   const mailKey = await limitKey("login-mail", email);
   await checkLimit(env, ipKey, 20);
   await checkLimit(env, mailKey, 10);
-  const row = await env.DB.prepare("SELECT id, pass_hash, salt FROM parents WHERE email = ?").bind(email).first();
+  const row = await env.DB.prepare("SELECT id, pass_hash, salt, disabled_at, must_reset FROM parents WHERE email = ?").bind(email).first();
   const hash = await hashPassword(String(b.password || ""), row ? row.salt : "00");
   if (!row || !timingSafeEqual(hash, row.pass_hash)) {
     await countFailure(env, ipKey);
@@ -1347,7 +1362,8 @@ async function login(request, env) {
     fail(401, "E-mail ou mot de passe incorrect");
   }
   await env.DB.prepare("DELETE FROM attempts WHERE key = ?").bind(mailKey).run();
-  return startSession(env, row.id, email, request);
+  if (row.disabled_at) fail(403, DISABLED_MESSAGE); // dit seulement à qui a le bon mot de passe
+  return startSession(env, row.id, email, request, row.must_reset ? { must_reset: true } : {});
 }
 
 /** Mot de passe oublié : le code de secours (donné à l'inscription) permet d'en choisir un nouveau. */
@@ -1359,24 +1375,27 @@ async function recover(request, env) {
   await checkLimit(env, ipKey, 5);
   await checkLimit(env, mailKey, 5);
   const password = cleanPassword(b.password);
-  const row = await env.DB.prepare("SELECT id, recovery_hash FROM parents WHERE email = ?").bind(email).first();
+  const row = await env.DB.prepare("SELECT id, recovery_hash, disabled_at FROM parents WHERE email = ?").bind(email).first();
   const given = await sha256(normCode(b.code));
   if (!row || !row.recovery_hash || !timingSafeEqual(given, row.recovery_hash)) {
     await countFailure(env, ipKey);
     await countFailure(env, mailKey);
     fail(401, "E-mail ou code de secours incorrect");
   }
+  if (row.disabled_at) fail(403, DISABLED_MESSAGE);
   // Le code ne sert qu'une fois : on en donne un nouveau, et on déconnecte tous les appareils.
   const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
   const recovery = newRecoveryCode();
   await env.DB.batch([
-    env.DB.prepare("UPDATE parents SET pass_hash = ?, salt = ?, recovery_hash = ? WHERE id = ?")
+    env.DB.prepare("UPDATE parents SET pass_hash = ?, salt = ?, recovery_hash = ?, must_reset = 0 WHERE id = ?")
       .bind(await hashPassword(password, salt), salt, await sha256(normCode(recovery)), row.id),
     env.DB.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(row.id),
     env.DB.prepare("DELETE FROM attempts WHERE key = ?").bind(mailKey),
   ]);
   return startSession(env, row.id, email, request, { recovery_code: recovery });
 }
+
+const DISABLED_MESSAGE = "Ce compte est désactivé. Contacte l'administrateur de Cartable Malin.";
 
 /** Code de secours : 16 caractères faciles à recopier, par blocs de 4. */
 function newRecoveryCode() {
@@ -1449,6 +1468,23 @@ async function accountRoute(request, seg, m, env, parent) {
     const recovery = newRecoveryCode();
     await db.prepare("UPDATE parents SET recovery_hash = ? WHERE id = ?").bind(await sha256(normCode(recovery)), pid).run();
     return json({ recovery_code: recovery });
+  }
+  if (seg[0] === "first-password" && m === "POST") {
+    // Première connexion avec le mot de passe provisoire : le guide choisit le sien, et reçoit son code de secours.
+    if (!parent.must_reset) fail(400, "Ton mot de passe est déjà choisi");
+    const b = await body(request);
+    const password = cleanPassword(b.new_password);
+    const row = await db.prepare("SELECT pass_hash, salt FROM parents WHERE id = ?").bind(pid).first();
+    if (timingSafeEqual(await hashPassword(password, row.salt), row.pass_hash)) fail(400, "Choisis un mot de passe différent du mot de passe provisoire");
+    const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
+    const recovery = newRecoveryCode();
+    const keep = await sha256(getCookie(request, SESSION_COOKIE) || "");
+    await db.batch([
+      db.prepare("UPDATE parents SET pass_hash = ?, salt = ?, recovery_hash = ?, must_reset = 0 WHERE id = ?")
+        .bind(await hashPassword(password, salt), salt, await sha256(normCode(recovery)), pid),
+      db.prepare("DELETE FROM auth_sessions WHERE parent_id = ? AND token_hash <> ?").bind(pid, keep),
+    ]);
+    return json({ ok: true, recovery_code: recovery });
   }
   if (seg[0] === "password" && m === "POST") {
     const b = await body(request);
@@ -1525,8 +1561,24 @@ function isAdmin(env, parent) {
 }
 
 const ADMIN_PAGE = 50;
+const WEEK_MS = 7 * 86400000;
 async function adminRoute(request, seg, m, env, admin) {
   const db = env.DB;
+  if (seg[0] === "stats" && seg.length === 1 && m === "GET") return json(await adminStats(db, null));
+  if (seg[0] === "guides" && seg.length === 1 && m === "POST") {
+    // Compte créé pour quelqu'un : mot de passe provisoire, à changer à la première connexion.
+    const b = await body(request);
+    const email = cleanEmail(b.email);
+    const password = cleanPassword(b.password);
+    if (await db.prepare("SELECT id FROM parents WHERE email = ?").bind(email).first()) fail(409, "Un compte existe déjà avec cet e-mail");
+    const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
+    const id = crypto.randomUUID();
+    await db.prepare(
+      "INSERT INTO parents (id, email, pass_hash, salt, created_at, catalog_v, shared_catalog, must_reset) VALUES (?, ?, ?, ?, ?, ?, 1, 1)")
+      .bind(id, email, await hashPassword(password, salt), salt, Date.now(), CATALOG_VERSION).run();
+    log("admin_create_guide", { guide: id });
+    return json({ id, email }, 201);
+  }
   if (seg[0] === "guides" && seg.length === 1 && m === "GET") {
     // Par pages de 50, avec une recherche par e-mail ; les totaux portent sur tous les guides.
     const url = new URL(request.url);
@@ -1539,7 +1591,7 @@ async function adminRoute(request, seg, m, env, admin) {
       `SELECT (SELECT COUNT(*) FROM parents) AS guides, (SELECT COUNT(*) FROM children) AS children,
          (SELECT COUNT(*) FROM sessions) AS missions, (SELECT COUNT(*) FROM word_results) AS words_played`).first();
     const { results } = await db.prepare(
-      `SELECT p.id, p.email, p.created_at, (p.recovery_hash IS NOT NULL) AS has_recovery,
+      `SELECT p.id, p.email, p.created_at, p.last_login_at, p.disabled_at, p.must_reset, (p.recovery_hash IS NOT NULL) AS has_recovery,
          (SELECT COUNT(*) FROM children c WHERE c.parent_id = p.id) AS children,
          (SELECT COUNT(*) FROM sessions s WHERE s.parent_id = p.id) AS missions,
          (SELECT COUNT(*) FROM passkeys k WHERE k.parent_id = p.id) AS passkeys,
@@ -1547,10 +1599,39 @@ async function adminRoute(request, seg, m, env, admin) {
          (SELECT MAX(r.created_at) FROM word_results r JOIN children c ON c.id = r.child_id WHERE c.parent_id = p.id) AS last_played
        FROM parents p WHERE p.email LIKE ? ESCAPE '\\' ORDER BY p.created_at DESC LIMIT ? OFFSET ?`)
       .bind(like, ADMIN_PAGE, (page - 1) * ADMIN_PAGE).all();
-    return json({ guides: results.map((g) => ({ ...g, has_recovery: !!g.has_recovery, is_admin: isAdmin(env, g) })), total, page, pages, totals });
+    return json({ guides: results.map((g) => adminGuideOut(env, g)), total, page, pages, totals });
   }
   const guide = seg[0] === "guides" && seg[1] ? await db.prepare("SELECT id, email FROM parents WHERE id = ?").bind(seg[1]).first() : null;
   if (seg[0] === "guides" && !guide) fail(404, "Guide introuvable");
+  if (guide && seg.length === 2 && m === "GET") {
+    // Fiche d'un guide : son compte, ses enfants et ses stats.
+    const g = await db.prepare(
+      `SELECT p.id, p.email, p.created_at, p.last_login_at, p.disabled_at, p.must_reset, (p.recovery_hash IS NOT NULL) AS has_recovery,
+         (SELECT COUNT(*) FROM passkeys k WHERE k.parent_id = p.id) AS passkeys,
+         (SELECT COUNT(*) FROM words w WHERE w.parent_id = p.id) AS words,
+         (SELECT COUNT(*) FROM words w WHERE w.parent_id = p.id AND w.audio IS NOT NULL) AS recordings,
+         (SELECT COUNT(*) FROM phrases f WHERE f.parent_id = p.id) AS phrases
+       FROM parents p WHERE p.id = ?`).bind(guide.id).first();
+    const { results: children } = await db.prepare(
+      `SELECT c.id, c.name, c.avatar, c.settings, c.created_at, (c.access_code IS NOT NULL) AS has_access,
+         (SELECT COUNT(*) FROM sessions s WHERE s.child_id = c.id) AS missions,
+         (SELECT COUNT(*) FROM word_results r WHERE r.child_id = c.id) AS words_played,
+         (SELECT COALESCE(SUM(r.success), 0) FROM word_results r WHERE r.child_id = c.id) AS words_ok,
+         (SELECT MAX(r.created_at) FROM word_results r WHERE r.child_id = c.id) AS last_played,
+         (SELECT COUNT(*) FROM evals e WHERE e.child_id = c.id) AS feelings,
+         (SELECT AVG(e.level) FROM evals e WHERE e.child_id = c.id) AS feeling_avg
+       FROM children c WHERE c.parent_id = ? ORDER BY c.created_at`).bind(guide.id).all();
+    return json({
+      guide: { ...adminGuideOut(env, g), words: g.words, recordings: g.recordings, phrases: g.phrases },
+      children: children.map((c) => ({
+        id: c.id, name: c.name, avatar: c.avatar, grade: childOut(c).settings.grade, created_at: c.created_at,
+        has_access: !!c.has_access, missions: c.missions, words_played: c.words_played,
+        success_rate: c.words_played ? c.words_ok / c.words_played : null, last_played: c.last_played,
+        feelings: c.feelings, feeling_avg: c.feeling_avg,
+      })),
+      stats: await adminStats(db, guide.id),
+    });
+  }
   if (guide && seg[2] === "recovery" && m === "POST") {
     // Guide bloqué : un nouveau code de secours, à lui transmettre ; ses appareils sont déconnectés.
     const recovery = newRecoveryCode();
@@ -1561,6 +1642,21 @@ async function adminRoute(request, seg, m, env, admin) {
     log("admin_recovery", { guide: guide.id });
     return json({ recovery_code: recovery });
   }
+  if (guide && (seg[2] === "disable" || seg[2] === "enable") && seg.length === 3 && m === "POST") {
+    // Désactiver garde tout (enfants, mots, résultats) mais coupe l'accès du guide et de ses enfants.
+    if (guide.id === admin.id) fail(400, "Tu ne peux pas désactiver ton propre compte");
+    const off = seg[2] === "disable";
+    const kids = "SELECT id FROM children WHERE parent_id = ?";
+    await db.batch([
+      db.prepare("UPDATE parents SET disabled_at = ? WHERE id = ?").bind(off ? Date.now() : null, guide.id),
+      ...(off ? [
+        db.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(guide.id),
+        db.prepare(`DELETE FROM kid_sessions WHERE child_id IN (${kids})`).bind(guide.id),
+      ] : []),
+    ]);
+    log(off ? "admin_disable_guide" : "admin_enable_guide", { guide: guide.id });
+    return json({ ok: true, disabled: off });
+  }
   if (guide && seg.length === 2 && m === "DELETE") {
     if (guide.id === admin.id) fail(400, "Pour supprimer ton propre compte, passe par Mon compte");
     await deleteGuide(db, guide.id);
@@ -1568,6 +1664,69 @@ async function adminRoute(request, seg, m, env, admin) {
     return json({ ok: true });
   }
   fail(404, "Route inconnue");
+}
+
+function adminGuideOut(env, g) {
+  const { disabled_at, must_reset, has_recovery, ...rest } = g;
+  return { ...rest, has_recovery: !!has_recovery, disabled: !!disabled_at, disabled_at: disabled_at || null, must_reset: !!must_reset, is_admin: isAdmin(env, g) };
+}
+
+/**
+ * Stats du superadmin : de toute l'app (pid null) ou d'un seul guide. Uniquement des comptes, jamais de mot ni de réponse.
+ * Réussite = mot réussi ; du premier coup = réussi au premier essai, sans ampoule.
+ */
+async function adminStats(db, pid) {
+  const now = Date.now();
+  const kids = pid ? " AND child_id IN (SELECT id FROM children WHERE parent_id = ?2)" : "";
+  const bind = (stmt) => (pid ? stmt.bind(now, pid) : stmt.bind(now));
+  const q = (sql) => bind(db.prepare(sql));
+  const [results, weeks, active, kinds, feelings, missions, guides] = await db.batch([
+    q(`SELECT COUNT(*) AS n, COALESCE(SUM(success), 0) AS ok,
+         COALESCE(SUM(CASE WHEN success = 1 AND attempts = 1 AND hints = 0 AND skipped = 0 THEN 1 ELSE 0 END), 0) AS first_try,
+         COALESCE(SUM(CASE WHEN hints > 0 THEN 1 ELSE 0 END), 0) AS with_hints, COALESCE(SUM(skipped), 0) AS skipped,
+         COUNT(DISTINCT play_id) AS plays
+       FROM word_results WHERE ?1 > 0${kids}`),
+    q(`SELECT CAST((?1 - created_at) / ${WEEK_MS} AS INTEGER) AS w, COUNT(*) AS n, COALESCE(SUM(success), 0) AS ok,
+         COUNT(DISTINCT child_id) AS children
+       FROM word_results WHERE created_at > ?1 - ${8 * WEEK_MS}${kids} GROUP BY w`),
+    q(`SELECT COUNT(DISTINCT CASE WHEN created_at > ?1 - ${WEEK_MS} THEN child_id END) AS children_7,
+         COUNT(DISTINCT child_id) AS children_30
+       FROM word_results WHERE created_at > ?1 - ${30 * 86400000}${kids}`),
+    q(`SELECT kind, COUNT(*) AS n FROM sessions WHERE ?1 > 0${pid ? " AND parent_id = ?2" : ""} GROUP BY kind`),
+    q(`SELECT level, COUNT(*) AS n FROM evals WHERE ?1 > 0${kids} GROUP BY level`),
+    q(`SELECT (SELECT COUNT(*) FROM children WHERE ?1 > 0${pid ? " AND parent_id = ?2" : ""}) AS children,
+         (SELECT COUNT(*) FROM sessions WHERE ?1 > 0${pid ? " AND parent_id = ?2" : ""}) AS missions`),
+    pid ? db.prepare("SELECT 0 AS none") : bind(db.prepare(
+      `SELECT COUNT(*) AS total, COALESCE(SUM(disabled_at IS NOT NULL), 0) AS disabled, COALESCE(SUM(must_reset), 0) AS waiting,
+         COALESCE(SUM(created_at > ?1 - ${30 * 86400000}), 0) AS new_30,
+         COALESCE(SUM(last_login_at > ?1 - ${WEEK_MS}), 0) AS login_7, COALESCE(SUM(last_login_at > ?1 - ${30 * 86400000}), 0) AS login_30
+       FROM parents`)),
+  ]);
+  const r = results.results[0];
+  const a = active.results[0];
+  const byWeek = Object.fromEntries(weeks.results.map((w) => [w.w, w]));
+  const feel = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  for (const f of feelings.results) if (feel[f.level] !== undefined) feel[f.level] = f.n;
+  return {
+    children: missions.results[0].children,
+    missions: missions.results[0].missions,
+    words_played: r.n,
+    plays: r.plays,
+    success_rate: r.n ? r.ok / r.n : null,
+    first_try_rate: r.n ? r.first_try / r.n : null,
+    hints_rate: r.n ? r.with_hints / r.n : null,
+    skipped: r.skipped,
+    children_active_7: a.children_7,
+    children_active_30: a.children_30,
+    kinds: Object.fromEntries(kinds.results.map((k) => [k.kind, k.n])),
+    feelings: feel,
+    // Semaines glissantes de 7 jours, la plus ancienne d'abord (la dernière finit maintenant).
+    weeks: Array.from({ length: 8 }, (_, i) => {
+      const w = byWeek[7 - i] || { n: 0, ok: 0, children: 0 };
+      return { start: now - (8 - i) * WEEK_MS, words: w.n, success_rate: w.n ? w.ok / w.n : null, children: w.children };
+    }),
+    ...(pid ? {} : { guides: guides.results[0] }),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1653,7 +1812,7 @@ async function passkeyLogin(request, env) {
   const expectedChallenge = await takeChallenge(env, b.challenge_id, null);
   const credId = String(b.response && b.response.id || "");
   const key = await env.DB.prepare(
-    "SELECT k.id, k.public_key, k.counter, k.transports, k.parent_id, p.email FROM passkeys k JOIN parents p ON p.id = k.parent_id WHERE k.id = ?").bind(credId).first();
+    "SELECT k.id, k.public_key, k.counter, k.transports, k.parent_id, p.email, p.disabled_at, p.must_reset FROM passkeys k JOIN parents p ON p.id = k.parent_id WHERE k.id = ?").bind(credId).first();
   if (!key) { await countFailure(env, ipKey); fail(401, "Cette passkey n'est pas (ou plus) liée à un compte"); }
   const { id: rpID, origin } = rp(request);
   let v;
@@ -1667,8 +1826,9 @@ async function passkeyLogin(request, env) {
     v = { verified: false };
   }
   if (!v.verified) { await countFailure(env, ipKey); fail(401, "La passkey n'a pas pu être vérifiée"); }
+  if (key.disabled_at) fail(403, DISABLED_MESSAGE);
   await env.DB.prepare("UPDATE passkeys SET counter = ?, last_used_at = ? WHERE id = ?").bind(v.authenticationInfo.newCounter || 0, Date.now(), key.id).run();
-  return startSession(env, key.parent_id, key.email, request);
+  return startSession(env, key.parent_id, key.email, request, key.must_reset ? { must_reset: true } : {});
 }
 
 async function logout(request, env) {
@@ -1683,6 +1843,7 @@ async function startSession(env, parentId, email, request, extra = {}) {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM auth_sessions WHERE expires_at < ?").bind(Date.now()),
     env.DB.prepare("INSERT INTO auth_sessions (token_hash, parent_id, expires_at) VALUES (?, ?, ?)").bind(await sha256(token), parentId, expires),
+    env.DB.prepare("UPDATE parents SET last_login_at = ? WHERE id = ?").bind(Date.now(), parentId),
   ]);
   await seedCatalog(env.DB, parentId); // mots intégrés prêts dès la connexion
   const secure = new URL(request.url).protocol === "https:" ? " Secure;" : "";
@@ -1695,8 +1856,8 @@ async function currentParent(request, env) {
   const token = getCookie(request, SESSION_COOKIE);
   if (!token) return null;
   return env.DB.prepare(
-    `SELECT p.id, p.email, p.catalog_v, p.recovery_hash, p.shared_catalog FROM auth_sessions s JOIN parents p ON p.id = s.parent_id
-     WHERE s.token_hash = ? AND s.expires_at > ?`).bind(await sha256(token), Date.now()).first();
+    `SELECT p.id, p.email, p.catalog_v, p.recovery_hash, p.shared_catalog, p.must_reset FROM auth_sessions s JOIN parents p ON p.id = s.parent_id
+     WHERE s.token_hash = ? AND s.expires_at > ? AND p.disabled_at IS NULL`).bind(await sha256(token), Date.now()).first();
 }
 
 async function hashPassword(password, saltHex) {
