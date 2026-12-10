@@ -304,7 +304,7 @@ export const KINDS = {
 /** Activités possibles pour une étape de parcours, de la plus aidée à la plus difficile. */
 export const STEP_KINDS = ["choose", "missing", "spell"];
 /** Parcours proposé par défaut : reconnaître le mot, le compléter, puis l'écrire en entier. */
-export const DEFAULT_STEPS = [{ kind: "choose" }, { kind: "missing", level: "help" }, { kind: "spell", level: "normal" }];
+export const DEFAULT_STEPS = [{ kind: "choose", level: "help" }, { kind: "missing", level: "help" }, { kind: "spell", level: "normal" }];
 
 /** Types d'activités, pour les ranger par type dans le choix de l'activité. */
 export const KIND_GROUPS = { words: "Mots", maths: "Maths" };

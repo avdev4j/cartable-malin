@@ -12,6 +12,8 @@ const wordKey = (t) => String(t || "").normalize("NFC").replace(/[’ʼ]/g, "'")
 const AVATARS = ["🦊", "🐼", "🦁", "🐸", "🐯", "🐨", "🦄", "🐙", "🐧", "🐶", "🐱", "🦖"];
 const TABS = ["sessions", "words", "tags", "children", "account", "admin", "news"];
 const LEVELS = { help: "💡 Avec aide", normal: "✏️ Normal", advanced: "🚀 Avancé" };
+/** Niveaux du bon mot parmi 3, dans un parcours : le nombre de mots proposés. */
+const CHOICE_LEVELS = { help: "💡 Avec aide (2 mots)", normal: "✏️ Normal (3 mots)", advanced: "🚀 Avancé (4 mots)" };
 const FONTS = [
   { v: "andika", label: "Andika", css: "Andika" },
   { v: "opendyslexic", label: "OpenDyslexic", css: "OpenDyslexic" },
@@ -856,12 +858,12 @@ function renderSteps() {
     el("span", { className: "path-step-n", textContent: `Étape ${i + 1}` }),
     el("select", {
       "aria-label": `Activité de l'étape ${i + 1}`,
-      onchange: (e) => { st.kind = e.target.value; if (st.kind === "choose") delete st.level; else st.level = st.level || "normal"; renderSteps(); renderOptionsSummary(); },
+      onchange: (e) => { st.kind = e.target.value; st.level = st.level || "normal"; renderSteps(); renderOptionsSummary(); },
     }, ...STEP_KINDS.map((k) => el("option", { value: k, selected: st.kind === k, textContent: `${KINDS[k].icon} ${KINDS[k].label}` }))),
-    st.kind === "choose" ? el("span", { className: "path-step-level hint", textContent: "Avec toutes les aides" }) : el("select", {
+    el("select", {
       "aria-label": `Niveau de l'étape ${i + 1}`,
       onchange: (e) => { st.level = e.target.value; },
-    }, ...Object.entries(LEVELS).map(([v, label]) => el("option", { value: v, selected: (st.level || "normal") === v, textContent: label }))),
+    }, ...Object.entries(st.kind === "choose" ? CHOICE_LEVELS : LEVELS).map(([v, label]) => el("option", { value: v, selected: (st.level || "normal") === v, textContent: label }))),
     el("button", {
       type: "button", className: "btn btn-icon btn-del", textContent: "✕", "aria-label": `Retirer l'étape ${i + 1}`,
       disabled: steps.length <= 2, onclick: () => { steps.splice(i, 1); renderSteps(); renderOptionsSummary(); },
