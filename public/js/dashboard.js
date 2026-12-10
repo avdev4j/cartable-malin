@@ -71,6 +71,14 @@ export async function showDashboard(tab) {
   renderPanels();
 }
 
+// Ces listes sont redessinées après chaque action : au clavier, le focus reste sur l'élément touché
+// (ou à sa place) au lieu de repartir en haut de la page.
+const withFocus = (fn) => (...args) => keepFocus($("screen-dashboard"), () => fn(...args));
+renderChildren = withFocus(renderChildren);
+renderWordBank = withFocus(renderWordBank);
+renderTags = withFocus(renderTags);
+renderSessions = withFocus(renderSessions);
+
 function renderTabs() {
   document.querySelectorAll(".tab").forEach((t) => {
     const on = t.dataset.tab === state.tab;
