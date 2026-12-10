@@ -491,6 +491,14 @@ function startBuildRound(word) {
   }, 350);
 }
 
+/** « le sac », « la boîte », « l'assiette » ; de : « du sac », « de la boîte », « de l'assiette ». */
+function theBox(t, de = false) {
+  const w = t.box[0];
+  if (/^[aeiouyéèêâîôœh]/i.test(w)) return (de ? "de l'" : "l'") + w;
+  if (t.boxF) return (de ? "de la " : "la ") + w;
+  return (de ? "du " : "le ") + w;
+}
+
 function itemsGrid(n, icon) {
   return el("div", { className: "group-items", "aria-hidden": "true" }, ...Array.from({ length: n }, () => el("span", { className: "group-item", textContent: icon })));
 }
@@ -508,10 +516,10 @@ function renderBuild() {
     const n = r.current;
     parts.push(el("div", { className: "group-card current" + (r.wrongCount ? " wrong" : "") },
       el("div", { className: "group-head" }, el("span", { className: "group-icon", "aria-hidden": "true", textContent: t.boxIcon }), ` ${t.box[0]} ${r.groups.length + 1}`),
-      el("div", { className: "group-drop" + (n ? "" : " empty"), "aria-label": `Dans le ${t.box[0]}` },
+      el("div", { className: "group-drop" + (n ? "" : " empty"), role: "group", "aria-label": `Dans ${theBox(t)}` },
         ...(n ? Array.from({ length: n }, () => dragItem(t, "group")) : [el("span", { className: "group-empty", textContent: "Glisse les objets ici" })])),
-      el("p", { className: "group-count", "aria-live": "polite", textContent: nounN(n, t.item) }),
-      el("div", { className: "item-pool", "aria-label": "Réserve" },
+      el("p", { className: "group-count", textContent: nounN(n, t.item) }),
+      el("div", { className: "item-pool", role: "group", "aria-label": "Réserve" },
         ...Array.from({ length: MAX_ITEMS - n }, () => dragItem(t, "pool"))),
       el("button", { type: "button", className: "btn btn-big btn-validate group-ready", onclick: validateGroup }, `✔ ${t.boxF ? "Cette" : "Ce"} ${t.box[0]} est ${t.boxF ? "prête" : "prêt"}`)));
   } else if (!r.done) {
@@ -519,14 +527,22 @@ function renderBuild() {
       `➕ Ajouter ${t.boxF ? "une" : "un"} `, t.box[0], " ", el("span", { "aria-hidden": "true", textContent: t.boxIcon })));
   }
   if (r.done && r.summary) parts.push(el("p", { className: "build-summary", textContent: r.summary }));
-  $("mult-play").replaceChildren(...parts);
+  // Le focus clavier reste dans la même zone (réserve, groupe, boutons) après avoir tout redessiné.
+  const box = $("mult-play");
+  const zones = [".item-pool", ".group-drop", ".group-ready", ".group-add"];
+  const zone = box.contains(document.activeElement) ? zones.find((z) => document.activeElement.closest(z)) : null;
+  box.replaceChildren(...parts);
+  if (zone) {
+    const target = [zone, ...zones].map((z) => box.querySelector(z === ".item-pool" || z === ".group-drop" ? z + " button" : z)).find(Boolean);
+    target?.focus({ preventScroll: true });
+  }
 }
 
 /** Un objet qu'on glisse de la réserve vers le groupe (ou l'inverse). Toucher sans glisser marche aussi. */
 function dragItem(t, from) {
   const un = t.itemF ? "une" : "un";
   const b = el("button", { type: "button", className: "drag-item", "data-from": from,
-    "aria-label": from === "pool" ? `Mettre ${un} ${t.item[0]} dans le ${t.box[0]}` : `Enlever ${un} ${t.item[0]} du ${t.box[0]}`,
+    "aria-label": from === "pool" ? `Mettre ${un} ${t.item[0]} dans ${theBox(t)}` : `Enlever ${un} ${t.item[0]} ${theBox(t, true)}`,
     onclick: (e) => { if (e.detail === 0) changeItems(from === "pool" ? 1 : -1); } }, t.itemIcon); // clavier
   b.addEventListener("pointerdown", onItemDown);
   return b;
@@ -592,6 +608,8 @@ function changeItems(d) {
   round.wrongCount = false;
   sfx.drop();
   renderBuild();
+  // Annoncé aux lecteurs d'écran : la zone de comptage est redessinée, celle-ci reste en place.
+  $("sr-status").textContent = `${nounN(round.current, round.theme.item)} dans ${theBox(round.theme)}`;
 }
 function validateGroup() {
   const r = round;

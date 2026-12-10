@@ -39,17 +39,61 @@ export function show(screenId) {
   }
 }
 
+/**
+ * Les lecteurs d'écran lisent les emojis (« triangle pointant vers la droite, Commencer »).
+ * Un bouton avec du texte et des emojis reçoit un nom sans emojis ; il suit les changements de texte.
+ * Les boutons qui ont déjà leur propre aria-label ne sont pas touchés.
+ */
+const ICONS = /[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}✓✗✔✕▶⏭➡⏩⧉↩←→＋➕]/gu;
+function labelWithoutEmoji(b) {
+  if (b.hasAttribute("aria-label") && !b.hasAttribute("data-auto-label")) return;
+  const text = b.textContent.replace(/\s+/g, " ").trim();
+  const clean = text.replace(ICONS, "").replace(/\s+/g, " ").trim();
+  if (clean !== text && /\p{L}/u.test(clean)) {
+    if (b.getAttribute("aria-label") !== clean) b.setAttribute("aria-label", clean);
+    b.setAttribute("data-auto-label", "");
+  } else if (b.hasAttribute("data-auto-label")) {
+    b.removeAttribute("aria-label");
+    b.removeAttribute("data-auto-label");
+  }
+}
+export function labelEmojiButtons(root = document.body) {
+  const SEL = "button, a[href], summary";
+  root.querySelectorAll(SEL).forEach(labelWithoutEmoji);
+  new MutationObserver((list) => {
+    const seen = new Set();
+    for (const m of list) {
+      const n = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+      const own = n?.closest(SEL);
+      if (own) seen.add(own);
+      for (const a of m.addedNodes) if (a.nodeType === 1) { if (a.matches(SEL)) seen.add(a); a.querySelectorAll(SEL).forEach((x) => seen.add(x)); }
+    }
+    seen.forEach(labelWithoutEmoji);
+  }).observe(root, { childList: true, subtree: true, characterData: true });
+}
+
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]';
 const focusables = (root) => Array.from(root.querySelectorAll(FOCUSABLE)).filter((e) => e.offsetParent !== null || e === document.activeElement);
 
-/** Redessine une zone sans perdre le focus clavier : le même rang d'élément reçoit le focus. */
+/**
+ * Redessine une zone sans perdre le focus clavier : le même élément (même id, ou même texte et même libellé)
+ * reprend le focus, sinon celui qui est au même rang.
+ */
 export function keepFocus(root, render) {
   const before = document.activeElement;
-  const i = before && root.contains(before) ? focusables(root).indexOf(before) : -1;
+  const inside = before && before !== document.body && root.contains(before);
+  const sign = (e) => `${e.tagName}|${e.getAttribute("aria-label") || ""}|${e.textContent.trim()}|${e.getAttribute("placeholder") || ""}`;
+  const id = inside && before.id;
+  const key = inside && sign(before);
+  const i = inside ? focusables(root).indexOf(before) : -1;
   render();
-  if (i < 0 || root.contains(document.activeElement)) return;
+  if (!inside || before.isConnected || root.contains(document.activeElement) && document.activeElement !== root) return;
   const list = focusables(root);
-  list[Math.min(i, list.length - 1)]?.focus({ preventScroll: true });
+  // Plusieurs éléments identiques (la même lettre dans deux mots) : celui qui est le plus près de l'ancien rang.
+  const near = list.map((e, k) => [e, k]).filter(([e]) => sign(e) === key).sort((x, y) => Math.abs(x[1] - i) - Math.abs(y[1] - i))[0];
+  const same = (id && document.getElementById(id)) || near?.[0];
+  const target = same && root.contains(same) ? same : i >= 0 ? list[Math.min(i, list.length - 1)] : null;
+  target?.focus({ preventScroll: true });
 }
 
 /**

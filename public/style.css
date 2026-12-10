@@ -822,7 +822,8 @@ main { display: block; }
 .progress-dots span { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid #b9b2f5; }
 .progress-dots span.done { background: var(--purple); border-color: var(--purple); }
 .progress-dots span.current { border-color: var(--go); background: #ffe1c4; transform: scale(1.25); }
-body.calm .mascot, body.calm .btn-listen { animation: none; }
+/* Mode calme : plus rien ne bouge tout seul (mascotte, 🔊, tremblement d'une lettre fausse, apparitions). */
+body.calm *, body.calm *::before, body.calm *::after { animation: none !important; }
 body.calm .cheer, body.calm .confetti { display: none; }
 .profile-choices { display: flex; flex-wrap: wrap; gap: 6px; }
 .kid-session .btn-say { width: 52px; height: 52px; }
