@@ -948,7 +948,9 @@ const SETTINGS_DEFAULTS = {
   read_aloud: false,       // consignes et encouragements lus à voix haute
   lowercase: false,        // mots tout en minuscules (pas de majuscule au début)
   short_series: false,     // séries de 5 mots au lieu de 10 (pauses plus fréquentes)
+  needs: [],               // repères « Ce qui l'aide » cochés par le guide (ils ont réglé ce qui précède)
 };
+const NEEDS = ["read", "beginner", "listen", "touch", "steps", "calm", "quiet"];
 function cleanSettings(v) {
   const o = typeof v === "object" && v ? v : {};
   const pick = (k, allowed) => (allowed.includes(o[k]) ? o[k] : SETTINGS_DEFAULTS[k]);
@@ -966,6 +968,7 @@ function cleanSettings(v) {
     read_aloud: bool("read_aloud"),
     lowercase: bool("lowercase"),
     short_series: bool("short_series"),
+    needs: Array.isArray(o.needs) ? NEEDS.filter((n) => o.needs.includes(n)) : [],
     // Classe de l'enfant (choisie par le guide) : sert à proposer des mots de son niveau.
     grade: pick("grade", ["", "CP", "CE1", "CE2", "CM"]),
   };
@@ -1289,8 +1292,8 @@ async function kidRoute(request, seg, m, env) {
   if (seg[0] === "settings" && m === "PATCH") {
     const b = await body(request);
     const current = childOut(kid).settings;
-    // L'enfant change son confort de lecture, pas sa classe.
-    const merged = cleanSettings({ ...current, ...(b || {}), grade: current.grade });
+    // L'enfant change son confort de lecture, pas sa classe ni les repères choisis par le guide.
+    const merged = cleanSettings({ ...current, ...(b || {}), grade: current.grade, needs: current.needs });
     await db.prepare("UPDATE children SET settings = ? WHERE id = ?").bind(JSON.stringify(merged), kid.id).run();
     return json(merged);
   }
