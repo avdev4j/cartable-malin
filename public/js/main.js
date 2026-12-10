@@ -3,7 +3,7 @@
    Enfant : #/enfant (code), #/enfant/CODE (lien direct), #/kid (ses sessions), #/kid/play/:id */
 import { api } from "./api.js";
 import { speech } from "./audio.js";
-import { $, el, show, keepFocus, toast, applyChildSettings, stickerFor, KINDS, displayText, PICTURES, PICTURE_LETTERS } from "./util.js";
+import { $, el, show, keepFocus, toast, applyChildSettings, stickerFor, KINDS, displayText, PICTURES, PICTURE_LETTERS, PICTURE_COUNT } from "./util.js";
 import { initDashboard, showDashboard, showChildStats } from "./dashboard.js";
 import { initGame, startPlay } from "./game.js";
 import { renderAccount, showRecoveryCode } from "./account.js";
@@ -126,10 +126,10 @@ function showKidLogin(error = "") {
   show("screen-kid-login");
 }
 
-// Code en images : l'enfant touche 4 images dans l'ordre, sans rien avoir à lire ni recopier.
+// Code en images : l'enfant touche 5 images dans l'ordre, sans rien avoir à lire ni recopier.
 let kidPics = [];
 function renderKidPics() {
-  $("kid-pics-chosen").replaceChildren(...[0, 1, 2, 3].map((i) => {
+  $("kid-pics-chosen").replaceChildren(...Array.from({ length: PICTURE_COUNT }, (_, i) => {
     const p = kidPics[i] != null ? PICTURES[kidPics[i]] : null;
     return el("span", { className: p ? "on" : "", textContent: p ? p[0] : "", role: "img", "aria-label": p ? p[1] : "case vide" });
   }));
@@ -139,12 +139,12 @@ function renderKidPics() {
   })));
 }
 async function pickKidPic(i) {
-  if (kidPics.length >= 4) return;
+  if (kidPics.length >= PICTURE_COUNT) return;
   kidPics.push(i);
   speech.say(PICTURES[i][1]);
   $("kid-pics-error").textContent = "";
   keepFocus($("screen-kid-login"), renderKidPics);
-  if (kidPics.length < 4) return;
+  if (kidPics.length < PICTURE_COUNT) return;
   const code = "IMG" + kidPics.map((k) => PICTURE_LETTERS[k]).join("");
   try {
     kid = await api.post("/api/kid/login", { code });

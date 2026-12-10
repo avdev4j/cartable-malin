@@ -262,8 +262,10 @@ export const PICTURES = [
   ["🦁", "lion"], ["🐷", "cochon"], ["🐮", "vache"], ["🐔", "poule"], ["🐟", "poisson"], ["🦋", "papillon"], ["🐢", "tortue"], ["🐘", "éléphant"],
 ];
 export const PICTURE_LETTERS = "ABCDEFGHJKMNPRST";
-/** « IMGACKT » -> les 4 images, ou null si ce n'est pas un code en images. */
+/** Nombre d'images d'un code enfant. */
+export const PICTURE_COUNT = 5;
+/** « IMGACKTB » -> les 5 images, ou null si ce n'est pas un code en images. */
 export function pictureCode(code) {
-  const m = /^IMG([A-HJKMNPRST]{4})$/.exec(code || "");
+  const m = /^IMG([A-HJKMNPRST]{4,5})$/.exec(code || "");
   return m ? Array.from(m[1], (c) => PICTURES[PICTURE_LETTERS.indexOf(c)]) : null;
 }

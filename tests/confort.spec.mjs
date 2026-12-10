@@ -14,18 +14,18 @@ async function setup(page, settings = {}) {
   return { child, s };
 }
 
-test("code en images : l'enfant touche 4 images pour entrer", async ({ page, browser }) => {
+test("code en images : l'enfant touche 5 images pour entrer", async ({ page, browser }) => {
   const { child } = await setup(page);
   const { access_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: { pictures: true } })).json();
-  expect(access_code).toMatch(/^IMG[A-HJKMNPRST]{4}$/);
+  expect(access_code).toMatch(/^IMG[A-HJKMNPRST]{5}$/);
   await page.goto("/#/children");
   await page.getByRole("button", { name: /Accès enfant/ }).click();
-  await expect(page.locator(".access-pics .access-pic")).toHaveCount(4);
+  await expect(page.locator(".access-pics .access-pic")).toHaveCount(5);
 
   const kid = await browser.newPage();
   await kid.goto("/#/enfant");
   // Mauvaises images d'abord, puis les bonnes.
-  for (let k = 0; k < 4; k++) await kid.getByRole("button", { name: NAMES[(PICS.indexOf(access_code[3]) + 1) % 16], exact: true }).click();
+  for (let k = 0; k < 5; k++) await kid.getByRole("button", { name: NAMES[(PICS.indexOf(access_code[3]) + 1) % 16], exact: true }).click();
   await expect(kid.locator("#kid-pics-error")).toContainText("pas les bonnes images");
   await expect(kid.locator(".kid-pics-chosen .on")).toHaveCount(0);
   for (const c of access_code.slice(3)) await kid.getByRole("button", { name: NAMES[PICS.indexOf(c)], exact: true }).click();

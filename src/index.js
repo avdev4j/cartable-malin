@@ -80,7 +80,29 @@ async function ensureSchema(env) {
       .bind(String(SCHEMA_VERSION)).run();
     log("schema_migrated", { from: version, to: SCHEMA_VERSION });
   }
+  await upgradePictureCodes(db);
   schemaReady = true;
+}
+
+/**
+ * Codes en images : 5 images au lieu de 4 (16^5 combinaisons au lieu de 16^4). Les anciens codes gardent leurs 4 images
+ * et en reçoivent une 5e à la fin ; les appareils déjà connectés le restent. Suivi à part (clé picture_codes de meta),
+ * pour ne pas se mélanger aux versions du schéma.
+ */
+async function upgradePictureCodes(db) {
+  const done = await db.prepare("SELECT value FROM meta WHERE key = 'picture_codes'").first();
+  if (done && done.value === "5") return;
+  const { results } = await db.prepare("SELECT id, access_code FROM children WHERE access_code GLOB 'IMG[A-Z][A-Z][A-Z][A-Z]'").all();
+  for (const c of results) {
+    for (let k = 0; k < 20; k++) {
+      const code = c.access_code + newPictureCode().slice(-1);
+      if (await db.prepare("SELECT id FROM children WHERE access_code = ?").bind(code).first()) continue;
+      await db.prepare("UPDATE children SET access_code = ? WHERE id = ?").bind(code, c.id).run();
+      break;
+    }
+  }
+  await db.prepare("INSERT INTO meta (key, value) VALUES ('picture_codes', '5') ON CONFLICT(key) DO UPDATE SET value = excluded.value").run();
+  if (results.length) log("picture_codes_upgraded", { count: results.length });
 }
 
 async function migrate(db, version) {
@@ -1035,9 +1057,10 @@ function newAccessCode() {
 }
 
 const PICTURE_ALPHABET = "ABCDEFGHJKMNPRST"; // une lettre par image (16 images côté app)
-/** Code en images : « IMG » suivi de 4 lettres, une par image touchée. */
+/** Code en images : « IMG » suivi de 5 lettres, une par image touchée. */
+const PICTURE_COUNT = 5;
 function newPictureCode() {
-  const bytes = crypto.getRandomValues(new Uint8Array(4));
+  const bytes = crypto.getRandomValues(new Uint8Array(PICTURE_COUNT));
   return "IMG" + [...bytes].map((b) => PICTURE_ALPHABET[b % 16]).join("");
 }
 
@@ -1050,14 +1073,27 @@ function cleanAccessCode(v) {
 }
 const normCode = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
+/** Codes enfant faux, tous appareils confondus : 150 par heure et 500 par jour au plus. */
+const KID_GLOBAL = [
+  { key: "kid-all-hour", minutes: 60, max: 150, env: "KID_GLOBAL_HOUR" },
+  { key: "kid-all-day", minutes: 1440, max: 500, env: "KID_GLOBAL_DAY" },
+];
+
 async function kidLogin(request, env) {
   const b = await body(request);
   const ipKey = await limitKey("kid", clientIp(request));
   await checkLimit(env, ipKey, 10);
+  // Limite globale : contre une attaque lancée depuis beaucoup d'adresses à la fois. Pendant une attaque, les appareils
+  // déjà connectés le restent, et le guide peut toujours lancer une mission depuis son QG.
+  for (const g of KID_GLOBAL) await checkLimit(env, g.key, Number(env[g.env]) || g.max);
   const code = normCode(b.code);
   const child = code.length >= 6 && code.length <= 20
     ? await env.DB.prepare("SELECT id, name, avatar, settings FROM children WHERE access_code = ?").bind(code).first() : null;
-  if (!child) { await countFailure(env, ipKey); fail(401, "Code incorrect"); }
+  if (!child) {
+    await countFailure(env, ipKey);
+    for (const g of KID_GLOBAL) await countFailure(env, g.key, g.minutes);
+    fail(401, "Code incorrect");
+  }
   const token = toHex(crypto.getRandomValues(new Uint8Array(32)));
   await env.DB.batch([
     env.DB.prepare("DELETE FROM kid_sessions WHERE expires_at < ?").bind(Date.now()),
