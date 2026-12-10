@@ -135,7 +135,7 @@
     <nav class="tabs" aria-label="Sections du QG">
       <button type="button" class="tab" data-tab="sessions">🎯 Missions</button>
       <button type="button" class="tab" data-tab="children">🧒 Enfants</button>
-      <button type="button" class="tab" data-tab="words">🔤 Mots et tags</button>
+      <button type="button" class="tab" data-tab="words">🔤 Mots et familles</button>
       <button id="tab-admin" type="button" class="tab hidden" data-tab="admin">🛡 Admin</button>
     </nav>
     <p id="recovery-nudge" class="nudge hidden">🔑 Pense à créer ton code de secours, pour ne pas perdre ton compte si tu oublies ton mot de passe. <a href="#/account">Le créer</a></p>
@@ -155,7 +155,7 @@
             <select id="session-child"></select>
           </label>
           <div class="field">Activité
-            <div id="session-kinds" class="kind-choices" role="radiogroup" aria-label="Type de mission"></div>
+            <div id="session-kinds" class="kind-groups" role="radiogroup" aria-label="Type de mission"></div>
           </div>
           <div id="session-mult" class="field hidden">Tables
             <div id="session-tables" class="table-choices"></div>
@@ -250,13 +250,13 @@
 
     <div id="panel-words" class="panel hidden">
       <details id="tags-card" class="card tags-card">
-        <summary><h2 class="tags-card-title">🏷 Mes tags <small id="tags-count"></small></h2></summary>
-        <p class="hint">Les tags rangent tes mots (niveau, son, thème, dictée de la semaine…). Ouvre un tag pour le renommer, le supprimer, ou y ajouter et retirer des mots.</p>
+        <summary><h2 class="tags-card-title">🏷 Mes familles de mots <small id="tags-count"></small></h2></summary>
+        <p class="hint">Les familles de mots rangent tes mots (niveau, son, thème, dictée de la semaine…). Ouvre une famille pour la renommer, la supprimer, ou y ajouter et retirer des mots.</p>
         <div id="tags-body" class="tags-body"></div>
       </details>
       <div class="card">
         <h2>Mots</h2>
-        <p class="hint">Plus de 400 mots sont déjà là, rangés avec des tags (niveau, son, thème). Tu peux en ajouter, et poser tes propres tags (ex. « dictée 12 »).
+        <p class="hint">Plus de 400 mots sont déjà là, rangés en familles de mots (niveau, son, thème). Tu peux en ajouter, et créer tes propres familles (ex. « dictée 12 »).
           Touche une lettre pour la marquer <span class="silent-demo">muette</span>, 🎙 pour enregistrer ta voix.</p>
         <form id="bank-form" class="add-row" autocomplete="off">
           <input id="bank-input" type="text" maxlength="60" aria-label="Nouveau mot" placeholder="Nouveau mot (ex. la girafe)…" autocapitalize="off" spellcheck="false">
@@ -266,8 +266,8 @@
         <input id="bank-filter" class="filter" type="search" aria-label="Chercher un mot" placeholder="🔍 Chercher un mot" autocapitalize="off" spellcheck="false">
         <div id="bank-tags"></div>
         <form id="bank-bulk" class="add-row bulk-row hidden" autocomplete="off">
-          <input id="bank-bulk-tag" type="text" maxlength="30" list="all-tags" placeholder="Tag (ex. dictée 12)" aria-label="Tag à ajouter aux mots affichés">
-          <button id="bank-bulk-btn" type="submit" class="btn btn-small btn-secondary">Ajouter ce tag</button>
+          <input id="bank-bulk-tag" type="text" maxlength="30" list="all-tags" placeholder="Famille de mots (ex. dictée 12)" aria-label="Famille de mots où ranger les mots affichés">
+          <button id="bank-bulk-btn" type="submit" class="btn btn-small btn-secondary">Ajouter à cette famille</button>
         </form>
         <datalist id="all-tags"></datalist>
         <p id="bank-count" class="row-meta"></p>

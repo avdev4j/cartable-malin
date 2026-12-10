@@ -294,11 +294,14 @@ export const stickerFor = (k) => STICKERS[k % STICKERS.length];
 
 /** Types de mission : icône et nom. */
 export const KINDS = {
-  spell: { icon: "🔤", label: "Recomposer le mot" },
-  missing: { icon: "🧩", label: "Lettres manquantes" },
-  choose: { icon: "👀", label: "Le bon mot parmi 3" },
-  mult: { icon: "✖️", label: "Tables de multiplication" },
+  spell: { icon: "🔤", label: "Recomposer le mot", group: "words" },
+  missing: { icon: "🧩", label: "Lettres manquantes", group: "words" },
+  choose: { icon: "👀", label: "Le bon mot parmi 3", group: "words" },
+  mult: { icon: "✖️", label: "Tables de multiplication", group: "maths" },
 };
+
+/** Types d'activités, pour les ranger par type dans le choix de l'activité. */
+export const KIND_GROUPS = { words: "Mots", maths: "Maths" };
 
 /** Images du code enfant (même ordre que PICTURE_ALPHABET côté serveur). */
 export const PICTURES = [
