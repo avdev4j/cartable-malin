@@ -43,7 +43,7 @@ async function loadOverview() {
         el("h2", { textContent: "📊 Vue d'ensemble" }),
         el("div", { className: "stat-tiles", id: "admin-totals" },
           tile("Guides", g.total, [g.disabled ? `${g.disabled} désactivé${g.disabled > 1 ? "s" : ""}` : null, g.waiting ? `${g.waiting} sans mot de passe choisi` : null].filter(Boolean).join(" · ")),
-          tile("Guides connectés", `${g.login_7} / ${g.login_30}`, "7 derniers jours / 30 jours"),
+          tile("Guides actifs", `${g.login_7} / ${g.login_30}`, "venus dans l'app en 7 jours / en 30 jours"),
           tile("Nouveaux guides", g.new_30, "30 derniers jours"),
           tile("Enfants", st.children, `${st.children_active_7} actifs en 7 jours, ${st.children_active_30} en 30 jours`))),
       ...statsCards(st));
@@ -68,11 +68,11 @@ function statsCards(st) {
     const max = Math.max(...kinds.map(([, n]) => n));
     cards.push(el("div", { className: "card" },
       el("h2", { textContent: "🧩 Types de mission" }),
-      el("ul", { className: "feel-bars tag-bars" }, ...kinds.map(([k, n]) => el("li", {},
-        el("span", { "aria-hidden": "true", textContent: (KINDS[k] || { icon: "•" }).icon }),
-        el("span", { textContent: (KINDS[k] || { label: k }).label }),
-        el("span", { className: "bar" }, el("span", { className: "bar-fill", style: `width:${Math.round((n / max) * 100)}%` })),
-        el("span", { textContent: String(n) }))))));
+      el("ul", { className: "kind-bars" }, ...kinds.map(([k, n]) => el("li", {},
+        el("span", { className: "kb-icon", "aria-hidden": "true", textContent: (KINDS[k] || { icon: "•" }).icon }),
+        el("span", { className: "kb-label", textContent: (KINDS[k] || { label: k }).label }),
+        el("span", { className: "kb-n", textContent: plural(n, "mission") }),
+        el("span", { className: "bar kb-bar" }, el("span", { className: "bar-fill", style: `width:${Math.round((n / max) * 100)}%` })))))));
   }
   if (st.weeks.some((w) => w.words)) {
     const maxN = Math.max(1, ...st.weeks.map((w) => w.words));
@@ -167,7 +167,7 @@ function guideRow(g) {
   return el("li", { className: "row" + (g.disabled ? " row-off" : "") },
     el("strong", { className: "row-title", textContent: g.email + (g.is_admin ? " (toi)" : "") }),
     statusBadges(g),
-    el("span", { className: "row-meta", textContent: `inscrit le ${fmt(g.created_at)} · ${plural(g.children, "enfant")} · ${plural(g.missions, "mission")} · dernier jeu : ${fmt(g.last_played)} · dernière connexion : ${fmt(g.last_login_at)}` }),
+    el("span", { className: "row-meta", textContent: `inscrit le ${fmt(g.created_at)} · ${plural(g.children, "enfant")} · ${plural(g.missions, "mission")} · dernier jeu : ${fmt(g.last_played)} · dernière visite : ${fmt(g.last_login_at)}` }),
     el("span", { className: "row-meta", textContent: [g.has_recovery ? "code de secours ✓" : "pas de code de secours", g.passkeys ? plural(g.passkeys, "passkey") : null].filter(Boolean).join(" · ") }),
     el("div", { className: "admin-actions" },
       el("a", { className: "btn btn-small btn-go", href: "#/admin/guide/" + g.id, textContent: "👁 Voir", "aria-label": "Voir la fiche de " + g.email }),
@@ -214,7 +214,7 @@ export async function renderAdminGuide(id) {
       statusBadges(g),
       el("ul", { className: "admin-facts" },
         el("li", { textContent: `Inscrit le ${fmt(g.created_at)}` }),
-        el("li", { textContent: `Dernière connexion : ${fmt(g.last_login_at)}` }),
+        el("li", { textContent: `Dernière visite : ${fmt(g.last_login_at)}` }),
         g.disabled ? el("li", { textContent: `Désactivé le ${fmt(g.disabled_at)}` }) : null,
         el("li", { textContent: g.has_recovery ? "Code de secours créé" : "Pas de code de secours" }),
         el("li", { textContent: g.passkeys ? plural(g.passkeys, "passkey") : "Pas de passkey" }),
