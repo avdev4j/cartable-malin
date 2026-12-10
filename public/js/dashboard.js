@@ -1,7 +1,7 @@
 /* QG du guide (parent, orthophoniste, enseignant…) : missions, mots tagués, enfants, statistiques. */
 import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
-import { $, el, keepFocus, isLetter, displayText, show, toast, FEELINGS, KINDS, pictureCode } from "./util.js";
+import { $, el, keepFocus, askConfirm, isLetter, displayText, show, toast, FEELINGS, KINDS, pictureCode } from "./util.js";
 import { LEVELS_ORDER } from "./wordlists.js";
 import { recordWords } from "./recordall.js";
 import { learningCards } from "./learning.js";
@@ -48,6 +48,7 @@ const state = {
 };
 
 const audioUrl = (w) => (w.has_audio ? `/api/words/${w.id}/audio?v=${w.audio_v}` : null);
+const NEW_CODE_MSG = "Un nouveau code déconnecte les appareils déjà ouverts. Continuer ?";
 const plural = (n, s, p = s + "s") => `${n} ${n > 1 ? p : s}`;
 
 // ---------------------------------------------------------------------------
@@ -172,7 +173,7 @@ function renderChildren() {
       el("button", {
         type: "button", className: "btn btn-icon btn-del", textContent: "🗑", "aria-label": "Supprimer " + c.name,
         onclick: async () => {
-          if (!confirm(`Supprimer ${c.name}, ses missions et ses statistiques ?`)) return;
+          if (!(await askConfirm(`Supprimer ${c.name}, ses missions et ses statistiques ?`, { ok: "Supprimer", danger: true }))) return;
           await run(() => api.del(`/api/children/${c.id}`));
           showDashboard();
         },
@@ -196,10 +197,10 @@ function accessBox(c) {
   };
   // Code choisi à la main, plus facile à retenir.
   const custom = el("input", { type: "text", maxlength: "20", placeholder: "ex. LEOFUSEE", "aria-label": "Code choisi", autocapitalize: "characters", spellcheck: "false" });
-  const customForm = el("form", { className: "add-row", onsubmit: (e) => {
+  const customForm = el("form", { className: "add-row", onsubmit: async (e) => {
     e.preventDefault();
     if (!custom.value.trim()) return;
-    if (c.access_code && !confirm("Changer le code déconnecte les appareils déjà ouverts. Continuer ?")) return;
+    if (c.access_code && !(await askConfirm(NEW_CODE_MSG, { ok: "Changer le code" }))) return;
     setCode("POST", custom.value);
   } }, custom, el("button", { type: "submit", className: "btn btn-small btn-secondary", textContent: "Choisir ce code" }));
   const customHint = el("p", { className: "hint", textContent: "Ou choisis un code facile à retenir : 6 lettres ou chiffres au moins (les accents et espaces sont ignorés)." });
@@ -223,15 +224,15 @@ function accessBox(c) {
               el("button", { type: "button", className: "btn btn-small btn-go", textContent: "📋 Copier le lien", onclick: copy }),
               el("button", {
                 type: "button", className: "btn btn-small btn-secondary", textContent: "🔄 Code au hasard",
-                onclick: () => confirm("Un nouveau code déconnecte les appareils déjà ouverts. Continuer ?") && setCode("POST"),
+                onclick: async () => (await askConfirm(NEW_CODE_MSG, { ok: "Nouveau code" })) && setCode("POST"),
               }),
               el("button", {
                 type: "button", className: "btn btn-small btn-secondary", textContent: pics ? "🔄 Autres images" : "🐶 Code en images",
-                onclick: () => confirm("Un nouveau code déconnecte les appareils déjà ouverts. Continuer ?") && setCode("POST", null, true),
+                onclick: async () => (await askConfirm(NEW_CODE_MSG, { ok: "Nouveau code" })) && setCode("POST", null, true),
               }),
               el("button", {
                 type: "button", className: "btn btn-small btn-ghost", textContent: "🚫 Retirer l'accès",
-                onclick: () => confirm(`Retirer l'accès de ${c.name} ? Ses appareils seront déconnectés.`) && setCode("DELETE"),
+                onclick: async () => (await askConfirm(`Retirer l'accès de ${c.name} ? Ses appareils seront déconnectés.`, { ok: "Retirer l'accès", danger: true })) && setCode("DELETE"),
               }),
             ),
             customHint, customForm)
@@ -397,7 +398,7 @@ function renderWordBank() {
         const msg = w.session_count
           ? `Supprimer « ${w.text} » ? Il sera retiré de ${plural(w.session_count, "mission")}.`
           : `Supprimer « ${w.text} » ?`;
-        if (!confirm(msg)) return;
+        if (!(await askConfirm(msg, { ok: "Supprimer", danger: true }))) return;
         await run(() => api.del(`/api/words/${w.id}`));
         state.words = state.words.filter((x) => x !== w);
         state.sessions.forEach((s) => (s.word_ids = s.word_ids.filter((id) => id !== w.id)));
@@ -549,7 +550,7 @@ function renderTags() {
     mine.length > 40 && !tv.all ? el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: `Voir les ${mine.length} mots`, onclick: () => { tv.all = true; renderTags(); } }) : null,
     el("div", { className: "word-picker" }, search, el("div", { className: "suggestions tag-results" }, ...results)),
     mine.length ? el("button", { type: "button", className: "btn btn-small btn-del-text", textContent: "🗑 Supprimer ce tag", onclick: async () => {
-      if (!confirm(`Supprimer le tag « ${tag} » ? Il sera retiré de ${plural(mine.length, "mot")}. Les mots restent dans tes mots.`)) return;
+      if (!(await askConfirm(`Supprimer le tag « ${tag} » ? Il sera retiré de ${plural(mine.length, "mot")}. Les mots restent dans tes mots.`, { ok: "Supprimer le tag", danger: true }))) return;
       try { await changeTag(mine, { remove: tag }); } catch (_) { return; }
       tv.open = null;
       toast("Tag supprimé");
@@ -627,7 +628,7 @@ function renderSessions() {
             el("button", {
               type: "button", className: "btn btn-icon btn-del", textContent: "🗑", "aria-label": "Supprimer " + s.name,
               onclick: async () => {
-                if (!confirm(`Supprimer la mission « ${s.name} » ?`)) return;
+                if (!(await askConfirm(`Supprimer la mission « ${s.name} » ?`, { ok: "Supprimer", danger: true }))) return;
                 await run(() => api.del(`/api/sessions/${s.id}`));
                 showDashboard();
               },
@@ -1039,7 +1040,7 @@ export async function showChildStats(id) {
     el("button", {
       type: "button", className: "btn btn-small btn-del-text", textContent: "🗑 Remettre les stats à zéro",
       onclick: async () => {
-        if (!confirm(`Effacer toutes les statistiques et l'historique de ${st.child.name} ? C'est définitif.`)) return;
+        if (!(await askConfirm(`Effacer toutes les statistiques et l'historique de ${st.child.name} ? C'est définitif.`, { ok: "Tout effacer", danger: true }))) return;
         try { await run(() => api.del(`/api/children/${id}/stats`)); } catch (_) { return; }
         toast("Statistiques remises à zéro");
         showChildStats(id);

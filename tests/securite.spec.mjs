@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signup, uniqueEmail, PASSWORD, trackErrors } from "./helpers.mjs";
+import { signup, uniqueEmail, PASSWORD, trackErrors, acceptDialogs } from "./helpers.mjs";
 
 test("en-têtes de sécurité sur l'app et l'API", async ({ request }) => {
   const page = await request.get("/");
@@ -81,7 +81,7 @@ test("compte : export des données puis suppression", async ({ page }) => {
   expect(data.children[0].name).toBe("Léo");
   expect(data.words.length).toBeGreaterThan(300); // base de mots intégrée
 
-  page.on("dialog", (d) => d.accept());
+  acceptDialogs(page);
   await page.goto("/#/account");
   await page.fill("#acc-del-pwd", PASSWORD);
   await page.click("text=Supprimer mon compte >> nth=-1");
