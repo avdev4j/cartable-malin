@@ -338,7 +338,18 @@ function renderChoices() {
     disabled: round.done || o.wrong,
     "aria-label": (o.wrong ? "Faux : " : "") + o.text,
     onclick: () => pickChoice(o),
-  }, play.kind === "mult" ? o.text : displayText(o.text).join(""))));
+  }, ...(play.kind === "mult" ? [o.text] : choiceLetters(o.text)))));
+}
+
+/** Lettres d'un mot proposé, avec les réglages de lecture de l'enfant (couleurs b/d/p/q, syllabes).
+ *  Pas de lettres muettes grisées : seul le bon mot en a, ce serait donner la réponse. */
+function choiceLetters(text) {
+  const syl = syllableIndexes(text);
+  return displayText(text).map((ch, ci) => {
+    if (!isLetter(ch)) return ch;
+    const cls = [mirrorClass(ch), syl[ci] >= 0 ? (syl[ci] % 2 ? "syl-b" : "syl-a") : ""].filter(Boolean).join(" ");
+    return el("span", { className: "ch " + cls, textContent: ch });
+  });
 }
 
 function pickChoice(o) {
