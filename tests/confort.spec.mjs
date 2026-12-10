@@ -197,3 +197,32 @@ test("missions : 5 par enfant puis « Voir plus », filtre et recherche ; espace
   await kid.click(".kid-done summary");
   await expect(kid.locator(".kid-done .kid-session")).toHaveCount(1);
 });
+
+// Les boutons de « Mes réglages » montrent leur nouvel état quelle que soit l'activité.
+for (const [name, data] of [
+  ["choix du mot", { kind: "choose", texts: ["le chat", "la girafe"] }],
+  ["tables, 3 réponses", { kind: "mult", config: { tables: [3], count: 10 } }],
+  ["tables, pavé de chiffres", { kind: "mult", config: { tables: [3], count: 10, mult_mode: "type" } }],
+  ["tables, groupes", { kind: "mult", config: { tables: [3], count: 10, mult_mode: "build" } }],
+]) {
+  test(`réglages pendant la mission : les boutons changent d'état (${name})`, async ({ page }) => {
+    const errors = trackErrors(page);
+    await signup(page);
+    const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
+    const words = await (await page.request.get("/api/words")).json();
+    const word_ids = (data.texts || []).map((t) => words.find((w) => w.text === t).id);
+    const s = await (await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids, ...data } })).json();
+    await page.goto(`/#/play/${s.id}`);
+    await page.click("#play-intro-start");
+    await page.click("#font-btn");
+    const sw = page.locator("#toggle-choices .toggle-choice").filter({ hasText: "Mode calme" });
+    await expect(sw).toHaveAttribute("aria-checked", "false");
+    await sw.click();
+    await expect(sw).toHaveAttribute("aria-checked", "true");
+    await page.locator("#size-choices button").nth(2).click();
+    await expect(page.locator("#size-choices button").nth(2)).toHaveAttribute("aria-pressed", "true");
+    await page.locator("#theme-choices button").filter({ hasText: "Contraste" }).click();
+    await expect(page.locator("#theme-choices button").filter({ hasText: "Contraste" })).toHaveAttribute("aria-pressed", "true");
+    expect(errors).toEqual([]);
+  });
+}
