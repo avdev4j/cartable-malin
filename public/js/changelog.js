@@ -5,6 +5,13 @@ import { $, el } from "./util.js";
 export const CHANGELOG = [
   {
     date: "2026-12-10",
+    title: "Activités rangées par type",
+    items: [
+      "Quand tu prépares une mission, les activités sont rangées sous deux titres : Mots et Maths.",
+    ],
+  },
+  {
+    date: "2026-12-10",
     title: "Les tags deviennent des familles de mots",
     items: [
       "Ce qu'on appelait « tags » s'appelle maintenant « familles de mots » : l'onglet « Mots et familles », la partie « Mes familles de mots » et les stats « Réussite par famille de mots ». Tes mots et tes familles ne changent pas.",
