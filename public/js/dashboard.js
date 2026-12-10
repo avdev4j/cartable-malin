@@ -37,7 +37,7 @@ const NEEDS = [
     changes: ["consignes et encouragements lus à voix haute"],
     set: { read_aloud: true } },
   { id: "touch", label: "✋ Toucher sans effort",
-    changes: ["très grandes tuiles, espacées (toucher une lettre la pose, pas besoin de la glisser)", "l'enfant passe lui-même au mot suivant"],
+    changes: ["très grandes tuiles, espacées", "l'enfant passe lui-même au mot suivant"],
     set: { size: "xlarge", spacing: true, pace: "manual" } },
   { id: "steps", label: "⏱️ Avancer par petites étapes",
     changes: ["séries courtes de 5 mots, avec une pause après chacune"],
