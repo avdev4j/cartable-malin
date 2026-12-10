@@ -1,11 +1,11 @@
 /* Superadmin : vue d'ensemble, création de compte, liste et fiche des guides (enfants, stats),
    désactivation, nouveau code de secours, suppression. */
 import { api } from "./api.js";
-import { $, el, toast, KINDS, FEELINGS } from "./util.js";
+import { $, el, toast, askConfirm, KINDS, FEELINGS } from "./util.js";
 import { showRecoveryCode } from "./account.js";
 
 const fmt = (t) => (t ? new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "jamais");
-const pct = (r) => (r == null ? "–" : Math.round(r * 100) + " %");
+const pct = (r) => (r == null ? null : Math.round(r * 100) + " %");
 const plural = (n, s, p = s + "s") => `${n} ${n > 1 ? p : s}`;
 
 const view = { q: "", page: 1 };
@@ -80,7 +80,7 @@ function statsCards(st) {
     cards.push(el("div", { className: "card" },
       el("h2", { textContent: "📈 Les 8 dernières semaines" }),
       el("p", { className: "hint", textContent: "Hauteur : mots et calculs joués. Chiffre : part réussie. Sous la date : enfants qui ont joué." }),
-      el("div", { className: "timeline", role: "img", "aria-label": st.weeks.map((w) => `semaine du ${day(w.start)} : ${w.words} joués, ${pct(w.success_rate)} réussis, ${plural(w.children, "enfant")}`).join(" ; ") },
+      el("div", { className: "timeline", role: "img", "aria-label": st.weeks.map((w) => `semaine du ${day(w.start)} : ${w.words} joués` + (w.words ? `, ${pct(w.success_rate)} réussis, ${plural(w.children, "enfant")}` : "")).join(" ; ") },
         ...st.weeks.map((w) => el("div", { className: "tl-col" },
           el("span", { className: "tl-pct", textContent: w.words ? pct(w.success_rate) : "" }),
           el("span", { className: "tl-bar" + (w.words ? "" : " empty"), style: `height:${Math.max(4, (w.words / maxN) * 100)}px` }),
@@ -178,7 +178,7 @@ function guideRow(g) {
 function guideActions(g, refresh) {
   return [
     g.is_admin ? null : el("button", { type: "button", className: "btn btn-small btn-secondary", textContent: g.disabled ? "▶ Réactiver" : "⏸ Désactiver", onclick: async () => {
-      if (!g.disabled && !confirm(`Désactiver ${g.email} ? Le guide et ses enfants ne pourront plus se connecter. Rien n'est effacé : tu pourras le réactiver.`)) return;
+      if (!g.disabled && !(await askConfirm(`Le guide et ses enfants ne pourront plus se connecter. Rien n'est effacé : tu pourras réactiver le compte.`, { title: `Désactiver ${g.email} ?`, ok: "Désactiver", danger: true }))) return;
       try {
         await api.post(`/api/admin/guides/${g.id}/${g.disabled ? "enable" : "disable"}`, {});
         toast(g.disabled ? "Compte réactivé" : "Compte désactivé", "good");
@@ -186,11 +186,11 @@ function guideActions(g, refresh) {
       } catch (err) { toast(err.message, "bad"); }
     } }),
     el("button", { type: "button", className: "btn btn-small btn-secondary", textContent: "🔑 Nouveau code de secours", onclick: async () => {
-      if (!confirm(`Créer un nouveau code de secours pour ${g.email} ? Ses appareils seront déconnectés et l'ancien code ne marchera plus.`)) return;
+      if (!(await askConfirm(`Ses appareils seront déconnectés et l'ancien code ne marchera plus.`, { title: `Nouveau code de secours pour ${g.email} ?`, ok: "Créer le code" }))) return;
       try { const r = await api.post(`/api/admin/guides/${g.id}/recovery`, {}); showRecoveryCode(r.recovery_code); } catch (err) { toast(err.message, "bad"); }
     } }),
     g.is_admin ? null : el("button", { type: "button", className: "btn btn-small btn-del-text", textContent: "🗑 Supprimer", onclick: async () => {
-      if (!confirm(`Supprimer définitivement ${g.email}, ses enfants, ses mots, ses missions et tous les résultats ?`)) return;
+      if (!(await askConfirm(`Ses enfants, ses mots, ses missions et tous les résultats seront effacés. On ne peut pas revenir en arrière.`, { title: `Supprimer ${g.email} ?`, ok: "Supprimer définitivement", danger: true }))) return;
       try { await api.del(`/api/admin/guides/${g.id}`); toast("Guide supprimé"); location.hash = "#/admin"; loadGuides(); } catch (err) { toast(err.message, "bad"); }
     } }),
   ];
@@ -228,7 +228,7 @@ export async function renderAdminGuide(id) {
         el("strong", { className: "row-title", textContent: c.name + (c.grade ? ` · ${c.grade}` : "") }),
         el("span", { className: "row-meta", textContent: [
           `ajouté le ${fmt(c.created_at)}`, c.has_access ? "accès enfant ✓" : "sans accès enfant", plural(c.missions, "mission"),
-          `${c.words_played} joués`, `réussis : ${pct(c.success_rate)}`, `dernier jeu : ${fmt(c.last_played)}`,
+          `${c.words_played} joués`, c.words_played ? `réussis : ${pct(c.success_rate)}` : null, `dernier jeu : ${fmt(c.last_played)}`,
           c.feelings ? `ressenti moyen : ${feelingLabel(c.feeling_avg)}` : null,
         ].filter(Boolean).join(" · ") }))))
         : el("p", { className: "empty", textContent: "Aucun enfant." })),
@@ -241,6 +241,8 @@ function feelingLabel(avg) {
   return `${f.emoji} ${f.label.toLowerCase()}`;
 }
 
+/** Une tuile de chiffre ; sans valeur (rien de joué), « pas encore » en petit à la place. */
 const tile = (label, value, sub) => el("div", { className: "stat-tile" },
-  el("span", { className: "stat-label", textContent: label }), el("span", { className: "stat-value", textContent: String(value) }),
+  el("span", { className: "stat-label", textContent: label }),
+  el("span", { className: "stat-value" + (value == null ? " none" : ""), textContent: value == null ? "pas encore" : String(value) }),
   sub ? el("span", { className: "row-meta", textContent: sub }) : null);
