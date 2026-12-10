@@ -56,35 +56,22 @@ test("espace enfant : la mission par laquelle commencer est mise en avant", asyn
   await expect(kid.locator("#kid-sessions")).not.toContainText("null");
 });
 
-test("ajout d'un enfant : classe et repères tout de suite ; la mission d'essai prend des mots de sa classe", async ({ page }) => {
+test("ajout d'un enfant : le prénom suffit ; la mission d'essai prend des mots de CP", async ({ page }) => {
   await signup(page);
   await page.goto("/#/sessions");
   const gs = page.locator("#getting-started");
+  await expect(gs.locator("text=Ce qui l'aide")).toHaveCount(0);
   await gs.locator("input").fill("Noé");
-  await gs.locator("button", { hasText: "CE1" }).click();
-  await gs.locator("button", { hasText: "Lire plus facilement" }).click();
-  await gs.locator("button", { hasText: "Toucher sans effort" }).click();
-  await expect(gs.locator("input")).toHaveValue("Noé"); // le prénom tapé reste
   await gs.locator("button[type=submit]").click();
   const [kid] = await (await page.request.get("/api/children")).json();
-  expect(kid.settings.grade).toBe("CE1");
-  expect(kid.settings.font).toBe("lexend");
-  expect(kid.settings.size).toBe("xlarge"); // deux repères changent la taille : le plus aidant gagne
-  expect(kid.settings.needs).toEqual(["read", "touch"]);
-  await gs.locator("text=Essayer avec 6 mots de CE1").click();
+  expect(kid.settings.grade).toBeUndefined();
+  expect(kid.settings.needs).toBeUndefined();
+  await gs.locator("text=Essayer avec 6 mots de CP").click();
   const [s] = await (await page.request.get("/api/sessions")).json();
   const words = await (await page.request.get("/api/words")).json();
   const byId = new Map(words.map((w) => [w.id, w]));
   expect(s.word_ids.length).toBe(6);
-  expect(s.word_ids.every((id) => byId.get(id).tags.includes("CE1"))).toBeTruthy();
-  // L'enfant ne peut pas changer sa classe depuis ses réglages.
-  await page.request.post(`/api/children/${kid.id}/access`, { data: { code: "NOE2026" } });
-  const k = await page.context().browser().newContext();
-  const kp = await k.newPage();
-  await kp.request.post("/api/kid/login", { data: { code: "NOE2026" } });
-  const after = await (await kp.request.patch("/api/kid/settings", { data: { grade: "CM", size: "large" } })).json();
-  expect(after.grade).toBe("CE1");
-  expect(after.size).toBe("large");
+  expect(s.word_ids.every((id) => byId.get(id).tags.includes("CP"))).toBeTruthy();
 });
 
 test("accès enfant : un QR code du lien direct", async ({ page }) => {
