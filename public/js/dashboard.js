@@ -37,17 +37,14 @@ const NEEDS = [
     changes: ["consignes et encouragements lus à voix haute"],
     set: { read_aloud: true } },
   { id: "touch", label: "✋ Toucher sans effort",
-    changes: ["très grandes tuiles, espacées (toucher une lettre la pose, pas besoin de la glisser)", "l'enfant passe lui-même au mot suivant"],
+    changes: ["très grandes tuiles, espacées", "l'enfant passe lui-même au mot suivant"],
     set: { size: "xlarge", spacing: true, pace: "manual" } },
   { id: "steps", label: "⏱️ Avancer par petites étapes",
     changes: ["séries courtes de 5 mots, avec une pause après chacune"],
     set: { short_series: true } },
-  { id: "calm", label: "🧘 Un écran calme",
-    changes: ["pas de confettis, moins d'animations", "fond blanc uni"],
-    set: { calm: true, theme: "white" } },
-  { id: "quiet", label: "🔇 Moins de bruit",
-    changes: ["aucun petit son (la voix qui lit les mots reste là avec 🔊)"],
-    set: { sounds: false } },
+  { id: "calm", label: "🧘 Travailler au calme",
+    changes: ["pas de confettis, moins d'animations", "fond blanc uni", "aucun petit son de jeu (la voix qui lit les mots et les consignes reste)"],
+    set: { calm: true, theme: "white", sounds: false } },
 ];
 // Quand deux repères changent le même réglage, on garde la valeur qui aide le plus (la dernière de la liste).
 const STRONGER = { size: ["normal", "large", "xlarge"], pace: ["auto", "manual"], sounds: [true, false] };
@@ -72,7 +69,7 @@ function needsPicker(st, rerender, label) {
     }));
 }
 const needsChanges = (st) => NEEDS.filter((n) => (st.needs || []).includes(n.id)).flatMap((n) => n.changes);
-const NEEDS_HINT = "Pas besoin de diagnostic : coche ce que tu remarques, tu peux en cocher plusieurs.";
+const NEEDS_HINT = "Coche ce que tu remarques chez l'enfant. Tu peux en cocher plusieurs.";
 const state = {
   children: [], sessions: [], words: [], sessView: { q: "", filter: "all", shown: {} },
   tab: "sessions", draft: null, editChild: null,
@@ -343,7 +340,7 @@ function settingsEditor(st, rerender) {
     toggle("sounds", "Petits sons du jeu"),
     toggle("calm", "Mode calme : pas de confettis ni de son d'erreur, moins d'animations"),
     toggle("read_aloud", "Lire à voix haute les consignes et les encouragements"),
-    el("p", { className: "hint" }, "Sur iPhone en mode silencieux, enregistre ta voix pour qu'elles soient entendues : ",
+    el("p", { className: "hint" }, "Tu peux aussi les enregistrer avec ta voix : ",
       el("a", { href: "#/account", textContent: "Mon compte → Ma voix pour les consignes" }), "."),
     toggle("short_series", "Séries courtes : 5 mots, puis une pause (au lieu de 10)"),
     el("label", { className: "check" },

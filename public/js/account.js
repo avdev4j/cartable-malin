@@ -12,7 +12,7 @@ function phrasesCard() {
     const n = PHRASES.filter((p) => versions[p.key]).length;
     card.replaceChildren(
       el("h2", { textContent: "🎙 Ma voix pour les consignes" }),
-      el("p", { className: "hint", textContent: "Les consignes et les encouragements sont lus à l'enfant si « Lire les consignes » est activé. Sur iPhone en mode silencieux, la voix de l'appareil est coupée : enregistre ces phrases avec ta voix, elles seront entendues même en silencieux, et ton enfant reconnaîtra ta voix." }),
+      el("p", { className: "hint", textContent: "Les consignes et les encouragements sont lus à l'enfant si « Lire les consignes » est activé. Sur iPhone en mode silencieux, la voix de l'appareil est coupée : enregistre ces phrases avec ta voix, elles seront entendues même en silencieux, et l'enfant reconnaîtra ta voix." }),
       el("p", { className: "row-meta", id: "phrases-count", textContent: `${n} phrase${n > 1 ? "s" : ""} enregistrée${n > 1 ? "s" : ""} sur ${PHRASES.length}` }),
       el("button", {
         type: "button", className: "btn btn-secondary", textContent: n ? "🎙 Réécouter ou refaire" : "🎙 Enregistrer les consignes",
