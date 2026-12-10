@@ -56,18 +56,21 @@ test("espace enfant : la mission par laquelle commencer est mise en avant", asyn
   await expect(kid.locator("#kid-sessions")).not.toContainText("null");
 });
 
-test("ajout d'un enfant : classe et profil tout de suite ; la mission d'essai prend des mots de sa classe", async ({ page }) => {
+test("ajout d'un enfant : classe et repères tout de suite ; la mission d'essai prend des mots de sa classe", async ({ page }) => {
   await signup(page);
   await page.goto("/#/sessions");
   const gs = page.locator("#getting-started");
   await gs.locator("input").fill("Noé");
   await gs.locator("button", { hasText: "CE1" }).click();
-  await gs.locator("button", { hasText: "Dyslexie" }).click();
+  await gs.locator("button", { hasText: "Lire plus facilement" }).click();
+  await gs.locator("button", { hasText: "Toucher sans effort" }).click();
   await expect(gs.locator("input")).toHaveValue("Noé"); // le prénom tapé reste
   await gs.locator("button[type=submit]").click();
   const [kid] = await (await page.request.get("/api/children")).json();
   expect(kid.settings.grade).toBe("CE1");
   expect(kid.settings.font).toBe("lexend");
+  expect(kid.settings.size).toBe("xlarge"); // deux repères changent la taille : le plus aidant gagne
+  expect(kid.settings.needs).toEqual(["read", "touch"]);
   await gs.locator("text=Essayer avec 6 mots de CE1").click();
   const [s] = await (await page.request.get("/api/sessions")).json();
   const words = await (await page.request.get("/api/words")).json();
