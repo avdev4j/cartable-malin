@@ -1017,3 +1017,5 @@ a.btn { text-decoration: none; display: inline-block; }
 .kb-label { grid-area: label; font-weight: 700; }
 .kb-n { grid-area: n; color: var(--muted); white-space: nowrap; }
 .kb-bar { grid-area: bar; }
+.session-group + .session-group { margin-top: 14px; }
+.session-group .kind-group-title { margin: 4px 0 8px; }
