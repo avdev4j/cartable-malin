@@ -119,7 +119,7 @@ test("ce qui l'aide : repères cumulables, décocher remet les réglages ; séri
   await page.getByRole("button", { name: "Modifier Léo" }).click();
   const edit = page.locator(".row-edit");
   await edit.getByRole("button", { name: "Avancer par petites étapes" }).click();
-  await edit.getByRole("button", { name: "Un écran calme" }).click();
+  await edit.getByRole("button", { name: "Travailler au calme" }).click();
   await edit.getByRole("button", { name: "Entendre les consignes" }).click();
   await edit.getByRole("button", { name: "Débuter en lecture" }).click();
   await expect(page.locator(".profile-summary")).toContainText("séries courtes de 5 mots");
@@ -131,7 +131,10 @@ test("ce qui l'aide : repères cumulables, décocher remet les réglages ; séri
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await page.waitForTimeout(500);
   const kids = await (await page.request.get("/api/children")).json();
-  expect(kids[0].settings).toMatchObject({ short_series: true, calm: true, read_aloud: false, lowercase: false, theme: "white", needs: ["steps", "calm"] });
+  expect(kids[0].settings).toMatchObject({ short_series: true, calm: true, read_aloud: false, lowercase: false, theme: "white", sounds: false, needs: ["steps", "calm"] });
+  // L'ancien repère « Moins de bruit » (quiet) est repris par « Travailler au calme ».
+  const old = await (await page.request.post("/api/children", { data: { name: "Zoé", settings: { needs: ["quiet", "steps"] } } })).json();
+  expect(old.settings.needs).toEqual(["steps", "calm"]);
   const words = await (await page.request.get("/api/words")).json();
   const s = await (await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: words.slice(0, 7).map((w) => w.id) } })).json();
   await page.goto(`/#/play/${s.id}`);

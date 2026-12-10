@@ -7,7 +7,7 @@ export const CHANGELOG = [
     date: "2026-12-10",
     title: "« Ce qui l'aide » remplace les profils",
     items: [
-      "Dans les réglages de l'enfant, tu coches ce que tu remarques chez lui (lire plus facilement, débuter en lecture, entendre les consignes, toucher sans effort, avancer par petites étapes, un écran calme, moins de bruit). Pas besoin de diagnostic.",
+      "Dans les réglages de l'enfant, tu coches ce que tu remarques chez lui : lire plus facilement, débuter en lecture, entendre les consignes, toucher sans effort, avancer par petites étapes, travailler au calme.",
       "Tu peux en cocher plusieurs. En décocher un remet ses réglages comme avant, sauf ceux qu'un autre repère coché demande encore.",
       "Les repères cochés restent enregistrés avec l'enfant. Les réglages des enfants déjà créés ne changent pas.",
     ],
