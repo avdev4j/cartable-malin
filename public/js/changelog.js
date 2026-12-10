@@ -5,6 +5,15 @@ import { $, el } from "./util.js";
 export const CHANGELOG = [
   {
     date: "2026-12-10",
+    title: "Réglages de l'enfant mieux rangés",
+    items: [
+      "Les réglages sont rangés en quatre parties : aide à la lecture, écran, sons et voix, rythme. Le panneau ⚙️ de l'enfant suit le même ordre.",
+      "« Petits sons du jeu » s'appelle maintenant « Bruitages » : un petit son quand l'enfant pose une lettre, quand c'est juste et quand c'est faux.",
+      "Les repères « Ce qui l'aide » et le choix de la classe sont retirés : chaque réglage se fait directement. La mission d'essai prend des mots de CP.",
+    ],
+  },
+  {
+    date: "2026-12-10",
     title: "Parcours : plusieurs étapes sur les mêmes mots",
     items: [
       "Nouvelle activité « 📚 Parcours en étapes » : une seule mission fait travailler la même liste de mots en plusieurs étapes. Par exemple le bon mot parmi 3, puis les lettres manquantes, puis le mot à recomposer en entier.",

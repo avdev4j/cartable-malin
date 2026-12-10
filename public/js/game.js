@@ -1439,12 +1439,12 @@ const READ_TOGGLES = [
   { k: "syllables", label: "Syllabes en couleur" },
   { k: "spacing", label: "Lettres espacées" },
 ];
-const PLAY_TOGGLES = [
+const SCREEN_TOGGLES = [{ k: "calm", label: "Mode calme" }];
+const SOUND_TOGGLES = [
   { k: "read_aloud", label: "Lire les consignes" },
-  { k: "pace", label: "Je passe moi-même à la suite", on: "manual", off: "auto" },
-  { k: "calm", label: "Mode calme" },
-  { k: "sounds", label: "Petits sons" },
+  { k: "sounds", label: "Bruitages" },
 ];
+const PACE_TOGGLES = [{ k: "pace", label: "Je passe moi-même à la suite", on: "manual", off: "auto" }];
 
 function renderFontPanel() {
   const st = play.settings;
@@ -1476,10 +1476,9 @@ function renderFontPanel() {
     onclick: () => pick(t.k, t.on ? (isOn(t) ? t.off : t.on) : !st[t.k]),
   }, el("span", { className: "toggle-dot", "aria-hidden": "true" }), el("span", { textContent: t.label })));
   $("read-toggles").replaceChildren(...toggles(READ_TOGGLES));
-  $("toggle-choices").replaceChildren(...PLAY_TOGGLES.map((t) => el("button", {
-    type: "button", className: "toggle-choice" + (isOn(t) ? " on" : ""), role: "switch", "aria-checked": String(isOn(t)),
-    onclick: () => pick(t.k, t.on ? (isOn(t) ? t.off : t.on) : !st[t.k]),
-  }, el("span", { className: "toggle-dot", "aria-hidden": "true" }), el("span", { textContent: t.label }))));
+  $("screen-toggles").replaceChildren(...toggles(SCREEN_TOGGLES));
+  $("sound-toggles").replaceChildren(...toggles(SOUND_TOGGLES));
+  $("pace-toggles").replaceChildren(...toggles(PACE_TOGGLES));
 }
 /** Bloque le défilement de la page derrière une fenêtre (sur iOS, overflow: hidden ne suffit pas). */
 let lockedY = null;

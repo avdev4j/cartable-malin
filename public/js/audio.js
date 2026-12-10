@@ -225,7 +225,7 @@ export const speech = (() => {
 // ---------------------------------------------------------------------------
 let audioCtx = null;
 let sfxEnabled = true;
-/** Active ou coupe les petits sons du jeu (réglage de l'enfant). */
+/** Active ou coupe les bruitages du jeu (réglage de l'enfant). */
 export function setSfx(on) { sfxEnabled = !!on; }
 
 function beep(notes) {
