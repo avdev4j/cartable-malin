@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { signup, trackErrors } from "./helpers.mjs";
 
-const STEPS = [{ kind: "choose" }, { kind: "missing", level: "help" }, { kind: "spell", level: "normal" }];
+const STEPS = [{ kind: "choose", level: "help" }, { kind: "missing", level: "help" }, { kind: "spell", level: "normal" }];
 
 async function setup(page, texts = ["le chat"]) {
   await signup(page);
@@ -37,6 +37,7 @@ test("parcours : un seul formulaire, 2 à 4 étapes", async ({ page }) => {
   await page.click(".kind-choice:has-text('Parcours')");
   await expect(page.locator("#session-steps li")).toHaveCount(3);
   await expect(page.locator("#session-level-field")).toBeHidden();
+  await expect(page.locator("[aria-label='Niveau de l\\'étape 1'] option:checked")).toHaveText("💡 Avec aide (2 mots)");
   await page.click("#session-step-add");
   await expect(page.locator("#session-steps li")).toHaveCount(4);
   await expect(page.locator("#session-step-add")).toBeDisabled();
@@ -56,7 +57,7 @@ test("parcours : les étapes s'enchaînent, pause possible, ressenti à la fin",
   await expect(page.locator("#play-intro-text")).toContainText("Étape 1 sur 3");
   await expect(page.locator("#play-intro-path li")).toHaveCount(3);
   await page.click("#play-intro-start");
-  await expect(page.locator(".choice-answer")).toHaveCount(3);
+  await expect(page.locator(".choice-answer")).toHaveCount(2); // « Avec aide » : 2 mots proposés
   await skipAndFinish(page);
   await expect(page.locator("#end-title")).toHaveText("Étape 1 finie !");
   await expect(page.locator("#path-next-text")).toContainText("Lettres manquantes");
