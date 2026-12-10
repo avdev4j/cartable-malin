@@ -710,13 +710,13 @@ function renderOptionsSummary() {
   if (["spell", "missing"].includes(d.kind)) parts.push(LEVELS[d.level] || LEVELS.normal);
   if (d.kind === "path") parts.push(`${d.config.steps.length} étapes`);
   parts.push(d.mode === "continuous" ? "⏩ Continu" : "🎯 Correction immédiate");
-  if (["spell", "missing", "path"].includes(d.kind) && d.config.show_model) parts.push("👀 mot montré avant");
+  if (d.kind !== "mult" && d.config.show_model) parts.push(d.config.model_time ? `👀 mot montré ${d.config.model_time} s` : "👀 mot montré avant");
   if (["spell", "missing", "path"].includes(d.kind) && d.article) parts.push("article à recomposer");
   $("session-options-sum").textContent = parts.join(" · ");
 }
 
 function newDraft() {
-  return { child_id: state.children[0]?.id, kind: "spell", config: { tables: [2], count: 10, show_model: false, steps: cloneSteps(DEFAULT_STEPS) }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
+  return { child_id: state.children[0]?.id, kind: "spell", config: { tables: [2], count: 10, show_model: false, model_time: 0, steps: cloneSteps(DEFAULT_STEPS) }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
 }
 /** Ouvre le formulaire pour modifier une session, ou pour la dupliquer (nouvelle session pré-remplie). */
 function openDraft(s, copy, kind = null) {
@@ -748,6 +748,8 @@ function renderSessionForm() {
   document.querySelectorAll('input[name="session-level"]').forEach((r) => (r.checked = r.value === d.level));
   $("session-article").checked = !!d.article;
   $("session-model").checked = !!d.config.show_model;
+  $("session-model-time").value = String(d.config.model_time || 0);
+  $("session-model-time-field").classList.toggle("hidden", !d.config.show_model);
   renderKind();
   renderWordPicker();
   renderOptionsSummary();
@@ -807,7 +809,7 @@ function renderKind() {
   $("session-article-field").classList.toggle("hidden", mult || d.kind === "choose");
   $("session-path").classList.toggle("hidden", d.kind !== "path");
   if (d.kind === "path") renderSteps();
-  $("session-model-field").classList.toggle("hidden", mult || d.kind === "choose");
+  $("session-model-field").classList.toggle("hidden", mult);
   $("session-tables").replaceChildren(...Array.from({ length: 10 }, (_, i) => i + 1).map((t) => {
     const on = d.config.tables.includes(t);
     return el("button", {
@@ -1184,7 +1186,12 @@ export function initDashboard() {
   document.querySelectorAll('input[name="session-level"]').forEach((r) =>
     r.addEventListener("change", () => { state.draft.level = r.value; renderOptionsSummary(); }));
   $("session-article").addEventListener("change", (e) => { state.draft.article = e.target.checked; renderOptionsSummary(); });
-  $("session-model").addEventListener("change", (e) => { state.draft.config.show_model = e.target.checked; renderOptionsSummary(); });
+  $("session-model").addEventListener("change", (e) => {
+    state.draft.config.show_model = e.target.checked;
+    $("session-model-time-field").classList.toggle("hidden", !e.target.checked);
+    renderOptionsSummary();
+  });
+  $("session-model-time").addEventListener("change", (e) => { state.draft.config.model_time = Number(e.target.value); renderOptionsSummary(); });
   $("session-count").addEventListener("change", (e) => { state.draft.config.count = Number(e.target.value); });
   $("session-cancel").addEventListener("click", () => { state.draft = null; renderSessionForm(); });
   $("session-step-add").addEventListener("click", () => {

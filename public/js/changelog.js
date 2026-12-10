@@ -5,6 +5,15 @@ import { $, el } from "./util.js";
 export const CHANGELOG = [
   {
     date: "2026-12-10",
+    title: "Le bon mot parmi 3 : montrer le mot avant",
+    items: [
+      "L'option « Montrer le mot » marche aussi pour « Le bon mot parmi 3 », en mission seule ou en étape de parcours. Sans voix enregistrée, l'enfant voit le mot avant de le retrouver parmi les propositions.",
+      "Tu choisis combien de temps le mot reste affiché : par défaut, jusqu'à ce que l'enfant touche « C'est bon, je l'ai ! », sinon 3, 5 ou 10 secondes.",
+      "Dans les missions qui montraient déjà le mot, il reste maintenant affiché jusqu'au bouton. Avant, il disparaissait seul au bout de 5 secondes. Pour garder un temps, modifie la mission.",
+    ],
+  },
+  {
+    date: "2026-12-10",
     title: "Réglages de l'enfant mieux rangés",
     items: [
       "Les réglages sont rangés en quatre parties : aide à la lecture, écran, sons et voix, rythme. Le panneau ⚙️ de l'enfant suit le même ordre.",

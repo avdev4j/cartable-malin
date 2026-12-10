@@ -217,7 +217,17 @@
               </label>
             </div>
           </div>
-          <label id="session-model-field" class="check"><input type="checkbox" id="session-model"> 👀 Montrer le mot quelques secondes avant que l'enfant le recompose</label>
+          <div id="session-model-field">
+            <label class="check"><input type="checkbox" id="session-model"> 👀 Montrer le mot à l'enfant avant chaque question</label>
+            <label id="session-model-time-field" class="field hidden">Le mot reste affiché
+              <select id="session-model-time">
+                <option value="0">jusqu'à ce que l'enfant touche « C'est bon, je l'ai ! »</option>
+                <option value="3">3 secondes</option>
+                <option value="5">5 secondes</option>
+                <option value="10">10 secondes</option>
+              </select>
+            </label>
+          </div>
           <label id="session-article-field" class="check"><input type="checkbox" id="session-article"> Recomposer aussi l'article (« la », « le », « l' »…), pas seulement le nom</label>
           <div class="field">Mode
             <div class="modes">
