@@ -300,7 +300,7 @@ export const KINDS = {
   mult: { icon: "✖️", label: "Tables de multiplication", group: "maths" },
 };
 
-/** Familles d'activités, pour les ranger par type dans le choix de l'activité. */
+/** Types d'activités, pour les ranger par type dans le choix de l'activité. */
 export const KIND_GROUPS = { words: "Mots", maths: "Maths" };
 
 /** Images du code enfant (même ordre que PICTURE_ALPHABET côté serveur). */

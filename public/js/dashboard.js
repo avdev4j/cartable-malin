@@ -356,11 +356,11 @@ const tagBarOpen = {};
 function tagBar(words, selected, onChange, key) {
   const sel = selected.map(tagKey);
   const all = allTags(words);
-  if (!all.length) return el("p", { className: "hint", textContent: "Pas encore de tag." });
+  if (!all.length) return el("p", { className: "hint", textContent: "Pas encore de famille de mots." });
   const open = !!tagBarOpen[key];
   const tags = open ? all : all.filter(({ tag }) => LEVELS_ORDER.includes(tag) || sel.includes(tagKey(tag)));
   const toggle = el("button", {
-    type: "button", className: "choice tag-more", textContent: open ? "Moins de tags ▴" : `🏷 Sons, thèmes et tes tags (${all.length - tags.length}) ▾`,
+    type: "button", className: "choice tag-more", textContent: open ? "Moins de familles ▴" : `🏷 Sons, thèmes et tes familles (${all.length - tags.length}) ▾`,
     onclick: () => { tagBarOpen[key] = !open; onChange(selected); },
   });
   return el("div", { className: "choices tag-bar" }, ...tags.map(({ tag, n }) => {
@@ -385,7 +385,7 @@ function renderWordBank() {
   const novoice = list.filter((w) => !w.has_audio).length;
   $("bank-record").classList.toggle("hidden", !filtered || !novoice || !recorder.supported);
   $("bank-record").textContent = `🎙 Enregistrer ma voix pour ${novoice === 1 ? "le mot affiché sans voix" : `les ${novoice} mots affichés sans voix`}`;
-  $("bank-bulk-btn").textContent = list.length === 1 ? "Ajouter ce tag au mot affiché" : `Ajouter ce tag aux ${list.length} mots affichés`;
+  $("bank-bulk-btn").textContent = list.length === 1 ? "Ajouter le mot affiché à cette famille" : `Ajouter les ${list.length} mots affichés à cette famille`;
   $("bank-create-hint").textContent = b.tags.length ? `Le nouveau mot recevra : ${b.tags.join(", ")}.` : "";
   $("all-tags").replaceChildren(...allTags(state.words).map(({ tag }) => el("option", { value: tag })));
   $("bank-words").replaceChildren(...list.slice(0, b.shown).map((w, i) => wordItem(w, i, {
@@ -425,10 +425,10 @@ function tagEditor(w, rerender) {
     rerender();
   };
   const box = el("div", { className: "word-tags" }, ...(w.tags || []).map((t) => el("span", { className: "tag" }, t,
-    el("button", { type: "button", className: "tag-x", textContent: "×", "aria-label": `Retirer le tag ${t} de ${w.text}`,
+    el("button", { type: "button", className: "tag-x", textContent: "×", "aria-label": `Retirer ${w.text} de la famille ${t}`,
       onclick: () => save(w.tags.filter((x) => x !== t)) }))));
   if (state.bank.tagEdit === w.id) {
-    const input = el("input", { type: "text", maxlength: "30", list: "all-tags", placeholder: "ex. animaux, CP", "aria-label": "Nouveau tag" });
+    const input = el("input", { type: "text", maxlength: "30", list: "all-tags", placeholder: "ex. animaux, CP", "aria-label": "Nouvelle famille de mots" });
     const form = el("form", { className: "tag-form", onsubmit: (e) => {
       e.preventDefault();
       const t = input.value.trim();
@@ -439,7 +439,7 @@ function tagEditor(w, rerender) {
     box.append(form);
     setTimeout(() => input.focus(), 0);
   } else {
-    box.append(el("button", { type: "button", className: "tag tag-add", textContent: "＋ tag", "aria-label": "Ajouter un tag à " + w.text,
+    box.append(el("button", { type: "button", className: "tag tag-add", textContent: "＋ famille", "aria-label": "Ranger " + w.text + " dans une famille de mots",
       onclick: () => { state.bank.tagEdit = w.id; rerender(); } }));
   }
   return box;
@@ -485,7 +485,7 @@ function renderTags() {
         tv.open = tags.find((x) => tagKey(x.tag) === tagKey(t))?.tag || t;
         tv.q = "";
         renderTags();
-      } }, el("input", { type: "text", maxlength: "30", placeholder: "Nouveau tag (ex. dictée 12)", "aria-label": "Nouveau tag" }),
+      } }, el("input", { type: "text", maxlength: "30", placeholder: "Nouvelle famille (ex. dictée 12)", "aria-label": "Nouvelle famille de mots" }),
       el("button", { type: "submit", className: "btn btn-primary", textContent: "Créer" })),
       tags.length
         ? el("ul", { className: "rows" }, ...tags.map(({ tag, n }) => el("li", { className: "row" },
@@ -494,21 +494,21 @@ function renderTags() {
             el("span", { className: "row-meta", textContent: plural(n, "mot") }),
             el("button", { type: "button", className: "btn btn-small btn-secondary", textContent: "✏️ Ouvrir", onclick: () => { tv.open = tag; tv.q = ""; tv.all = false; renderTags(); } }),
           )))
-        : el("p", { className: "empty", textContent: "Aucun tag pour l'instant." }));
+        : el("p", { className: "empty", textContent: "Aucune famille de mots pour l'instant." }));
     return;
   }
 
   // Un tag ouvert : renommer, supprimer, ses mots, ajouter des mots.
   const tag = tv.open;
   const mine = wordsWithTag(tag);
-  const nameInput = el("input", { type: "text", maxlength: "30", value: tag, "aria-label": "Nom du tag" });
+  const nameInput = el("input", { type: "text", maxlength: "30", value: tag, "aria-label": "Nom de la famille" });
   const rename = el("form", { className: "add-row", onsubmit: async (e) => {
     e.preventDefault();
     const to = nameInput.value.normalize("NFC").replace(/\s+/g, " ").trim().slice(0, 30);
     if (!to || to === tag) return;
     if (mine.length) { try { await changeTag(mine, { add: to, remove: tag }); } catch (_) { return; } }
     tv.open = allTags(state.words).find((x) => tagKey(x.tag) === tagKey(to))?.tag || to;
-    toast(`Tag renommé en « ${to} »`, "good");
+    toast(`Famille renommée en « ${to} »`, "good");
     renderPanels();
   } }, nameInput, el("button", { type: "submit", className: "btn btn-small btn-secondary", textContent: "Renommer" }));
 
@@ -535,25 +535,25 @@ function renderTags() {
     onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); (box.querySelector(".tag-results .suggestion:not(.create)") || box.querySelector(".tag-results .create"))?.click(); } } });
 
   box.replaceChildren(
-    el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: "← Tous les tags", onclick: () => { tv.open = null; renderTags(); } }),
+    el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: "← Toutes les familles", onclick: () => { tv.open = null; renderTags(); } }),
     el("h3", { textContent: `🏷 ${tag}` }),
     rename,
-    el("p", { className: "hint", textContent: mine.length ? `${plural(mine.length, "mot")} avec ce tag. × retire le tag du mot (le mot reste dans tes mots).` : "Aucun mot pour l'instant : ajoute-en ci-dessous." }),
+    el("p", { className: "hint", textContent: mine.length ? `${plural(mine.length, "mot")} dans cette famille. × sort le mot de la famille (il reste dans tes mots).` : "Aucun mot pour l'instant : ajoute-en ci-dessous." }),
     mine.length ? el("button", { type: "button", className: "btn btn-go", textContent: `🎯 Créer une mission avec ces ${plural(mine.length, "mot")}`, onclick: () => {
       if (!state.children.length) { toast("Ajoute d'abord un enfant dans l'onglet Enfants.", "bad"); return; }
       state.draft = { ...newDraft(), word_ids: mine.map((w) => w.id), name: tag, scroll: true };
       location.hash = "#/sessions";
     } }) : null,
     el("div", { className: "picked-words" }, ...(tv.all ? mine : mine.slice(0, 40)).map((w) => el("span", { className: "picked-word" }, displayText(w.text).join(""),
-      el("button", { type: "button", className: "tag-x", textContent: "×", "aria-label": `Retirer ${w.text} du tag`,
+      el("button", { type: "button", className: "tag-x", textContent: "×", "aria-label": `Sortir ${w.text} de la famille`,
         onclick: async () => { try { await changeTag([w], { remove: tag }); } catch (_) { return; } renderPanels(); } })))),
     mine.length > 40 && !tv.all ? el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: `Voir les ${mine.length} mots`, onclick: () => { tv.all = true; renderTags(); } }) : null,
     el("div", { className: "word-picker" }, search, el("div", { className: "suggestions tag-results" }, ...results)),
-    mine.length ? el("button", { type: "button", className: "btn btn-small btn-del-text", textContent: "🗑 Supprimer ce tag", onclick: async () => {
-      if (!(await askConfirm(`Supprimer le tag « ${tag} » ? Il sera retiré de ${plural(mine.length, "mot")}. Les mots restent dans tes mots.`, { ok: "Supprimer le tag", danger: true }))) return;
+    mine.length ? el("button", { type: "button", className: "btn btn-small btn-del-text", textContent: "🗑 Supprimer cette famille", onclick: async () => {
+      if (!(await askConfirm(`Supprimer la famille « ${tag} » ? Ses ${plural(mine.length, "mot")} restent dans tes mots.`, { ok: "Supprimer la famille", danger: true }))) return;
       try { await changeTag(mine, { remove: tag }); } catch (_) { return; }
       tv.open = null;
-      toast("Tag supprimé");
+      toast("Famille supprimée");
       renderPanels();
     } }) : null,
   );
@@ -877,7 +877,7 @@ function renderWordPicker() {
   }, el("span", { textContent: "＋" }), " ", displayText(w.text).join(""), w.has_audio ? el("span", { textContent: " 🎙" }) : null)));
   $("session-results").replaceChildren(...results);
   $("session-results-hint").textContent = !searching
-    ? "Tape un mot ou touche un tag pour trouver des mots."
+    ? "Tape un mot ou touche une famille pour trouver des mots."
     : matches.length > 40 ? `40 mots affichés sur ${matches.length}.` : matches.length || results.length ? "" : "Aucun mot trouvé.";
   const addAll = $("session-add-all");
   addAll.classList.toggle("hidden", matches.length < 2);
@@ -1176,7 +1176,7 @@ export function initDashboard() {
     try { await run(() => api.post("/api/words/tags", { ids: list.map((w) => w.id), add: tag })); } catch (_) { return; }
     list.forEach((w) => { if (!(w.tags || []).some((t) => tagKey(t) === tagKey(tag))) w.tags = [...(w.tags || []), tag]; });
     $("bank-bulk-tag").value = "";
-    toast(`Tag « ${tag} » ajouté à ${plural(list.length, "mot")}`, "good");
+    toast(`${plural(list.length, "mot")} rangé${list.length > 1 ? "s" : ""} dans la famille « ${tag} »`, "good");
     renderWordBank();
   });
 
