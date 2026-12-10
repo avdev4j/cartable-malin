@@ -112,17 +112,26 @@ test("ampoule : un indice tout de suite, puis une lettre posée avant chaque nou
   await expect(page.locator("#skip-btn")).toHaveText("⏭ Passer ce calcul");
 });
 
-test("profils : un clic change plusieurs réglages et montre le résumé ; séries courtes de 5", async ({ page }) => {
+test("ce qui l'aide : repères cumulables, décocher remet les réglages ; séries courtes de 5", async ({ page }) => {
   await signup(page);
   const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
   await page.goto("/#/children");
   await page.getByRole("button", { name: "Modifier Léo" }).click();
-  await page.locator(".row-edit").getByRole("button", { name: "Attention (TDAH)" }).click();
+  const edit = page.locator(".row-edit");
+  await edit.getByRole("button", { name: "Avancer par petites étapes" }).click();
+  await edit.getByRole("button", { name: "Un écran calme" }).click();
+  await edit.getByRole("button", { name: "Entendre les consignes" }).click();
+  await edit.getByRole("button", { name: "Débuter en lecture" }).click();
   await expect(page.locator(".profile-summary")).toContainText("séries courtes de 5 mots");
+  // Décocher « Entendre les consignes » : la lecture à voix haute reste, « Débuter en lecture » la demande aussi.
+  await edit.getByRole("button", { name: "Entendre les consignes" }).click();
+  await expect(edit.getByRole("button", { name: "Entendre les consignes" })).toHaveAttribute("aria-pressed", "false");
+  // Décocher « Débuter en lecture » : les minuscules et la voix reviennent à la base.
+  await edit.getByRole("button", { name: "Débuter en lecture" }).click();
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await page.waitForTimeout(500);
   const kids = await (await page.request.get("/api/children")).json();
-  expect(kids[0].settings).toMatchObject({ short_series: true, calm: true, read_aloud: true, theme: "white" });
+  expect(kids[0].settings).toMatchObject({ short_series: true, calm: true, read_aloud: false, lowercase: false, theme: "white", needs: ["steps", "calm"] });
   const words = await (await page.request.get("/api/words")).json();
   const s = await (await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: words.slice(0, 7).map((w) => w.id) } })).json();
   await page.goto(`/#/play/${s.id}`);
