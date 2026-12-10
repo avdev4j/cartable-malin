@@ -780,6 +780,9 @@ body.spacing-on .choice-answer { letter-spacing: .12em; }
   display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; border: 3px solid #e3dffb; background: #fff;
   font: inherit; font-size: 15px; cursor: pointer; text-align: left; color: var(--ink); min-width: 0; hyphens: auto;
 }
+.kind-groups { display: grid; gap: 12px; margin-top: 6px; }
+.kind-groups .kind-choices { margin-top: 0; }
+.kind-group-title { margin: 0 0 6px; font-size: 14px; font-weight: 700; color: #5b5f7a; text-transform: uppercase; letter-spacing: .04em; }
 .kind-choice.active { border-color: var(--purple); background: #f3f0ff; font-weight: 700; }
 .kind-icon { font-size: 26px; }
 .table-choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
