@@ -1440,6 +1440,15 @@ const PLAY_TOGGLES = [
   { k: "sounds", label: "Petits sons" },
 ];
 
+/** Redessine l'exercice en cours avec la fonction qui correspond à son type (mots, choix, tables). */
+function redrawRound() {
+  if (!round) return;
+  if (round.typed) renderTyped();
+  else if (round.build) renderBuild();
+  else if (round.choice) renderChoices();
+  else renderRound();
+}
+
 function renderFontPanel() {
   const st = play.settings;
   const pick = (key, value) => {
@@ -1447,9 +1456,10 @@ function renderFontPanel() {
     applyChildSettings({ ...st });
     layoutSize();
     if (key === "sounds") setSfx(value !== false);
-    if (round) renderRound();
+    // Le panneau et l'enregistrement d'abord : un souci d'affichage de l'exercice ne doit pas les bloquer.
     keepFocus($("font-panel"), renderFontPanel);
     if (play.saveSettings) play.saveSettings({ ...st }).catch(() => {});
+    redrawRound();
   };
   $("font-choices").replaceChildren(...PLAY_FONTS.map((f) => el("button", {
     type: "button", className: "font-choice" + (st.font === f.v ? " active" : ""), "aria-pressed": String(st.font === f.v),
