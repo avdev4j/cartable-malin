@@ -257,7 +257,43 @@ function startRound() {
   renderRound();
   setHintReady(true);
   if (play.show_model) showModel();
-  else setTimeout(sayFirst, 350);
+  else { setTimeout(sayFirst, 350); setTimeout(showDemo, 900); }
+}
+
+/** Première fois qu'un enfant joue avec des tuiles : une main montre le geste (toucher ou glisser une lettre dans une case).
+ *  Une seule fois par enfant et par appareil ; jamais en mode calme ; sans mouvement si l'appareil demande moins d'animations. */
+const demoKey = () => `cm-demo-${(play && play.child && play.child.id) || "guide"}`;
+function showDemo() {
+  if (!play || !round || round.choice || round.done || play.settings.calm || !SLOT_KINDS.includes(play.kind)) return;
+  if (!$("model-wrap").classList.contains("hidden") || !$("screen-game").classList.contains("active")) return;
+  try { if (localStorage.getItem(demoKey())) return; localStorage.setItem(demoKey(), "1"); } catch (_) { return; }
+  const tile = $("tray").querySelector(".tile");
+  const slot = [...$("slots").querySelectorAll(".slot")].find((x) => !x.querySelector(".tile"));
+  if (!tile || !slot) return;
+  setFeedback("Touche une lettre, ou fais-la glisser dans une case.");
+  const a = tile.getBoundingClientRect(), b = slot.getBoundingClientRect();
+  const hand = el("div", { className: "demo-hand", "aria-hidden": "true", textContent: "👆" });
+  hand.style.left = `${a.left + a.width / 2}px`;
+  hand.style.top = `${a.top + a.height / 2}px`;
+  document.body.append(hand);
+  const stop = () => {
+    hand.remove();
+    document.removeEventListener("pointerdown", stop, true);
+    document.removeEventListener("keydown", stop, true);
+    if ($("feedback").textContent.startsWith("Touche une lettre")) setFeedback("");
+  };
+  document.addEventListener("pointerdown", stop, true);
+  document.addEventListener("keydown", stop, true);
+  if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) { setTimeout(stop, 6000); return; }
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
+  const anim = hand.animate([
+    { transform: "translate(-30%, 0) scale(1)", opacity: 0 },
+    { transform: "translate(-30%, 0) scale(.85)", opacity: 1, offset: 0.2 },
+    { transform: `translate(calc(-30% + ${dx}px), ${dy}px) scale(.85)`, opacity: 1, offset: 0.75 },
+    { transform: `translate(calc(-30% + ${dx}px), ${dy}px) scale(1)`, opacity: 0 },
+  ], { duration: 1800, iterations: 2, easing: "ease-in-out" });
+  anim.onfinish = () => hand.remove();
+  setTimeout(stop, 8000);
 }
 
 /** Lettres à faire trouver : environ 40 %, en priorité les lettres muettes (au moins une, jamais toutes). */
@@ -638,6 +674,7 @@ function hideModel() {
   clearTimeout(modelTimer);
   $("model-wrap").classList.add("hidden");
   $("game-area").classList.remove("hidden");
+  setTimeout(showDemo, 600);
 }
 
 // --- Ampoule (niveau « avec aide ») : place la bonne lettre suivante ----------

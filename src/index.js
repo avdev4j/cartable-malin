@@ -315,8 +315,10 @@ async function route(request, url, env, ctx) {
       const name = cleanName(b.name, "Le prénom");
       const avatar = cleanAvatar(b.avatar);
       const id = crypto.randomUUID();
-      await db.prepare("INSERT INTO children (id, parent_id, name, avatar, created_at) VALUES (?, ?, ?, ?, ?)").bind(id, pid, name, avatar, Date.now()).run();
-      return json({ id, name, avatar, settings: cleanSettings({}) }, 201);
+      // Réglages de départ facultatifs (profil et classe choisis à l'ajout).
+      const settings = cleanSettings(b.settings);
+      await db.prepare("INSERT INTO children (id, parent_id, name, avatar, settings, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(id, pid, name, avatar, JSON.stringify(settings), Date.now()).run();
+      return json({ id, name, avatar, settings, access_code: null }, 201);
     }
     if (seg.length === 3 && seg[2] === "history" && m === "GET") {
       const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
@@ -794,6 +796,7 @@ async function liveWordIds(db, parentId, sessions) {
 
 
 const SETTINGS_DEFAULTS = {
+  grade: "",               // "" | CP | CE1 | CE2 | CM
   font: "andika",          // andika | opendyslexic | lexend
   size: "normal",          // normal | large | xlarge
   theme: "cream",          // cream | pastel | white | contrast
@@ -824,6 +827,8 @@ function cleanSettings(v) {
     read_aloud: bool("read_aloud"),
     lowercase: bool("lowercase"),
     short_series: bool("short_series"),
+    // Classe de l'enfant (choisie par le guide) : sert à proposer des mots de son niveau.
+    grade: pick("grade", ["", "CP", "CE1", "CE2", "CM"]),
   };
 }
 function childOut(c) {
@@ -1128,7 +1133,9 @@ async function kidRoute(request, seg, m, env) {
   if (seg[0] === "me" && m === "GET") return json({ ...childOut(kid), stickers: await stickers(db, kid.id), known: await knownWords(db, kid), phrases: await phraseVersions(db, kid.parent_id) });
   if (seg[0] === "settings" && m === "PATCH") {
     const b = await body(request);
-    const merged = cleanSettings({ ...childOut(kid).settings, ...(b || {}) });
+    const current = childOut(kid).settings;
+    // L'enfant change son confort de lecture, pas sa classe.
+    const merged = cleanSettings({ ...current, ...(b || {}), grade: current.grade });
     await db.prepare("UPDATE children SET settings = ? WHERE id = ?").bind(JSON.stringify(merged), kid.id).run();
     return json(merged);
   }
