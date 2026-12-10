@@ -27,6 +27,7 @@
   <link rel="modulepreload" href="/js/account.js">
   <link rel="modulepreload" href="/js/passkey.js">
   <link rel="modulepreload" href="/js/admin.js">
+  <link rel="modulepreload" href="/js/changelog.js">
 </head>
 <body>
 <main id="app">
@@ -59,6 +60,29 @@
       <button id="auth-passkey" type="button" class="btn btn-secondary hidden">🔑 Se connecter avec une passkey</button>
     </form>
     <a href="#/enfant" class="btn btn-big btn-kid-link">🧒 Je suis un enfant</a>
+  </section>
+
+  <!-- ===== Première connexion d'un compte créé par l'administrateur ===== -->
+  <section id="screen-first-password" class="screen">
+    <header class="hero">
+      <div class="mascot" aria-hidden="true">🔑</div>
+      <h1>Bienvenue !</h1>
+      <p class="subtitle">Choisis ton mot de passe</p>
+    </header>
+    <form id="first-pwd-form" class="card auth-card" autocomplete="on">
+      <p class="hint">Ton compte a été créé avec un mot de passe provisoire. Pour continuer, choisis le tien.</p>
+      <input id="first-pwd-email" type="email" autocomplete="username" class="hidden" readonly tabindex="-1" aria-hidden="true">
+      <label class="field">Nouveau mot de passe
+        <input id="first-pwd" type="password" required minlength="8" autocomplete="new-password">
+      </label>
+      <label class="field">Le même, encore une fois
+        <input id="first-pwd2" type="password" required minlength="8" autocomplete="new-password">
+      </label>
+      <p class="hint">8 caractères minimum. Tu recevras ensuite un code de secours, à garder.</p>
+      <p id="first-pwd-error" class="form-error" aria-live="polite"></p>
+      <button id="first-pwd-submit" type="submit" class="btn btn-big btn-go">Enregistrer mon mot de passe</button>
+      <button id="first-pwd-logout" type="button" class="btn btn-small btn-ghost">Se déconnecter</button>
+    </form>
   </section>
 
   <!-- ===== Accès enfant : code ===== -->
@@ -103,7 +127,8 @@
   <section id="screen-dashboard" class="screen">
     <header class="topnav">
       <h1 class="brand brand-h1"><span aria-hidden="true">🎒</span> Cartable Malin <span class="brand-qg">QG</span></h1>
-      <div class="me"><a id="me-email" href="#/account" title="Mon compte"></a>
+      <div class="me"><a id="news-link" href="#/news" class="news-link">🆕 <span class="me-label-long">Nouveautés</span></a>
+        <a id="me-email" href="#/account" title="Mon compte"></a>
         <button id="logout-btn" type="button" class="btn btn-small btn-ghost">Déconnexion</button>
       </div>
     </header>
@@ -257,6 +282,10 @@
 
     <div id="panel-admin" class="panel hidden">
       <div id="admin-body"></div>
+    </div>
+
+    <div id="panel-news" class="panel hidden">
+      <div id="news-body"></div>
     </div>
 
     <div id="panel-account" class="panel hidden">

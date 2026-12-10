@@ -10,7 +10,7 @@ import { learningCards } from "./learning.js";
 const wordKey = (t) => String(t || "").normalize("NFC").replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
 
 const AVATARS = ["🦊", "🐼", "🦁", "🐸", "🐯", "🐨", "🦄", "🐙", "🐧", "🐶", "🐱", "🦖"];
-const TABS = ["sessions", "words", "tags", "children", "account", "admin"];
+const TABS = ["sessions", "words", "tags", "children", "account", "admin", "news"];
 const LEVELS = { help: "💡 Avec aide", normal: "✏️ Normal", advanced: "🚀 Avancé" };
 const FONTS = [
   { v: "andika", label: "Andika", css: "Andika" },

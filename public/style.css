@@ -975,3 +975,20 @@ body.modal-open { position: fixed; left: 0; right: 0; overflow: hidden; }
 .tags-card[open] > summary { margin-bottom: 8px; }
 /* Démo du premier mot : une main montre le geste. */
 .demo-hand { position: fixed; z-index: 50; font-size: 56px; pointer-events: none; margin: -8px 0 0 -12px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.25)); }
+/* Nouveautés (changelog) : lien en haut du QG, avec un point tant que la dernière n'a pas été vue. */
+.news-link { color: var(--purple-dark); font-weight: 700; text-decoration: none; position: relative; }
+.news-link.unseen::after { content: ""; position: absolute; top: -2px; right: -8px; width: 9px; height: 9px; border-radius: 50%; background: var(--orange); }
+.me-label-long { display: none; }
+@media (min-width: 700px) { .me-label-long { display: inline; } }
+.changelog { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.changelog-entry h3 { margin: 0 0 6px; font-size: 18px; }
+.changelog-entry time { color: var(--muted); font-weight: 400; }
+.changelog-entry ul { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
+/* Superadmin : comptes désactivés, fiche d'un guide, message à transmettre. */
+.badge-off { background: #ffe1e1; color: #8a1c1c; }
+.row-off { opacity: .75; }
+.admin-facts { margin: 8px 0; padding-left: 20px; display: flex; flex-direction: column; gap: 2px; }
+.admin-children .row { flex-wrap: wrap; }
+.admin-children .row-meta { width: 100%; }
+.admin-message { white-space: pre-wrap; font-family: inherit; background: #fff; border-radius: 10px; padding: 10px; margin: 8px 0; }
+#admin-body > .btn-ghost { margin-bottom: 10px; display: inline-block; }
