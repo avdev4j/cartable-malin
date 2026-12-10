@@ -3,7 +3,7 @@
    Enfant : #/enfant (code), #/enfant/CODE (lien direct), #/kid (ses sessions), #/kid/play/:id */
 import { api } from "./api.js";
 import { speech } from "./audio.js";
-import { $, el, show, keepFocus, toast, applyChildSettings, stickerFor, KINDS, displayText, PICTURES, PICTURE_LETTERS, PICTURE_COUNT } from "./util.js";
+import { $, el, show, keepFocus, labelEmojiButtons, toast, applyChildSettings, stickerFor, KINDS, displayText, PICTURES, PICTURE_LETTERS, PICTURE_COUNT } from "./util.js";
 import { initDashboard, showDashboard, showChildStats } from "./dashboard.js";
 import { initGame, startPlay } from "./game.js";
 import { renderAccount, showRecoveryCode } from "./account.js";
@@ -347,6 +347,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 initDashboard();
 initGame();
 initSayButtons();
+labelEmojiButtons();
 setAuthMode("login");
 window.addEventListener("hashchange", route);
 route();

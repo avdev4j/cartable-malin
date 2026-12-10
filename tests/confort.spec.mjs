@@ -117,7 +117,7 @@ test("profils : un clic change plusieurs réglages et montre le résumé ; séri
   const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
   await page.goto("/#/children");
   await page.getByRole("button", { name: "Modifier Léo" }).click();
-  await page.locator(".row-edit").getByRole("button", { name: "🎯 Attention (TDAH)" }).click();
+  await page.locator(".row-edit").getByRole("button", { name: "Attention (TDAH)" }).click();
   await expect(page.locator(".profile-summary")).toContainText("séries courtes de 5 mots");
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await page.waitForTimeout(500);

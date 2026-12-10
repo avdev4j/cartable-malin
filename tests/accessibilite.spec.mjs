@@ -84,3 +84,41 @@ test("accessibilité : jouer sans souris ni lettres au clavier (Tab, Entrée), f
   await page.keyboard.press("Escape");
   await expect(page.locator("#font-btn")).toBeFocused();
 });
+
+test("accessibilité : groupes d'objets au clavier, mode calme, emojis non lus, focus gardé dans le QG", async ({ page }) => {
+  await signup(page);
+  const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
+  const s = await (await page.request.post("/api/sessions", { data: { child_id: child.id, kind: "mult", config: { tables: [2], count: 10, mult_mode: "build" }, review: false } })).json();
+
+  // Les boutons avec emoji ont un nom sans emoji.
+  await page.goto(`/#/play/${s.id}`);
+  await expect(page.locator("#play-intro-start")).toHaveAttribute("aria-label", "Commencer");
+  await page.click("#play-intro-start");
+
+  // Construire des groupes au clavier : le focus reste dans la réserve, le nombre est annoncé.
+  const [, a, b] = /(\d+) × (\d+)/.exec(await page.locator("#prompt").textContent());
+  await page.locator(".group-add").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".item-pool .drag-item").first()).toBeFocused();
+  for (let k = 0; k < Number(b); k++) await page.keyboard.press("Enter");
+  await expect(page.locator(".group-drop .drag-item")).toHaveCount(Number(b));
+  await expect(page.locator(".item-pool .drag-item").first()).toBeFocused();
+  await expect(page.locator("#sr-status")).toHaveText(new RegExp(`^${b} \\S+ dans (le |la |l')\\S+`));
+  await page.locator(".group-ready").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".groups-done .group-card.ok")).toHaveCount(1);
+  if (Number(a) > 1) await expect(page.locator(".group-add")).toBeFocused();
+
+  // Mode calme : plus aucune animation.
+  await page.evaluate(() => document.body.classList.add("calm"));
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector("#speak-btn")).animationName)).toBe("none");
+
+  // QG : toucher une lettre muette redessine la liste, le focus reste sur la lettre.
+  await page.goto("/#/words");
+  const chip = page.locator("#bank-words .chip").first();
+  await chip.focus();
+  const label = await chip.textContent();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#bank-words .chip").first()).toBeFocused();
+  await expect(page.locator("#bank-words .chip").first()).toHaveText(label);
+});
