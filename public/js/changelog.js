@@ -1,0 +1,116 @@
+/* Nouveautés de Cartable Malin, affichées dans le QG (#/news). La plus récente en premier.
+   À compléter à chaque mise en ligne qui change quelque chose pour les guides ou les enfants. */
+import { $, el } from "./util.js";
+
+export const CHANGELOG = [
+  {
+    date: "2026-12-10",
+    title: "Page Nouveautés, comptes créés par l'administrateur",
+    items: [
+      "Cette page : la liste des changements de Cartable Malin, la plus récente en haut.",
+      "L'administrateur peut maintenant te créer un compte avec un mot de passe provisoire. À ta première connexion, tu choisis ton mot de passe et tu reçois ton code de secours.",
+    ],
+  },
+  {
+    date: "2026-12-10",
+    title: "Accessibilité et démarrage",
+    items: [
+      "Mode calme : plus aucune animation à l'écran.",
+      "Les groupes d'objets des tables se jouent aussi au clavier.",
+      "En ajoutant un enfant, tu peux choisir tout de suite sa classe et un besoin particulier (dyslexie, dyspraxie, attention, sensible au bruit).",
+      "Une mission d'essai de 6 mots, à la classe de l'enfant, se crée en un clic.",
+      "Un QR code permet d'ouvrir l'accès de l'enfant sur une tablette en le scannant.",
+      "Au tout premier mot, une main montre à l'enfant comment poser les lettres.",
+      "Les codes enfant en images passent à 5 images, pour être plus sûrs. Les anciens codes reçoivent une 5e image.",
+      "Révisions : un mot prévu pour le lendemain ne revient plus un jour trop tard quand on joue entre minuit et 2 h.",
+    ],
+  },
+  {
+    date: "2026-12-09",
+    title: "Tables de multiplication",
+    items: [
+      "Deux nouvelles façons de jouer : écrire la réponse, et construire des groupes en glissant des objets.",
+      "« Passer ce calcul » et « Refaire les calculs ratés » en fin de mission.",
+    ],
+  },
+  {
+    date: "2026-12-09",
+    title: "Ma voix pour les consignes",
+    items: [
+      "Tu peux enregistrer les consignes et les encouragements avec ta voix (Mon compte). Sur iPhone, ils sont entendus même en mode silencieux.",
+      "L'ampoule donne un indice tout de suite, puis l'enfant pose une lettre avant d'en avoir un autre.",
+    ],
+  },
+  {
+    date: "2026-12-09",
+    title: "Réglages de l'enfant",
+    items: [
+      "Le bouton ⚙️ « Mes réglages » regroupe la lecture et les aides, chez l'enfant comme dans le QG.",
+      "Des profils de départ (dyslexie, dyspraxie, attention, sensible au bruit) avec la liste de ce qu'ils changent.",
+      "Nouveaux réglages : consignes lues à voix haute, rythme « je passe moi-même », mode calme, minuscules, séries courtes de 5 mots.",
+      "Le code de l'enfant peut être une suite d'images, sans rien à lire.",
+      "Fin de mission : l'enfant choisit un visage pour dire comment ça s'est passé.",
+    ],
+  },
+  {
+    date: "2026-12-09",
+    title: "Accessibilité",
+    items: [
+      "Jouer au clavier et avec un lecteur d'écran.",
+      "Zoom permis, meilleurs contrastes, tuiles plus grandes, focus toujours visible.",
+    ],
+  },
+  {
+    date: "2026-12-09",
+    title: "Sécurité et confidentialité",
+    items: [
+      "Connexion par passkey (empreinte, visage ou code de l'appareil).",
+      "Code de secours pour retrouver ton compte, export de tes données et suppression du compte.",
+      "Les polices sont servies par Cartable Malin : plus rien ne passe par Google.",
+      "Changer ton mot de passe déconnecte tes autres appareils.",
+    ],
+  },
+  {
+    date: "2026-12-09",
+    title: "Mieux apprendre",
+    items: [
+      "Mission du jour : les mots à revoir reviennent au bon moment (boîtes de révision).",
+      "Nouveaux types de mission : lettres manquantes, le bon mot parmi 3, tables de multiplication.",
+      "Un autocollant par jour où l'enfant joue.",
+      "Stats : types d'erreurs, réussite par tag et semaine par semaine.",
+    ],
+  },
+  {
+    date: "2026-12-09",
+    title: "Les débuts",
+    items: [
+      "Le QG : enfants, plus de 400 mots avec leur article et leurs tags, missions.",
+      "Recomposer le mot avec des tuiles, lettres muettes grisées, gros bouton Valider.",
+      "Ta voix enregistrée pour chaque mot, la voix de l'appareil en secours.",
+      "Confort de lecture réglable par l'enfant pendant la mission.",
+      "Stats par enfant, historique et remise à zéro.",
+    ],
+  },
+];
+
+const SEEN_KEY = "cm-news-seen";
+const latest = () => CHANGELOG.length + ":" + CHANGELOG[0].date;
+
+/** Point sur le lien « Nouveautés » tant que la dernière n'a pas été vue sur cet appareil. */
+export function markNewsLink() {
+  let seen = null;
+  try { seen = localStorage.getItem(SEEN_KEY); } catch (_) { /* navigation privée */ }
+  $("news-link").classList.toggle("unseen", seen !== latest());
+}
+
+export function renderNews() {
+  try { localStorage.setItem(SEEN_KEY, latest()); } catch (_) { /* navigation privée */ }
+  markNewsLink();
+  const fmt = (d) => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  $("news-body").replaceChildren(el("div", { className: "card" },
+    el("h2", { textContent: "🆕 Nouveautés" }),
+    el("p", { className: "hint", textContent: "Ce qui a changé dans Cartable Malin, du plus récent au plus ancien." }),
+    el("ol", { className: "changelog" }, ...CHANGELOG.map((c) => el("li", { className: "changelog-entry" },
+      el("h3", {}, el("time", { dateTime: c.date, textContent: fmt(c.date) }), " · " + c.title),
+      el("ul", {}, ...c.items.map((t) => el("li", { textContent: t }))))))));
+}

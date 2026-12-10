@@ -8,7 +8,8 @@ import { initDashboard, showDashboard, showChildStats } from "./dashboard.js";
 import { initGame, startPlay } from "./game.js";
 import { renderAccount, showRecoveryCode } from "./account.js";
 import { passkeySupported, loginWithPasskey } from "./passkey.js";
-import { renderAdmin } from "./admin.js";
+import { renderAdmin, renderAdminGuide } from "./admin.js";
+import { renderNews, markNewsLink } from "./changelog.js";
 import { initSayButtons, sayButton, setPhrases } from "./say.js";
 
 let me = null;
@@ -28,6 +29,8 @@ async function route() {
       return show("screen-login");
     }
   }
+  // Compte créé par l'administrateur : le guide choisit son mot de passe avant tout le reste.
+  if (me.must_reset) return showFirstPassword();
   if (page === "child" && id) return showChildStats(id);
   if (page === "daily" && id) {
     // Mission du jour d'un enfant, jouée depuis l'espace parent.
@@ -45,7 +48,11 @@ async function route() {
       return;
     }
   }
-  if (page === "admin" && me.is_admin) { await showDashboard("admin"); return renderAdmin(); }
+  if (page === "admin" && me.is_admin) {
+    await showDashboard("admin");
+    return id === "guide" && sub ? renderAdminGuide(sub) : renderAdmin();
+  }
+  if (page === "news") { await showDashboard("news"); return renderNews(); }
   if (page === "account") {
     // Toujours à jour ici (statut superadmin, code de secours), même si l'app est restée ouverte.
     try { me = await api.get("/api/me"); showMe(); } catch (_) { /* garde l'ancien */ }
@@ -77,6 +84,7 @@ api.onUnauthorized = () => {
 /** En haut du QG : « Mon compte » sur téléphone, l'e-mail sur un grand écran. */
 function showMe() {
   $("tab-admin").classList.toggle("hidden", !me.is_admin);
+  markNewsLink();
   $("me-email").replaceChildren("⚙️ ", el("span", { className: "me-label", textContent: "Mon compte" }), el("span", { className: "me-mail", textContent: me.email }));
   $("me-email").title = "Mon compte (" + me.email + ")";
 }
@@ -316,6 +324,35 @@ $("auth-passkey").addEventListener("click", async () => {
     $("auth-passkey").disabled = false;
   }
 });
+
+// --- Première connexion : mot de passe provisoire à remplacer ---------------
+function showFirstPassword() {
+  $("first-pwd-email").value = me.email;
+  $("first-pwd-error").textContent = "";
+  show("screen-first-password");
+  $("first-pwd").focus();
+}
+
+$("first-pwd-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("first-pwd-error").textContent = "";
+  if ($("first-pwd").value !== $("first-pwd2").value) { $("first-pwd-error").textContent = "Les deux mots de passe ne sont pas les mêmes."; return; }
+  $("first-pwd-submit").disabled = true;
+  try {
+    const r = await api.post("/api/account/first-password", { new_password: $("first-pwd").value });
+    $("first-pwd").value = "";
+    $("first-pwd2").value = "";
+    me = null;
+    await route();
+    showRecoveryCode(r.recovery_code);
+  } catch (err) {
+    $("first-pwd-error").textContent = err.message;
+  } finally {
+    $("first-pwd-submit").disabled = false;
+  }
+});
+
+$("first-pwd-logout").addEventListener("click", () => $("logout-btn").click());
 
 $("logout-btn").addEventListener("click", async () => {
   await api.post("/api/auth/logout").catch(() => {});
