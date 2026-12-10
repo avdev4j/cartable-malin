@@ -340,7 +340,7 @@ function settingsEditor(st, rerender) {
     toggle("sounds", "Petits sons du jeu"),
     toggle("calm", "Mode calme : pas de confettis ni de son d'erreur, moins d'animations"),
     toggle("read_aloud", "Lire à voix haute les consignes et les encouragements"),
-    el("p", { className: "hint" }, "Sur iPhone en mode silencieux, enregistre ta voix pour qu'elles soient entendues : ",
+    el("p", { className: "hint" }, "Tu peux aussi les enregistrer avec ta voix : ",
       el("a", { href: "#/account", textContent: "Mon compte → Ma voix pour les consignes" }), "."),
     toggle("short_series", "Séries courtes : 5 mots, puis une pause (au lieu de 10)"),
     el("label", { className: "check" },
