@@ -323,9 +323,11 @@ function startChoiceRound(word) {
   $("skip-btn").disabled = false;
   $("next-word-btn").classList.add("hidden");
   $("clear-btn").classList.add("hidden");
-  $("model-again").classList.add("hidden");
+  const model = play.kind === "choose" && play.show_model;
+  $("model-again").classList.toggle("hidden", !model);
   renderChoices();
-  setTimeout(sayFirst, 350);
+  if (model) showModel();
+  else setTimeout(sayFirst, 350);
 }
 
 function renderChoices() {
@@ -684,7 +686,7 @@ function skipMultRound() {
   nextWord(r.build ? 4200 : 2600);
 }
 
-// --- Mot modèle : montré quelques secondes avant de le recomposer ------------
+// --- Mot modèle : montré avant l'exercice (recomposer, lettres manquantes, bon mot parmi 3) ---
 let modelTimer = null;
 function showModel() {
   const box = $("model");
@@ -694,8 +696,10 @@ function showModel() {
   sayFirst();
   const current = round;
   clearTimeout(modelTimer);
-  // En rythme « je passe moi-même », le mot reste affiché jusqu'à ce que l'enfant touche « C'est bon ».
-  if (!manualPace()) modelTimer = setTimeout(() => { if (round === current) hideModel(); }, 5000);
+  // Par défaut, le mot reste affiché jusqu'à ce que l'enfant touche « C'est bon ».
+  // La mission peut fixer un temps ; en rythme « je passe moi-même », c'est toujours l'enfant qui décide.
+  const secs = Number(play.model_time) || 0;
+  if (secs > 0 && !manualPace()) modelTimer = setTimeout(() => { if (round === current) hideModel(); }, secs * 1000);
 }
 function hideModel() {
   clearTimeout(modelTimer);
