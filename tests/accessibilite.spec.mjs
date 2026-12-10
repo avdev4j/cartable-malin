@@ -96,10 +96,8 @@ test("accessibilité : groupes d'objets au clavier, mode calme, emojis non lus, 
   await page.click("#play-intro-start");
 
   // Construire des groupes au clavier : le focus reste dans la réserve, le nombre est annoncé.
-  const [, a, b] = /(\d+) × (\d+)/.exec(await page.locator("#prompt").textContent());
-  await page.locator(".group-add").focus();
-  await page.keyboard.press("Enter");
-  await expect(page.locator(".item-pool .drag-item").first()).toBeFocused();
+  const [, , b] = /(\d+) × (\d+)/.exec(await page.locator("#prompt").textContent());
+  await page.locator(".item-pool .drag-item").first().focus();
   for (let k = 0; k < Number(b); k++) await page.keyboard.press("Enter");
   await expect(page.locator(".group-drop .drag-item")).toHaveCount(Number(b));
   await expect(page.locator(".item-pool .drag-item").first()).toBeFocused();
@@ -107,7 +105,11 @@ test("accessibilité : groupes d'objets au clavier, mode calme, emojis non lus, 
   await page.locator(".group-ready").focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".groups-done .group-card.ok")).toHaveCount(1);
-  if (Number(a) > 1) await expect(page.locator(".group-add")).toBeFocused();
+  // Ensuite, le focus va sur « Copier », et chaque copie annonce le total.
+  await expect(page.locator(".group-copy")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".group-copy")).toBeFocused();
+  await expect(page.locator("#sr-status")).toContainText(`${2 * b} `);
 
   // Mode calme : plus aucune animation.
   await page.evaluate(() => document.body.classList.add("calm"));

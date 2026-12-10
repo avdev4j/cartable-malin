@@ -250,7 +250,7 @@ async function migrate(db, version) {
 }
 
 /** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js). */
-const PHRASE_KEYS = ["instr_spell", "instr_missing", "instr_choose", "instr_mult", "instr_mult_type", "instr_mult_build", "bravo", "almost", "try_other", "hint_wait",
+const PHRASE_KEYS = ["instr_spell", "instr_missing", "instr_choose", "instr_mult", "instr_mult_type", "instr_mult_build", "instr_mult_fill", "bravo", "almost", "try_other", "hint_wait",
   "end", "choose_mission", "feel_1", "feel_2", "feel_3", "feel_4", "feel_5"];
 
 async function phraseVersions(db, parentId) {
@@ -723,6 +723,10 @@ async function stepPayload(db, s, wordsBase = "/api/words") {
   return { id: s.id, name: s.name, mode: s.mode, level: s.level, kind, article: !!s.article, show_model: ["spell", "missing", "choose"].includes(kind) && !!showModel,
     model_time: modelTime(config.model_time),
     mult_mode: kind === "mult" && ["type", "build"].includes(config.mult_mode) ? config.mult_mode : "choose",
+    // Chaque calcul passe par ces façons de jouer, l'une après l'autre : construire, trouver parmi 3, écrire.
+    mult_steps: kind === "mult" ? multSteps(config) : null,
+    // 4 × 3 : 4 groupes de 3 objets (par défaut), ou 3 groupes de 4 selon ce qu'on fait en classe.
+    mult_order: config.mult_order === "items" ? "items" : "groups",
     child: childRow ? childOut(childRow) : null, lists, words_base: wordsBase,
     phrases: await phraseVersions(db, pid), phrases_base: wordsBase.replace(/words$/, "phrases") };
 }
@@ -775,12 +779,24 @@ async function saveResults(db, s, b) {
 // ---------------------------------------------------------------------------
 const KINDS = ["spell", "missing", "choose", "mult", "path"];
 
+/** Façons de jouer un calcul, toujours dans cet ordre : construire les groupes, trouver parmi 3, écrire le résultat. */
+const MULT_STEPS = ["build", "choose", "type"];
+/** Nombres de calculs proposés, et jusqu'où va le second nombre (10 : pas plus haut que 4 × 10). */
+const MULT_COUNTS = [3, 5, 10, 15, 20, 30];
+const MULT_MAX = [5, 10, 12];
+function multSteps(config) {
+  const raw = Array.isArray(config.mult_steps) ? config.mult_steps : [config.mult_mode];
+  const steps = MULT_STEPS.filter((m) => raw.includes(m));
+  return steps.length ? steps : ["choose"];
+}
+
 /** Questions de tables de multiplication, tirées au hasard dans les tables choisies (sans doublon tant que possible). */
 function multQuestions(config) {
   const tables = Array.isArray(config.tables) && config.tables.length ? config.tables : [2];
   const count = config.count || 10;
+  const max = MULT_MAX.includes(config.max) ? config.max : 10;
   const all = [];
-  for (const a of tables) for (let b = 1; b <= 10; b++) all.push([a, b]);
+  for (const a of tables) for (let b = 1; b <= max; b++) all.push([a, b]);
   const out = [];
   while (out.length < count) {
     const pool = all.slice();
@@ -1185,8 +1201,13 @@ async function validSession(db, parent, b) {
     // Tables de multiplication : les tables choisies (1 à 10) et le nombre de questions.
     const tables = Array.isArray(b.config?.tables) ? [...new Set(b.config.tables.map(Number))].filter((t) => Number.isInteger(t) && t >= 1 && t <= 10).sort((x, y) => x - y) : [];
     if (!tables.length) fail(400, "Choisis au moins une table");
-    const count = [10, 20, 30].includes(Number(b.config?.count)) ? Number(b.config.count) : 10;
-    config = { tables, count, mult_mode: ["type", "build"].includes(b.config?.mult_mode) ? b.config.mult_mode : "choose" };
+    const count = MULT_COUNTS.includes(Number(b.config?.count)) ? Number(b.config.count) : 10;
+    const max = MULT_MAX.includes(Number(b.config?.max)) ? Number(b.config.max) : 10;
+    // Façons de jouer chaque calcul (au moins une), enchaînées avant de passer au calcul suivant.
+    const raw = Array.isArray(b.config?.mult_steps) ? b.config.mult_steps : [b.config?.mult_mode || "choose"];
+    const steps = MULT_STEPS.filter((m) => raw.includes(m));
+    if (!steps.length) fail(400, "Choisis au moins une façon de jouer");
+    config = { tables, count, max, mult_mode: steps[0], mult_steps: steps, mult_order: b.config?.mult_order === "items" ? "items" : "groups" };
   } else {
     ids = Array.isArray(b.word_ids) ? [...new Set(b.word_ids.map(String))].slice(0, 200) : [];
     if (!ids.length) fail(400, "Choisis au moins un mot");
