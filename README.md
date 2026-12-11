@@ -1,5 +1,7 @@
 # Cartable Malin 🎒
 
+**Français** · [English](README.en.md)
+
 Application ludique d'aide aux devoirs pour les enfants dys (dyslexie, dysgraphie).
 
 ## Fonctionnement
@@ -64,6 +66,8 @@ Déploiement automatique : chaque push sur `main` est déployé par Cloudflare (
 ## Contribuer
 
 Chaque commit porte la ligne `Co-authored-by: Anthony <37835668+avdev4j@users.noreply.github.com>`, squash de PR compris. Voir [CLAUDE.md](CLAUDE.md). Pour l'ajouter automatiquement : `git config core.hooksPath .githooks`.
+
+Si vous modifiez le README, mettez à jour les deux langues : ce fichier et [README.en.md](README.en.md) (anglais).
 
 ## Licence
 
