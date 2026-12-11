@@ -4,6 +4,14 @@ import { $, el } from "./util.js";
 
 export const CHANGELOG = [
   {
+    date: "2026-12-11",
+    title: "Syllabes en couleur : les lettres posées gardent leur couleur",
+    items: [
+      "En niveau « Avec aide », une case perdait la couleur de sa syllabe dès qu'une lettre y était posée, parce que la tuile blanche la recouvrait. Maintenant, la lettre posée prend la couleur de sa syllabe.",
+      "Une lettre muette reste grise, avec un contour de la couleur de sa syllabe.",
+    ],
+  },
+  {
     date: "2026-12-10",
     title: "Le bon mot parmi 3 : les mots suivent les réglages de lecture",
     items: [

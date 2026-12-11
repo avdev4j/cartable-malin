@@ -137,6 +137,25 @@ test("le bon mot parmi 3 : les mots proposés suivent les réglages de lecture",
   if (await p.count()) await expect(p.first()).toHaveCSS("color", "rgb(30, 158, 85)");
 });
 
+test("niveau avec aide : une lettre posée garde la couleur de sa syllabe", async ({ page }) => {
+  await signup(page);
+  const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
+  await page.request.patch(`/api/children/${child.id}`, { data: { settings: { ...child.settings, syllables: true } } });
+  const words = await (await page.request.get("/api/words")).json();
+  const s = await (await page.request.post("/api/sessions", { data: { child_id: child.id, level: "help", word_ids: [words.find((w) => w.text === "le lapin").id] } })).json();
+  await page.goto(`/#/play/${s.id}`);
+  await page.click("#play-intro-start");
+  await expect(page.locator(".slot.syl-a").first()).toHaveCSS("background-color", "rgb(219, 234, 254)");
+  // On pose toutes les lettres : chaque tuile posée (non muette) a le fond de sa syllabe.
+  const n = await page.locator(".slot").count();
+  for (let k = 0; k < n; k++) await page.locator("#tray .tile").first().click();
+  await expect(page.locator("#tray .tile")).toHaveCount(0);
+  for (const [cls, bg] of [["syl-a", "rgb(219, 234, 254)"], ["syl-b", "rgb(255, 228, 236)"]]) {
+    const tiles = page.locator(`.slot.${cls} .tile:not(.silent)`);
+    for (let k = 0; k < await tiles.count(); k++) await expect(tiles.nth(k)).toHaveCSS("background-color", bg);
+  }
+});
+
 test("ampoule : un indice tout de suite, puis une lettre posée avant chaque nouvel indice ; tables : « Passer ce calcul »", async ({ page }) => {
   await signup(page);
   const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
