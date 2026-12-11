@@ -1203,14 +1203,14 @@ function recreInfo() {
     el("summary", { className: "btn btn-small btn-ghost", textContent: t("📖 La Récré : pourquoi et comment") }),
     el("h3", { textContent: t("À quoi elle sert") }),
     list([
-      "Donner à l'enfant un temps de jeu qui entraîne ce qu'il apprend en mission : écrire un mot entendu aujourd'hui, les syllabes et les tables ensuite.",
+      "Donner à l'enfant un temps de jeu qui entraîne ce qu'il apprend en mission : écrire ou reconnaître un mot entendu, faire des additions, des soustractions et ses tables.",
       "Lui laisser le choix : il ouvre La Récré quand il veut, sans que personne le lui demande.",
       "Lui faire revoir ses propres mots dans un autre décor, pour qu'il rencontre plus souvent la même orthographe.",
     ]),
     el("h3", { textContent: t("Comment elle est construite") }),
     list([
-      "Chaque jeu reprend le geste d'un exercice des missions. Le Jardin des mots, c'est « Recomposer le mot » : seul le décor change.",
-      "Pas de score, d'étoiles, de vies ni de chrono. Une erreur fait rejouer sans rien perdre. Ce qui reste de la partie, c'est le jardin qui pousse.",
+      "Chaque jeu reprend le geste d'un exercice des missions, dans un autre décor, et ne travaille qu'un type d'exercice : les mots ou le calcul. Le Jardin des mots et La Route des lettres reprennent « Recomposer le mot », La Fusée des mots reprend « Le bon mot parmi 3 », et les jeux de calcul font choisir le résultat parmi 3.",
+      "Pas de score, d'étoiles, de vies ni de chrono. Une erreur fait rejouer sans rien perdre. Ce qui reste de la partie, c'est un jardin qui pousse, des cartes postales ou des planètes dans une galaxie.",
       "Les aides de lecture des missions marchent aussi : police, taille, fond, b/d/p/q en couleur, lettres muettes grisées, voix enregistrée par le guide. Le mode calme coupe les animations.",
       "Les parties ne changent ni les révisions ni les stats des missions. Le suivi des progrès reste celui des missions.",
     ]),
