@@ -88,3 +88,16 @@ test("compte : export des données puis suppression", async ({ page }) => {
   await expect(page.locator("#screen-login")).toBeVisible();
   expect((await page.request.get("/api/me")).status()).toBe(401);
 });
+
+test("limite de mots par compte, même avec des envois en rafale", async ({ page }) => {
+  await signup(page);
+  // Le serveur de test limite à 40 mots (WORD_LIMIT) ; en ligne, la limite est de 5 000.
+  const send = (i) => page.request.post("/api/words", { data: { text: `zorglub${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}` } });
+  const res = await Promise.all(Array.from({ length: 60 }, (_, i) => send(i)));
+  const created = res.filter((r) => r.status() === 201).length;
+  expect(created).toBe(40);
+  const refused = res.find((r) => r.status() === 409);
+  expect((await refused.json()).error).toContain("limite de 40 mots");
+  // Un mot déjà dans le compte reste accepté (il n'en crée pas de nouveau).
+  expect((await send(0)).status()).toBe(200);
+});
