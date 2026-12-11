@@ -1,0 +1,33 @@
+name: Idea / Idée
+description: Suggest an improvement or a new exercise / Proposer une amélioration ou un nouvel exercice
+labels: [idea]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before you write, have a look at the principles in [CONTRIBUTING.md](https://github.com/avdev4j/cartable-malin/blob/main/CONTRIBUTING.md): free to run, no scoring for children, one kind of exercise per mission.
+        Avant d'écrire, jetez un œil aux principes de [CONTRIBUTING.md](https://github.com/avdev4j/cartable-malin/blob/main/CONTRIBUTING.md) : gratuit à faire tourner, pas de notation côté enfant, un seul type d'exercice par mission.
+  - type: textarea
+    id: need
+    attributes:
+      label: The child's need / Le besoin de l'enfant
+      description: What is hard for the child today? / Qu'est-ce qui est difficile pour l'enfant aujourd'hui ?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea / Votre idée
+      description: How the app could help. / Comment l'app pourrait aider.
+    validations:
+      required: true
+  - type: dropdown
+    id: who
+    attributes:
+      label: You are… / Vous êtes…
+      options:
+        - Parent
+        - Teacher / Enseignant·e
+        - Health professional / Professionnel·le de santé
+        - Developer / Développeur·se
+        - Other / Autre

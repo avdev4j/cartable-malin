@@ -87,9 +87,9 @@ Automatic deployment: every push to `main` is deployed by Cloudflare (Workers Bu
 
 ### Contributing
 
-Every commit carries the line `Co-authored-by: Anthony <37835668+avdev4j@users.noreply.github.com>`, PR squash commits included. See [CLAUDE.md](CLAUDE.md) (in French). To add it automatically: `git config core.hooksPath .githooks`.
+Bug reports, ideas and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it lists the project's principles and how to send a change. Report security issues privately, as described in [SECURITY.md](SECURITY.md). Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
-When you change the README, update both languages in this file. Commit messages are written in English.
+When you change the README, update both languages in this file. Commit messages are written in English. Pull requests are merged with squash, and the squash commit carries the line `Co-authored-by: Anthony <37835668+avdev4j@users.noreply.github.com>`. For the maintainer's own commits, `git config core.hooksPath .githooks` adds it automatically (see [CLAUDE.md](CLAUDE.md), in French).
 
 ### License
 
@@ -168,9 +168,9 @@ Déploiement automatique : chaque push sur `main` est déployé par Cloudflare (
 
 ### Contribuer
 
-Chaque commit porte la ligne `Co-authored-by: Anthony <37835668+avdev4j@users.noreply.github.com>`, squash de PR compris. Voir [CLAUDE.md](CLAUDE.md). Pour l'ajouter automatiquement : `git config core.hooksPath .githooks`.
+Signalements de bugs, idées et pull requests sont bienvenus. Lisez d'abord [CONTRIBUTING.md](CONTRIBUTING.md) : il donne les principes du projet et la marche à suivre pour proposer un changement. Les problèmes de sécurité se signalent en privé, comme expliqué dans [SECURITY.md](SECURITY.md). Chaque participant respecte le [code de conduite](CODE_OF_CONDUCT.md).
 
-Si vous modifiez le README, mettez à jour les deux langues dans ce fichier. Les messages de commit sont écrits en anglais.
+Si vous modifiez le README, mettez à jour les deux langues dans ce fichier. Les messages de commit sont écrits en anglais. Les pull requests sont fusionnées en squash, et le commit de squash porte la ligne `Co-authored-by: Anthony <37835668+avdev4j@users.noreply.github.com>`. Pour les commits du mainteneur, `git config core.hooksPath .githooks` l'ajoute automatiquement (voir [CLAUDE.md](CLAUDE.md)).
 
 ### Licence
 
