@@ -1,0 +1,45 @@
+name: Bug
+description: Something doesn't work as expected / Quelque chose ne marche pas comme prévu
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please don't share a child's full name, photo or voice recording here: this page is public.
+        Merci pour le signalement. Ne mettez pas ici le nom complet, la photo ou la voix d'un enfant : cette page est publique.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Que s'est-il passé ?
+      description: What you did, what you expected, and what you saw instead. / Ce que vous avez fait, ce que vous attendiez, ce que vous avez vu.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Étapes pour reproduire
+      placeholder: |
+        1. …
+        2. …
+  - type: dropdown
+    id: side
+    attributes:
+      label: Where? / Où ?
+      options:
+        - Child side / Côté enfant
+        - Adult side / Côté adulte
+        - Both / Les deux
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser / Appareil et navigateur
+      placeholder: iPhone 13, Safari / Android, Chrome / PC, Firefox…
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots / Captures d'écran
+      description: Optional. / Facultatif.
