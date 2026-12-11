@@ -504,6 +504,12 @@ body.mirror-on .tile.silent[class*="mir-"] { color: var(--silent-ink); }
 .syll-on .mini.syl-b, body.syll-on .slot.syl-b { background: #ffe4ec; }
 body.syll-on .slot.syl-a { border-color: #8ab4f8; }
 body.syll-on .slot.syl-b { border-color: #f5a3bb; }
+/* Une lettre posée dans la case garde la couleur de sa syllabe (la tuile recouvre toute la case).
+   Lettre muette : fond gris gardé, bordure de la couleur de la syllabe. Erreur : le rouge reste. */
+body.syll-on .slot.syl-a:not(.wrong) .tile:not(.silent) { background: #dbeafe; }
+body.syll-on .slot.syl-b:not(.wrong) .tile:not(.silent) { background: #ffe4ec; }
+body.syll-on .slot.syl-a:not(.wrong) .tile.silent { border-color: #8ab4f8; }
+body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 .slot.hinted .tile { box-shadow: 0 0 0 4px var(--yellow), 0 3px 0 var(--purple-dark); }
 
 /* Mot modèle */
