@@ -4,6 +4,16 @@ import { $, el } from "./util.js";
 
 export const CHANGELOG = [
   {
+    date: "2026-12-11",
+    title: "Nouvelle activité : assembler les syllabes",
+    items: [
+      "🧱 L'enfant voit plusieurs mots à la fois, chacun avec son 🔊 et ses cases. Les syllabes de ces mots sont mélangées en dessous, et il les range pour reformer chaque mot.",
+      "Tu choisis combien de mots au plus sur un écran (2 à 5, 3 par défaut). Les mots sont répartis au plus juste : 5 mots avec 3 au plus, ça fait un écran de 3 puis un de 2.",
+      "Avec aide, l'ampoule place la syllabe suivante. En avancé, quelques syllabes en trop se glissent parmi les bonnes, tirées d'erreurs plausibles (son proche, lettre doublée).",
+      "L'activité existe seule ou comme étape d'un parcours, par exemple entre « Le bon mot parmi 3 » et « Recomposer le mot ». Comme « Le bon mot parmi 3 », elle ne fait pas monter un mot de boîte de révision.",
+    ],
+  },
+  {
     date: "2026-12-10",
     title: "Le bon mot parmi 3 : les mots suivent les réglages de lecture",
     items: [
