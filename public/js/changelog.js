@@ -7,6 +7,27 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-11",
+    title: "La Récré : la route et la fusée deviennent de vrais jeux d'action",
+    items: [
+      "La Route et la Fusée sont maintenant dessinées en mouvement continu. On pilote la voiture sur une route avec des virages et des côtes, et on dirige la fusée dans un espace qui défile.",
+      "Sur la route, l'enfant passe sous le portique de la bonne réponse. La voiture ralentit avant chaque portique pour laisser le temps de lire. Les plots et les flaques la ralentissent, et un bon portique donne un petit turbo. Le paysage change tous les 3 mots.",
+      "Dans l'espace, l'enfant tire sur le rocher de la bonne réponse, qui devient une planète. Des Bloups passent en vagues et s'enfuient quand on les touche. La dernière question de chaque secteur sort d'un gros rocher.",
+      "On joue avec les flèches, le doigt, les boutons à l'écran, ou en penchant le téléphone. L'enfant peut faire une pause et choisir sa vitesse : tranquille, normale ou rapide.",
+      "Toujours ni score, ni vie, ni chrono : une mauvaise réponse se grise et la question revient. Le mode calme ralentit tout et coupe les secousses et les étincelles.",
+    ],
+    en: {
+      title: "Playtime: the road and the rocket become real action games",
+      items: [
+        "The Road and the Rocket now move continuously. The child drives the car along a road with bends and hills, and steers the rocket through scrolling space.",
+        "On the road, the child drives under the gate with the right answer. The car slows down before each gate to leave time to read. Cones and puddles slow it down, and a right gate gives a short boost. The landscape changes every 3 words.",
+        "In space, the child shoots the rock with the right answer, and it becomes a planet. Bloups pass by in waves and run away when hit. The last question of each sector comes out of a big rock.",
+        "Children play with the arrow keys, a finger, the on-screen buttons, or by tilting the phone. They can pause and pick a speed: easy, normal or fast.",
+        "Still no score, no lives and no timer: a wrong answer greys out and the question comes back. Calm mode slows everything and turns off shaking and sparks.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-11",
     title: "La Récré : la route et la fusée",
     items: [
       "Quatre jeux arrivent dans La Récré. Chacun travaille un seul type d'exercice : 🚗 La Route des lettres et 🚀 La Fusée des mots pour les mots, 🏎️ La Route des calculs et 🛸 La Fusée des calculs pour le calcul.",
