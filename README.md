@@ -64,3 +64,7 @@ Déploiement automatique : chaque push sur `main` est déployé par Cloudflare (
 ## Contribuer
 
 Chaque commit porte la ligne `Co-authored-by: Anthony <37835668+avdev4j@users.noreply.github.com>`, squash de PR compris. Voir [CLAUDE.md](CLAUDE.md). Pour l'ajouter automatiquement : `git config core.hooksPath .githooks`.
+
+## Licence
+
+Cartable Malin est un logiciel libre sous licence [GNU AGPL v3](LICENSE) (AGPL-3.0-only). Vous pouvez l'utiliser, le modifier et le partager. Si vous mettez en ligne une version modifiée, vous devez publier son code sous la même licence.
