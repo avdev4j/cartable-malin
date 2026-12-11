@@ -6,6 +6,8 @@ import { LEVELS_ORDER } from "./wordlists.js";
 import { recordWords } from "./recordall.js";
 import { learningCards } from "./learning.js";
 import { t, tn, locale, getLang, LANGS } from "./i18n.js";
+import { APPS } from "../apps/registry.js";
+import { appText } from "./recre.js";
 
 /** Même règle que le serveur : un mot ne diffère pas d'un autre par les majuscules ou les espaces. */
 const wordKey = (s) => String(s || "").normalize("NFC").replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
@@ -1170,12 +1172,98 @@ export async function showChildStats(id) {
         window.print();
       },
     }));
-  $("stats-body").replaceChildren(printBar, tiles, learning[0], history, ...learning.slice(1), hard, evalBars, reset);
+  const recre = el("div", { className: "card recre-card" },
+    el("h2", { textContent: t("🛝 La Récré") }),
+    el("p", { className: "empty", textContent: t("Chargement…") }));
+  $("stats-body").replaceChildren(printBar, tiles, learning[0], history, ...learning.slice(1), hard, evalBars, recre, reset);
+  renderRecreCard(recre, id, st.child.name);
   try {
     renderHistory(history, await api.get(`/api/children/${id}/history`));
   } catch (err) {
     history.lastChild.textContent = err.message;
   }
+}
+
+/** Études sur lesquelles s'appuie La Récré (toutes ouvertes et vérifiées). */
+const RECRE_STUDIES = [
+  { ref: "Franceschini et al., 2017, Scientific Reports", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5517521",
+    text: "28 enfants dyslexiques anglophones, 9 séances de 80 minutes de mini-jeux d'action en 2 semaines. Ils lisent les mots et les pseudo-mots plus vite, sans faire moins d'erreurs. Les jeux sans action ne changent rien. L'échantillon est petit." },
+  { ref: "Ronimus et al., 2019, Educational Technology Research and Development", url: "https://link.springer.com/article/10.1007/s11423-019-09658-3",
+    text: "37 élèves finlandais de 2e année en difficulté, 6 semaines de jeu GraphoLearn. Ils progressent en lecture de mots, pas en orthographe, en fluence ni en compréhension. Les progrès suivent l'attention que l'enfant porte à la tâche, pas le plaisir ni le temps passé." },
+  { ref: "Glatz et al., 2023, PeerJ", url: "https://peerj.com/articles/15499",
+    text: "247 élèves belges et néerlandais de première année, jeu GraphoGame. La correspondance lettre-son s'améliore nettement, la fluence un peu. L'article rappelle une méta-analyse de 19 études GraphoGame où l'effet moyen sur la fluence est proche de zéro." },
+  { ref: "Menestrina et al., 2021, Sustainability", url: "https://www.mdpi.com/2071-1050/13/18/10334",
+    text: "Un jeu sérieux conçu avec des enfants dyslexiques. Une histoire leur donne plus envie de revenir que des points ou des badges. Ils lisent peu les textes à l'écran : il faut des consignes à l'oral et des commandes simples." },
+];
+
+/** Fiche explicative de La Récré pour le guide : objectif, construction, études, limites. */
+function recreInfo() {
+  const list = (items) => el("ul", { className: "recre-info-list" }, ...items.map((x) => el("li", { textContent: t(x) })));
+  return el("details", { className: "recre-info" },
+    el("summary", { className: "btn btn-small btn-ghost", textContent: t("📖 La Récré : pourquoi et comment") }),
+    el("h3", { textContent: t("À quoi elle sert") }),
+    list([
+      "Donner à l'enfant un temps de jeu qui entraîne ce qu'il apprend en mission : écrire un mot entendu aujourd'hui, les syllabes et les tables ensuite.",
+      "Lui laisser le choix : il ouvre La Récré quand il veut, sans que personne le lui demande.",
+      "Lui faire revoir ses propres mots dans un autre décor, pour qu'il rencontre plus souvent la même orthographe.",
+    ]),
+    el("h3", { textContent: t("Comment elle est construite") }),
+    list([
+      "Chaque jeu reprend le geste d'un exercice des missions. Le Jardin des mots, c'est « Recomposer le mot » : seul le décor change.",
+      "Pas de score, d'étoiles, de vies ni de chrono. Une erreur fait rejouer sans rien perdre. Ce qui reste de la partie, c'est le jardin qui pousse.",
+      "Les aides de lecture des missions marchent aussi : police, taille, fond, b/d/p/q en couleur, lettres muettes grisées, voix enregistrée par le guide. Le mode calme coupe les animations.",
+      "Les parties ne changent ni les révisions ni les stats des missions. Le suivi des progrès reste celui des missions.",
+    ]),
+    el("h3", { textContent: t("Les études sur lesquelles on s'appuie") }),
+    el("ul", { className: "recre-info-list recre-studies" }, ...RECRE_STUDIES.map((st) => el("li", {},
+      el("a", { href: st.url, target: "_blank", rel: "noopener", textContent: st.ref }),
+      el("span", { textContent: " : " + t(st.text) })))),
+    el("p", { textContent: t("Ce qu'on en retient : un jeu entraîne surtout ce qu'il fait répéter, et il aide quand l'enfant est concentré sur la tâche. Les jeux de La Récré reprennent donc les exercices des missions, avec les mots de l'enfant, et un décor qui évolue à la place des points.") }),
+    el("h3", { textContent: t("Ses limites") }),
+    list([
+      "La Récré complète les missions. Elle ne remplace pas une rééducation, par exemple avec un orthophoniste.",
+      "Les études portent sur d'autres jeux et d'autres langues que le français (anglais, finnois, néerlandais). On ne promet aucun effet thérapeutique.",
+      "Les compteurs disent ce que l'enfant a ouvert et travaillé. Ce n'est pas une évaluation.",
+    ]));
+}
+
+/**
+ * La Récré dans la fiche de l'enfant : les applis (toutes installées par défaut), ce que l'enfant y a fait,
+ * et un bouton pour désinstaller ou réinstaller chacune.
+ */
+async function renderRecreCard(box, childId, name) {
+  const title = box.firstChild;
+  let rows;
+  try { rows = await api.get(`/api/children/${childId}/apps`); } catch (err) { box.lastChild.textContent = err.message; return; }
+  const byId = new Map(rows.map((r) => [r.app_id, r]));
+  const info = recreInfo();
+  const draw = () => box.replaceChildren(title,
+    el("p", { className: "hint", textContent: t("Des jeux en accès libre, à part des missions, sans note ni chrono. Les mots viennent des missions de {name}. Ces parties ne changent pas les révisions.", { name }) }),
+    info,
+    el("ul", { className: "recre-guide" }, ...APPS.map((a) => {
+      const m = a.manifest;
+      const r = byId.get(m.id) || { off: false, opens: 0, items: 0 };
+      const use = r.opens
+        ? tn(r.opens, "Ouvert une fois", "Ouvert {n} fois") + " · " + (m.subject === "maths" ? tn(r.items, "{n} calcul réussi", "{n} calculs réussis") : tn(r.items, "{n} mot réussi", "{n} mots réussis"))
+        : t("Pas encore ouvert");
+      return el("li", { className: r.off ? "off" : "" },
+        el("span", { className: "recre-icon", "aria-hidden": "true", textContent: m.icon }),
+        el("span", { className: "recre-guide-info" },
+          el("strong", { textContent: appText(m.name) + (r.off ? " · " + t("désinstallé") : "") }),
+          el("span", { className: "hint", textContent: appText(m.skill) }),
+          el("span", { className: "row-meta", textContent: use })),
+        el("button", {
+          type: "button", className: "btn btn-small " + (r.off ? "btn-secondary" : "btn-ghost"),
+          textContent: r.off ? t("⬇ Réinstaller") : t("Désinstaller"),
+          onclick: async () => {
+            try { await run(() => api.put(`/api/children/${childId}/apps/${m.id}`, { off: !r.off })); } catch (_) { return; }
+            byId.set(m.id, { ...r, off: !r.off });
+            toast(r.off ? t("{app} est de nouveau dans La Récré de {name}", { app: appText(m.name), name }) : t("{app} n'est plus dans La Récré de {name}", { app: appText(m.name), name }));
+            keepFocus(box, draw);
+          },
+        }));
+    })));
+  draw();
 }
 
 const LEVEL_LABEL = { help: "Avec aide", normal: "Normal", advanced: "Avancé" };

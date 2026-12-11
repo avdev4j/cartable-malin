@@ -1100,3 +1100,82 @@ body.spacing-on .tile.syl-tile { letter-spacing: .12em; }
 .result-fixed { font-family: var(--font-letters); font-size: 24px; font-weight: 700; white-space: pre; }
 .mini.syl-mini { padding: 0 8px; }
 .mini.syl-mini .silent { color: var(--silent-ink); background: var(--silent-bg); border-radius: 4px; }
+
+/* ---------- La Récré : jeux en accès libre ---------- */
+.kid-doors { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.kid-door {
+  display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 999px;
+  font-size: 22px; font-weight: 700; text-decoration: none; color: var(--ink); background: #fff;
+  border: 3px solid #e0ddff; box-shadow: 0 4px 0 #d6d8e4;
+}
+.kid-door.current { background: var(--purple); border-color: var(--purple); color: #fff; box-shadow: 0 4px 0 var(--purple-dark); }
+.recre-apps { list-style: none; padding: 0; margin: 0 auto; width: min(100%, 640px); display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+.recre-app { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 0 14px; }
+.recre-open {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 12px 8px; border: 0; background: none; width: 100%;
+  font: inherit; color: inherit; cursor: pointer; border-radius: var(--radius);
+}
+.recre-icon { font-size: 72px; line-height: 1; }
+.recre-name { font-size: 22px; font-weight: 700; text-align: center; }
+.app-title { font-size: 24px; margin: 0; flex: 1; text-align: center; }
+.app-root { display: flex; flex-direction: column; gap: 14px; align-items: center; }
+.app-root > * { width: min(100%, 720px); }
+
+/* Le Jardin des mots */
+.jardin-garden h2 { margin: 0 0 6px; }
+.jardin-flowers { list-style: none; margin: 0; padding: 10px 8px 4px; display: flex; flex-wrap: wrap; gap: 6px 10px;
+  background: linear-gradient(#fff 0 60%, #c9e8b5 60%); border-radius: 14px; }
+.jardin-flower { display: flex; flex-direction: column; align-items: center; min-width: 48px; }
+.jardin-bloom { font-size: 38px; line-height: 1.1; }
+.jardin-label { font-family: var(--font-letters); font-size: 14px; color: #2f5d1e; max-width: 96px; overflow-wrap: anywhere; text-align: center; }
+.jardin-flower.grow .jardin-bloom { animation: jardin-grow .9s ease-out; transform-origin: bottom center; }
+@keyframes jardin-grow { 0% { transform: scale(.1); opacity: 0; } 70% { transform: scale(1.2); opacity: 1; } 100% { transform: scale(1); } }
+.jardin-stage { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.jardin-instr { font-size: 20px; margin: 0; }
+.jardin-count { margin: 0; }
+.jardin-furrow {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 14px 12px;
+  background: #8d6e4f; border-radius: 18px; box-shadow: inset 0 4px 0 #6d533a; max-width: 100%;
+}
+.jardin-fixed { font-family: var(--font-letters); font-weight: 700; font-size: 40px; color: #fff; padding: 0 2px; }
+.jardin-hole {
+  width: 64px; height: 64px; border-radius: 50%; border: 3px dashed #c8a983; background: #6d533a; padding: 0;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.jardin-hole:disabled { cursor: default; }
+.jardin-hole.ok { border-style: solid; border-color: #7bd389; }
+.jardin-dot { color: #c8a983; font-size: 32px; }
+.jardin-seed { --tile-size: 56px; width: 56px; height: 56px; font-size: 34px; border-radius: 50% 50% 46% 46%; }
+.jardin-hole .jardin-seed { box-shadow: none; cursor: pointer; }
+.jardin-bag { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 12px; background: #fff3d6; border: 3px solid #f1c27d; border-radius: 22px; min-height: 84px; }
+.jardin-bag .jardin-seed { cursor: pointer; }
+.jardin-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.jardin-msg { font-size: 22px; min-height: 30px; }
+.jardin-end { text-align: center; }
+.jardin-end-title { font-size: 26px; font-weight: 700; margin: 6px 0; }
+body.spacing-on .jardin-furrow { gap: 14px; }
+body.spacing-on .jardin-fixed { letter-spacing: .12em; }
+body.size-large .jardin-seed { width: 64px; height: 64px; font-size: 40px; }
+body.size-large .jardin-hole { width: 72px; height: 72px; }
+body.size-xlarge .jardin-seed { width: 72px; height: 72px; font-size: 46px; }
+body.size-xlarge .jardin-hole { width: 80px; height: 80px; }
+@media (max-width: 420px) {
+  .kid-door { font-size: 18px; padding: 10px 16px; }
+  .jardin-hole { width: 52px; height: 52px; }
+  .jardin-seed { width: 46px; height: 46px; font-size: 28px; }
+  .jardin-fixed { font-size: 32px; }
+}
+
+/* La Récré dans la fiche de l'enfant (guide) */
+.recre-guide { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.recre-guide li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; background: #f7f6ff; }
+.recre-guide li.off { opacity: .75; background: #f1f1f4; }
+.recre-guide .recre-icon { font-size: 36px; }
+.recre-guide-info { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 2px; }
+.recre-info { margin: 4px 0 12px; }
+.recre-info > summary { list-style: none; display: inline-block; cursor: pointer; }
+.recre-info > summary::-webkit-details-marker { display: none; }
+.recre-info h3 { margin: 14px 0 4px; }
+.recre-info p, .recre-info-list { line-height: 1.5; }
+.recre-info-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.recre-studies a { font-weight: 700; }

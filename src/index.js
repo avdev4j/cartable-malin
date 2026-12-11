@@ -59,7 +59,7 @@ const fail = (status, message) => { throw new HttpError(status, message); };
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 11;
+const SCHEMA_VERSION = 12;
 
 async function ensureSchema(env) {
   if (schemaReady) return;
@@ -251,6 +251,14 @@ async function migrate(db, version) {
     // Langue de chaque mot (fr ou en). Une mission ne mélange pas les langues.
     await tryRun("ALTER TABLE words ADD COLUMN lang TEXT NOT NULL DEFAULT 'fr'");
   }
+  if (version < 12) {
+    // La Récré : applis de jeu en accès libre. Une ligne par enfant et par appli : désinstallée ou non (choix du guide),
+    // ce que l'enfant y a fait pousser (data, JSON court), et deux compteurs pour les stats du guide.
+    await tryRun(`CREATE TABLE IF NOT EXISTS child_apps (
+      child_id TEXT NOT NULL, app_id TEXT NOT NULL, off INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL DEFAULT '{}',
+      opens INTEGER NOT NULL DEFAULT 0, items INTEGER NOT NULL DEFAULT 0, updated_at INTEGER,
+      PRIMARY KEY (child_id, app_id))`);
+  }
 }
 
 /** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js).
@@ -412,6 +420,8 @@ async function route(request, url, env, ctx) {
         db.prepare("DELETE FROM word_results WHERE child_id = ?").bind(child.id),
         db.prepare("DELETE FROM evals WHERE child_id = ?").bind(child.id),
         db.prepare("DELETE FROM word_boxes WHERE child_id = ?").bind(child.id),
+        // La Récré : les compteurs repartent de zéro ; le jardin et les applis désinstallées restent.
+        db.prepare("UPDATE child_apps SET opens = 0, items = 0 WHERE child_id = ?").bind(child.id),
       ]);
       return json({ ok: true });
     }
@@ -432,6 +442,19 @@ async function route(request, url, env, ctx) {
       if (seg.length === 3 && m === "GET") return json(await sessionPayload(db, s, "/api/words", stepParam(request)));
       if (seg[3] === "results" && m === "POST") return saveResults(db, s, await body(request));
       if (seg[3] === "eval" && m === "POST") return saveEval(db, s, await body(request));
+    }
+    if (seg[2] === "apps") {
+      // La Récré vue par le guide : applis désinstallées pour cet enfant et ce qu'il y a fait.
+      const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
+      if (!child) fail(404, "Enfant introuvable");
+      if (seg.length === 3 && m === "GET") return json(await childApps(db, child.id));
+      if (seg.length === 4 && m === "PUT") {
+        const app = cleanAppId(seg[3]);
+        const b = await body(request);
+        await ensureAppRow(db, child.id, app);
+        await db.prepare("UPDATE child_apps SET off = ? WHERE child_id = ? AND app_id = ?").bind(b && b.off ? 1 : 0, child.id, app).run();
+        return json({ ok: true });
+      }
     }
     if (seg.length === 3 && seg[2] === "stats" && m === "GET") {
       const child = await db.prepare("SELECT id, name, avatar FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
@@ -455,6 +478,7 @@ async function route(request, url, env, ctx) {
         ops.push(db.prepare("DELETE FROM word_results WHERE child_id = ?").bind(seg[1]));
         ops.push(db.prepare("DELETE FROM evals WHERE child_id = ?").bind(seg[1]));
         ops.push(db.prepare("DELETE FROM kid_sessions WHERE child_id = ?").bind(seg[1]));
+        ops.push(db.prepare("DELETE FROM child_apps WHERE child_id = ?").bind(seg[1]));
         ops.push(db.prepare("DELETE FROM children WHERE id = ?").bind(seg[1]));
         await db.batch(ops);
         return json({ ok: true });
@@ -1493,6 +1517,7 @@ async function kidRoute(request, seg, m, env) {
     if (seg[2] === "results" && m === "POST") return saveResults(db, s, await body(request));
     if (seg[2] === "eval" && m === "POST") return saveEval(db, s, await body(request));
   }
+  if (seg[0] === "apps") return kidApps(request, seg.slice(1), m, db, kid);
   if (seg[0] === "phrases" && PHRASE_KEYS.includes(seg[1]) && seg[2] === "audio" && m === "GET") return phraseAudio(request, db, kid.parent_id, seg[1]);
   if (seg[0] === "words" && seg[1] && seg[2] === "audio" && m === "GET") {
     const row = await db.prepare("SELECT audio, audio_type FROM words WHERE id = ? AND parent_id = ?").bind(seg[1], kid.parent_id).first();
@@ -1500,6 +1525,91 @@ async function kidRoute(request, seg, m, env) {
     return withRange(request, new Response(new Uint8Array(row.audio), {
       headers: audioHeaders(row.audio_type),
     }));
+  }
+  fail(404, "Route inconnue");
+}
+
+// ---------------------------------------------------------------------------
+// La Récré : applis de jeu en accès libre, à part des missions.
+// Le catalogue des applis est côté app (public/apps/). Le serveur ne connaît que leurs identifiants :
+// une appli ajoutée par un contributeur n'a rien à changer ici.
+// ---------------------------------------------------------------------------
+const MAX_APPS_PER_CHILD = 100;
+const MAX_APP_DATA = 8000; // caractères de JSON : de quoi garder un jardin, pas plus
+const APP_WORDS = 10; // mots donnés à une appli pour une partie
+
+function cleanAppId(v) {
+  const id = String(v || "");
+  if (!/^[a-z][a-z0-9-]{1,31}$/.test(id)) fail(400, "Appli inconnue");
+  return id;
+}
+
+async function ensureAppRow(db, childId, app) {
+  const row = await db.prepare("SELECT off FROM child_apps WHERE child_id = ? AND app_id = ?").bind(childId, app).first();
+  if (row) return row;
+  await underQuota(db, "SELECT COUNT(*) AS n FROM child_apps WHERE child_id = ?", childId, MAX_APPS_PER_CHILD, "Trop d'applis pour cet enfant");
+  await db.prepare("INSERT OR IGNORE INTO child_apps (child_id, app_id) VALUES (?, ?)").bind(childId, app).run();
+  return { off: 0 };
+}
+
+async function childApps(db, childId) {
+  const { results } = await db.prepare("SELECT app_id, off, opens, items, updated_at FROM child_apps WHERE child_id = ?").bind(childId).all();
+  return results.map((r) => ({ app_id: r.app_id, off: !!r.off, opens: r.opens, items: r.items, updated_at: r.updated_at }));
+}
+
+/**
+ * Mots pour une partie : ceux des missions de l'enfant (et de ses révisions), dans sa langue, tirés au hasard.
+ * S'il en a trop peu, on complète avec les mots de départ du premier niveau (CP, ou Reception en anglais).
+ */
+async function appWords(db, kid) {
+  const lang = cleanLang(childOut(kid).settings.lang || "fr");
+  const { results: sessions } = await db.prepare("SELECT word_ids FROM sessions WHERE child_id = ? AND (kind IS NULL OR kind <> 'mult')").bind(kid.id).all();
+  const ids = new Set();
+  for (const s of sessions) for (const id of JSON.parse(s.word_ids || "[]")) ids.add(id);
+  const { results: boxes } = await db.prepare("SELECT word_id FROM word_boxes WHERE child_id = ?").bind(kid.id).all();
+  for (const b of boxes) ids.add(b.word_id);
+  let words = [];
+  if (ids.size) {
+    const { results } = await db.prepare(
+      `SELECT id, text, lang, silent, audio_v, (audio IS NOT NULL) AS has_audio FROM words
+       WHERE +parent_id = ? AND lang = ? AND id IN (SELECT value FROM json_each(?))`).bind(kid.parent_id, lang, JSON.stringify([...ids].slice(0, 500))).all();
+    words = results.map(wordOut);
+  }
+  const pick = (list, n) => list.map((w) => [Math.random(), w]).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]);
+  words = pick(words, APP_WORDS);
+  if (words.length < APP_WORDS) {
+    const level = lang === "en" ? "Reception" : "CP";
+    const have = new Set(words.map((w) => wordKey(w.text, w.lang)));
+    const extra = catalog().list.filter((c) => c.lang === lang && c.tags.includes(level) && !have.has(c.key));
+    words = words.concat(pick(extra, APP_WORDS - words.length).map((c) => ({ id: c.id, text: c.text, lang: c.lang, silent: c.silent, has_audio: false, audio_v: null })));
+  }
+  return { lang, words };
+}
+
+async function kidApps(request, seg, m, db, kid) {
+  if (seg.length === 0 && m === "GET") {
+    const { results } = await db.prepare("SELECT app_id, off, data FROM child_apps WHERE child_id = ?").bind(kid.id).all();
+    const progress = {};
+    for (const r of results) { try { progress[r.app_id] = JSON.parse(r.data || "{}"); } catch (_) { progress[r.app_id] = {}; } }
+    return json({ off: results.filter((r) => r.off).map((r) => r.app_id), progress });
+  }
+  if (seg.length === 1 && seg[0] === "words" && m === "GET") return json(await appWords(db, kid));
+  if (seg.length === 1 && m === "PUT") {
+    const app = cleanAppId(seg[0]);
+    const row = await ensureAppRow(db, kid.id, app);
+    if (row.off) fail(403, "Cette appli n'est pas installée");
+    const b = await body(request);
+    const sets = ["updated_at = ?"], args = [Date.now()];
+    if (b.data !== undefined) {
+      const data = JSON.stringify(typeof b.data === "object" && b.data && !Array.isArray(b.data) ? b.data : {});
+      if (data.length > MAX_APP_DATA) fail(413, "Trop de données pour cette appli");
+      sets.push("data = ?"); args.push(data);
+    }
+    if (b.opened) sets.push("opens = opens + 1");
+    const items = Math.max(0, Math.min(50, Number(b.items) | 0));
+    if (items) { sets.push("items = items + ?"); args.push(items); }
+    await db.prepare(`UPDATE child_apps SET ${sets.join(", ")} WHERE child_id = ? AND app_id = ?`).bind(...args, kid.id, app).run();
+    return json({ ok: true });
   }
   fail(404, "Route inconnue");
 }

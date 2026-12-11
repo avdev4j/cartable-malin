@@ -145,6 +145,8 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       }
       await page.goto(`/#/child/${child.id}`);
       await check(page, testInfo, `${screen}-stats-enfant`);
+      await page.locator(".recre-info > summary").click();
+      await check(page, testInfo, `${screen}-fiche-recre`);
       await page.goto(`/#/play/${session.id}`);
       await check(page, testInfo, `${screen}-mission-debut`);
       await page.click("#play-intro-start");
@@ -163,6 +165,12 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       await kid.goto(`/#/kid/play/${session.id}`);
       await kid.click("#play-intro-start");
       await check(kid, testInfo, `${screen}-enfant-jeu`);
+      await kid.goto("/#/kid/recre");
+      await expect(kid.locator(".recre-app").first()).toBeVisible();
+      await check(kid, testInfo, `${screen}-recre`);
+      await kid.goto("/#/kid/recre/jardin");
+      await expect(kid.locator(".jardin-furrow")).toBeVisible();
+      await check(kid, testInfo, `${screen}-recre-jardin`);
       await kid.close();
     });
 
