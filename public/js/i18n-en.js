@@ -856,13 +856,13 @@ export const EN = {
   "Il n'y a plus de place pour de nouveaux enregistrements. Supprime ceux qui ne servent plus.": "There's no more room for new recordings. Delete the ones you no longer use.",
   "Tu ne peux pas ajouter plus de 60 enfants": "You can't add more than 60 children",
   "Tu as déjà 2 000 missions : supprime les anciennes pour en créer": "You already have 2,000 missions: delete old ones to create more",
-  "Tu ne peux pas avoir plus de 5 000 mots": "You can't have more than 5,000 words",
   "Ce compte est désactivé. Contacte l'administrateur de Cartable Malin.": "This account is disabled. Contact the Cartable Malin administrator.",
   "Erreur serveur": "Server error",
 };
 
 /** Messages du serveur qui contiennent un mot ou un nombre : [motif, remplacement]. */
 export const EN_PATTERNS = [
+  [/^Tu as atteint la limite de ([\d ]+) mots\. Supprime ceux qui ne servent plus pour en ajouter d'autres\.$/, (m, n) => `You've reached the limit of ${n.replace(/ /g, ",")} words. Delete the ones you no longer use to add more.`],
   [/^Le mot « (.+) » existe déjà$/, "The word \"$1\" already exists"],
   [/^Trop d'essais\. Réessaie dans (\d+) minutes?\.$/, (m, n) => `Too many attempts. Try again in ${n} minute${n === "1" ? "" : "s"}.`],
   [/^Le prénom est obligatoire$/, "The first name is required"],

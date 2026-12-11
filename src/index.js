@@ -484,7 +484,7 @@ async function route(request, url, env, ctx) {
   }
   if (seg[0] === "words" && seg.length === 1 && m === "POST") {
     const b = await body(request);
-    const w = await findOrCreateWord(db, parent, b.text, b.silent, b.tags, cleanLang(b.lang));
+    const w = await findOrCreateWord(db, parent, b.text, b.silent, b.tags, cleanLang(b.lang), Number(env.WORD_LIMIT) || MAX_WORDS); // WORD_LIMIT : seulement pour les tests locaux
     return json({ ...(await getWord(db, w.id)), created: w.created }, w.created ? 201 : 200);
   }
   // Ajoute (ou retire) un tag à plusieurs mots d'un coup.
@@ -1172,7 +1172,7 @@ async function sessionCounts(db, pid) {
 }
 
 /** Un même mot (sans tenir compte des majuscules ni des espaces) n'est créé qu'une fois. */
-async function findOrCreateWord(db, parent, rawText, rawSilent, rawTags, lang = "fr") {
+async function findOrCreateWord(db, parent, rawText, rawSilent, rawTags, lang = "fr", maxWords = MAX_WORDS) {
   const pid = parent.id;
   const text = cleanWord(rawText);
   const key = wordKey(text, lang);
@@ -1189,7 +1189,6 @@ async function findOrCreateWord(db, parent, rawText, rawSilent, rawTags, lang = 
     }
   }
   const existing = await db.prepare("SELECT id, tags FROM words WHERE parent_id = ? AND text_key = ?").bind(pid, key).first();
-  if (!existing) await underQuota(db, "SELECT COUNT(*) AS n FROM words WHERE parent_id = ?", pid, MAX_WORDS, "Tu ne peux pas avoir plus de 5 000 mots");
   if (existing) {
     // Mot déjà là : on lui ajoute seulement les nouveaux tags.
     if (tags.length) {
@@ -1201,8 +1200,12 @@ async function findOrCreateWord(db, parent, rawText, rawSilent, rawTags, lang = 
   const n = Array.from(text).length;
   const silent = Array.isArray(rawSilent) ? [...new Set(rawSilent.filter((i) => Number.isInteger(i) && i >= 0 && i < n))] : [];
   const id = crypto.randomUUID();
-  await db.prepare("INSERT INTO words (id, list_id, parent_id, position, text, lang, silent, text_key, tags) VALUES (?, '', ?, 0, ?, ?, ?, ?, ?)")
-    .bind(id, pid, text, lang, JSON.stringify(silent), key, JSON.stringify(tags)).run();
+  // Le compte et l'ajout se font dans la même requête : des envois en rafale ne peuvent pas dépasser la limite.
+  const res = await db.prepare(
+    `INSERT INTO words (id, list_id, parent_id, position, text, lang, silent, text_key, tags)
+     SELECT ?, '', ?, 0, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM words WHERE parent_id = ?) < ?`)
+    .bind(id, pid, text, lang, JSON.stringify(silent), key, JSON.stringify(tags), pid, maxWords).run();
+  if (!res.meta || !res.meta.changes) fail(409, `Tu as atteint la limite de ${String(maxWords).replace(/\B(?=(\d{3})+$)/g, " ")} mots. Supprime ceux qui ne servent plus pour en ajouter d'autres.`);
   return { id, created: true };
 }
 
