@@ -25,6 +25,23 @@ export const CHANGELOG = [
     },
   },
   {
+    date: "2026-12-11",
+    title: "Tables : l'enfant passe lui-même au calcul suivant",
+    items: [
+      "Après une bonne réponse ou un calcul passé, la correction reste affichée. L'enfant touche « Calcul suivant » quand il a fini de lire. Avant, le calcul suivant arrivait tout seul au bout de 2 à 4 secondes.",
+      "Quand un calcul enchaîne plusieurs façons de jouer, le bouton « Continuer » mène à la suivante.",
+      "Le réglage « Je passe moi-même à la suite » n'apparaît plus dans ⚙️ pendant les tables, puisque l'enfant passe toujours lui-même au calcul suivant.",
+    ],
+    en: {
+      title: "Times tables: the child moves on to the next sum",
+      items: [
+        "After a right answer or a skipped sum, the correction stays on screen. The child taps \"Next sum\" when they've finished reading. Before, the next sum came up on its own after 2 to 4 seconds.",
+        "When a sum goes through several ways of playing, the \"Continue\" button leads to the next one.",
+        "The \"I move on myself\" setting no longer shows in ⚙️ during times tables, since the child always moves on to the next sum themselves.",
+      ],
+    },
+  },
+  {
     date: "2026-12-10",
     title: "Le bon mot parmi 3 : les mots suivent les réglages de lecture",
     items: [
