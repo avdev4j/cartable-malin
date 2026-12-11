@@ -2,6 +2,7 @@
   "name": "cartable-malin",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Application ludique d'aide aux devoirs pour enfants dys (dyslexie, dysgraphie)",
   "scripts": {
     "dev": "wrangler dev",
