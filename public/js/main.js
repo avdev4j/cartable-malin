@@ -1,6 +1,7 @@
 /* Point d'entrée : connexion et navigation.
    Guide (QG) : #/sessions, #/words, #/tags, #/children, #/child/:id, #/play/:id
-   Enfant : #/enfant (code), #/enfant/CODE (lien direct), #/kid (ses sessions), #/kid/play/:id */
+   Enfant : #/enfant (code), #/enfant/CODE (lien direct), #/kid (ses sessions), #/kid/play/:id,
+            #/kid/recre (La Récré, jeux en accès libre), #/kid/recre/:app (une appli) */
 import { api } from "./api.js";
 import { speech } from "./audio.js";
 import { $, el, show, keepFocus, askConfirm, labelEmojiButtons, toast, applyChildSettings, stickerFor, KINDS, displayText, PICTURES, PICTURE_LETTERS, PICTURE_COUNT } from "./util.js";
@@ -12,6 +13,7 @@ import { renderAdmin, renderAdminGuide } from "./admin.js";
 import { renderNews, markNewsLink } from "./changelog.js";
 import { initSayButtons, sayButton, setPhrases } from "./say.js";
 import { t, tn, setLang, deviceLang, saveDeviceLang, getLang } from "./i18n.js";
+import { showRecre, openApp, closeApp } from "./recre.js";
 
 let me = null;
 let kid = null;
@@ -112,6 +114,8 @@ async function kidRoute(page, id, sub) {
   if (!kid) {
     try { kid = await api.get("/api/kid/me"); } catch (_) { return; } // 401 -> écran du code
   }
+  if (id === "recre") return sub ? openApp(kid, sub) : showRecre(kid);
+  closeApp();
   if (id === "play" && sub) {
     try {
       const data = await api.get(`/api/kid/sessions/${sub}`);
@@ -382,7 +386,7 @@ $("logout-btn").addEventListener("click", async () => {
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   const hadController = !!navigator.serviceWorker.controller;
   let pendingReload = false;
-  const playing = () => ["screen-game", "screen-results", "screen-play-intro", "screen-end"].some((id) => $(id).classList.contains("active"));
+  const playing = () => ["screen-game", "screen-results", "screen-play-intro", "screen-end", "screen-app"].some((id) => $(id).classList.contains("active"));
   const reloadIfIdle = () => { if (pendingReload && !playing()) { pendingReload = false; location.reload(); } };
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return; // première installation : rien à recharger

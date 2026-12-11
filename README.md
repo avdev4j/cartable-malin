@@ -46,6 +46,7 @@ The app works in French and in English.
   - ✖️ *Times tables*: chosen tables, 10, 20 or 30 questions, 3 answers to choose from.
 - **📚 Step-by-step path** (a word activity): the same word list practised in 2 to 4 steps, each with its own activity and level (by default: 👀 the right word out of 3, 🧩 missing letters with help, 🔤 build the word at normal level). The child goes through the steps in one session. Between two steps, they can carry on or take a break and pick up later at the next step. The child says how it felt at the end of the path. A mission's 📚 button creates a path with its words. Only the last step moves words between review boxes. Today's mission becomes a path when some words are in box 1 or 2 (the right word out of 3 and missing letters for those words, then every word to build, 8 words at most).
 - **📒 Sticker album**: one sticker for each day the child plays. The app rewards regular practice, with no grades and no streak to lose. The album is on the child's screen and in their page.
+- **🛝 Playtime** (« La Récré » in French): games the child can open whenever they like, separate from missions. Each game is an app. Every app is installed by default, and the child's page lists them with what the child has done in each. The guide can uninstall an app for one child and reinstall it later; what the child grew in it is kept. Games use the words from the child's missions and reviews (in their language), or the first-level starter words if there are too few. They don't change the review boxes or the mission stats.
 
 **The child's game** (« ▶ Play » on a mission, or « 🧒 I'm a child » plus a code)
 - On the very first tile word, an animated hand shows the gesture (tap or drag a letter into a slot), once per child and per device. It never shows in calm mode, and does not move if the device asks for reduced motion.
@@ -58,6 +59,10 @@ The app works in French and in English.
 - Wrong letters are marked ✗ (dotted border) and correct ones ✓, so color is not the only cue.
 - At the end of each set: a summary, then **➡ Next set**, **✏️ Fix the missed words** or **🔁 Try everything again**. At the end of the mission, **🏁 Finish** leads to the feeling check. Missed words come back in Today's mission.
 - At the end of the mission: self-assessment on 5 levels (very hard to very easy).
+
+**Playtime** (« 🛝 Playtime » on the child's screen, next to « 🎯 My missions »)
+- A grid of big icons, one per installed app. 🔈 reads the game's name and what it's about.
+- 🌷 *The Word Garden* (built on « Build the word »): the child hears a word and plants its seed letters in the furrow, in order. If the word is right, a flower grows with the word written under it. Seeds in the wrong place go back into the bag, and the right ones stay planted. « 💡 One seed » plants the next correct letter, and « ⏭ Skip this word » shows the word. A game has 10 words. The garden keeps its last 60 flowers from one game to the next. There's no score and no timer.
 
 Voice used: the guide's recording, otherwise a server voice if `GOOGLE_TTS_API_KEY` is set, otherwise the browser's speech synthesis, in the word's language.
 
@@ -84,6 +89,31 @@ npm run deploy
 ```
 
 Automatic deployment: every push to `main` is deployed by Cloudflare (Workers Builds).
+
+### Making an app for Playtime
+
+A Playtime app is one folder in `public/apps/`. Start from the sample app in `public/apps/modele/`, which is not in the catalogue.
+
+1. Copy `public/apps/modele/` to `public/apps/my-app/`. The folder name is the app's id: lowercase letters, digits and dashes.
+2. In `app.js`, fill in `manifest` (`id`, `icon`, `name`, `about` and `skill` in French and English, `subject`: `words` or `maths`, `ages`), then write the game in `start(ctx)`. `start` can return a function, which is called when the child leaves the app.
+3. Add the app to `public/apps/registry.js`, and its file to the list in `public/sw.js` so it works offline.
+4. Add a Playwright test, and check the visual test at 360 px and 1366 px.
+
+The app only talks to `ctx`, the shared contract given by `public/js/recre.js`:
+
+| `ctx` | What it does |
+| --- | --- |
+| `root` | The element the app draws in |
+| `words()` | Up to 10 words for one game, in the child's language: `{ lang, words: [{ id, text, lang, silent, … }] }` |
+| `sayWord(word)`, `say(text)` | Reads a word with the guide's recorded voice (browser voice otherwise), or reads an instruction |
+| `letters(word)` | The word's letters as the child sees them: capital at the start, silent letters, look-alike letters, the article to show as it is (`fixed`) |
+| `tileClass(letter)` | CSS classes for a letter tile, the same as in missions |
+| `settings`, `calm` | The child's settings; `calm` is true in calm mode or when the device asks for less motion |
+| `t(fr, vars)` | Translates a French text: first the app's own `en` export, then the app's dictionary |
+| `progress`, `save(data, { items })` | What the child already did in the app (up to 8,000 characters of JSON), and how to keep it; `items` counts words or sums worked on, shown to the guide |
+| `sfx`, `exit()`, `el`, `shuffle` | Short sounds, back to Playtime, small drawing helpers |
+
+Rules checked before merging: no score, stars, lives or timer the child can lose to; one subject per app (words or maths, never both); no network calls and no image or script from another site (the CSP blocks them anyway); texts in French and English; no animation when `ctx.calm` is true; works with a finger on an iPhone. The server only knows app ids, so a new app needs no change in `src/index.js`.
 
 ### Contributing
 
@@ -128,6 +158,7 @@ L'app fonctionne en français et en anglais.
 - **Activités** (une par mission, jamais mélangées) : 🔤 *Recomposer le mot*, 🧩 *Lettres manquantes* (une partie des lettres est déjà posée, en priorité on fait trouver les lettres muettes), 👀 *Le bon mot parmi 3* (on écoute, on choisit l'orthographe juste parmi des erreurs plausibles : son proche, lettre miroir, lettres inversées, lettre muette oubliée), 🧱 *Assembler les syllabes* (plusieurs mots par écran, chacun avec son 🔊 ; leurs syllabes sont mélangées et l'enfant reforme chaque mot ; le guide choisit 2 à 5 mots au plus par écran, 3 par défaut, et les mots sont répartis au plus juste : 5 mots avec 3 au plus donnent 3 puis 2 ; avec aide, l'ampoule place la syllabe suivante ; en avancé, des syllabes en trop tirées d'erreurs plausibles), ✖️ *Tables de multiplication* (tables choisies, 10, 20 ou 30 calculs, 3 réponses proposées).
 - **📚 Parcours en étapes** (une activité de mots) : la même liste de mots travaillée en 2 à 4 étapes, chacune avec son activité et son niveau (par défaut : 👀 le bon mot parmi 3, 🧩 lettres manquantes avec aide, 🔤 recomposer en normal). L'enfant enchaîne les étapes dans la même séance ; entre deux étapes, il continue ou fait une pause, et reprend plus tard à l'étape suivante. Ressenti à la fin du parcours. Le bouton 📚 d'une mission crée un parcours avec ses mots. Seule la dernière étape fait changer les boîtes de révision. La Mission du jour devient un parcours quand des mots sont en boîte 1 ou 2 (bon mot parmi 3 et lettres manquantes pour eux, puis tous les mots à recomposer, 8 mots au plus).
 - **📒 Autocollants** : un par jour où l'enfant joue. On récompense la régularité, sans note ni série perdue. L'album est sur l'écran de l'enfant et dans sa fiche.
+- **🛝 La Récré** : des jeux que l'enfant ouvre quand il veut, à part des missions. Chaque jeu est une appli. Toutes les applis sont installées par défaut, et la fiche de l'enfant les liste avec ce qu'il y a fait. Le guide peut désinstaller une appli pour un enfant et la réinstaller plus tard ; ce que l'enfant y a fait pousser est gardé. Les jeux prennent les mots des missions et des révisions de l'enfant (dans sa langue), ou les mots de départ du premier niveau s'il y en a trop peu. Ils ne changent ni les boîtes de révision ni les stats des missions.
 
 **Jeu de l'enfant** (▶ Jouer sur une mission, ou « Je suis un enfant » + code)
 - Au tout premier mot à tuiles, une main animée montre le geste (toucher ou glisser une lettre dans une case), une fois par enfant et par appareil ; jamais en mode calme, et sans mouvement si l'appareil demande moins d'animations.
@@ -140,6 +171,10 @@ L'app fonctionne en français et en anglais.
 - Les lettres fausses sont marquées ✗ (bord en pointillés) et les bonnes ✓, pas seulement par la couleur.
 - À la fin de chaque série : résumé, puis **Série suivante**, **Corriger les mots ratés** ou **Tout réessayer**. À la fin de la mission, **Terminer** mène au ressenti. Les mots ratés reviennent dans la Mission du jour.
 - À la fin de la mission : auto-évaluation en 5 niveaux (très difficile → très facile).
+
+**La Récré** (« 🛝 La Récré » sur l'écran de l'enfant, à côté de « 🎯 Mes missions »)
+- Une grille de grosses icônes, une par appli installée. 🔈 lit le nom du jeu et ce qu'on y fait.
+- 🌷 *Le Jardin des mots* (sur le modèle de « Recomposer le mot ») : l'enfant écoute un mot et plante ses graines-lettres dans le sillon, dans l'ordre. Mot juste : une fleur pousse avec le mot écrit dessous. Les graines mal placées reviennent dans le sachet, les bonnes restent plantées. « 💡 Une graine » plante la bonne lettre suivante, « ⏭ Passer ce mot » montre le mot. Une partie compte 10 mots. Le jardin garde ses 60 dernières fleurs d'une partie à l'autre. Pas de score ni de chrono.
 
 Voix utilisée : l'enregistrement du guide, sinon une voix serveur si `GOOGLE_TTS_API_KEY` est configuré, sinon la synthèse vocale du navigateur.
 
@@ -165,6 +200,31 @@ npm run deploy
 ```
 
 Déploiement automatique : chaque push sur `main` est déployé par Cloudflare (Workers Builds).
+
+### Créer une appli pour La Récré
+
+Une appli de La Récré est un dossier de `public/apps/`. On part de l'appli modèle, `public/apps/modele/`, qui n'est pas dans le catalogue.
+
+1. Copier `public/apps/modele/` vers `public/apps/mon-appli/`. Le nom du dossier est l'identifiant de l'appli : minuscules, chiffres et tirets.
+2. Dans `app.js`, remplir `manifest` (`id`, `icon`, `name`, `about` et `skill` en français et en anglais, `subject` : `words` ou `maths`, `ages`), puis écrire le jeu dans `start(ctx)`. `start` peut renvoyer une fonction, appelée quand l'enfant quitte l'appli.
+3. Ajouter l'appli dans `public/apps/registry.js`, et son fichier dans la liste de `public/sw.js` pour qu'elle marche hors ligne.
+4. Ajouter un test Playwright et vérifier le contrôle visuel à 360 px et 1366 px.
+
+L'appli ne parle qu'à `ctx`, le contrat commun fourni par `public/js/recre.js` :
+
+| `ctx` | Ce qu'il fait |
+| --- | --- |
+| `root` | L'élément où l'appli dessine |
+| `words()` | 10 mots au plus pour une partie, dans la langue de l'enfant : `{ lang, words: [{ id, text, lang, silent, … }] }` |
+| `sayWord(word)`, `say(text)` | Lit un mot avec la voix enregistrée par le guide (sinon la voix du navigateur), ou lit une consigne |
+| `letters(word)` | Les lettres du mot comme l'enfant les voit : majuscule au début, lettres muettes, lettres qui se ressemblent, article à afficher tout fait (`fixed`) |
+| `tileClass(letter)` | Les classes CSS d'une tuile de lettre, les mêmes que dans les missions |
+| `settings`, `calm` | Les réglages de l'enfant ; `calm` est vrai en mode calme ou si l'appareil demande moins d'animations |
+| `t(fr, vars)` | Traduit un texte écrit en français : d'abord l'export `en` de l'appli, puis le dictionnaire de l'app |
+| `progress`, `save(data, { items })` | Ce que l'enfant a déjà fait dans l'appli (8 000 caractères de JSON au plus), et de quoi le garder ; `items` compte les mots ou calculs travaillés, montrés au guide |
+| `sfx`, `exit()`, `el`, `shuffle` | Petits sons, retour à La Récré, petits outils pour dessiner |
+
+Règles vérifiées avant la fusion : pas de score, d'étoiles, de vies ni de chrono qui fait perdre ; une seule matière par appli (des mots ou des calculs, jamais les deux) ; pas d'appel réseau ni d'image ou de script d'un autre site (la CSP les bloque de toute façon) ; textes en français et en anglais ; pas d'animation quand `ctx.calm` est vrai ; utilisable au doigt sur iPhone. Le serveur ne connaît que les identifiants des applis : une nouvelle appli ne demande aucun changement dans `src/index.js`.
 
 ### Contribuer
 

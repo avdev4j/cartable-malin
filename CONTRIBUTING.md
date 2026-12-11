@@ -40,6 +40,7 @@ No Cloudflare account is needed to run the app locally.
 2. Keep each pull request focused on one change.
 3. Add or update Playwright tests in `tests/` when behaviour changes. `npm test` must pass; GitHub Actions runs it on every pull request.
 4. App texts are written in French in the code. Add the English version in `public/js/i18n-en.js`.
+   A new game for Playtime is an app in `public/apps/`: see "Making an app for Playtime" in the README.
 5. If you change the README, update both the English and French parts.
 6. Write commit messages in English.
 
@@ -91,6 +92,7 @@ Pas besoin de compte Cloudflare pour faire tourner l'app en local.
 2. Une pull request = un seul changement.
 3. Ajoutez ou mettez à jour les tests Playwright dans `tests/` quand le comportement change. `npm test` doit passer ; GitHub Actions le lance sur chaque pull request.
 4. Les textes de l'app sont écrits en français dans le code. Ajoutez leur version anglaise dans `public/js/i18n-en.js`.
+   Un nouveau jeu pour La Récré est une appli de `public/apps/` : voir « Créer une appli pour La Récré » dans le README.
 5. Si vous modifiez le README, mettez à jour les parties anglaise et française.
 6. Écrivez les messages de commit en anglais.
 

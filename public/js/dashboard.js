@@ -6,6 +6,8 @@ import { LEVELS_ORDER } from "./wordlists.js";
 import { recordWords } from "./recordall.js";
 import { learningCards } from "./learning.js";
 import { t, tn, locale, getLang, LANGS } from "./i18n.js";
+import { APPS } from "../apps/registry.js";
+import { appText } from "./recre.js";
 
 /** Même règle que le serveur : un mot ne diffère pas d'un autre par les majuscules ou les espaces. */
 const wordKey = (s) => String(s || "").normalize("NFC").replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
@@ -1170,12 +1172,53 @@ export async function showChildStats(id) {
         window.print();
       },
     }));
-  $("stats-body").replaceChildren(printBar, tiles, learning[0], history, ...learning.slice(1), hard, evalBars, reset);
+  const recre = el("div", { className: "card recre-card" },
+    el("h2", { textContent: t("🛝 La Récré") }),
+    el("p", { className: "empty", textContent: t("Chargement…") }));
+  $("stats-body").replaceChildren(printBar, tiles, learning[0], history, ...learning.slice(1), hard, evalBars, recre, reset);
+  renderRecreCard(recre, id, st.child.name);
   try {
     renderHistory(history, await api.get(`/api/children/${id}/history`));
   } catch (err) {
     history.lastChild.textContent = err.message;
   }
+}
+
+/**
+ * La Récré dans la fiche de l'enfant : les applis (toutes installées par défaut), ce que l'enfant y a fait,
+ * et un bouton pour désinstaller ou réinstaller chacune.
+ */
+async function renderRecreCard(box, childId, name) {
+  const title = box.firstChild;
+  let rows;
+  try { rows = await api.get(`/api/children/${childId}/apps`); } catch (err) { box.lastChild.textContent = err.message; return; }
+  const byId = new Map(rows.map((r) => [r.app_id, r]));
+  const draw = () => box.replaceChildren(title,
+    el("p", { className: "hint", textContent: t("Des jeux en accès libre, à part des missions, sans note ni chrono. Les mots viennent des missions de {name}. Ces parties ne changent pas les révisions.", { name }) }),
+    el("ul", { className: "recre-guide" }, ...APPS.map((a) => {
+      const m = a.manifest;
+      const r = byId.get(m.id) || { off: false, opens: 0, items: 0 };
+      const use = r.opens
+        ? tn(r.opens, "Ouvert une fois", "Ouvert {n} fois") + " · " + (m.subject === "maths" ? tn(r.items, "{n} calcul réussi", "{n} calculs réussis") : tn(r.items, "{n} mot réussi", "{n} mots réussis"))
+        : t("Pas encore ouvert");
+      return el("li", { className: r.off ? "off" : "" },
+        el("span", { className: "recre-icon", "aria-hidden": "true", textContent: m.icon }),
+        el("span", { className: "recre-guide-info" },
+          el("strong", { textContent: appText(m.name) + (r.off ? " · " + t("désinstallé") : "") }),
+          el("span", { className: "hint", textContent: appText(m.skill) }),
+          el("span", { className: "row-meta", textContent: use })),
+        el("button", {
+          type: "button", className: "btn btn-small " + (r.off ? "btn-secondary" : "btn-ghost"),
+          textContent: r.off ? t("⬇ Réinstaller") : t("Désinstaller"),
+          onclick: async () => {
+            try { await run(() => api.put(`/api/children/${childId}/apps/${m.id}`, { off: !r.off })); } catch (_) { return; }
+            byId.set(m.id, { ...r, off: !r.off });
+            toast(r.off ? t("{app} est de nouveau dans La Récré de {name}", { app: appText(m.name), name }) : t("{app} n'est plus dans La Récré de {name}", { app: appText(m.name), name }));
+            keepFocus(box, draw);
+          },
+        }));
+    })));
+  draw();
 }
 
 const LEVEL_LABEL = { help: "Avec aide", normal: "Normal", advanced: "Avancé" };

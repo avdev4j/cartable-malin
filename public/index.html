@@ -30,6 +30,9 @@
   <link rel="modulepreload" href="/js/passkey.js">
   <link rel="modulepreload" href="/js/admin.js">
   <link rel="modulepreload" href="/js/changelog.js">
+  <link rel="modulepreload" href="/js/recre.js">
+  <link rel="modulepreload" href="/apps/registry.js">
+  <link rel="modulepreload" href="/apps/jardin/app.js">
 </head>
 <body>
 <main id="app">
@@ -125,9 +128,37 @@
       <h1 id="kid-title">Salut !</h1>
       <p class="subtitle say-row"><span id="kid-sub">Choisis une mission</span> <button type="button" class="btn-say" data-say="kid-title kid-sub" data-key="choose_mission" aria-label="Écouter">🔈</button></p>
     </header>
+    <nav class="kid-doors" aria-label="Mes espaces">
+      <span class="kid-door current" aria-current="page"><span aria-hidden="true">🎯</span> Mes missions</span>
+      <a id="kid-recre-link" href="#/kid/recre" class="kid-door"><span aria-hidden="true">🛝</span> La Récré</a>
+    </nav>
     <ul id="kid-sessions" class="kid-sessions"></ul>
     <section id="kid-album" class="card album hidden" aria-label="Mon album d'autocollants"></section>
     <section id="kid-known" class="card hidden" aria-label="Les mots que je connais"></section>
+  </section>
+
+  <!-- ===== La Récré : jeux en accès libre de l'enfant ===== -->
+  <section id="screen-recre" class="screen">
+    <header class="topnav">
+      <div class="brand"><span aria-hidden="true">🎒</span> Cartable Malin</div>
+    </header>
+    <nav class="kid-doors" aria-label="Mes espaces">
+      <a href="#/kid" class="kid-door"><span aria-hidden="true">🎯</span> Mes missions</a>
+      <span class="kid-door current" aria-current="page"><span aria-hidden="true">🛝</span> La Récré</span>
+    </nav>
+    <header class="hero">
+      <h1 id="recre-title">La Récré</h1>
+      <p class="subtitle say-row"><span id="recre-sub">Choisis un jeu</span> <button type="button" class="btn-say" data-say="recre-title recre-sub" aria-label="Écouter">🔈</button></p>
+    </header>
+    <ul id="recre-apps" class="recre-apps"></ul>
+  </section>
+
+  <section id="screen-app" class="screen">
+    <header class="topnav">
+      <a href="#/kid/recre" class="btn btn-small btn-ghost">⬅ La Récré</a>
+      <h1 id="app-title" class="app-title"></h1>
+    </header>
+    <div id="app-root" class="app-root"></div>
   </section>
 
   <!-- ===== QG du guide (tableau de bord) ===== -->
