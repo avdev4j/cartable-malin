@@ -26,6 +26,21 @@ export const CHANGELOG = [
   },
   {
     date: "2026-12-11",
+    title: "Syllabes en couleur : les lettres posées gardent leur couleur",
+    items: [
+      "En niveau « Avec aide », une case perdait la couleur de sa syllabe dès qu'une lettre y était posée, parce que la tuile blanche la recouvrait. Maintenant, la lettre posée prend la couleur de sa syllabe.",
+      "Une lettre muette reste grise, avec un contour de la couleur de sa syllabe.",
+    ],
+    en: {
+      title: "Syllables in colour: placed letters keep their colour",
+      items: [
+        "At the \"With help\" level, a box lost its syllable colour as soon as a letter was placed in it, because the white tile covered it. Now the placed letter takes its syllable's colour.",
+        "A silent letter stays grey, with an outline in its syllable's colour.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-11",
     title: "Nouvelle activité : assembler les syllabes",
     items: [
       "🧱 L'enfant voit plusieurs mots à la fois, chacun avec son 🔊 et ses cases. Les syllabes de ces mots sont mélangées en dessous, et il les range pour reformer chaque mot.",
