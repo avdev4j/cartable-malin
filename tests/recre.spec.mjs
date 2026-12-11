@@ -53,9 +53,10 @@ test("La Récré : l'enfant ouvre le Jardin des mots, une fleur pousse et reste 
   await expect(kid.locator(".jardin-flower")).toHaveCount(1);
 
   // Le guide voit ce que l'enfant a fait, et les missions et révisions ne bougent pas.
-  const apps = await (await page.request.get(`/api/children/${child.id}/apps`)).json();
-  expect(apps).toEqual([expect.objectContaining({ app_id: "jardin", off: false, items: 1 })]);
-  expect(apps[0].opens).toBeGreaterThanOrEqual(2);
+  // L'ouverture est enregistrée sans attendre la réponse du serveur : on laisse à la requête le temps d'arriver.
+  const jardinRow = async () => (await (await page.request.get(`/api/children/${child.id}/apps`)).json()).find((a) => a.app_id === "jardin");
+  await expect.poll(async () => (await jardinRow()).opens).toBeGreaterThanOrEqual(2);
+  expect(await jardinRow()).toEqual(expect.objectContaining({ app_id: "jardin", off: false, items: 1 }));
   const stats = await (await page.request.get(`/api/children/${child.id}/stats`)).json();
   expect(stats.words_played).toBe(0);
   expect(errors).toEqual([]);
