@@ -215,11 +215,11 @@ const CONFUSABLE = {
   s: "zc", z: "s", c: "sk", k: "c", g: "jq", j: "g", a: "oe", e: "ai", i: "el", o: "au", l: "it", r: "l",
 };
 /** Lettres en plus pour le niveau avancé : surtout des lettres qu'on confond avec celles du mot. */
-export function decoyLetters(word, count) {
+export function decoyLetters(word, count, lang = "fr") {
   const letters = Array.from(word.toLocaleLowerCase("fr-FR")).filter(isLetter);
   const pool = [];
   for (const c of letters) for (const x of CONFUSABLE[c] || "") pool.push(x);
-  const alphabet = "abcdefghijlmnopqrstuvz";
+  const alphabet = lang === "en" ? "abcdefghijklmnoprstuvwy" : "abcdefghijlmnopqrstuvz";
   const out = [];
   for (let n = 0; n < count; n++) {
     const fromPool = pool.length && Math.random() < 0.7;
@@ -244,11 +244,12 @@ export function applyChildSettings(settings) {
 }
 
 /**
- * Longueur de l'article en tête du mot (« la girafe » -> 3, « l'école » -> 2), 0 sinon.
+ * Longueur de l'article en tête du mot (« la girafe » -> 3, « l'école » -> 2, « an apple » -> 3), 0 sinon.
  * Dans le jeu, l'article est affiché tout fait : l'enfant recompose seulement le nom.
  */
-export function articleLength(text) {
-  const m = /^(?:(?:le|la|les|un|une|des)\s+|l['’](?=\p{L}))/iu.exec(text || "");
+export function articleLength(text, lang = "fr") {
+  const re = lang === "en" ? /^(?:the|an|a)\s+/iu : /^(?:(?:le|la|les|un|une|des)\s+|l['’](?=\p{L}))/iu;
+  const m = re.exec(text || "");
   if (!m) return 0;
   // Ne pas traiter « la » seul ou un mot sans nom derrière.
   return Array.from(m[0]).length < Array.from(text.trim()).length ? Array.from(m[0]).length : 0;
@@ -263,15 +264,22 @@ const SOUND_SWAPS = [
   ["qu", "k"], ["ge", "je"], ["g", "j"], ["j", "g"], ["m", "n"], ["n", "m"], ["t", "d"], ["d", "t"], ["f", "v"],
   ["v", "f"], ["ç", "ss"], ["s", "z"], ["z", "s"], ["oi", "oa"], ["ou", "o"], ["gn", "ni"], ["ill", "y"], ["y", "ill"],
 ];
+/* En anglais : les sons qui s'écrivent de plusieurs façons (« ee » / « ea », « ai » / « ay »…). */
+const EN_SOUND_SWAPS = [
+  ["ee", "ea"], ["ea", "ee"], ["ai", "ay"], ["ay", "ai"], ["oa", "ow"], ["ow", "ou"], ["ou", "ow"], ["oo", "u"],
+  ["igh", "i"], ["ck", "k"], ["k", "ck"], ["c", "k"], ["ph", "f"], ["sh", "ch"], ["ch", "sh"], ["th", "f"],
+  ["ar", "a"], ["er", "ur"], ["ir", "ur"], ["or", "aw"], ["y", "i"], ["i", "y"], ["s", "z"], ["wh", "w"], ["kn", "n"],
+  ["wr", "r"], ["mb", "m"], ["ie", "ei"], ["u", "oo"], ["e", "i"], ["a", "e"],
+];
 const MIRRORS = { b: "d", d: "b", p: "q", q: "p" };
 
 /** n variantes fautives d'un mot : son proche, lettre miroir, lettres inversées, lettre doublée ou oubliée. */
-export function wordDistractors(text, n) {
-  const art = articleLength(text);
+export function wordDistractors(text, n, lang = "fr") {
+  const art = articleLength(text, lang);
   const head = text.slice(0, art), noun = text.slice(art);
   const out = new Set();
   const add = (v) => { if (v && v !== noun && /\p{L}/u.test(v)) out.add(head + v); };
-  for (const [from, to] of SOUND_SWAPS) {
+  for (const [from, to] of lang === "en" ? EN_SOUND_SWAPS : SOUND_SWAPS) {
     let i = noun.indexOf(from, 1);
     if (i < 0 && from.length > 1) i = noun.indexOf(from);
     if (i >= 0) add(noun.slice(0, i) + to + noun.slice(i + from.length));
@@ -284,7 +292,7 @@ export function wordDistractors(text, n) {
     if (noun[i] === noun[i - 1]) add(noun.slice(0, i) + noun.slice(i + 1)); // « ballon » -> « balon »
     else if (/[lmnrst]/.test(noun[i]) && /[aeiouéèy]/.test(noun[i - 1] || "")) add(noun.slice(0, i) + noun[i] + noun.slice(i)); // « tomate » -> « tommate »
   }
-  if (/[dtsxpe]$/.test(noun) && noun.length > 3) add(noun.slice(0, -1)); // lettre muette finale oubliée
+  if (/[dtsxpe]$/.test(noun) && noun.length > 3) add(noun.slice(0, -1)); // lettre muette finale oubliée (« cake » -> « cak »)
   const pool = shuffle([...out]);
   // Variété : au plus une variante de chaque longueur d'écart, puis le reste.
   return pool.slice(0, n).length === n ? pool.slice(0, n) : [...pool, ...[noun + "e", noun + "s"].map((v) => head + v)].slice(0, n);

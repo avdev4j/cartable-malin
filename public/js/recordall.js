@@ -14,8 +14,8 @@ export function recordWords(words, onClose, opts = {}) {
   const audioUrl = opts.audioUrl || wordUrl;
   const putUrl = opts.putUrl || ((w) => `/api/words/${w.id}/audio`);
   const unit = opts.unit || t("Mot");
-  // Langue de la voix de secours : les mots sont en français ; les consignes, dans la langue de l'interface.
-  const lang = opts.lang || "fr";
+  // Langue de la voix de secours : celle de chaque mot ; pour les consignes, celle de l'interface.
+  const langOf = (w) => w.lang || opts.lang || "fr";
   const show = opts.show || ((w) => displayText(w.text).join(""));
   if (!words.length) return;
   if (!recorder.supported) { toast(t("Le micro n'est pas disponible sur cet appareil."), "bad"); return; }
@@ -49,7 +49,7 @@ export function recordWords(words, onClose, opts = {}) {
         }),
         el("button", {
           type: "button", className: "btn btn-big btn-secondary", textContent: "🔊", "aria-label": t("Écouter"),
-          onclick: () => speech.say(w.text, { audioUrl: audioUrl(w), lang }),
+          onclick: () => speech.say(w.text, { audioUrl: audioUrl(w), lang: langOf(w) }),
         })),
       el("div", { className: "record-nav" },
         el("button", { type: "button", className: "btn btn-ghost", textContent: t("⬅ Précédent"), disabled: i === 0 || recording, onclick: () => { i--; render(); } }),
@@ -75,7 +75,7 @@ export function recordWords(words, onClose, opts = {}) {
           w.has_audio = true;
           w.audio_v = r.audio_v;
           render();
-          speech.say(w.text, { audioUrl: audioUrl(w), lang });
+          speech.say(w.text, { audioUrl: audioUrl(w), lang: langOf(w) });
         } catch (err) { toast(err.message, "bad"); }
       });
       render();
