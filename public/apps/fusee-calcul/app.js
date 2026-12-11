@@ -1,6 +1,7 @@
 /* La Fusée des calculs : un calcul s'affiche, et la fusée vise le rocher du bon résultat.
    Le rocher devient une planète qui reste dans la galaxie de l'enfant. Pas de score ni de chrono. */
-import { runArcade, EN as ARCADE } from "../commun/arcade.js";
+import { runAction, EN as ENGINE } from "../commun/moteur.js";
+import { createFusee, EN as GAME, LEVEL_SIZE, levelName } from "../commun/fusee.js";
 import { chooseCalc, calcRound, EN as SOURCES } from "../commun/sources.js";
 
 export const manifest = {
@@ -16,11 +17,16 @@ export const manifest = {
   ages: "6-10",
 };
 
-export const en = { ...ARCADE, ...SOURCES };
+export const en = { ...ENGINE, ...GAME, ...SOURCES };
 
 export function start(ctx) {
-  return runArcade(ctx, {
+  return runAction(ctx, {
     theme: "fusee",
+    needsStart: false,
+    instr: "Vise le bon rocher et tire. Bouge avec les flèches ou ton doigt, tire avec Espace ou 🔥.",
+    levelSize: LEVEL_SIZE,
+    levelName: levelName(ctx.t),
+    createGame: createFusee,
     prepare: async (box) => {
       const cfg = await chooseCalc(ctx, box, ctx.progress.calc);
       ctx.save({ ...ctx.progress, calc: cfg });

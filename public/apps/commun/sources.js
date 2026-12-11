@@ -66,9 +66,9 @@ export function chooseCalc(ctx, box, last) {
     box.replaceChildren(el("div", { className: "card arcade-picker" },
       el("h2", { textContent: t("Quels calculs ?") }),
       el("div", { className: "arcade-picker-grid arcade-ops" },
-        el("button", { type: "button", className: "btn btn-big btn-secondary", textContent: t("➕ Additions"), onclick: () => done({ op: "add" }) }),
-        el("button", { type: "button", className: "btn btn-big btn-secondary", textContent: t("➖ Soustractions"), onclick: () => done({ op: "sub" }) }),
-        el("button", { type: "button", className: "btn btn-big btn-secondary", textContent: t("✖️ Tables"), onclick: tables }))));
+        el("button", { type: "button", className: "btn btn-big btn-secondary" + (last && last.op === "add" ? " current" : ""), textContent: t("➕ Additions"), onclick: () => done({ op: "add" }) }),
+        el("button", { type: "button", className: "btn btn-big btn-secondary" + (last && last.op === "sub" ? " current" : ""), textContent: t("➖ Soustractions"), onclick: () => done({ op: "sub" }) }),
+        el("button", { type: "button", className: "btn btn-big btn-secondary" + (last && last.op === "mult" ? " current" : ""), textContent: t("✖️ Tables"), onclick: tables }))));
   });
 }
 
@@ -152,7 +152,7 @@ export async function spellRound(ctx) {
         prompt: (solved) => word(solved ? k + 1 : k),
         // Toutes les tuiles ont l'air de la bonne (grisées si la lettre est muette) : la couleur ne donne pas la réponse.
         choices: shuffleList([l.ch, ...letterDecoys(l.ch, lang)]).map((ch) => ({
-          text: ch, ok: ch === l.ch, tile: ctx.tileClass({ silent: l.silent, mirror: mirrorOf(ch) }),
+          text: ch, ok: ch === l.ch, silent: l.silent, tile: ctx.tileClass({ silent: l.silent, mirror: mirrorOf(ch) }),
           aria: t(l.silent ? "Lettre {ch} (muette)" : "Lettre {ch}", { ch }),
         })),
       })),

@@ -1,6 +1,7 @@
 /* La Fusée des mots : on écoute un mot, et la fusée vise le rocher où il est écrit. Le rocher devient une planète
    qui reste dans la galaxie de l'enfant. Les autres rochers portent d'autres mots de sa liste, jamais un mot mal écrit. */
-import { runArcade, EN as ARCADE } from "../commun/arcade.js";
+import { runAction, EN as ENGINE } from "../commun/moteur.js";
+import { createFusee, EN as GAME, LEVEL_SIZE, levelName } from "../commun/fusee.js";
 import { hearRound, EN as SOURCES } from "../commun/sources.js";
 
 export const manifest = {
@@ -16,8 +17,16 @@ export const manifest = {
   ages: "5-10",
 };
 
-export const en = { ...ARCADE, ...SOURCES };
+export const en = { ...ENGINE, ...GAME, ...SOURCES };
 
 export function start(ctx) {
-  return runArcade(ctx, { theme: "fusee", prepare: () => hearRound(ctx) });
+  return runAction(ctx, {
+    theme: "fusee",
+    needsStart: true,
+    instr: "Vise le bon rocher et tire. Bouge avec les flèches ou ton doigt, tire avec Espace ou 🔥.",
+    levelSize: LEVEL_SIZE,
+    levelName: levelName(ctx.t),
+    createGame: createFusee,
+    prepare: () => hearRound(ctx),
+  });
 }

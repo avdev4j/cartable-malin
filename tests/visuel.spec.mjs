@@ -171,17 +171,20 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       await kid.goto("/#/kid/recre/jardin");
       await expect(kid.locator(".jardin-furrow")).toBeVisible();
       await check(kid, testInfo, `${screen}-recre-jardin`);
-      // Les jeux d'arcade : la route (mots), la fusée (calculs, après le choix des calculs).
+      // Les jeux d'action : la route (mots, en jeu), la fusée (calculs : choix, puis en jeu).
       await kid.goto("/#/kid/recre");
       await kid.goto("/#/kid/recre/course-mots");
-      await expect(kid.locator(".arcade-target").first()).toBeVisible();
+      await kid.click(".action-start");
+      await expect(kid.locator(".arcade-hole.current")).toBeVisible();
+      await kid.waitForTimeout(2500);
       await check(kid, testInfo, `${screen}-recre-route-lettres`);
       await kid.goto("/#/kid/recre");
       await kid.goto("/#/kid/recre/fusee-calcul");
       await expect(kid.locator(".arcade-picker")).toBeVisible();
       await check(kid, testInfo, `${screen}-recre-fusee-choix`);
       await kid.locator(".arcade-ops .btn").first().click();
-      await expect(kid.locator(".arcade-target").first()).toBeVisible();
+      await expect(kid.locator(".arcade-calc")).toBeVisible();
+      await kid.waitForTimeout(2500);
       await check(kid, testInfo, `${screen}-recre-fusee-calculs`);
       await kid.close();
     });
