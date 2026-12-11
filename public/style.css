@@ -1172,3 +1172,10 @@ body.size-xlarge .jardin-hole { width: 80px; height: 80px; }
 .recre-guide li.off { opacity: .75; background: #f1f1f4; }
 .recre-guide .recre-icon { font-size: 36px; }
 .recre-guide-info { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 2px; }
+.recre-info { margin: 4px 0 12px; }
+.recre-info > summary { list-style: none; display: inline-block; cursor: pointer; }
+.recre-info > summary::-webkit-details-marker { display: none; }
+.recre-info h3 { margin: 14px 0 4px; }
+.recre-info p, .recre-info-list { line-height: 1.5; }
+.recre-info-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.recre-studies a { font-weight: 700; }

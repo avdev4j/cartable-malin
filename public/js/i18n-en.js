@@ -883,6 +883,37 @@ export const EN = {
   "Désinstaller": "Uninstall",
   "{app} est de nouveau dans La Récré de {name}": "{app} is back in {name}'s Playtime",
   "{app} n'est plus dans La Récré de {name}": "{app} has been removed from {name}'s Playtime",
+  "📖 La Récré : pourquoi et comment": "📖 Playtime: why and how",
+  "À quoi elle sert": "What it's for",
+  "Donner à l'enfant un temps de jeu qui entraîne ce qu'il apprend en mission : écrire un mot entendu aujourd'hui, les syllabes et les tables ensuite.":
+    "Give the child play time that still trains what they learn in missions: writing a word they hear for now, syllables and times tables later.",
+  "Lui laisser le choix : il ouvre La Récré quand il veut, sans que personne le lui demande.": "Let the child choose: they open Playtime whenever they like, without anyone asking them to.",
+  "Lui faire revoir ses propres mots dans un autre décor, pour qu'il rencontre plus souvent la même orthographe.": "Let them see their own words again in another setting, so they meet the same spelling more often.",
+  "Comment elle est construite": "How it's built",
+  "Chaque jeu reprend le geste d'un exercice des missions. Le Jardin des mots, c'est « Recomposer le mot » : seul le décor change.":
+    "Each game uses the same gesture as a mission exercise. The Word Garden is « Build the word »: only the setting changes.",
+  "Pas de score, d'étoiles, de vies ni de chrono. Une erreur fait rejouer sans rien perdre. Ce qui reste de la partie, c'est le jardin qui pousse.":
+    "No score, stars, lives or timer. A mistake means trying again, with nothing lost. What stays after a game is the garden that grows.",
+  "Les aides de lecture des missions marchent aussi : police, taille, fond, b/d/p/q en couleur, lettres muettes grisées, voix enregistrée par le guide. Le mode calme coupe les animations.":
+    "The reading aids from missions work here too: font, size, background, b/d/p/q in colour, greyed-out silent letters, the guide's recorded voice. Calm mode turns animations off.",
+  "Les parties ne changent ni les révisions ni les stats des missions. Le suivi des progrès reste celui des missions.":
+    "Games don't change reviews or mission stats. Progress is still tracked through missions.",
+  "Les études sur lesquelles on s'appuie": "The studies it builds on",
+  "28 enfants dyslexiques anglophones, 9 séances de 80 minutes de mini-jeux d'action en 2 semaines. Ils lisent les mots et les pseudo-mots plus vite, sans faire moins d'erreurs. Les jeux sans action ne changent rien. L'échantillon est petit.":
+    "28 English-speaking children with dyslexia, 9 sessions of 80 minutes of action mini-games over 2 weeks. They read words and pseudowords faster, with no fewer mistakes. Non-action games changed nothing. The sample is small.",
+  "37 élèves finlandais de 2e année en difficulté, 6 semaines de jeu GraphoLearn. Ils progressent en lecture de mots, pas en orthographe, en fluence ni en compréhension. Les progrès suivent l'attention que l'enfant porte à la tâche, pas le plaisir ni le temps passé.":
+    "37 struggling Finnish second graders, 6 weeks of the GraphoLearn game. They improved in word reading, not in spelling, fluency or comprehension. Progress followed how much attention the child paid to the task, not enjoyment or time spent.",
+  "247 élèves belges et néerlandais de première année, jeu GraphoGame. La correspondance lettre-son s'améliore nettement, la fluence un peu. L'article rappelle une méta-analyse de 19 études GraphoGame où l'effet moyen sur la fluence est proche de zéro.":
+    "247 Belgian and Dutch first graders, the GraphoGame game. Letter-sound knowledge clearly improved, fluency a little. The paper cites a meta-analysis of 19 GraphoGame studies where the average effect on fluency is close to zero.",
+  "Un jeu sérieux conçu avec des enfants dyslexiques. Une histoire leur donne plus envie de revenir que des points ou des badges. Ils lisent peu les textes à l'écran : il faut des consignes à l'oral et des commandes simples.":
+    "A serious game designed with children with dyslexia. A story made them want to come back more than points or badges did. They read little of the on-screen text, so instructions need to be spoken and controls simple.",
+  "Ce qu'on en retient : un jeu entraîne surtout ce qu'il fait répéter, et il aide quand l'enfant est concentré sur la tâche. Les jeux de La Récré reprennent donc les exercices des missions, avec les mots de l'enfant, et un décor qui évolue à la place des points.":
+    "What we take from this: a game mostly trains what it makes the child repeat, and it helps when the child is focused on the task. So Playtime games reuse the mission exercises, with the child's own words, and a setting that grows instead of points.",
+  "Ses limites": "Its limits",
+  "La Récré complète les missions. Elle ne remplace pas une rééducation, par exemple avec un orthophoniste.": "Playtime adds to missions. It doesn't replace therapy, for example with a speech therapist.",
+  "Les études portent sur d'autres jeux et d'autres langues que le français (anglais, finnois, néerlandais). On ne promet aucun effet thérapeutique.":
+    "The studies are about other games and other languages than French (English, Finnish, Dutch). We don't promise any therapeutic effect.",
+  "Les compteurs disent ce que l'enfant a ouvert et travaillé. Ce n'est pas une évaluation.": "The counters show what the child opened and worked on. They aren't an assessment.",
   "Appli inconnue": "Unknown app",
   "Trop d'applis pour cet enfant": "Too many apps for this child",
   "Cette appli n'est pas installée": "This app isn't installed",

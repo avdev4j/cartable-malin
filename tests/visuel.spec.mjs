@@ -145,6 +145,8 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       }
       await page.goto(`/#/child/${child.id}`);
       await check(page, testInfo, `${screen}-stats-enfant`);
+      await page.locator(".recre-info > summary").click();
+      await check(page, testInfo, `${screen}-fiche-recre`);
       await page.goto(`/#/play/${session.id}`);
       await check(page, testInfo, `${screen}-mission-debut`);
       await page.click("#play-intro-start");

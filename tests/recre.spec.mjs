@@ -68,8 +68,13 @@ test("La Récré : le guide désinstalle et réinstalle une appli pour un enfant
   const errors = trackErrors(page);
   await page.goto(`/#/child/${child.id}`);
   const card = page.locator(".recre-card");
-  await expect(card.getByText("Le Jardin des mots")).toBeVisible();
+  await expect(card.getByText("Le Jardin des mots", { exact: true })).toBeVisible();
   await expect(card.getByText("Pas encore ouvert")).toBeVisible();
+  // Fiche explicative : objectif, construction, études (avec leurs liens), limites.
+  await card.getByText("📖 La Récré : pourquoi et comment").click();
+  await expect(card.getByRole("heading", { name: "Les études sur lesquelles on s'appuie" })).toBeVisible();
+  await expect(card.getByRole("link", { name: /Franceschini et al., 2017/ })).toHaveAttribute("href", "https://pmc.ncbi.nlm.nih.gov/articles/PMC5517521");
+  await expect(card.locator(".recre-studies li")).toHaveCount(4);
   await card.getByRole("button", { name: "Désinstaller" }).click();
   await expect(card.getByText("désinstallé")).toBeVisible();
 
@@ -134,6 +139,8 @@ test("La Récré : en anglais, sans texte oublié, avec les mots de départ quan
   await page.goto(`/#/child/${child.id}`);
   await expect(page.locator(".recre-card")).toContainText("Playtime");
   await expect(page.locator(".recre-card")).toContainText("Opened once");
+  await page.locator(".recre-info > summary").click();
+  await expect(page.locator(".recre-info")).toContainText("The studies it builds on");
   expect(await page.evaluate(() => [...(window.__i18nMissing || [])])).toEqual([]);
   expect(errors).toEqual([]);
   await kid.close();

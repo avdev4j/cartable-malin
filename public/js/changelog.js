@@ -13,6 +13,7 @@ export const CHANGELOG = [
       "Premier jeu : 🌷 Le Jardin des mots. L'enfant écoute un mot et plante ses graines-lettres dans l'ordre. Quand le mot est juste, une fleur pousse, et le jardin se garde d'une partie à l'autre.",
       "Les jeux prennent les mots des missions de l'enfant. Ils ne changent ni les révisions ni les stats des missions.",
       "Dans la fiche de l'enfant, la partie « 🛝 La Récré » liste les jeux et ce que l'enfant y a fait. Tous sont installés par défaut, et tu peux en désinstaller un puis le remettre quand tu veux.",
+      "La fiche « 📖 La Récré : pourquoi et comment » explique à quoi elle sert, comment les jeux sont construits, sur quelles études ils s'appuient et ce qu'ils ne font pas.",
     ],
     en: {
       title: "Playtime: free-play games",
@@ -21,6 +22,7 @@ export const CHANGELOG = [
         "First game: 🌷 The Word Garden. The child listens to a word and plants its seed letters in order. When the word is right, a flower grows, and the garden is kept from one game to the next.",
         "Games use the words from the child's missions. They don't change reviews or mission stats.",
         "In the child's page, the « 🛝 Playtime » section lists the games and what the child has done in them. They're all installed by default, and you can uninstall one and put it back whenever you like.",
+        "The « 📖 Playtime: why and how » sheet explains what it's for, how the games are built, which studies they rely on and what they don't do.",
       ],
     },
   },
