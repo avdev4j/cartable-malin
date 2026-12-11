@@ -1,5 +1,6 @@
 /* Passkeys (WebAuthn) côté navigateur : création et connexion, sans bibliothèque. */
 import { api } from "./api.js";
+import { t } from "./i18n.js";
 
 export const passkeySupported = () => !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create);
 
@@ -8,9 +9,9 @@ const toB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace
 
 /** Message clair quand l'utilisateur annule ou que l'appareil refuse. */
 function friendly(err) {
-  if (err && (err.name === "NotAllowedError" || err.name === "AbortError")) return new Error("Opération annulée.");
-  if (err && err.name === "InvalidStateError") return new Error("Cet appareil a déjà une passkey pour ce compte.");
-  return err instanceof Error ? err : new Error("La passkey n'a pas fonctionné.");
+  if (err && (err.name === "NotAllowedError" || err.name === "AbortError")) return new Error(t("Opération annulée."));
+  if (err && err.name === "InvalidStateError") return new Error(t("Cet appareil a déjà une passkey pour ce compte."));
+  return err instanceof Error ? err : new Error(t("La passkey n'a pas fonctionné."));
 }
 
 /** Crée une passkey pour le compte connecté. */

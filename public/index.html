@@ -17,6 +17,8 @@
   <link rel="modulepreload" href="/js/main.js">
   <link rel="modulepreload" href="/js/api.js">
   <link rel="modulepreload" href="/js/util.js">
+  <link rel="modulepreload" href="/js/i18n.js">
+  <link rel="modulepreload" href="/js/i18n-en.js">
   <link rel="modulepreload" href="/js/audio.js">
   <link rel="modulepreload" href="/js/say.js">
   <link rel="modulepreload" href="/js/game.js">
@@ -60,6 +62,11 @@
       <button id="auth-passkey" type="button" class="btn btn-secondary hidden">🔑 Se connecter avec une passkey</button>
     </form>
     <a href="#/enfant" class="btn btn-big btn-kid-link">🧒 Je suis un enfant</a>
+    <!-- Choix de la langue : écrit dans les deux langues, jamais traduit. -->
+    <div class="lang-switch" role="group" aria-label="Langue · Language" data-no-i18n>
+      <button type="button" class="btn btn-small btn-ghost" data-lang="fr" lang="fr" aria-pressed="true">Français</button>
+      <button type="button" class="btn btn-small btn-ghost" data-lang="en" lang="en" aria-pressed="false">English</button>
+    </div>
   </section>
 
   <!-- ===== Première connexion d'un compte créé par l'administrateur ===== -->

@@ -11,6 +11,7 @@ import { passkeySupported, loginWithPasskey } from "./passkey.js";
 import { renderAdmin, renderAdminGuide } from "./admin.js";
 import { renderNews, markNewsLink } from "./changelog.js";
 import { initSayButtons, sayButton, setPhrases } from "./say.js";
+import { t, tn, setLang, deviceLang, saveDeviceLang, getLang } from "./i18n.js";
 
 let me = null;
 let kid = null;
@@ -36,7 +37,7 @@ async function route() {
     // Mission du jour d'un enfant, jouée depuis l'espace parent.
     try {
       const data = await api.get(`/api/children/${id}/daily`);
-      if (!data.lists.length) { toast("Rien à revoir aujourd'hui 🎉", "good"); location.hash = "#/child/" + id; return; }
+      if (!data.lists.length) { toast(t("Rien à revoir aujourd'hui 🎉"), "good"); location.hash = "#/child/" + id; return; }
       return startPlay(data, {
         apiBase: `/api/children/${id}`,
         loadStep: (n) => api.get(`/api/children/${id}/daily?step=${n}`),
@@ -87,8 +88,8 @@ api.onUnauthorized = () => {
 function showMe() {
   $("tab-admin").classList.toggle("hidden", !me.is_admin);
   markNewsLink();
-  $("me-email").replaceChildren("⚙️ ", el("span", { className: "me-label", textContent: "Mon compte" }), el("span", { className: "me-mail", textContent: me.email }));
-  $("me-email").title = "Mon compte (" + me.email + ")";
+  $("me-email").replaceChildren("⚙️ ", el("span", { className: "me-label", textContent: t("Mon compte") }), el("span", { className: "me-mail", textContent: me.email }));
+  $("me-email").title = t("Mon compte ({email})", { email: me.email });
 }
 
 // --- Accès enfant ------------------------------------------------------------
@@ -142,17 +143,17 @@ let kidPics = [];
 function renderKidPics() {
   $("kid-pics-chosen").replaceChildren(...Array.from({ length: PICTURE_COUNT }, (_, i) => {
     const p = kidPics[i] != null ? PICTURES[kidPics[i]] : null;
-    return el("span", { className: p ? "on" : "", textContent: p ? p[0] : "", role: "img", "aria-label": p ? p[1] : "case vide" });
+    return el("span", { className: p ? "on" : "", textContent: p ? p[0] : "", role: "img", "aria-label": p ? t(p[1]) : t("case vide") });
   }));
   $("kid-pics").replaceChildren(...PICTURES.map(([emoji, name], i) => el("button", {
-    type: "button", className: "kid-pic", textContent: emoji, "aria-label": name,
+    type: "button", className: "kid-pic", textContent: emoji, "aria-label": t(name),
     onclick: () => pickKidPic(i),
   })));
 }
 async function pickKidPic(i) {
   if (kidPics.length >= PICTURE_COUNT) return;
   kidPics.push(i);
-  speech.say(PICTURES[i][1]);
+  speech.say(t(PICTURES[i][1]));
   $("kid-pics-error").textContent = "";
   keepFocus($("screen-kid-login"), renderKidPics);
   if (kidPics.length < PICTURE_COUNT) return;
@@ -161,7 +162,7 @@ async function pickKidPic(i) {
     kid = await api.post("/api/kid/login", { code });
     location.hash = "#/kid";
   } catch (err) {
-    $("kid-pics-error").textContent = err.status === 401 ? "Ce ne sont pas les bonnes images. Essaie encore !" : err.message;
+    $("kid-pics-error").textContent = err.status === 401 ? t("Ce ne sont pas les bonnes images. Essaie encore !") : err.message;
     setTimeout(() => { kidPics = []; keepFocus($("screen-kid-login"), renderKidPics); }, 900);
   }
 }
@@ -170,33 +171,34 @@ $("kid-pics-back").addEventListener("click", () => { kidPics.pop(); renderKidPic
 async function showKidHome() {
   applyChildSettings(kid.settings);
   $("kid-avatar").textContent = kid.avatar;
-  $("kid-title").textContent = `Salut ${kid.name} !`;
+  $("kid-title").textContent = t("Salut {name} !", { name: kid.name });
   const ul = $("kid-sessions");
-  ul.replaceChildren(el("li", { className: "empty", textContent: "Chargement…" }));
+  ul.replaceChildren(el("li", { className: "empty", textContent: t("Chargement…") }));
   show("screen-kid");
   renderAlbum();
   let sessions;
   try { sessions = await api.get("/api/kid/sessions"); } catch (_) { return; }
   if (!sessions.length) {
-    ul.replaceChildren(el("li", { className: "card empty", textContent: "Pas encore de mission. Demande à ton guide de t'en préparer une ! 🙂" }));
+    ul.replaceChildren(el("li", { className: "card empty", textContent: t("Pas encore de mission. Demande à ton guide de t'en préparer une ! 🙂") }));
     return;
   }
   // Moins de choix à l'écran : la mission du jour et celles à jouer ; les missions déjà faites sont repliées.
   const card = (s) => {
     const n = s.word_count;
     const done = s.plays > 0;
+    const name = s.daily ? t("Mission du jour") : s.name;
     const meta = (s.daily
-      ? `${n} mot${n > 1 ? "s" : ""} à revoir aujourd'hui`
-      : `${n} ${s.kind === "mult" ? "calcul" : "mot"}${n > 1 ? "s" : ""}` + (s.plays ? ` · déjà jouée ${s.plays} fois` : ""))
-      + (s.path ? ` · étape ${s.path.step} sur ${s.path.total}` : "");
+      ? tn(n, "{n} mot à revoir aujourd'hui", "{n} mots à revoir aujourd'hui")
+      : (s.kind === "mult" ? tn(n, "{n} calcul", "{n} calculs") : tn(n, "{n} mot", "{n} mots")) + (s.plays ? " · " + tn(s.plays, "déjà jouée {n} fois", "déjà jouée {n} fois") : ""))
+      + (s.path ? " · " + t("étape {step} sur {total}", s.path) : "");
     return el("li", { className: "card kid-session" + (done ? " done" : "") + (s.daily ? " daily" : "") },
       el("div", { className: "kid-session-info" },
-        el("span", { className: "kid-session-name", textContent: (s.daily ? "🌟 " : (KINDS[s.kind] || KINDS.spell).icon + " ") + s.name }),
+        el("span", { className: "kid-session-name", textContent: (s.daily ? "🌟 " : (KINDS[s.kind] || KINDS.spell).icon + " ") + name }),
         el("span", { className: "kid-session-meta", textContent: meta }),
         s.path ? pathDots(s.path) : null),
-      sayButton(`${s.name}. ${meta.replace("·", ".")}`, "Écouter le nom de la mission"),
+      sayButton(`${name}. ${meta.replace(/·/g, ".")}`, t("Écouter le nom de la mission")),
       el("button", {
-        type: "button", className: "btn btn-go btn-play", textContent: "▶", "aria-label": "Jouer " + s.name,
+        type: "button", className: "btn btn-go btn-play", textContent: "▶", "aria-label": t("Jouer {name}", { name }),
         onclick: () => (location.hash = "#/kid/play/" + s.id),
       }));
   };
@@ -204,16 +206,16 @@ async function showKidHome() {
   const done = sessions.filter((s) => !s.daily && s.plays);
   const doneBox = done.length ? el("li", { className: "kid-done" },
     el("details", {},
-      el("summary", { className: "btn btn-big btn-ghost", textContent: `✅ Missions déjà faites (${done.length})` }),
+      el("summary", { className: "btn btn-big btn-ghost", textContent: t("✅ Missions déjà faites ({n})", { n: done.length }) }),
       el("ul", { className: "kid-sessions" }, ...done.map(card)))) : null;
   // La première mission à faire est mise en avant : l'enfant sait par où commencer.
   const cards = todo.map(card);
   if (cards.length) {
     cards[0].classList.add("next");
-    cards[0].querySelector(".kid-session-info").prepend(el("span", { className: "kid-next-label", textContent: "👉 Commence par celle-ci" }));
+    cards[0].querySelector(".kid-session-info").prepend(el("span", { className: "kid-next-label", textContent: t("👉 Commence par celle-ci") }));
   }
   ul.replaceChildren(
-    ...(cards.length ? cards : [el("li", { className: "card empty", textContent: "Tu as fait toutes tes missions ! 🎉 Tu peux en refaire une ci-dessous." })]),
+    ...(cards.length ? cards : [el("li", { className: "card empty", textContent: t("Tu as fait toutes tes missions ! 🎉 Tu peux en refaire une ci-dessous.") })]),
     ...(doneBox ? [doneBox] : []));
 }
 
@@ -234,10 +236,10 @@ async function renderAlbum() {
   const st = kid.stickers || { days: 0 };
   box.classList.remove("hidden");
   box.replaceChildren(
-    el("h2", { textContent: "📒 Mon album" }),
+    el("h2", { textContent: t("📒 Mon album") }),
     st.days
-      ? el("p", { className: "hint", textContent: `${st.days} autocollant${st.days > 1 ? "s" : ""} : un pour chaque jour où tu as joué.` + (st.today ? " Celui d'aujourd'hui est gagné ! 🎉" : " Joue aujourd'hui pour gagner le suivant !") })
-      : el("p", { className: "hint", textContent: "Chaque jour où tu joues, tu gagnes un autocollant. Joue une mission pour avoir le premier !" }),
+      ? el("p", { className: "hint", textContent: tn(st.days, "{n} autocollant : un pour chaque jour où tu as joué.", "{n} autocollants : un pour chaque jour où tu as joué.") + " " + (st.today ? t("Celui d'aujourd'hui est gagné ! 🎉") : t("Joue aujourd'hui pour gagner le suivant !")) })
+      : el("p", { className: "hint", textContent: t("Chaque jour où tu joues, tu gagnes un autocollant. Joue une mission pour avoir le premier !") }),
     el("div", { className: "album-grid" },
       ...Array.from({ length: st.days }, (_, k) => el("span", { className: "sticker", textContent: stickerFor(k) })),
       st.today ? null : el("span", { className: "sticker next", textContent: "?" })),
@@ -247,10 +249,10 @@ async function renderAlbum() {
   const kbox = $("kid-known");
   kbox.classList.toggle("hidden", !known.length);
   if (known.length) {
-    const title = `${known.length} mot${known.length > 1 ? "s" : ""} que tu connais maintenant`;
+    const title = tn(known.length, "{n} mot que tu connais maintenant", "{n} mots que tu connais maintenant");
     kbox.replaceChildren(
-      el("h2", { className: "say-row" }, el("span", { textContent: "💪 " + title }), sayButton(title, "Écouter")),
-      el("p", { className: "hint", textContent: "Tu les as bien écrits plusieurs fois, plusieurs jours de suite." }),
+      el("h2", { className: "say-row" }, el("span", { textContent: "💪 " + title }), sayButton(title)),
+      el("p", { className: "hint", textContent: t("Tu les as bien écrits plusieurs fois, plusieurs jours de suite.") }),
       el("div", { className: "known-words" }, ...known.map((t) => el("span", { className: "known-word", textContent: displayText(t).join("") }))),
     );
   }
@@ -273,7 +275,7 @@ $("kid-form").addEventListener("submit", async (e) => {
   }
 });
 $("kid-logout").addEventListener("click", async () => {
-  if (!(await askConfirm("Sortir ? Il faudra retaper le code pour revenir.", { ok: "Sortir", cancel: "Rester" }))) return;
+  if (!(await askConfirm(t("Sortir ? Il faudra retaper le code pour revenir."), { ok: t("Sortir"), cancel: t("Rester") }))) return;
   await api.post("/api/kid/logout").catch(() => {});
   kid = null;
   applyChildSettings(null);
@@ -285,17 +287,17 @@ let authMode = "login";
 function setAuthMode(mode) {
   authMode = mode;
   document.querySelectorAll(".auth-tab").forEach((t) => { t.classList.toggle("active", t.dataset.mode === mode); t.setAttribute("aria-pressed", String(t.dataset.mode === mode)); });
-  $("auth-submit").textContent = { login: "Se connecter", signup: "Créer mon compte", recover: "Changer mon mot de passe" }[mode];
+  $("auth-submit").textContent = t({ login: "Se connecter", signup: "Créer mon compte", recover: "Changer mon mot de passe" }[mode]);
   $("auth-password").autocomplete = mode === "login" ? "current-password" : "new-password";
-  $("auth-password-label").textContent = mode === "recover" ? "Nouveau mot de passe" : "Mot de passe";
+  $("auth-password-label").textContent = mode === "recover" ? t("Nouveau mot de passe") : t("Mot de passe");
   $("auth-code-field").classList.toggle("hidden", mode !== "recover");
   $("auth-code").required = mode === "recover";
   $("auth-forgot").classList.toggle("hidden", mode !== "login");
   $("auth-passkey").classList.toggle("hidden", mode !== "login" || !passkeySupported());
   $("auth-hint").classList.toggle("hidden", mode === "login");
   $("auth-hint").textContent = mode === "recover"
-    ? "Le code de secours t'a été donné à la création du compte. 8 caractères minimum pour le mot de passe."
-    : "8 caractères minimum. Un code de secours te sera donné pour retrouver ton compte.";
+    ? t("Le code de secours t'a été donné à la création du compte. 8 caractères minimum pour le mot de passe.")
+    : t("8 caractères minimum. Un code de secours te sera donné pour retrouver ton compte.");
   $("auth-error").textContent = "";
 }
 $("auth-forgot").addEventListener("click", () => setAuthMode("recover"));
@@ -350,7 +352,7 @@ function showFirstPassword() {
 $("first-pwd-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("first-pwd-error").textContent = "";
-  if ($("first-pwd").value !== $("first-pwd2").value) { $("first-pwd-error").textContent = "Les deux mots de passe ne sont pas les mêmes."; return; }
+  if ($("first-pwd").value !== $("first-pwd2").value) { $("first-pwd-error").textContent = t("Les deux mots de passe ne sont pas les mêmes."); return; }
   $("first-pwd-submit").disabled = true;
   try {
     const r = await api.post("/api/account/first-password", { new_password: $("first-pwd").value });
@@ -394,6 +396,17 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   }).catch(() => {});
   window.addEventListener("hashchange", () => setTimeout(reloadIfIdle, 0));
 }
+
+// Langue de l'appareil, avant de dessiner quoi que ce soit. L'écran de connexion permet d'en changer.
+setLang(deviceLang());
+const markLangSwitch = () => document.querySelectorAll(".lang-switch [data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === getLang())));
+document.querySelectorAll(".lang-switch [data-lang]").forEach((b) => b.addEventListener("click", () => {
+  saveDeviceLang(b.dataset.lang);
+  setLang(b.dataset.lang);
+  markLangSwitch();
+  setAuthMode(authMode);
+}));
+markLangSwitch();
 
 initDashboard();
 initGame();

@@ -1,5 +1,6 @@
 /* Audio de Cartable Malin : voix (enregistrement du parent, voix serveur ou navigateur),
  * micro, petits sons et confettis. */
+import { getLang, voiceLang } from "./i18n.js";
 
 function setAudioSession(type) {
   try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (_) { /* ignore */ }
@@ -60,21 +61,29 @@ export const speech = (() => {
   const synth = window.speechSynthesis;
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  let voice = null;
+  const voices = {}; // langue (fr, en) -> voix choisie
   let unlocked = false;
   const player = new Audio();
   player.preload = "auto";
   player.setAttribute("playsinline", "");
   let current = null; // garde une référence : sinon certains navigateurs « oublient » la phrase
+  // Voix préférées par langue, et la variante régionale à privilégier (fr-FR, en-GB).
+  const PREFERRED = {
+    fr: { region: /fr[-_]FR/i, names: ["Amélie", "Thomas", "Audrey", "Google français", "Marie", "Denise", "Hortense", "Julie"] },
+    en: { region: /en[-_]GB/i, names: ["Daniel", "Kate", "Serena", "Google UK English Female", "Libby", "Sonia", "Samantha", "Google US English"] },
+  };
   const pickVoice = () => {
     if (!synth) return;
-    // Toutes les voix françaises (y compris « Google français », qui n'est pas locale).
-    const voices = synth.getVoices().filter((v) => /^fr/i.test(v.lang));
-    const preferred = ["Amélie", "Thomas", "Audrey", "Google français", "Marie", "Denise", "Hortense", "Julie"];
-    voice =
-      voices.find((v) => /fr[-_]FR/i.test(v.lang) && preferred.some((p) => v.name.includes(p))) ||
-      voices.find((v) => /fr[-_]FR/i.test(v.lang)) ||
-      voices[0] || null;
+    const all = synth.getVoices();
+    for (const [l, pref] of Object.entries(PREFERRED)) {
+      // Toutes les voix de la langue (y compris « Google français », qui n'est pas locale).
+      const list = all.filter((v) => new RegExp("^" + l, "i").test(v.lang));
+      voices[l] =
+        list.find((v) => pref.region.test(v.lang) && pref.names.some((p) => v.name.includes(p))) ||
+        list.find((v) => pref.region.test(v.lang)) ||
+        list.find((v) => pref.names.some((p) => v.name.includes(p))) ||
+        list[0] || null;
+    }
   };
   if (synth) {
     pickVoice();
@@ -98,7 +107,7 @@ export const speech = (() => {
     if (synth) {
       const u = new SpeechSynthesisUtterance(" ");
       u.volume = 0;
-      u.lang = "fr-FR";
+      u.lang = voiceLang();
       synth.speak(u);
     }
   }
@@ -106,9 +115,10 @@ export const speech = (() => {
     window.addEventListener(ev, unlock, { capture: true, passive: true })
   );
 
-  function speakNow(text, slow, onEnd, withVoice) {
+  function speakNow(text, slow, onEnd, withVoice, lang) {
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = "fr-FR";
+    u.lang = voiceLang(lang);
+    const voice = voices[lang];
     if (withVoice && voice) u.voice = voice;
     // iOS parle déjà lentement : on ralentit moins qu'ailleurs.
     u.rate = isIOS ? (slow ? 0.6 : 0.9) : (slow ? 0.5 : 0.8);
@@ -123,7 +133,7 @@ export const speech = (() => {
       if (started || current !== u) return;
       if (withVoice && voice) {
         synth.cancel();
-        speakNow(text, slow, onEnd, false);
+        speakNow(text, slow, onEnd, false, lang);
       } else {
         document.getElementById("sound-hint")?.classList.remove("hidden");
       }
@@ -131,22 +141,22 @@ export const speech = (() => {
   }
 
   // --- Voix générée par le serveur (fichier MP3), solution principale ---
-  const ttsUrl = (text) => "/api/tts?text=" + encodeURIComponent(text.normalize("NFC").replace(/\s+/g, " ").trim());
+  const ttsUrl = (text, lang = "fr") => "/api/tts?text=" + encodeURIComponent(text.normalize("NFC").replace(/\s+/g, " ").trim()) + (lang === "fr" ? "" : "&lang=" + lang);
   let serverOK = false; // activée seulement si probeServer() trouve une voix serveur
 
-  function speakWithBrowser(text, slow, onEnd) {
+  function speakWithBrowser(text, slow, onEnd, lang) {
     if (!synth) { document.getElementById("sound-hint")?.classList.remove("hidden"); onEnd && onEnd(); return; }
     if (synth.speaking || synth.pending) {
       // Sur Safari, parler juste après cancel() est souvent ignoré : on laisse un court délai.
       synth.cancel();
-      setTimeout(() => speakNow(text, slow, onEnd, true), 120);
+      setTimeout(() => speakNow(text, slow, onEnd, true, lang), 120);
     } else {
-      speakNow(text, slow, onEnd, true);
+      speakNow(text, slow, onEnd, true, lang);
     }
   }
 
-  function speakWithServer(text, slow, onEnd) {
-    const src = ttsUrl(text);
+  function speakWithServer(text, slow, onEnd, lang) {
+    const src = ttsUrl(text, lang);
     try { synth && synth.cancel(); } catch (_) { /* ignore */ }
     player.pause();
     if (player.dataset.src !== src) {
@@ -165,13 +175,13 @@ export const speech = (() => {
       // Serveur indisponible : on bascule sur la voix du navigateur.
       serverOK = false;
       player.dataset.src = "";
-      speakWithBrowser(text, slow, onEnd);
+      speakWithBrowser(text, slow, onEnd, lang);
     };
     const p = player.play();
     if (p && p.catch) p.catch((err) => { if (err && err.name === "NotAllowedError") onEnd && onEnd(); });
   }
 
-  function playUrl(url, slow, onEnd, text) {
+  function playUrl(url, slow, onEnd, text, lang) {
     try { synth && synth.cancel(); } catch (_) { /* ignore */ }
     player.pause();
     if (player.dataset.src !== url) {
@@ -186,7 +196,7 @@ export const speech = (() => {
     player.preservesPitch = true;
     player.onplaying = () => { player.playbackRate = rate; document.getElementById("sound-hint")?.classList.add("hidden"); };
     player.onended = () => onEnd && onEnd();
-    player.onerror = () => { player.dataset.src = ""; speakWithBrowser(text, slow, onEnd); };
+    player.onerror = () => { player.dataset.src = ""; speakWithBrowser(text, slow, onEnd, lang); };
     const p = player.play();
     if (p && p.catch) p.catch((err) => { if (err && err.name === "NotAllowedError") onEnd && onEnd(); });
   }
@@ -195,12 +205,13 @@ export const speech = (() => {
     /**
      * Lit un mot : l'enregistrement du parent (audioUrl) s'il existe,
      * sinon la voix serveur si elle est configurée, sinon la voix du navigateur.
+     * lang : langue du texte (fr, en) ; par défaut celle de l'interface.
      */
-    say(text, { slow = false, onEnd, audioUrl } = {}) {
+    say(text, { slow = false, onEnd, audioUrl, lang = getLang() } = {}) {
       unlock();
-      if (audioUrl) playUrl(audioUrl, slow, onEnd, text);
-      else if (serverOK) speakWithServer(text, slow, onEnd);
-      else speakWithBrowser(text, slow, onEnd);
+      if (audioUrl) playUrl(audioUrl, slow, onEnd, text, lang);
+      else if (serverOK) speakWithServer(text, slow, onEnd, lang);
+      else speakWithBrowser(text, slow, onEnd, lang);
     },
     /** Vérifie une fois si une voix serveur est configurée. */
     async probeServer() {

@@ -1,19 +1,21 @@
 /* QG du guide (parent, orthophoniste, enseignant…) : missions, mots tagués, enfants, statistiques. */
 import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
-import { $, el, keepFocus, askConfirm, isLetter, displayText, show, toast, FEELINGS, KINDS, KIND_GROUPS, STEP_KINDS, DEFAULT_STEPS, pictureCode } from "./util.js";
+import { $, el, keepFocus, askConfirm, isLetter, displayText, show, toast, FEELINGS, KINDS, KIND_GROUPS, STEP_KINDS, DEFAULT_STEPS, pictureCode, serverLabel } from "./util.js";
 import { LEVELS_ORDER } from "./wordlists.js";
 import { recordWords } from "./recordall.js";
 import { learningCards } from "./learning.js";
+import { t, tn, locale, getLang, LANGS } from "./i18n.js";
 
 /** Même règle que le serveur : un mot ne diffère pas d'un autre par les majuscules ou les espaces. */
-const wordKey = (t) => String(t || "").normalize("NFC").replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
+const wordKey = (s) => String(s || "").normalize("NFC").replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
 
 const AVATARS = ["🦊", "🐼", "🦁", "🐸", "🐯", "🐨", "🦄", "🐙", "🐧", "🐶", "🐱", "🦖"];
 const TABS = ["sessions", "words", "tags", "children", "account", "admin", "news"];
-const LEVELS = { help: "💡 Avec aide", normal: "✏️ Normal", advanced: "🚀 Avancé" };
+// Les libellés sont des accesseurs : ils sont traduits au moment où on les lit, dans la langue du moment.
+const LEVELS = { get help() { return t("💡 Avec aide"); }, get normal() { return t("✏️ Normal"); }, get advanced() { return t("🚀 Avancé"); } };
 /** Niveaux du bon mot parmi 3, dans un parcours : le nombre de mots proposés. */
-const CHOICE_LEVELS = { help: "💡 Avec aide (2 mots)", normal: "✏️ Normal (3 mots)", advanced: "🚀 Avancé (4 mots)" };
+const CHOICE_LEVELS = { get help() { return t("💡 Avec aide (2 mots)"); }, get normal() { return t("✏️ Normal (3 mots)"); }, get advanced() { return t("🚀 Avancé (4 mots)"); } };
 const FONTS = [
   { v: "andika", label: "Andika", css: "Andika" },
   { v: "opendyslexic", label: "OpenDyslexic", css: "OpenDyslexic" },
@@ -33,7 +35,8 @@ const state = {
 
 const audioUrl = (w) => (w.has_audio ? `/api/words/${w.id}/audio?v=${w.audio_v}` : null);
 const NEW_CODE_MSG = "Un nouveau code déconnecte les appareils déjà ouverts. Continuer ?";
-const plural = (n, s, p = s + "s") => `${n} ${n > 1 ? p : s}`;
+/** « 1 mot », « 3 mots » : traduit ensemble (« {n} mot », « {n} mots »). */
+const plural = (n, s, p = s + "s") => tn(n, "{n} " + s, "{n} " + p);
 
 // ---------------------------------------------------------------------------
 // Tableau de bord
@@ -65,10 +68,10 @@ renderTags = withFocus(renderTags);
 renderSessions = withFocus(renderSessions);
 
 function renderTabs() {
-  document.querySelectorAll(".tab").forEach((t) => {
-    const on = t.dataset.tab === state.tab;
-    t.classList.toggle("active", on);
-    if (on) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current");
+  document.querySelectorAll(".tab").forEach((tab) => {
+    const on = tab.dataset.tab === state.tab;
+    tab.classList.toggle("active", on);
+    if (on) tab.setAttribute("aria-current", "page"); else tab.removeAttribute("aria-current");
   });
   document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("hidden", p.id !== "panel-" + state.tab));
 }
@@ -81,17 +84,18 @@ function renderPanels() {
 }
 
 function avatarPicker(current, onPick) {
-  return el("div", { className: "avatar-picker", role: "group", "aria-label": "Choisir un avatar" },
+  return el("div", { className: "avatar-picker", role: "group", "aria-label": t("Choisir un avatar") },
     ...AVATARS.map((a) => el("button", {
       type: "button", className: "avatar-choice" + (a === current ? " active" : ""), textContent: a,
-      "aria-label": "Avatar " + a, "aria-pressed": String(a === current), onclick: () => onPick(a),
+      "aria-label": t("Avatar {a}", { a }), "aria-pressed": String(a === current), onclick: () => onPick(a),
     })));
 }
 
 // --- Enfants ---------------------------------------------------------------
 let newAvatar = AVATARS[0];
 async function createChild(name, avatar) {
-  return run(() => api.post("/api/children", { name, avatar }));
+  // L'enfant reçoit la langue de l'adulte qui le crée ; elle se change sur sa fiche.
+  return run(() => api.post("/api/children", { name, avatar, settings: { lang: getLang() } }));
 }
 
 function renderChildren() {
@@ -100,16 +104,16 @@ function renderChildren() {
   ul.replaceChildren(...state.children.flatMap((c) => {
     if (state.editChild && state.editChild.id === c.id) {
       const d = state.editChild;
-      const input = el("input", { type: "text", value: d.name, maxlength: "40", "aria-label": "Prénom" });
+      const input = el("input", { type: "text", value: d.name, maxlength: "40", "aria-label": t("Prénom") });
       input.addEventListener("input", () => (d.name = input.value));
       return el("li", { className: "row row-edit" },
         el("div", { className: "add-row" }, input),
         avatarPicker(d.avatar, (a) => { d.avatar = a; keepFocus($("panel-children"), renderChildren); }),
         settingsEditor(d.settings, () => renderChildren()),
         el("div", { className: "form-actions" },
-          el("button", { type: "button", className: "btn btn-ghost", textContent: "Annuler", onclick: () => { state.editChild = null; renderChildren(); } }),
+          el("button", { type: "button", className: "btn btn-ghost", textContent: t("Annuler"), onclick: () => { state.editChild = null; renderChildren(); } }),
           el("button", {
-            type: "button", className: "btn btn-go", textContent: "Enregistrer",
+            type: "button", className: "btn btn-go", textContent: t("Enregistrer"),
             onclick: async () => {
               await run(() => api.patch(`/api/children/${c.id}`, { name: d.name, avatar: d.avatar, settings: d.settings }));
               state.editChild = null;
@@ -122,21 +126,21 @@ function renderChildren() {
     const row = el("li", { className: "row" },
       el("span", { className: "row-avatar", textContent: c.avatar }),
       el("strong", { className: "row-title", textContent: c.name }),
-      el("span", { className: "row-meta", textContent: (n => n ? plural(n, "mission") : "aucune mission")(state.sessions.filter((s) => s.child_id === c.id).length) }),
-      el("button", { type: "button", className: "btn btn-small btn-go", textContent: "📊 Stats", onclick: () => (location.hash = "#/child/" + c.id) }),
+      el("span", { className: "row-meta", textContent: (n => n ? plural(n, "mission") : t("aucune mission"))(state.sessions.filter((s) => s.child_id === c.id).length) }),
+      el("button", { type: "button", className: "btn btn-small btn-go", textContent: t("📊 Stats"), onclick: () => (location.hash = "#/child/" + c.id) }),
       el("button", {
-        type: "button", className: "btn btn-small btn-secondary", textContent: c.access_code ? "🔑 Accès enfant ✓" : "🔑 Accès enfant",
+        type: "button", className: "btn btn-small btn-secondary", textContent: c.access_code ? t("🔑 Accès enfant ✓") : t("🔑 Accès enfant"),
         "aria-expanded": String(state.accessChild === c.id),
         onclick: () => { state.accessChild = state.accessChild === c.id ? null : c.id; renderChildren(); },
       }),
       el("button", {
-        type: "button", className: "btn btn-small btn-secondary", textContent: "✏️ Modifier et réglages", "aria-label": "Modifier " + c.name,
+        type: "button", className: "btn btn-small btn-secondary", textContent: t("✏️ Modifier et réglages"), "aria-label": t("Modifier {name}", { name: c.name }),
         onclick: () => { state.editChild = { id: c.id, name: c.name, avatar: c.avatar, settings: { ...c.settings } }; renderChildren(); },
       }),
       el("button", {
-        type: "button", className: "btn btn-icon btn-del", textContent: "🗑", "aria-label": "Supprimer " + c.name,
+        type: "button", className: "btn btn-icon btn-del", textContent: "🗑", "aria-label": t("Supprimer {name}", { name: c.name }),
         onclick: async () => {
-          if (!(await askConfirm(`Supprimer ${c.name}, ses missions et ses statistiques ?`, { ok: "Supprimer", danger: true }))) return;
+          if (!(await askConfirm(t("Supprimer {name}, ses missions et ses statistiques ?", { name: c.name }), { ok: t("Supprimer"), danger: true }))) return;
           await run(() => api.del(`/api/children/${c.id}`));
           showDashboard();
         },
@@ -159,51 +163,51 @@ function accessBox(c) {
     renderChildren();
   };
   // Code choisi à la main, plus facile à retenir.
-  const custom = el("input", { type: "text", maxlength: "20", placeholder: "ex. LEOFUSEE", "aria-label": "Code choisi", autocapitalize: "characters", spellcheck: "false" });
+  const custom = el("input", { type: "text", maxlength: "20", placeholder: t("ex. LEOFUSEE"), "aria-label": t("Code choisi"), autocapitalize: "characters", spellcheck: "false" });
   const customForm = el("form", { className: "add-row", onsubmit: async (e) => {
     e.preventDefault();
     if (!custom.value.trim()) return;
-    if (c.access_code && !(await askConfirm(NEW_CODE_MSG, { ok: "Changer le code" }))) return;
+    if (c.access_code && !(await askConfirm(t(NEW_CODE_MSG), { ok: t("Changer le code") }))) return;
     setCode("POST", custom.value);
-  } }, custom, el("button", { type: "submit", className: "btn btn-small btn-secondary", textContent: "Choisir ce code" }));
-  const customHint = el("p", { className: "hint", textContent: "Ou choisis un code facile à retenir : 6 lettres ou chiffres au moins (les accents et espaces sont ignorés)." });
+  } }, custom, el("button", { type: "submit", className: "btn btn-small btn-secondary", textContent: t("Choisir ce code") }));
+  const customHint = el("p", { className: "hint", textContent: t("Ou choisis un code facile à retenir : 6 lettres ou chiffres au moins (les accents et espaces sont ignorés).") });
   const copy = async () => {
-    try { await navigator.clipboard.writeText(link); toast("Lien copié 👍"); } catch (_) { toast("Copie impossible : sélectionne le lien à la main", "bad"); }
+    try { await navigator.clipboard.writeText(link); toast(t("Lien copié 👍")); } catch (_) { toast(t("Copie impossible : sélectionne le lien à la main"), "bad"); }
   };
   return el("li", { className: "row row-edit" },
     el("div", { className: "access-box" },
-      el("h3", { textContent: `🔑 Accès de ${c.name}` }),
+      el("h3", { textContent: t("🔑 Accès de {name}", { name: c.name }) }),
       c.access_code
         ? el("div", { className: "access-inner" },
             pics
-              ? el("p", { className: "hint", textContent: `${c.name} ouvre Cartable Malin, touche « Je suis un enfant » puis touche ces 5 images dans l'ordre. Ou ouvre directement le lien sur sa tablette : l'appareil reste connecté.` })
-              : el("p", { className: "hint", textContent: `${c.name} ouvre Cartable Malin, touche « Je suis un enfant » et tape ce code. Ou ouvre directement le lien sur sa tablette : l'appareil reste connecté.` }),
+              ? el("p", { className: "hint", textContent: t("{name} ouvre Cartable Malin, touche « Je suis un enfant » puis touche ces 5 images dans l'ordre. Ou ouvre directement le lien sur sa tablette : l'appareil reste connecté.", { name: c.name }) })
+              : el("p", { className: "hint", textContent: t("{name} ouvre Cartable Malin, touche « Je suis un enfant » et tape ce code. Ou ouvre directement le lien sur sa tablette : l'appareil reste connecté.", { name: c.name }) }),
             pics
-              ? el("span", { className: "access-pics", "aria-label": "Code en images : " + pics.map((p) => p[1]).join(", ") }, ...pics.map((p) => el("span", { className: "access-pic", textContent: p[0] })))
+              ? el("span", { className: "access-pics", "aria-label": t("Code en images : ") + pics.map((p) => t(p[1])).join(", ") }, ...pics.map((p) => el("span", { className: "access-pic", textContent: p[0] })))
               : el("span", { className: "access-code", textContent: c.access_code }),
             qrBox(link, c.name),
             el("span", { className: "access-link", textContent: link }),
             el("div", { className: "form-actions" },
-              el("button", { type: "button", className: "btn btn-small btn-go", textContent: "📋 Copier le lien", onclick: copy }),
+              el("button", { type: "button", className: "btn btn-small btn-go", textContent: t("📋 Copier le lien"), onclick: copy }),
               el("button", {
-                type: "button", className: "btn btn-small btn-secondary", textContent: "🔄 Code au hasard",
-                onclick: async () => (await askConfirm(NEW_CODE_MSG, { ok: "Nouveau code" })) && setCode("POST"),
+                type: "button", className: "btn btn-small btn-secondary", textContent: t("🔄 Code au hasard"),
+                onclick: async () => (await askConfirm(t(NEW_CODE_MSG), { ok: t("Nouveau code") })) && setCode("POST"),
               }),
               el("button", {
-                type: "button", className: "btn btn-small btn-secondary", textContent: pics ? "🔄 Autres images" : "🐶 Code en images",
-                onclick: async () => (await askConfirm(NEW_CODE_MSG, { ok: "Nouveau code" })) && setCode("POST", null, true),
+                type: "button", className: "btn btn-small btn-secondary", textContent: pics ? t("🔄 Autres images") : t("🐶 Code en images"),
+                onclick: async () => (await askConfirm(t(NEW_CODE_MSG), { ok: t("Nouveau code") })) && setCode("POST", null, true),
               }),
               el("button", {
-                type: "button", className: "btn btn-small btn-ghost", textContent: "🚫 Retirer l'accès",
-                onclick: async () => (await askConfirm(`Retirer l'accès de ${c.name} ? Ses appareils seront déconnectés.`, { ok: "Retirer l'accès", danger: true })) && setCode("DELETE"),
+                type: "button", className: "btn btn-small btn-ghost", textContent: t("🚫 Retirer l'accès"),
+                onclick: async () => (await askConfirm(t("Retirer l'accès de {name} ? Ses appareils seront déconnectés.", { name: c.name }), { ok: t("Retirer l'accès"), danger: true })) && setCode("DELETE"),
               }),
             ),
             customHint, customForm)
         : el("div", { className: "access-inner" },
-            el("p", { className: "hint", textContent: `Crée un code pour que ${c.name} retrouve toutes ses missions sans passer par ton compte. Seules ses missions sont visibles, sans rien pouvoir modifier.` }),
+            el("p", { className: "hint", textContent: t("Crée un code pour que {name} retrouve toutes ses missions sans passer par ton compte. Seules ses missions sont visibles, sans rien pouvoir modifier.", { name: c.name }) }),
             el("div", { className: "form-actions" },
-              el("button", { type: "button", className: "btn btn-small btn-go", textContent: "🐶 Code en images (conseillé)", onclick: () => setCode("POST", null, true) }),
-              el("button", { type: "button", className: "btn btn-small btn-secondary", textContent: "Code en lettres au hasard", onclick: () => setCode("POST") })),
+              el("button", { type: "button", className: "btn btn-small btn-go", textContent: t("🐶 Code en images (conseillé)"), onclick: () => setCode("POST", null, true) }),
+              el("button", { type: "button", className: "btn btn-small btn-secondary", textContent: t("Code en lettres au hasard"), onclick: () => setCode("POST") })),
             customHint, customForm),
     ));
 }
@@ -211,7 +215,7 @@ function accessBox(c) {
 /** QR code du lien direct : la tablette de l'enfant le scanne avec son appareil photo et reste connectée. */
 function qrBox(link, name) {
   const box = el("figure", { className: "access-qr" },
-    el("figcaption", { className: "hint", textContent: `📷 Ou scanne ce QR code avec l'appareil photo de la tablette de ${name}.` }));
+    el("figcaption", { className: "hint", textContent: t("📷 Ou scanne ce QR code avec l'appareil photo de la tablette de {name}.", { name }) }));
   import("./vendor/qrcode.js").then(({ default: qrcode }) => {
     const qr = qrcode(0, "M");
     qr.addData(link);
@@ -221,7 +225,7 @@ function qrBox(link, name) {
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", `0 0 ${n + 2 * q} ${n + 2 * q}`);
     svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", `QR code du lien d'accès de ${name}`);
+    svg.setAttribute("aria-label", t("QR code du lien d'accès de {name}", { name }));
     svg.setAttribute("shape-rendering", "crispEdges");
     let d = "";
     for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) if (qr.isDark(r, col)) d += `M${col + q} ${r + q}h1v1h-1z`;
@@ -240,46 +244,49 @@ function settingsEditor(st, rerender) {
   const choice = (key, options, renderLabel) => el("div", { className: "choices" }, ...options.map((o) => el("button", {
     type: "button", className: "choice" + (st[key] === o.v ? " active" : ""), "aria-pressed": st[key] === o.v,
     onclick: () => { st[key] = o.v; rerender(); },
-  }, renderLabel ? renderLabel(o) : o.label)));
+  }, renderLabel ? renderLabel(o) : t(o.label))));
   const toggle = (key, label) => el("label", { className: "check" },
-    el("input", { type: "checkbox", checked: !!st[key], onchange: (e) => { st[key] = e.target.checked; rerender(); } }), " ", label);
+    el("input", { type: "checkbox", checked: !!st[key], onchange: (e) => { st[key] = e.target.checked; rerender(); } }), " ", t(label));
   const sample = el("div", { className: `settings-preview font-${st.font} theme-${st.theme} ${st.mirror_colors ? "mirror-on" : ""} ${st.syllables ? "syll-on" : ""} ${st.spacing ? "spacing-on" : ""}` },
     ...[["b", "mir-b"], ["o", ""], ["n", "mir-n syl-a"], ["b", "mir-b syl-b"], ["o", "syl-b"], ["n", "mir-n syl-b"]].map(([c, cl], i) =>
       el("span", { className: `mini ${i < 3 ? "syl-a" : "syl-b"} ${st.mirror_colors ? cl : ""}`, textContent: i === 0 && !st.lowercase ? "B" : c })),
     el("span", { className: "preview-sep", textContent: "  " }),
     ...["d", "p", "q", "m"].map((c) => el("span", { className: `mini ${st.mirror_colors ? "mir-" + c : ""}`, textContent: c })));
   return el("div", { className: "settings" },
-    el("h3", { textContent: "⚙️ Réglages de l'enfant" }),
-    el("p", { className: "hint", textContent: "Ce sont ses réglages de départ pour toutes ses missions. Pendant une mission, l'enfant peut les changer avec le bouton ⚙️." }),
+    el("h3", { textContent: t("⚙️ Réglages de l'enfant") }),
+    el("p", { className: "hint", textContent: t("Ce sont ses réglages de départ pour toutes ses missions. Pendant une mission, l'enfant peut les changer avec le bouton ⚙️.") }),
     sample,
-    el("h4", { className: "settings-section", textContent: "📖 Aide à la lecture" }),
-    el("div", { className: "setting" }, el("span", { textContent: "Police" }),
+    el("h4", { className: "settings-section", textContent: t("🌍 Langue") }),
+    el("div", { className: "setting" }, el("span", { textContent: t("Langue des écrans et des consignes") }),
+      choice("lang", Object.entries(LANGS).map(([v, label]) => ({ v, label })), (o) => el("span", { lang: o.v, textContent: o.label }))),
+    el("h4", { className: "settings-section", textContent: t("📖 Aide à la lecture") }),
+    el("div", { className: "setting" }, el("span", { textContent: t("Police") }),
       choice("font", FONTS, (o) => el("span", { style: `font-family:${o.css}`, textContent: o.label }))),
-    el("div", { className: "setting" }, el("span", { textContent: "Taille des lettres" }), choice("size", SIZES)),
+    el("div", { className: "setting" }, el("span", { textContent: t("Taille des lettres") }), choice("size", SIZES)),
     toggle("spacing", "Lettres plus espacées"),
     toggle("mirror_colors", "Lettres qui se ressemblent en couleur (b, d, p, q, m, n)"),
     toggle("syllables", "Syllabes en couleur (mot modèle, corrections, cases en niveau « avec aide »)"),
     toggle("lowercase", "Mots tout en minuscules (sans majuscule au début)"),
-    el("h4", { className: "settings-section", textContent: "🎨 Écran" }),
-    el("div", { className: "setting" }, el("span", { textContent: "Fond" }), choice("theme", THEMES)),
+    el("h4", { className: "settings-section", textContent: t("🎨 Écran") }),
+    el("div", { className: "setting" }, el("span", { textContent: t("Fond") }), choice("theme", THEMES)),
     toggle("calm", "Mode calme : pas de confettis ni de son d'erreur, moins d'animations"),
-    el("h4", { className: "settings-section", textContent: "🔊 Sons et voix" }),
+    el("h4", { className: "settings-section", textContent: t("🔊 Sons et voix") }),
     toggle("read_aloud", "Lire à voix haute les consignes et les encouragements"),
-    el("p", { className: "hint" }, "Tu peux aussi les enregistrer avec ta voix : ",
-      el("a", { href: "#/account", textContent: "Mon compte → Ma voix pour les consignes" }), "."),
+    el("p", { className: "hint" }, t("Tu peux aussi les enregistrer avec ta voix : "),
+      el("a", { href: "#/account", textContent: t("Mon compte → Ma voix pour les consignes") }), "."),
     toggle("sounds", "Bruitages : un petit son quand l'enfant pose une lettre, quand c'est juste et quand c'est faux"),
-    el("h4", { className: "settings-section", textContent: "⏱️ Rythme" }),
+    el("h4", { className: "settings-section", textContent: t("⏱️ Rythme") }),
     toggle("short_series", "Séries courtes : 5 mots, puis une pause (au lieu de 10)"),
     el("label", { className: "check" },
       el("input", { type: "checkbox", checked: st.pace === "manual", onchange: (e) => { st.pace = e.target.checked ? "manual" : "auto"; rerender(); } }),
-      " ", "L'enfant passe lui-même au mot suivant (et le mot modèle reste affiché)"),
+      " ", t("L'enfant passe lui-même au mot suivant (et le mot modèle reste affiché)")),
   );
 }
 
 // --- Tags et recherche -------------------------------------------------------
-const tagKey = (t) => String(t || "").normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
+const tagKey = (s) => String(s || "").normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
 /** Recherche sans accents ni majuscules : « ecole » trouve « l'école ». */
-const fold = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const fold = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 function allTags(words) {
   const counts = new Map();
@@ -290,7 +297,7 @@ function allTags(words) {
     counts.set(k, cur);
   }
   const rank = (t) => { const i = LEVELS_ORDER.indexOf(t); return i < 0 ? 99 : i; };
-  return [...counts.values()].sort((a, b) => rank(a.tag) - rank(b.tag) || a.tag.localeCompare(b.tag, "fr"));
+  return [...counts.values()].sort((a, b) => rank(a.tag) - rank(b.tag) || a.tag.localeCompare(b.tag, locale()));
 }
 
 function filterWords(words, q, tags) {
@@ -305,11 +312,11 @@ const tagBarOpen = {};
 function tagBar(words, selected, onChange, key) {
   const sel = selected.map(tagKey);
   const all = allTags(words);
-  if (!all.length) return el("p", { className: "hint", textContent: "Pas encore de famille de mots." });
+  if (!all.length) return el("p", { className: "hint", textContent: t("Pas encore de famille de mots.") });
   const open = !!tagBarOpen[key];
   const tags = open ? all : all.filter(({ tag }) => LEVELS_ORDER.includes(tag) || sel.includes(tagKey(tag)));
   const toggle = el("button", {
-    type: "button", className: "choice tag-more", textContent: open ? "Moins de familles ▴" : `🏷 Sons, thèmes et tes familles (${all.length - tags.length}) ▾`,
+    type: "button", className: "choice tag-more", textContent: open ? t("Moins de familles ▴") : t("🏷 Sons, thèmes et tes familles ({n}) ▾", { n: all.length - tags.length }),
     onclick: () => { tagBarOpen[key] = !open; onChange(selected); },
   });
   return el("div", { className: "choices tag-bar" }, ...tags.map(({ tag, n }) => {
@@ -329,25 +336,25 @@ function renderWordBank() {
   const list = filterWords(state.words, b.q, b.tags);
   const filtered = !!(b.q.trim() || b.tags.length);
   $("bank-tags").replaceChildren(tagBar(state.words, b.tags, (tags) => { b.tags = tags; b.shown = 40; renderWordBank(); }, "bank"));
-  $("bank-count").textContent = filtered ? `${plural(list.length, "mot")} sur ${state.words.length}` : plural(state.words.length, "mot");
+  $("bank-count").textContent = filtered ? t("{part} sur {total}", { part: plural(list.length, "mot"), total: state.words.length }) : plural(state.words.length, "mot");
   $("bank-bulk").classList.toggle("hidden", !filtered || !list.length);
   const novoice = list.filter((w) => !w.has_audio).length;
   $("bank-record").classList.toggle("hidden", !filtered || !novoice || !recorder.supported);
-  $("bank-record").textContent = `🎙 Enregistrer ma voix pour ${novoice === 1 ? "le mot affiché sans voix" : `les ${novoice} mots affichés sans voix`}`;
-  $("bank-bulk-btn").textContent = list.length === 1 ? "Ajouter le mot affiché à cette famille" : `Ajouter les ${list.length} mots affichés à cette famille`;
-  $("bank-create-hint").textContent = b.tags.length ? `Le nouveau mot recevra : ${b.tags.join(", ")}.` : "";
+  $("bank-record").textContent = novoice === 1 ? t("🎙 Enregistrer ma voix pour le mot affiché sans voix") : t("🎙 Enregistrer ma voix pour les {n} mots affichés sans voix", { n: novoice });
+  $("bank-bulk-btn").textContent = list.length === 1 ? t("Ajouter le mot affiché à cette famille") : t("Ajouter les {n} mots affichés à cette famille", { n: list.length });
+  $("bank-create-hint").textContent = b.tags.length ? t("Le nouveau mot recevra : {tags}.", { tags: b.tags.join(", ") }) : "";
   $("all-tags").replaceChildren(...allTags(state.words).map(({ tag }) => el("option", { value: tag })));
   $("bank-words").replaceChildren(...list.slice(0, b.shown).map((w, i) => wordItem(w, i, {
     rerender: renderWordBank,
-    meta: (dupCount.get(wordKey(w.text)) > 1 ? "⚠️ doublon · " : "") + (w.session_count ? `dans ${plural(w.session_count, "mission")}` : ""),
+    meta: (dupCount.get(wordKey(w.text)) > 1 ? t("⚠️ doublon · ") : "") + (w.session_count ? t("dans {missions}", { missions: plural(w.session_count, "mission") }) : ""),
     extra: tagEditor(w, renderWordBank),
     remove: {
-      icon: "🗑", label: "Supprimer",
+      icon: "🗑", label: t("Supprimer"),
       run: async () => {
         const msg = w.session_count
-          ? `Supprimer « ${w.text} » ? Il sera retiré de ${plural(w.session_count, "mission")}.`
-          : `Supprimer « ${w.text} » ?`;
-        if (!(await askConfirm(msg, { ok: "Supprimer", danger: true }))) return;
+          ? t("Supprimer « {word} » ? Il sera retiré de {missions}.", { word: w.text, missions: plural(w.session_count, "mission") })
+          : t("Supprimer « {word} » ?", { word: w.text });
+        if (!(await askConfirm(msg, { ok: t("Supprimer"), danger: true }))) return;
         await run(() => api.del(`/api/words/${w.id}`));
         state.words = state.words.filter((x) => x !== w);
         state.sessions.forEach((s) => (s.word_ids = s.word_ids.filter((id) => id !== w.id)));
@@ -358,9 +365,9 @@ function renderWordBank() {
   })));
   const more = list.length - b.shown;
   $("bank-more").classList.toggle("hidden", more <= 0);
-  $("bank-more").textContent = `Voir plus (${more} autres)`;
+  $("bank-more").textContent = t("Voir plus ({n} autres)", { n: more });
   $("bank-empty").classList.toggle("hidden", list.length > 0);
-  $("bank-empty").textContent = filtered ? "Aucun mot ne correspond." : "Aucun mot pour l'instant.";
+  $("bank-empty").textContent = filtered ? t("Aucun mot ne correspond.") : t("Aucun mot pour l'instant.");
 }
 
 /** Tags d'un mot : × pour retirer, ＋ pour en ajouter (avec la liste des tags existants). */
@@ -373,22 +380,22 @@ function tagEditor(w, rerender) {
     catch (err) { w.tags = before; toast(err.message, "bad"); }
     rerender();
   };
-  const box = el("div", { className: "word-tags" }, ...(w.tags || []).map((t) => el("span", { className: "tag" }, t,
-    el("button", { type: "button", className: "tag-x", textContent: "×", "aria-label": `Retirer ${w.text} de la famille ${t}`,
-      onclick: () => save(w.tags.filter((x) => x !== t)) }))));
+  const box = el("div", { className: "word-tags" }, ...(w.tags || []).map((tag) => el("span", { className: "tag" }, tag,
+    el("button", { type: "button", className: "tag-x", textContent: "×", "aria-label": t("Retirer {word} de la famille {tag}", { word: w.text, tag }),
+      onclick: () => save(w.tags.filter((x) => x !== tag)) }))));
   if (state.bank.tagEdit === w.id) {
-    const input = el("input", { type: "text", maxlength: "30", list: "all-tags", placeholder: "ex. animaux, CP", "aria-label": "Nouvelle famille de mots" });
+    const input = el("input", { type: "text", maxlength: "30", list: "all-tags", placeholder: t("ex. animaux, CP"), "aria-label": t("Nouvelle famille de mots") });
     const form = el("form", { className: "tag-form", onsubmit: (e) => {
       e.preventDefault();
-      const t = input.value.trim();
+      const tag = input.value.trim();
       state.bank.tagEdit = null;
-      if (t && !(w.tags || []).some((x) => tagKey(x) === tagKey(t))) save([...(w.tags || []), t]);
+      if (tag && !(w.tags || []).some((x) => tagKey(x) === tagKey(tag))) save([...(w.tags || []), tag]);
       else rerender();
     } }, input, el("button", { type: "submit", className: "btn btn-small btn-secondary", textContent: "OK" }));
     box.append(form);
     setTimeout(() => input.focus(), 0);
   } else {
-    box.append(el("button", { type: "button", className: "tag tag-add", textContent: "＋ famille", "aria-label": "Ranger " + w.text + " dans une famille de mots",
+    box.append(el("button", { type: "button", className: "tag tag-add", textContent: t("＋ famille"), "aria-label": t("Ranger {word} dans une famille de mots", { word: w.text }),
       onclick: () => { state.bank.tagEdit = w.id; rerender(); } }));
   }
   return box;
@@ -402,7 +409,7 @@ function upsertWord(w) {
   const old = state.words.find((x) => x.id === w.id) || state.words.find((x) => wordKey(x.text) === wordKey(w.text));
   if (old) Object.assign(old, w);
   else state.words.push(w);
-  state.words.sort((a, b) => a.text.localeCompare(b.text, "fr"));
+  state.words.sort((a, b) => a.text.localeCompare(b.text, locale()));
   return !old;
 }
 
@@ -429,37 +436,37 @@ function renderTags() {
     box.replaceChildren(
       el("form", { className: "add-row", autocomplete: "off", onsubmit: (e) => {
         e.preventDefault();
-        const t = e.target.querySelector("input").value.normalize("NFC").replace(/\s+/g, " ").trim().slice(0, 30);
-        if (!t) return;
-        tv.open = tags.find((x) => tagKey(x.tag) === tagKey(t))?.tag || t;
+        const name = e.target.querySelector("input").value.normalize("NFC").replace(/\s+/g, " ").trim().slice(0, 30);
+        if (!name) return;
+        tv.open = tags.find((x) => tagKey(x.tag) === tagKey(name))?.tag || name;
         tv.q = "";
         renderTags();
-      } }, el("input", { type: "text", maxlength: "30", placeholder: "Nouvelle famille (ex. dictée 12)", "aria-label": "Nouvelle famille de mots" }),
-      el("button", { type: "submit", className: "btn btn-primary", textContent: "Créer" })),
+      } }, el("input", { type: "text", maxlength: "30", placeholder: t("Nouvelle famille (ex. dictée 12)"), "aria-label": t("Nouvelle famille de mots") }),
+      el("button", { type: "submit", className: "btn btn-primary", textContent: t("Créer") })),
       tags.length
         ? el("ul", { className: "rows" }, ...tags.map(({ tag, n }) => el("li", { className: "row" },
             el("span", { className: "row-avatar", textContent: "🏷" }),
             el("strong", { className: "row-title", textContent: tag }),
             el("span", { className: "row-meta", textContent: plural(n, "mot") }),
-            el("button", { type: "button", className: "btn btn-small btn-secondary", textContent: "✏️ Ouvrir", onclick: () => { tv.open = tag; tv.q = ""; tv.all = false; renderTags(); } }),
+            el("button", { type: "button", className: "btn btn-small btn-secondary", textContent: t("✏️ Ouvrir"), onclick: () => { tv.open = tag; tv.q = ""; tv.all = false; renderTags(); } }),
           )))
-        : el("p", { className: "empty", textContent: "Aucune famille de mots pour l'instant." }));
+        : el("p", { className: "empty", textContent: t("Aucune famille de mots pour l'instant.") }));
     return;
   }
 
   // Un tag ouvert : renommer, supprimer, ses mots, ajouter des mots.
   const tag = tv.open;
   const mine = wordsWithTag(tag);
-  const nameInput = el("input", { type: "text", maxlength: "30", value: tag, "aria-label": "Nom de la famille" });
+  const nameInput = el("input", { type: "text", maxlength: "30", value: tag, "aria-label": t("Nom de la famille") });
   const rename = el("form", { className: "add-row", onsubmit: async (e) => {
     e.preventDefault();
     const to = nameInput.value.normalize("NFC").replace(/\s+/g, " ").trim().slice(0, 30);
     if (!to || to === tag) return;
     if (mine.length) { try { await changeTag(mine, { add: to, remove: tag }); } catch (_) { return; } }
     tv.open = allTags(state.words).find((x) => tagKey(x.tag) === tagKey(to))?.tag || to;
-    toast(`Famille renommée en « ${to} »`, "good");
+    toast(t("Famille renommée en « {name} »", { name: to }), "good");
     renderPanels();
-  } }, nameInput, el("button", { type: "submit", className: "btn btn-small btn-secondary", textContent: "Renommer" }));
+  } }, nameInput, el("button", { type: "submit", className: "btn btn-small btn-secondary", textContent: t("Renommer") }));
 
   const q = tv.q.normalize("NFC").replace(/\s+/g, " ").trim();
   const inTag = new Set(mine.map((w) => w.id));
@@ -475,34 +482,34 @@ function renderTags() {
       tv.q = "";
       renderPanels();
       focusTagSearch();
-    } }, el("span", { textContent: "＋ Créer " }), el("strong", { textContent: `« ${q} »` })));
+    } }, el("span", { textContent: t("＋ Créer ") }), el("strong", { textContent: t("« {q} »", { q }) })));
   }
   results.push(...matches.slice(0, 30).map((w) => el("button", { type: "button", className: "suggestion", onclick: () => addWord(w) },
     el("span", { textContent: "＋" }), " ", displayText(w.text).join(""))));
-  const search = el("input", { id: "tag-search", type: "search", value: tv.q, placeholder: "🔍 Chercher ou créer un mot à ajouter", autocomplete: "off", autocapitalize: "off", spellcheck: "false",
+  const search = el("input", { id: "tag-search", type: "search", value: tv.q, placeholder: t("🔍 Chercher ou créer un mot à ajouter"), autocomplete: "off", autocapitalize: "off", spellcheck: "false",
     oninput: (e) => { tv.q = e.target.value; renderTags(); focusTagSearch(); },
     onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); (box.querySelector(".tag-results .suggestion:not(.create)") || box.querySelector(".tag-results .create"))?.click(); } } });
 
   box.replaceChildren(
-    el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: "← Toutes les familles", onclick: () => { tv.open = null; renderTags(); } }),
+    el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: t("← Toutes les familles"), onclick: () => { tv.open = null; renderTags(); } }),
     el("h3", { textContent: `🏷 ${tag}` }),
     rename,
-    el("p", { className: "hint", textContent: mine.length ? `${plural(mine.length, "mot")} dans cette famille. × sort le mot de la famille (il reste dans tes mots).` : "Aucun mot pour l'instant : ajoute-en ci-dessous." }),
-    mine.length ? el("button", { type: "button", className: "btn btn-go", textContent: `🎯 Créer une mission avec ces ${plural(mine.length, "mot")}`, onclick: () => {
-      if (!state.children.length) { toast("Ajoute d'abord un enfant dans l'onglet Enfants.", "bad"); return; }
+    el("p", { className: "hint", textContent: mine.length ? t("{words} dans cette famille. × sort le mot de la famille (il reste dans tes mots).", { words: plural(mine.length, "mot") }) : t("Aucun mot pour l'instant : ajoute-en ci-dessous.") }),
+    mine.length ? el("button", { type: "button", className: "btn btn-go", textContent: t("🎯 Créer une mission avec ces {words}", { words: plural(mine.length, "mot") }), onclick: () => {
+      if (!state.children.length) { toast(t("Ajoute d'abord un enfant dans l'onglet Enfants."), "bad"); return; }
       state.draft = { ...newDraft(), word_ids: mine.map((w) => w.id), name: tag, scroll: true };
       location.hash = "#/sessions";
     } }) : null,
     el("div", { className: "picked-words" }, ...(tv.all ? mine : mine.slice(0, 40)).map((w) => el("span", { className: "picked-word" }, displayText(w.text).join(""),
-      el("button", { type: "button", className: "tag-x", textContent: "×", "aria-label": `Sortir ${w.text} de la famille`,
+      el("button", { type: "button", className: "tag-x", textContent: "×", "aria-label": t("Sortir {word} de la famille", { word: w.text }),
         onclick: async () => { try { await changeTag([w], { remove: tag }); } catch (_) { return; } renderPanels(); } })))),
-    mine.length > 40 && !tv.all ? el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: `Voir les ${mine.length} mots`, onclick: () => { tv.all = true; renderTags(); } }) : null,
+    mine.length > 40 && !tv.all ? el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: t("Voir les {n} mots", { n: mine.length }), onclick: () => { tv.all = true; renderTags(); } }) : null,
     el("div", { className: "word-picker" }, search, el("div", { className: "suggestions tag-results" }, ...results)),
-    mine.length ? el("button", { type: "button", className: "btn btn-small btn-del-text", textContent: "🗑 Supprimer cette famille", onclick: async () => {
-      if (!(await askConfirm(`Supprimer la famille « ${tag} » ? Ses ${plural(mine.length, "mot")} restent dans tes mots.`, { ok: "Supprimer la famille", danger: true }))) return;
+    mine.length ? el("button", { type: "button", className: "btn btn-small btn-del-text", textContent: t("🗑 Supprimer cette famille"), onclick: async () => {
+      if (!(await askConfirm(t("Supprimer la famille « {tag} » ? Ses {words} restent dans tes mots.", { tag, words: plural(mine.length, "mot") }), { ok: t("Supprimer la famille"), danger: true }))) return;
       try { await changeTag(mine, { remove: tag }); } catch (_) { return; }
       tv.open = null;
-      toast("Famille supprimée");
+      toast(t("Famille supprimée"));
       renderPanels();
     } }) : null,
   );
@@ -516,7 +523,7 @@ function focusTagSearch() {
 function renderSessions() {
   const box = $("sessions-by-child");
   const noChild = !state.children.length;
-  $("sessions-missing").textContent = noChild ? "Pour créer une mission, ajoute d'abord un enfant." : "";
+  $("sessions-missing").textContent = noChild ? t("Pour créer une mission, ajoute d'abord un enfant.") : "";
   $("new-session-btn").disabled = noChild;
   const guided = renderGettingStarted();
   $("sessions-missing").classList.toggle("hidden", !noChild || guided);
@@ -528,7 +535,7 @@ function renderSessions() {
   const sv = state.sessView;
   $("sessions-tools").classList.toggle("hidden", state.sessions.length <= 5);
   $("sessions-filter").replaceChildren(...[["all", "Toutes"], ["todo", "À jouer"], ["done", "Déjà jouées"]].map(([v, label]) => el("button", {
-    type: "button", className: "choice" + (sv.filter === v ? " active" : ""), "aria-pressed": String(sv.filter === v), textContent: label,
+    type: "button", className: "choice" + (sv.filter === v ? " active" : ""), "aria-pressed": String(sv.filter === v), textContent: t(label),
     onclick: () => { sv.filter = v; renderSessions(); },
   })));
   const q = fold(sv.q.trim());
@@ -542,7 +549,7 @@ function renderSessions() {
     const shown = sv.shown[c.id] || 5;
     const mine = matching.slice(0, shown);
     const more = matching.length - mine.length;
-    const empty = all.length ? "Aucune mission ne correspond." : "Pas encore de mission.";
+    const empty = all.length ? t("Aucune mission ne correspond.") : t("Pas encore de mission.");
     return el("section", { className: "child-block" },
       el("h3", {}, el("span", { className: "row-avatar", textContent: c.avatar }), " ", c.name,
         all.length ? el("small", { className: "row-meta", textContent: ` · ${plural(all.length, "mission")}` }) : null),
@@ -560,38 +567,38 @@ function renderSessions() {
             el("strong", { textContent: s.name }),
             el("div", { className: "badges" },
               el("span", { className: "badge", textContent: `${kind.icon} ${kind.label}` }),
-              el("span", { className: "badge", textContent: s.mode === "continuous" ? "⏩ Continu" : "🎯 Correction immédiate" }),
+              el("span", { className: "badge", textContent: s.mode === "continuous" ? t("⏩ Continu") : t("🎯 Correction immédiate") }),
               ["spell", "missing", "syllables"].includes(s.kind || "spell") ? el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }) : null,
               s.kind === "path" ? el("span", { className: "badge", textContent: stepsText(s.config.steps) }) : null,
               mult ? el("span", { className: "badge", textContent: multStepsText(multStepsOf(s.config)) }) : null,
             ),
             mult
-              ? el("span", { className: "row-meta", textContent: `Tables de ${(s.config.tables || []).join(", ")} · ${plural(s.config.count || 10, "calcul")}` + (s.config.max && s.config.max !== 10 ? ` · jusqu'à × ${s.config.max}` : "") })
+              ? el("span", { className: "row-meta", textContent: t("Tables de {tables}", { tables: (s.config.tables || []).join(", ") }) + " · " + plural(s.config.count || 10, "calcul") + (s.config.max && s.config.max !== 10 ? " · " + t("jusqu'à × {max}", { max: s.config.max }) : "") })
               : words.length
               ? el("span", { className: "row-meta", textContent: `${plural(words.length, "mot")} : ${preview}` })
-              : el("span", { className: "row-meta warn", textContent: "⚠️ Aucun mot : modifie la mission pour en ajouter." }),
-            el("span", { className: "row-meta", textContent: s.plays ? `Jouée ${s.plays} fois` : "Pas encore jouée" }),
-            s.path && s.path.step > 1 ? el("span", { className: "row-meta", textContent: `En cours : étape ${s.path.step} sur ${s.path.total}` }) : null,
+              : el("span", { className: "row-meta warn", textContent: t("⚠️ Aucun mot : modifie la mission pour en ajouter.") }),
+            el("span", { className: "row-meta", textContent: s.plays ? t("Jouée {n} fois", { n: s.plays }) : t("Pas encore jouée") }),
+            s.path && s.path.step > 1 ? el("span", { className: "row-meta", textContent: t("En cours : étape {step} sur {total}", s.path) }) : null,
           ),
           el("div", { className: "session-actions" },
-            el("button", { type: "button", className: "btn btn-go", textContent: "▶ Jouer", disabled: !playable, onclick: () => (location.hash = "#/play/" + s.id) }),
+            el("button", { type: "button", className: "btn btn-go", textContent: t("▶ Jouer"), disabled: !playable, onclick: () => (location.hash = "#/play/" + s.id) }),
             el("button", {
-              type: "button", className: "btn btn-icon btn-secondary", textContent: "✏️", "aria-label": "Modifier " + s.name,
+              type: "button", className: "btn btn-icon btn-secondary", textContent: "✏️", "aria-label": t("Modifier {name}", { name: s.name }),
               onclick: () => openDraft(s, false),
             }),
             el("button", {
-              type: "button", className: "btn btn-icon btn-secondary", textContent: "⧉", "aria-label": "Dupliquer " + s.name, title: "Dupliquer",
+              type: "button", className: "btn btn-icon btn-secondary", textContent: "⧉", "aria-label": t("Dupliquer {name}", { name: s.name }), title: t("Dupliquer"),
               onclick: () => openDraft(s, true),
             }),
             !mult && s.kind !== "path" && words.length ? el("button", {
-              type: "button", className: "btn btn-icon btn-secondary", textContent: "📚", "aria-label": "Faire un parcours avec les mots de " + s.name,
-              title: "Faire un parcours avec ces mots",
+              type: "button", className: "btn btn-icon btn-secondary", textContent: "📚", "aria-label": t("Faire un parcours avec les mots de {name}", { name: s.name }),
+              title: t("Faire un parcours avec ces mots"),
               onclick: () => openDraft(s, true, "path"),
             }) : null,
             el("button", {
-              type: "button", className: "btn btn-icon btn-del", textContent: "🗑", "aria-label": "Supprimer " + s.name,
+              type: "button", className: "btn btn-icon btn-del", textContent: "🗑", "aria-label": t("Supprimer {name}", { name: s.name }),
               onclick: async () => {
-                if (!(await askConfirm(`Supprimer la mission « ${s.name} » ?`, { ok: "Supprimer", danger: true }))) return;
+                if (!(await askConfirm(t("Supprimer la mission « {name} » ?", { name: s.name }), { ok: t("Supprimer"), danger: true }))) return;
                 await run(() => api.del(`/api/sessions/${s.id}`));
                 showDashboard();
               },
@@ -600,7 +607,7 @@ function renderSessions() {
         );
       })))),
       more > 0 ? el("button", {
-        type: "button", className: "btn btn-small btn-ghost", textContent: `Voir plus (${more} autre${more > 1 ? "s" : ""})`,
+        type: "button", className: "btn btn-small btn-ghost", textContent: tn(more, "Voir plus ({n} autre)", "Voir plus ({n} autres)"),
         onclick: () => { sv.shown[c.id] = shown + 10; renderSessions(); },
       }) : null,
     );
@@ -623,32 +630,32 @@ function renderGettingStarted() {
   const current = done.indexOf(false);
   const step = (i, title, body) => el("li", { className: "gs-step" + (done[i] ? " done" : i === current ? " current" : "") },
     el("span", { className: "gs-num", "aria-hidden": "true", textContent: done[i] ? "✓" : String(i + 1) }),
-    el("div", { className: "gs-body" }, el("strong", { textContent: title + (done[i] ? " (fait)" : "") }), i === current ? body : null));
+    el("div", { className: "gs-body" }, el("strong", { textContent: title + (done[i] ? t(" (fait)") : "") }), i === current ? body : null));
 
   // Étape 1 : le prénom suffit (l'avatar et les réglages se changent plus tard).
-  const nameInput = el("input", { type: "text", maxlength: "40", placeholder: "Prénom", "aria-label": "Prénom de l'enfant", autocomplete: "off" });
+  const nameInput = el("input", { type: "text", maxlength: "40", placeholder: t("Prénom"), "aria-label": t("Prénom de l'enfant"), autocomplete: "off" });
   const addChild = el("form", { className: "add-row", onsubmit: async (e) => {
     e.preventDefault();
     if (!nameInput.value.trim()) { nameInput.focus(); return; }
     try { await createChild(nameInput.value, AVATARS[Math.floor(Math.random() * AVATARS.length)]); } catch (_) { return; }
     showDashboard("sessions");
-  } }, nameInput, el("button", { type: "submit", className: "btn btn-go", textContent: "Ajouter" }));
+  } }, nameInput, el("button", { type: "submit", className: "btn btn-go", textContent: t("Ajouter") }));
   const addChildBox = el("div", { className: "gs-child" }, addChild);
 
   // Étape 2 : choisir ses mots, ou essayer tout de suite avec des mots de CP.
   const grade = "CP";
   const cpWords = state.words.filter((w) => (w.tags || []).includes(grade));
   const mission = el("div", { className: "form-actions gs-actions" },
-    el("button", { type: "button", className: "btn btn-go", textContent: "＋ Choisir les mots", onclick: () => {
+    el("button", { type: "button", className: "btn btn-go", textContent: t("＋ Choisir les mots"), onclick: () => {
       state.draft = { ...newDraft(), child_id: child.id, scroll: true };
       renderSessionForm();
       $("session-search").focus();
     } }),
-    cpWords.length >= 6 ? el("button", { type: "button", className: "btn btn-secondary", textContent: `⚡ Essayer avec 6 mots de ${grade}`, onclick: async (e) => {
+    cpWords.length >= 6 ? el("button", { type: "button", className: "btn btn-secondary", textContent: t("⚡ Essayer avec 6 mots de {grade}", { grade }), onclick: async (e) => {
       e.target.disabled = true;
       const ids = shuffleCopy(cpWords).slice(0, 6).map((w) => w.id);
       let s;
-      try { s = await run(() => api.post("/api/sessions", { child_id: child.id, kind: "spell", mode: "immediate", level: "help", word_ids: ids, name: `Premiers mots (${grade})` })); }
+      try { s = await run(() => api.post("/api/sessions", { child_id: child.id, kind: "spell", mode: "immediate", level: "help", word_ids: ids, name: t("Premiers mots ({grade})", { grade }) })); }
       catch (_) { e.target.disabled = false; return; }
       state.next = { id: s.id, child_id: child.id };
       showDashboard("sessions");
@@ -656,21 +663,21 @@ function renderGettingStarted() {
 
   // Étape 3 : jouer ici, ou donner un accès à l'enfant sur son appareil.
   const launch = firstSession ? el("div", { className: "form-actions gs-actions" },
-    el("button", { type: "button", className: "btn btn-go", textContent: `▶ Jouer ici avec ${child.name}`, onclick: () => (location.hash = "#/play/" + firstSession.id) }),
-    el("button", { type: "button", className: "btn btn-secondary", textContent: `🔑 Sur l'appareil de ${child.name}`, onclick: () => openAccess(child.id) })) : null;
+    el("button", { type: "button", className: "btn btn-go", textContent: t("▶ Jouer ici avec {name}", { name: child.name }), onclick: () => (location.hash = "#/play/" + firstSession.id) }),
+    el("button", { type: "button", className: "btn btn-secondary", textContent: t("🔑 Sur l'appareil de {name}", { name: child.name }), onclick: () => openAccess(child.id) })) : null;
 
   box.replaceChildren(
     el("div", { className: "card-head" },
-      el("h2", { id: "gs-title", textContent: "🚀 Pour bien démarrer" }),
-      el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: "Masquer", onclick: () => {
+      el("h2", { id: "gs-title", textContent: t("🚀 Pour bien démarrer") }),
+      el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: t("Masquer"), onclick: () => {
         try { localStorage.setItem(GS_HIDDEN, "1"); } catch (_) { /* tant pis */ }
         renderSessions();
       } })),
-    el("p", { className: "hint", textContent: "En trois étapes, l'enfant peut jouer. Plus de 400 mots sont déjà prêts à l'emploi." }),
+    el("p", { className: "hint", textContent: t("En trois étapes, l'enfant peut jouer. Plus de 400 mots sont déjà prêts à l'emploi.") }),
     el("ol", { className: "gs-steps" },
-      step(0, "Ajouter un enfant", addChildBox),
-      step(1, child ? `Préparer une mission pour ${child.name}` : "Préparer une mission", mission),
-      step(2, child ? `Lancer la mission avec ${child.name}` : "Lancer la mission", launch)));
+      step(0, t("Ajouter un enfant"), addChildBox),
+      step(1, child ? t("Préparer une mission pour {name}", { name: child.name }) : t("Préparer une mission"), mission),
+      step(2, child ? t("Lancer la mission avec {name}", { name: child.name }) : t("Lancer la mission"), launch)));
   if (current === 0 && document.activeElement === document.body) setTimeout(() => nameInput.focus(), 0);
   return true;
 }
@@ -692,14 +699,14 @@ function renderSessionNext() {
   box.classList.toggle("hidden", !c || gsShown);
   if (!c || gsShown) return;
   box.replaceChildren(
-    el("p", { className: "session-next-title", textContent: `✅ La mission « ${s.name} » est prête pour ${c.name}.` }),
+    el("p", { className: "session-next-title", textContent: t("✅ La mission « {mission} » est prête pour {name}.", { mission: s.name, name: c.name }) }),
     el("p", { className: "hint", textContent: c.access_code
-      ? `${c.name} la verra en ouvrant son espace enfant.`
-      : `Pour que ${c.name} la retrouve sur son appareil, crée son accès (un code en images).` }),
+      ? t("{name} la verra en ouvrant son espace enfant.", { name: c.name })
+      : t("Pour que {name} la retrouve sur son appareil, crée son accès (un code en images).", { name: c.name }) }),
     el("div", { className: "form-actions gs-actions" },
-      el("button", { type: "button", className: "btn btn-go", textContent: "▶ La jouer maintenant", onclick: () => { state.next = null; location.hash = "#/play/" + s.id; } }),
-      c.access_code ? null : el("button", { type: "button", className: "btn btn-secondary", textContent: `🔑 Créer l'accès de ${c.name}`, onclick: () => { state.next = null; openAccess(c.id); } }),
-      el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: "Fermer", onclick: () => { state.next = null; renderSessionNext(); } })));
+      el("button", { type: "button", className: "btn btn-go", textContent: t("▶ La jouer maintenant"), onclick: () => { state.next = null; location.hash = "#/play/" + s.id; } }),
+      c.access_code ? null : el("button", { type: "button", className: "btn btn-secondary", textContent: t("🔑 Créer l'accès de {name}", { name: c.name }), onclick: () => { state.next = null; openAccess(c.id); } }),
+      el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: t("Fermer"), onclick: () => { state.next = null; renderSessionNext(); } })));
 }
 
 /** Résumé des réglages repliés du formulaire de mission. */
@@ -708,12 +715,12 @@ function renderOptionsSummary() {
   if (!d) return;
   const parts = [];
   if (["spell", "missing", "syllables"].includes(d.kind)) parts.push(LEVELS[d.level] || LEVELS.normal);
-  if (d.kind === "path") parts.push(`${d.config.steps.length} étapes`);
-  if (usesSyllables(d)) parts.push(`🧱 ${d.config.syl_max || 3} mots par écran`);
-  if (d.kind === "mult" && d.level === "help" && d.config.mult_steps.includes("choose")) parts.push("💡 image d'aide");
-  parts.push(d.mode === "continuous" ? "⏩ Continu" : "🎯 Correction immédiate");
-  if (d.kind !== "mult" && d.config.show_model) parts.push(d.config.model_time ? `👀 mot montré ${d.config.model_time} s` : "👀 mot montré avant");
-  if (["spell", "missing", "syllables", "path"].includes(d.kind) && d.article) parts.push("article à recomposer");
+  if (d.kind === "path") parts.push(t("{n} étapes", { n: d.config.steps.length }));
+  if (usesSyllables(d)) parts.push(t("🧱 {n} mots par écran", { n: d.config.syl_max || 3 }));
+  if (d.kind === "mult" && d.level === "help" && d.config.mult_steps.includes("choose")) parts.push(t("💡 image d'aide"));
+  parts.push(d.mode === "continuous" ? t("⏩ Continu") : t("🎯 Correction immédiate"));
+  if (d.kind !== "mult" && d.config.show_model) parts.push(d.config.model_time ? t("👀 mot montré {s} s", { s: d.config.model_time }) : t("👀 mot montré avant"));
+  if (["spell", "missing", "syllables", "path"].includes(d.kind) && d.article) parts.push(t("article à recomposer"));
   $("session-options-sum").textContent = parts.join(" · ");
 }
 
@@ -725,11 +732,11 @@ function openDraft(s, copy, kind = null) {
   state.draft = {
     id: copy ? undefined : s.id, child_id: s.child_id, mode: s.mode, level: s.level || "normal", article: !!s.article,
     kind: s.kind || "spell", config: { tables: [2], count: 5, max: 10, syl_max: 3, ...(s.config || {}), steps: cloneSteps(s.config?.steps || DEFAULT_STEPS) },
-    word_ids: s.word_ids.slice(), name: copy ? `${s.name} (copie)` : s.name, q: "", tags: [],
+    word_ids: s.word_ids.slice(), name: copy ? t("{name} (copie)", { name: s.name }) : s.name, q: "", tags: [],
   };
   state.draft.config.mult_steps = s.kind === "mult" ? multStepsOf(s.config || {}) : MULT_STEPS.slice();
   // « Faire un parcours avec ces mots » : mêmes mots, en étapes.
-  if (kind) { state.draft.kind = kind; state.draft.name = `${s.name} (parcours)`; }
+  if (kind) { state.draft.kind = kind; state.draft.name = t("{name} (parcours)", { name: s.name }); }
   renderSessionForm();
   $("session-form").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -739,8 +746,8 @@ function renderSessionForm() {
   form.classList.toggle("hidden", !state.draft);
   if (!state.draft) return;
   const d = state.draft;
-  $("session-form-title").textContent = d.id ? "Modifier la mission" : "Nouvelle mission";
-  $("session-create").textContent = d.id ? "Enregistrer" : "Créer la mission";
+  $("session-form-title").textContent = d.id ? t("Modifier la mission") : t("Nouvelle mission");
+  $("session-create").textContent = d.id ? t("Enregistrer") : t("Créer la mission");
   if (document.activeElement !== $("session-name")) $("session-name").value = d.name || "";
   const sel = $("session-child");
   sel.replaceChildren(...state.children.map((c) => el("option", { value: c.id, textContent: `${c.avatar} ${c.name}` })));
@@ -785,12 +792,12 @@ const multStepsOf = (config) => {
 };
 /** « 🧺 → 🎯 → ⌨️ · 3 étapes », ou le nom de la seule étape. */
 function multStepsText(steps) {
-  if (steps.length === 1) return MULT_STEP_INFO[steps[0]].slice(0, 2).join(" ");
-  return steps.map((m) => MULT_STEP_INFO[m][0]).join(" → ") + " pour chaque calcul";
+  if (steps.length === 1) return `${MULT_STEP_INFO[steps[0]][0]} ${t(MULT_STEP_INFO[steps[0]][1])}`;
+  return steps.map((m) => MULT_STEP_INFO[m][0]).join(" → ") + " " + t("pour chaque calcul");
 }
 /** « 👀 → 🧩 → 🔤 » : les étapes d'un parcours en un coup d'œil. */
 function stepsText(steps = []) {
-  return steps.map((st) => (KINDS[st.kind] || KINDS.spell).icon).join(" → ") + ` · ${steps.length} étapes`;
+  return steps.map((st) => (KINDS[st.kind] || KINDS.spell).icon).join(" → ") + " · " + t("{n} étapes", { n: steps.length });
 }
 
 /** Étapes d'un parcours : une activité et un niveau chacune, de 2 à 4 étapes. */
@@ -798,17 +805,17 @@ function renderSteps() {
   const d = state.draft;
   const steps = d.config.steps;
   $("session-steps").replaceChildren(...steps.map((st, i) => el("li", { className: "path-step" },
-    el("span", { className: "path-step-n", textContent: `Étape ${i + 1}` }),
+    el("span", { className: "path-step-n", textContent: t("Étape {n}", { n: i + 1 }) }),
     el("select", {
-      "aria-label": `Activité de l'étape ${i + 1}`,
+      "aria-label": t("Activité de l'étape {n}", { n: i + 1 }),
       onchange: (e) => { st.kind = e.target.value; st.level = st.level || "normal"; renderSteps(); renderSylField(); renderOptionsSummary(); },
     }, ...STEP_KINDS.map((k) => el("option", { value: k, selected: st.kind === k, textContent: `${KINDS[k].icon} ${KINDS[k].label}` }))),
     el("select", {
-      "aria-label": `Niveau de l'étape ${i + 1}`,
+      "aria-label": t("Niveau de l'étape {n}", { n: i + 1 }),
       onchange: (e) => { st.level = e.target.value; },
     }, ...Object.entries(st.kind === "choose" ? CHOICE_LEVELS : LEVELS).map(([v, label]) => el("option", { value: v, selected: (st.level || "normal") === v, textContent: label }))),
     el("button", {
-      type: "button", className: "btn btn-icon btn-del", textContent: "✕", "aria-label": `Retirer l'étape ${i + 1}`,
+      type: "button", className: "btn btn-icon btn-del", textContent: "✕", "aria-label": t("Retirer l'étape {n}", { n: i + 1 }),
       disabled: steps.length <= 2, onclick: () => { steps.splice(i, 1); renderSteps(); renderSylField(); renderOptionsSummary(); },
     }))));
   $("session-step-add").disabled = steps.length >= 4;
@@ -828,10 +835,10 @@ function renderSylField() {
   const n = d.word_ids.length;
   const k = Math.ceil(Math.min(n, 10) / max);
   const sizes = Array.from({ length: k }, (_, i) => Math.round(((i + 1) * Math.min(n, 10)) / k) - Math.round((i * Math.min(n, 10)) / k));
-  const example = n > max && n <= 10 ? ` Avec ces ${n} mots : ${sizes.join(" puis ")} mots.` : "";
-  $("session-syl-hint").textContent = "Les syllabes de plusieurs mots sont mélangées, et l'enfant reforme chaque mot. "
-    + "Les mots sont répartis au plus juste entre les écrans : 5 mots avec 3 au plus, ça fait 3 puis 2." + example
-    + " Avec aide : l'ampoule place la syllabe suivante. Avancé : quelques syllabes en trop se glissent parmi les bonnes.";
+  const example = n > max && n <= 10 ? " " + t("Avec ces {n} mots : {sizes} mots.", { n, sizes: sizes.join(t(" puis ")) }) : "";
+  $("session-syl-hint").textContent = t("Les syllabes de plusieurs mots sont mélangées, et l'enfant reforme chaque mot.") + " "
+    + t("Les mots sont répartis au plus juste entre les écrans : 5 mots avec 3 au plus, ça fait 3 puis 2.") + example
+    + " " + t("Avec aide : l'ampoule place la syllabe suivante. Avancé : quelques syllabes en trop se glissent parmi les bonnes.");
 }
 
 /** Type d'activité : montre seulement les réglages utiles. */
@@ -852,11 +859,11 @@ function renderKind() {
   if (d.kind === "path") renderSteps();
   renderSylField();
   $("session-model-field").classList.toggle("hidden", mult);
-  $("session-tables").replaceChildren(...Array.from({ length: 10 }, (_, i) => i + 1).map((t) => {
-    const on = d.config.tables.includes(t);
+  $("session-tables").replaceChildren(...Array.from({ length: 10 }, (_, i) => i + 1).map((tb) => {
+    const on = d.config.tables.includes(tb);
     return el("button", {
-      type: "button", className: "table-choice" + (on ? " active" : ""), "aria-pressed": String(on), textContent: `× ${t}`,
-      onclick: () => { d.config.tables = on ? d.config.tables.filter((x) => x !== t) : [...d.config.tables, t].sort((a, b) => a - b); renderKind(); },
+      type: "button", className: "table-choice" + (on ? " active" : ""), "aria-pressed": String(on), textContent: `× ${tb}`,
+      onclick: () => { d.config.tables = on ? d.config.tables.filter((x) => x !== tb) : [...d.config.tables, tb].sort((a, b) => a - b); renderKind(); },
     });
   }));
   $("session-count").value = String(d.config.count || 10);
@@ -869,22 +876,22 @@ function renderKind() {
     return el("label", { className: "mode" },
       el("input", { type: "checkbox", value: v, checked: on, disabled: on && ms.length === 1,
         onchange: (e) => { d.config.mult_steps = MULT_STEPS.filter((m) => (m === v ? e.target.checked : ms.includes(m))); renderKind(); } }),
-      el("span", { className: "mode-box" }, el("span", { className: "mode-icon", textContent: icon }), el("strong", { textContent: `${i + 1}. ${title}` }), el("small", { textContent: help })));
+      el("span", { className: "mode-box" }, el("span", { className: "mode-icon", textContent: icon }), el("strong", { textContent: `${i + 1}. ${t(title)}` }), el("small", { textContent: t(help) })));
   }));
   $("session-mult-hint").textContent = ms.length > 1
-    ? "Chaque calcul passe par ces façons de jouer, l'une après l'autre. Ensuite, on passe au calcul suivant."
-    : "Une seule façon de jouer pour tous les calculs.";
+    ? t("Chaque calcul passe par ces façons de jouer, l'une après l'autre. Ensuite, on passe au calcul suivant.")
+    : t("Une seule façon de jouer pour tous les calculs.");
   const order = d.config.mult_order === "items" ? "items" : "groups";
   $("session-mult-order").replaceChildren(...[
     ["groups", "4 groupes de 3", "4 × 3, c'est 4 fois 3 : 4 paniers de 3 pommes."],
     ["items", "3 groupes de 4", "4 × 3, c'est 3 fois 4 : 3 paniers de 4 pommes."],
   ].map(([v, title, help]) => el("label", { className: "mode" },
     el("input", { type: "radio", name: "session-mult-order", value: v, checked: order === v, onchange: () => { d.config.mult_order = v; } }),
-    el("span", { className: "mode-box" }, el("strong", { textContent: title }), el("small", { textContent: help })))));
+    el("span", { className: "mode-box" }, el("strong", { textContent: t(title) }), el("small", { textContent: t(help) })))));
   $("session-mult-order-field").classList.toggle("hidden", !ms.includes("build") && !ms.includes("choose"));
   $("session-mult-help-field").classList.toggle("hidden", !ms.includes("choose"));
-  const t = d.config.tables[0] || 4, max = d.config.max || 10;
-  $("session-max-hint").textContent = `Avec ${max}, on ne va pas plus loin que ${t} × ${max}.`;
+  const tb = d.config.tables[0] || 4, max = d.config.max || 10;
+  $("session-max-hint").textContent = t("Avec {max}, on ne va pas plus loin que {tb} × {max}.", { max, tb });
   $("session-mult-help").checked = d.level === "help";
   updateCreateButton();
   renderOptionsSummary();
@@ -898,18 +905,18 @@ function renderWordPicker() {
   const chosen = new Set(d.word_ids);
 
   // Mots choisis, dans l'ordre.
-  $("session-chosen-title").textContent = d.word_ids.length ? `Mots de la mission (${d.word_ids.length})` : "Aucun mot choisi pour l'instant";
+  $("session-chosen-title").textContent = d.word_ids.length ? t("Mots de la mission ({n})", { n: d.word_ids.length }) : t("Aucun mot choisi pour l'instant");
   $("session-chosen").replaceChildren(...d.word_ids.map((id, i) => el("span", { className: "picked-word" },
     el("small", { textContent: i + 1 }), " ", displayText(byId.get(id).text).join(""),
-    el("button", { type: "button", className: "tag-x", textContent: "×", "aria-label": "Retirer " + byId.get(id).text,
+    el("button", { type: "button", className: "tag-x", textContent: "×", "aria-label": t("Retirer {word}", { word: byId.get(id).text }),
       onclick: () => { d.word_ids = d.word_ids.filter((x) => x !== id); renderWordPicker(); } }))));
   $("session-clear").classList.toggle("hidden", d.word_ids.length < 2);
   // Mots sans voix enregistrée : la voix de l'appareil sera utilisée (moins naturelle).
   const novoice = d.word_ids.map((id) => byId.get(id)).filter((w) => !w.has_audio);
   $("session-novoice").classList.toggle("hidden", !novoice.length || !recorder.supported);
   $("session-novoice-text").textContent = novoice.length === d.word_ids.length
-    ? `🔈 ${novoice.length > 1 ? "Aucun de ces mots n'a" : "Ce mot n'a pas"} ta voix : la voix de l'appareil sera utilisée.`
-    : `🔈 ${plural(novoice.length, "mot")} sans ta voix : la voix de l'appareil sera utilisée.`;
+    ? (novoice.length > 1 ? t("🔈 Aucun de ces mots n'a ta voix : la voix de l'appareil sera utilisée.") : t("🔈 Ce mot n'a pas ta voix : la voix de l'appareil sera utilisée."))
+    : t("🔈 {words} sans ta voix : la voix de l'appareil sera utilisée.", { words: plural(novoice.length, "mot") });
 
   if (document.activeElement !== $("session-search")) $("session-search").value = d.q;
   $("session-tags").replaceChildren(tagBar(state.words, d.tags, (tags) => { d.tags = tags; renderWordPicker(); }, "session"));
@@ -921,7 +928,7 @@ function renderWordPicker() {
   const results = [];
   if (q && !exact && Array.from(q).some(isLetter)) {
     results.push(el("button", { type: "button", className: "suggestion create", onclick: () => createAndPick(q) },
-      el("span", { textContent: "＋ Créer " }), el("strong", { textContent: `« ${q} »` }),
+      el("span", { textContent: t("＋ Créer ") }), el("strong", { textContent: t("« {q} »", { q }) }),
       d.tags.length ? el("small", { textContent: ` (🏷 ${d.tags.join(", ")})` }) : null));
   }
   results.push(...matches.slice(0, 40).map((w) => el("button", {
@@ -929,11 +936,11 @@ function renderWordPicker() {
   }, el("span", { textContent: "＋" }), " ", displayText(w.text).join(""), w.has_audio ? el("span", { textContent: " 🎙" }) : null)));
   $("session-results").replaceChildren(...results);
   $("session-results-hint").textContent = !searching
-    ? "Tape un mot ou touche une famille pour trouver des mots."
-    : matches.length > 40 ? `40 mots affichés sur ${matches.length}.` : matches.length || results.length ? "" : "Aucun mot trouvé.";
+    ? t("Tape un mot ou touche une famille pour trouver des mots.")
+    : matches.length > 40 ? t("40 mots affichés sur {n}.", { n: matches.length }) : matches.length || results.length ? "" : t("Aucun mot trouvé.");
   const addAll = $("session-add-all");
   addAll.classList.toggle("hidden", matches.length < 2);
-  addAll.textContent = `＋ Ajouter les ${matches.length} mots trouvés`;
+  addAll.textContent = t("＋ Ajouter les {n} mots trouvés", { n: matches.length });
   updateCreateButton();
 }
 
@@ -947,7 +954,7 @@ async function createAndPick(text) {
   if (!d.word_ids.includes(w.id)) d.word_ids.push(w.id);
   d.q = "";
   $("session-search").value = "";
-  toast(w.created ? `« ${w.text} » ajouté à tes mots 👍` : `« ${w.text} » ajouté à la mission`);
+  toast(w.created ? t("« {word} » ajouté à tes mots 👍", { word: w.text }) : t("« {word} » ajouté à la mission", { word: w.text }));
   renderWordPicker();
   renderWordBank();
   $("session-search").focus();
@@ -965,7 +972,7 @@ function wordItem(w, index, { rerender, remove, meta, extra }) {
       const silent = w.silent.includes(ci);
       chips.append(el("button", {
         type: "button", className: "chip" + (silent ? " silent" : ""), textContent: ch, "aria-pressed": silent,
-        title: silent ? "Lettre muette (toucher pour annuler)" : "Toucher pour marquer comme muette",
+        title: silent ? t("Lettre muette (toucher pour annuler)") : t("Toucher pour marquer comme muette"),
         onclick: async () => {
           const before = w.silent;
           w.silent = silent ? w.silent.filter((x) => x !== ci) : [...w.silent, ci];
@@ -976,7 +983,7 @@ function wordItem(w, index, { rerender, remove, meta, extra }) {
       }));
     }
   });
-  if (w.has_audio) chips.append(el("span", { className: "rec-badge", textContent: "ta voix" }));
+  if (w.has_audio) chips.append(el("span", { className: "rec-badge", textContent: t("ta voix") }));
   if (meta) chips.append(el("span", { className: "word-meta", textContent: meta }));
 
   const recording = recorder.isRecording(w.id);
@@ -984,11 +991,11 @@ function wordItem(w, index, { rerender, remove, meta, extra }) {
     type: "button",
     className: "btn btn-icon btn-mic" + (recording ? " recording" : w.has_audio ? " has-rec" : ""),
     textContent: recording ? "⏹" : "🎙",
-    title: recording ? "Arrêter l'enregistrement" : w.has_audio ? "Réenregistrer ma voix" : "Enregistrer ma voix",
+    title: recording ? t("Arrêter l'enregistrement") : w.has_audio ? t("Réenregistrer ma voix") : t("Enregistrer ma voix"),
     disabled: !recorder.supported,
     onclick: () => toggleRecord(w, rerender),
   });
-  mic.setAttribute("aria-label", mic.title + " pour " + w.text);
+  mic.setAttribute("aria-label", t("{action} pour {word}", { action: mic.title, word: w.text }));
 
   return el("li", { className: "word-item" },
     el("span", { className: "word-num", textContent: index + 1 }),
@@ -996,8 +1003,8 @@ function wordItem(w, index, { rerender, remove, meta, extra }) {
     el("div", { className: "word-actions" },
       mic,
       el("button", {
-        type: "button", className: "btn btn-icon btn-secondary", textContent: "🔊", "aria-label": "Écouter " + w.text,
-        onclick: () => speech.say(w.text, { audioUrl: audioUrl(w) }),
+        type: "button", className: "btn btn-icon btn-secondary", textContent: "🔊", "aria-label": t("Écouter {word}", { word: w.text }),
+        onclick: () => speech.say(w.text, { audioUrl: audioUrl(w), lang: w.lang || "fr" }),
       }),
       el("button", {
         type: "button", className: "btn btn-icon btn-del", textContent: remove.icon, title: remove.label,
@@ -1018,7 +1025,7 @@ async function toggleRecord(w, rerender) {
         w.has_audio = true;
         w.audio_v = r.audio_v;
         rerender();
-        speech.say(w.text, { audioUrl: audioUrl(w) });
+        speech.say(w.text, { audioUrl: audioUrl(w), lang: w.lang || "fr" });
       } catch (err) { toast(err.message, "bad"); }
     });
     rerender();
@@ -1028,11 +1035,11 @@ async function toggleRecord(w, rerender) {
 }
 
 function micError(err) {
-  const name = (err && err.name) || "Erreur";
+  const name = (err && err.name) || t("Erreur");
   const msg = (err && err.message) || String(err);
   const help = name === "NotAllowedError"
-    ? "Le micro est refusé : autorise-le pour ce site dans les réglages du navigateur, puis recharge la page."
-    : name === "NotFoundError" ? "Aucun micro trouvé sur cet appareil." : "Le micro n'a pas pu démarrer.";
+    ? t("Le micro est refusé : autorise-le pour ce site dans les réglages du navigateur, puis recharge la page.")
+    : name === "NotFoundError" ? t("Aucun micro trouvé sur cet appareil.") : t("Le micro n'a pas pu démarrer.");
   document.querySelectorAll(".mic-error").forEach((p) => {
     p.textContent = `${help} (${name} : ${msg})`;
     p.classList.remove("hidden");
@@ -1046,7 +1053,7 @@ function micError(err) {
 // ---------------------------------------------------------------------------
 export async function showChildStats(id) {
   show("screen-stats");
-  $("stats-body").replaceChildren(el("p", { className: "empty", textContent: "Chargement…" }));
+  $("stats-body").replaceChildren(el("p", { className: "empty", textContent: t("Chargement…") }));
   let st;
   try { st = await api.get(`/api/children/${id}/stats`); } catch (err) {
     if (err.status !== 401) { toast(err.message, "bad"); location.hash = "#/children"; }
@@ -1059,14 +1066,14 @@ export async function showChildStats(id) {
   const feel = st.eval_avg == null ? null : FEELINGS[Math.min(4, Math.max(0, Math.round(st.eval_avg) - 1))];
 
   const tiles = el("div", { className: "stat-tiles" },
-    statTile("Missions", String(st.sessions_count), `${st.sessions_played} jouée${st.sessions_played > 1 ? "s" : ""}`),
-    statTile("Réussite moyenne", pct, st.words_played ? `sur ${plural(st.words_played, "mot")} joué${st.words_played > 1 ? "s" : ""}` : "pas encore de mot joué"),
-    statTile("Ressenti moyen", feel ? feel.emoji : "–", feel ? `${feel.label} (${plural(nEvals, "avis", "avis")})` : "pas encore d'avis"),
+    statTile(t("Missions"), String(st.sessions_count), tn(st.sessions_played, "{n} jouée", "{n} jouées")),
+    statTile(t("Réussite moyenne"), pct, st.words_played ? tn(st.words_played, "sur {n} mot joué", "sur {n} mots joués") : t("pas encore de mot joué")),
+    statTile(t("Ressenti moyen"), feel ? feel.emoji : "–", feel ? `${feel.label} (${plural(nEvals, "avis", "avis")})` : t("pas encore d'avis")),
   );
 
   const maxEval = Math.max(1, ...Object.values(st.evals));
   const evalBars = el("div", { className: "card" },
-    el("h2", { textContent: `Comment ${st.child.name} a trouvé les missions` }),
+    el("h2", { textContent: t("Comment {name} a trouvé les missions", { name: st.child.name }) }),
     el("ul", { className: "feel-bars" }, ...FEELINGS.map((f) => el("li", {},
       el("span", { className: "feel-emoji", textContent: f.emoji }),
       el("span", { className: "feel-label", textContent: f.label }),
@@ -1076,27 +1083,27 @@ export async function showChildStats(id) {
   );
 
   const hard = el("div", { className: "card" },
-    el("h2", { textContent: "Mots les plus difficiles" }),
+    el("h2", { textContent: t("Mots les plus difficiles") }),
     st.hardest.length
       ? el("ul", { className: "rows" }, ...st.hardest.map((h) => el("li", { className: "row" },
           el("strong", { className: "row-title", textContent: displayText(h.text).join("") }),
-          el("span", { className: "row-meta", textContent: `raté ${h.fails} fois sur ${h.tries}` }),
-          el("span", { className: "row-meta", textContent: `${h.avg_attempts} essai${h.avg_attempts > 1 ? "s" : ""} en moyenne` }),
+          el("span", { className: "row-meta", textContent: t("raté {fails} fois sur {tries}", h) }),
+          el("span", { className: "row-meta", textContent: tn(h.avg_attempts, "{n} essai en moyenne", "{n} essais en moyenne") }),
         )))
-      : el("p", { className: "empty", textContent: "Aucun mot raté pour l'instant. 🎉" }),
+      : el("p", { className: "empty", textContent: t("Aucun mot raté pour l'instant. 🎉") }),
   );
   const history = el("div", { className: "card" },
-    el("h2", { textContent: "Historique des missions" }),
-    el("p", { className: "empty", textContent: "Chargement…" }));
+    el("h2", { textContent: t("Historique des missions") }),
+    el("p", { className: "empty", textContent: t("Chargement…") }));
   const reset = el("div", { className: "card reset-card" },
-    el("h2", { textContent: "Remettre à zéro" }),
-    el("p", { className: "hint", textContent: `Efface les statistiques, l'historique et les ressentis de ${st.child.name}. Les missions, les mots et les réglages sont gardés, et les missions repartent de 0.` }),
+    el("h2", { textContent: t("Remettre à zéro") }),
+    el("p", { className: "hint", textContent: t("Efface les statistiques, l'historique et les ressentis de {name}. Les missions, les mots et les réglages sont gardés, et les missions repartent de 0.", { name: st.child.name }) }),
     el("button", {
-      type: "button", className: "btn btn-small btn-del-text", textContent: "🗑 Remettre les stats à zéro",
+      type: "button", className: "btn btn-small btn-del-text", textContent: t("🗑 Remettre les stats à zéro"),
       onclick: async () => {
-        if (!(await askConfirm(`Effacer toutes les statistiques et l'historique de ${st.child.name} ? C'est définitif.`, { ok: "Tout effacer", danger: true }))) return;
+        if (!(await askConfirm(t("Effacer toutes les statistiques et l'historique de {name} ? C'est définitif.", { name: st.child.name }), { ok: t("Tout effacer"), danger: true }))) return;
         try { await run(() => api.del(`/api/children/${id}/stats`)); } catch (_) { return; }
-        toast("Statistiques remises à zéro");
+        toast(t("Statistiques remises à zéro"));
         showChildStats(id);
       },
     }));
@@ -1104,16 +1111,16 @@ export async function showChildStats(id) {
     onPlayDaily: () => (location.hash = `#/daily/${id}`),
     onAdvance: async () => {
       try { await run(() => api.post(`/api/children/${id}/advance`, { days: 1 })); } catch (_) { return; }
-      toast("Un jour a passé pour les révisions ⏩", "good");
+      toast(t("Un jour a passé pour les révisions ⏩"), "good");
       showChildStats(id);
     },
   });
   // Bilan imprimable (ou en PDF) à apporter chez l'orthophoniste.
-  const today = new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  const today = new Date().toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" });
   const printBar = el("div", { className: "print-bar" },
-    el("p", { className: "print-only print-head", textContent: `Bilan de ${st.child.name} au ${today}, préparé avec Cartable Malin.` }),
+    el("p", { className: "print-only print-head", textContent: t("Bilan de {name} au {date}, préparé avec Cartable Malin.", { name: st.child.name, date: today }) }),
     el("button", {
-      type: "button", className: "btn btn-small btn-secondary no-print", textContent: "🖨 Imprimer le bilan (orthophoniste, enseignant)",
+      type: "button", className: "btn btn-small btn-secondary no-print", textContent: t("🖨 Imprimer le bilan (orthophoniste, enseignant)"),
       onclick: () => {
         document.querySelectorAll("#stats-body details").forEach((d) => (d.open = true));
         window.print();
@@ -1128,21 +1135,21 @@ export async function showChildStats(id) {
 }
 
 const LEVEL_LABEL = { help: "Avec aide", normal: "Normal", advanced: "Avancé" };
-const fmtDate = (t) => new Date(t).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const fmtDate = (d) => new Date(d).toLocaleString(locale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** Historique en lecture seule : chaque partie, ses groupes, et pour chaque mot la réponse, les essais et les aides. */
 function renderHistory(box, plays) {
   const title = box.firstChild;
-  if (!plays.length) return box.replaceChildren(title, el("p", { className: "empty", textContent: "Aucune mission jouée pour l'instant." }));
+  if (!plays.length) return box.replaceChildren(title, el("p", { className: "empty", textContent: t("Aucune mission jouée pour l'instant.") }));
   let shown = 10;
   const list = el("div", { className: "history" });
-  const more = el("button", { type: "button", className: "btn btn-small btn-ghost history-more", textContent: "Voir plus", onclick: () => { shown += 10; draw(); } });
+  const more = el("button", { type: "button", className: "btn btn-small btn-ghost history-more", textContent: t("Voir plus"), onclick: () => { shown += 10; draw(); } });
   const draw = () => {
     list.replaceChildren(...plays.slice(0, shown).map((p, i) => playItem(p, i === 0)));
     more.classList.toggle("hidden", shown >= plays.length);
   };
   draw();
-  box.replaceChildren(title, el("p", { className: "hint", textContent: "Touche une mission pour revoir les mots. La réponse montrée est le premier essai, les erreurs sont soulignées." }), list, more);
+  box.replaceChildren(title, el("p", { className: "hint", textContent: t("Touche une mission pour revoir les mots. La réponse montrée est le premier essai, les erreurs sont soulignées.") }), list, more);
 }
 
 function playItem(p, open) {
@@ -1151,20 +1158,20 @@ function playItem(p, open) {
   const feel = p.feeling ? FEELINGS[p.feeling - 1] : null;
   const det = el("details", { className: "history-play" },
     el("summary", {},
-      el("span", { textContent: p.session_name }),
+      el("span", { textContent: serverLabel(p.session_name) }),
       el("span", { className: "history-date", textContent: fmtDate(p.started_at) }),
       el("span", { className: "badges" },
-        el("span", { className: "badge", textContent: p.mode === "continuous" ? "Continu" : "Correction immédiate" }),
-        p.level ? el("span", { className: "badge", textContent: LEVEL_LABEL[p.level] || p.level }) : null),
-      el("span", { className: "history-score", textContent: `${good}/${words.length} du premier coup${feel ? " · " + feel.emoji : ""}` })),
+        el("span", { className: "badge", textContent: p.mode === "continuous" ? t("Continu") : t("Correction immédiate") }),
+        p.level ? el("span", { className: "badge", textContent: LEVEL_LABEL[p.level] ? t(LEVEL_LABEL[p.level]) : p.level }) : null),
+      el("span", { className: "history-score", textContent: t("{good}/{total} du premier coup", { good, total: words.length }) + (feel ? " · " + feel.emoji : "") })),
     ...p.groups.map((g) => el("div", { className: "history-group" },
-      el("h3", { textContent: g.name }),
+      el("h3", { textContent: serverLabel(g.name) }),
       el("table", { className: "history-words" },
         el("thead", {}, el("tr", {},
-          el("th", {}, el("span", { className: "sr-only", textContent: "Résultat" })), el("th", { textContent: "Mot" }), el("th", { textContent: "1re réponse" }),
-          el("th", { textContent: "Essais" }), el("th", { textContent: "Aides 💡" }))),
+          el("th", {}, el("span", { className: "sr-only", textContent: t("Résultat") })), el("th", { textContent: t("Mot") }), el("th", { textContent: t("1re réponse") }),
+          el("th", { textContent: t("Essais") }), el("th", { textContent: t("Aides 💡") }))),
         el("tbody", {}, ...g.words.map((w) => el("tr", {},
-          el("td", { textContent: w.success ? "✅" : w.skipped ? "⏭" : "🔁", title: w.skipped ? "Mot passé" : "" }),
+          el("td", { textContent: w.success ? "✅" : w.skipped ? "⏭" : "🔁", title: w.skipped ? t("Mot passé") : "" }),
           el("td", { className: "hw-word" }, ...displayText(w.text).map((ch, ci) => el("span", { className: w.silent.includes(ci) ? "silent" : "", textContent: ch }))),
           el("td", { className: "hw-answer" }, ...answerSpans(w)),
           el("td", { textContent: String(w.attempts) }),
@@ -1175,7 +1182,7 @@ function playItem(p, open) {
 }
 
 function answerSpans(w) {
-  if (!w.answer) return [el("span", { textContent: w.skipped ? "passé sans répondre" : w.success ? "juste" : "–" })];
+  if (!w.answer) return [el("span", { textContent: w.skipped ? t("passé sans répondre") : w.success ? t("juste") : "–" })];
   if (w.item) return [el("span", { className: w.success ? "ok" : "err", textContent: w.answer })];
   const want = displayText(w.text);
   return Array.from(w.answer).map((ch, i) => el("span", { className: isLetter(ch) || ch === "?" ? (ch === want[i] ? "ok" : "err") : "", textContent: ch }));
@@ -1194,7 +1201,7 @@ async function run(fn) {
 }
 
 export function initDashboard() {
-  document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => (location.hash = "#/" + t.dataset.tab)));
+  document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => (location.hash = "#/" + tab.dataset.tab)));
 
   $("child-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1212,7 +1219,7 @@ export function initDashboard() {
     const text = input.value.normalize("NFC").replace(/\s+/g, " ").trim();
     if (!text || !Array.from(text).some(isLetter)) return;
     const w = await run(() => api.post("/api/words", { text, tags: state.bank.tags }));
-    if (!upsertWord(w)) toast(`Le mot « ${w.text} » existe déjà`);
+    if (!upsertWord(w)) toast(t("Le mot « {word} » existe déjà", { word: w.text }));
     input.value = "";
     state.bank.q = w.text;
     $("bank-filter").value = w.text;
@@ -1226,9 +1233,9 @@ export function initDashboard() {
     if (!tag) return;
     const list = filterWords(state.words, state.bank.q, state.bank.tags);
     try { await run(() => api.post("/api/words/tags", { ids: list.map((w) => w.id), add: tag })); } catch (_) { return; }
-    list.forEach((w) => { if (!(w.tags || []).some((t) => tagKey(t) === tagKey(tag))) w.tags = [...(w.tags || []), tag]; });
+    list.forEach((w) => { if (!(w.tags || []).some((x) => tagKey(x) === tagKey(tag))) w.tags = [...(w.tags || []), tag]; });
     $("bank-bulk-tag").value = "";
-    toast(`${plural(list.length, "mot")} rangé${list.length > 1 ? "s" : ""} dans la famille « ${tag} »`, "good");
+    toast(tn(list.length, "{n} mot rangé dans la famille « {tag} »", "{n} mots rangés dans la famille « {tag} »", { tag }), "good");
     renderWordBank();
   });
 
@@ -1284,7 +1291,7 @@ export function initDashboard() {
   });
   $("bank-record").addEventListener("click", () => {
     const list = filterWords(state.words, state.bank.q, state.bank.tags).filter((w) => !w.has_audio);
-    recordWords(list, (n) => { renderWordBank(); if (n) toast(`${plural(n, "mot")} enregistré${n > 1 ? "s" : ""} 🎙`, "good"); });
+    recordWords(list, (n) => { renderWordBank(); if (n) toast(tn(n, "{n} mot enregistré 🎙", "{n} mots enregistrés 🎙"), "good"); });
   });
   $("session-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1292,10 +1299,12 @@ export function initDashboard() {
     const payload = { child_id: d.child_id, mode: d.mode, level: d.level, article: d.article, word_ids: d.word_ids, name: d.name, kind: d.kind, config: d.config };
     if (d.id) {
       await run(() => api.patch(`/api/sessions/${d.id}`, payload));
-      toast("Mission modifiée", "good");
+      toast(t("Mission modifiée"), "good");
     } else {
+      // Sans nom, la mission prend la date du jour, dans la langue de l'adulte.
+      if (!(payload.name || "").trim()) payload.name = t("Mission du {date}", { date: new Date().toLocaleDateString(locale()) });
       const s = await run(() => api.post("/api/sessions", payload));
-      toast("Mission créée 🎉", "good");
+      toast(t("Mission créée 🎉"), "good");
       state.next = { id: s.id, child_id: d.child_id };
     }
     state.draft = null;
