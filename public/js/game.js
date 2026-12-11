@@ -291,7 +291,7 @@ function startRound() {
     });
   }
 
-  const syl = syllableIndexes(word.text);
+  const syl = syllableIndexes(word.text, wordLang(word));
   slots.forEach((s) => (s.syl = syl[s.ci]));
   round = {
     word,
@@ -394,13 +394,13 @@ function renderChoices() {
     disabled: round.done || o.wrong,
     "aria-label": (o.wrong ? t("Faux : ") : "") + o.text,
     onclick: () => pickChoice(o),
-  }, ...(play.kind === "mult" ? [o.text] : choiceLetters(o.text)))));
+  }, ...(play.kind === "mult" ? [o.text] : choiceLetters(o.text, wordLang(round.word))))));
 }
 
 /** Lettres d'un mot proposé, avec les réglages de lecture de l'enfant (couleurs b/d/p/q, syllabes).
  *  Pas de lettres muettes grisées : seul le bon mot en a, ce serait donner la réponse. */
-function choiceLetters(text) {
-  const syl = syllableIndexes(text);
+function choiceLetters(text, lang) {
+  const syl = syllableIndexes(text, lang);
   return displayText(text).map((ch, ci) => {
     if (!isLetter(ch)) return ch;
     const cls = [mirrorClass(ch), syl[ci] >= 0 ? (syl[ci] % 2 ? "syl-b" : "syl-a") : ""].filter(Boolean).join(" ");
@@ -889,9 +889,9 @@ function sylScreens(n) {
  * Un mot en morceaux : { fixed } pour ce qui est affiché tout fait (article, espace, tiret),
  * { chunk: { text, mask } } pour une syllabe à ranger (mask : « 1 » pour chaque lettre muette).
  */
-function sylParts(text, silent, fixedUpTo) {
+function sylParts(text, silent, fixedUpTo, lang = "fr") {
   const chars = displayText(text);
-  const syl = syllableIndexes(text);
+  const syl = syllableIndexes(text, lang);
   const parts = [];
   let cur = null;
   chars.forEach((ch, ci) => {
@@ -918,7 +918,7 @@ function startSylRound() {
   const end = at >= 0 ? (starts[at + 1] ?? n) : Math.min(n, run.index + (play.syl_max || 3));
   const fixed = (w) => (play.article ? 0 : articleLength(w.text, wordLang(w))); // « la girafe » : l'article est affiché tout fait (sauf option)
   const words = run.words.slice(run.index, end).map((word) => ({
-    word, parts: sylParts(word.text, word.silent || [], fixed(word)), attempts: 0, hints: 0, firstAnswer: null, firstOk: null,
+    word, parts: sylParts(word.text, word.silent || [], fixed(word), wordLang(word)), attempts: 0, hints: 0, firstAnswer: null, firstOk: null,
   }));
   const slots = [];
   let tiles = [];
@@ -937,7 +937,7 @@ function startSylRound() {
     const extra = [];
     for (const w of words) {
       for (const d of wordDistractors(w.word.text, 3, wordLang(w.word))) {
-        for (const p of sylParts(d, [], fixed({ text: d, lang: wordLang(w.word) }))) {
+        for (const p of sylParts(d, [], fixed({ text: d, lang: wordLang(w.word) }), wordLang(w.word))) {
           const key = p.chunk && p.chunk.text.toLocaleLowerCase("fr-FR");
           if (key && !have.has(key)) { have.add(key); extra.push(p.chunk); }
         }
@@ -1726,7 +1726,7 @@ function wordRow(chars, word, answer, ok, label) {
   }
   const row = document.createElement("div");
   row.className = "result-word";
-  const syl = syllableIndexes(word.text);
+  const syl = syllableIndexes(word.text, wordLang(word));
   const art = articleLength(word.text, wordLang(word));
   let si = 0;
   chars.forEach((ch, ci) => {

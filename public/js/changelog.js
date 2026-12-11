@@ -7,13 +7,27 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-11",
+    title: "Syllabes des mots anglais",
+    items: [
+      "Les mots anglais sont découpés avec les règles des classes anglaises : « rab-bit », « ti-ger », « ap-ple », « sand-wich ». Le « e » final muet ne fait pas de syllabe (« cake »), et le « r » reste avec sa voyelle (« far-mer »).",
+      "Ce découpage sert aux syllabes en couleur et à « Assembler les syllabes ». Comme en français, il est approché : quelques mots courants (« sev-en », « el-e-phant ») sont découpés à part.",
+    ],
+    en: {
+      title: "Syllables in English words",
+      items: [
+        "English words are split the way English classrooms teach it: \"rab-bit\", \"ti-ger\", \"ap-ple\", \"sand-wich\". A silent final \"e\" doesn't make a syllable (\"cake\"), and \"r\" stays with its vowel (\"far-mer\").",
+        "This splitting is used for coloured syllables and \"Put the syllables together\". As in French, it's an approximation: a few common words (\"sev-en\", \"el-e-phant\") are handled one by one.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-11",
     title: "Des mots en anglais",
     items: [
       "Chaque mot a maintenant sa langue. Dans l'onglet Mots, « 🌍 Mots en » passe des mots français aux mots anglais. Un nouveau mot prend la langue affichée.",
       "Environ 240 mots anglais sont prêts, de Reception à Year 2 : tricky words, sons (sh, ch, th, ee, oo…), lettres muettes, et des thèmes comme les animaux, les couleurs ou les jours. Les noms ont leur article « a » ou « an », affiché tout fait comme « le » et « la ».",
       "Une mission garde une seule langue. Elle prend celle de l'enfant au départ, et tu peux la changer au-dessus des mots. La Mission du jour aussi : quand des mots des deux langues sont à revoir, elle prend la langue du mot le plus fragile.",
       "Les mots anglais sont lus avec une voix anglaise. En avancé, les lettres en plus et les mots proposés dans « Le bon mot parmi 3 » suivent les erreurs fréquentes en anglais (ee / ea, ai / ay, ck / k…).",
-      "Les syllabes des mots anglais sont encore découpées comme en français. Le découpage anglais arrive bientôt.",
     ],
     en: {
       title: "English words",
@@ -22,7 +36,6 @@ export const CHANGELOG = [
         "About 240 English words are ready, from Reception to Year 2: tricky words, sounds (sh, ch, th, ee, oo…), silent letters, and themes such as animals, colours and days. Nouns come with \"a\" or \"an\", shown ready-made like \"le\" and \"la\" in French.",
         "A mission uses only one language. It starts with the child's language, and you can change it above the words. Today's mission too: when words in both languages are due, it takes the language of the shakiest word.",
         "English words are read with an English voice. At the advanced level, the extra letters and the words offered in \"The right word out of 3\" follow common English mistakes (ee / ea, ai / ay, ck / k…).",
-        "Syllables in English words are still split the French way. English splitting is coming soon.",
       ],
     },
   },
