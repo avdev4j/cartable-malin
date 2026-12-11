@@ -1242,6 +1242,33 @@ body.spacing-on .arcade-heard { letter-spacing: .12em; }
   .action-instr { font-size: 15px; }
 }
 
+/* Les puzzles de La Récré (Le Puzzle des mots, Le Puzzle des calculs) */
+.puzzle { display: flex; flex-direction: column; gap: 10px; align-items: stretch; text-align: center; }
+.puzzle-screen { position: relative; border-radius: var(--radius); overflow: hidden; background: #f3e9da; box-shadow: 0 6px 0 #e2d4bf; }
+.puzzle-canvas { display: block; width: 100%; height: 420px; touch-action: none; cursor: grab; }
+.puzzle-canvas:active { cursor: grabbing; }
+.puzzle-prompt { min-height: 64px; }
+.puzzle-msg { min-height: 30px; font-size: 22px; margin: 0; }
+.puzzle-bar, .puzzle-next { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.puzzle-next:empty, .puzzle-access:empty, .puzzle-bar[hidden], .puzzle-prompt[hidden] { display: none; }
+.puzzle-access { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.puzzle-access .sr-only:focus { position: static !important; width: auto; height: auto; clip: auto; clip-path: none; margin: 0; overflow: visible; padding: 8px 14px; font-size: 20px; border-radius: 12px; border: 3px solid var(--purple); background: #fff; font-family: var(--font-letters); }
+.puzzle-access [aria-pressed="true"]:focus { background: #fff6c2; border-color: #e1a800; }
+.puzzle-album { width: 100%; text-align: left; }
+.puzzle-album h2 { margin: 0 0 6px; font-size: 20px; }
+.puzzle-album-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.puzzle-album-item { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.puzzle-thumb { width: 120px; height: 82px; border-radius: 8px; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(45,48,71,.25); }
+.puzzle-album-name { font-size: 14px; color: var(--muted); }
+.puzzle-album-item.grow { animation: jardin-grow .9s ease-out; }
+.puzzle-end { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+@media (max-width: 420px) {
+  .puzzle-thumb { width: 96px; height: 66px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .puzzle-album-item.grow { animation: none; }
+}
+
 /* La Récré dans la fiche de l'enfant (guide) */
 .recre-guide { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .recre-guide li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; background: #f7f6ff; }
