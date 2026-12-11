@@ -1,10 +1,11 @@
 /* Mots intégrés : listes par son, par thème et mots outils, rangées par niveau.
-   Ils sont ajoutés aux mots de chaque parent, avec leurs tags (niveau + son ou thème).
+   Ils sont ajoutés aux mots de chaque guide, avec leurs tags (niveau + son ou thème).
    Ce fichier est partagé par le Worker (src/index.js) et la page. Entre parenthèses : les lettres muettes, déjà marquées (ex. « cha(t) »).
    Le « e » final n'est pas marqué : le parent peut toucher une lettre pour la griser ou non.
    Les noms ont leur article (« la girafe ») : dans le jeu, l'article est affiché tout fait. */
 
-export const LEVELS_ORDER = ["CP", "CE1", "CE2", "CM"];
+/* Niveaux : classes françaises, puis anglaises (Reception à Year 2, 4 à 7 ans). */
+export const LEVELS_ORDER = ["CP", "CE1", "CE2", "CM", "Reception", "Year 1", "Year 2"];
 
 export const WORD_LISTS = [
   // --- Les sons ---------------------------------------------------------------
@@ -112,6 +113,62 @@ export const WORD_LISTS = [
     "l'(h)iver", "le printem(p)(s)", "l'auto(m)ne", "l'été"] },
 ];
 
+/*
+ * Mots anglais (anglais britannique), pour les enfants qui apprennent à lire en anglais.
+ * Les noms ont leur article « a » ou « an » : l'enfant apprend aussi lequel va devant le mot.
+ * Lettres muettes entre parenthèses, comme en français ; le « e » final (« cake ») n'est pas marqué.
+ */
+export const EN_WORD_LISTS = [
+  // --- Tricky words : mots courants qui ne se lisent pas lettre par lettre ---------------------
+  { id: "en-tricky-r", tag: "tricky words", name: "Tricky words (Reception)", kind: "Sight words", level: "Reception", words: [
+    "I", "the", "to", "no", "go", "into", "he", "she", "we", "me", "be", "was", "my", "you", "her", "they", "all",
+    "are", "said", "so", "have", "like", "some", "come", "were", "there", "little", "one", "do", "when", "out", "what"] },
+  { id: "en-tricky-1", tag: "tricky words", name: "Tricky words (Year 1)", kind: "Sight words", level: "Year 1", words: [
+    "of", "says", "is", "his", "has", "your", "by", "here", "where", "love", "once", "ask", "friend", "school", "put",
+    "push", "pull", "full", "house", "our", "today"] },
+  // --- Phonics : un son, plusieurs mots ------------------------------------------------------------
+  { id: "en-sh", tag: "sound sh", name: "The sound « sh »", kind: "Phonics", level: "Year 1", words: [
+    "a ship", "a fish", "a shop", "a shell", "a brush", "a sheep", "a dish", "wish", "shut", "fresh"] },
+  { id: "en-ch", tag: "sound ch", name: "The sound « ch »", kind: "Phonics", level: "Year 1", words: [
+    "a chip", "a chair", "a chin", "a bench", "lunch", "much", "rich", "a church", "a peach", "cheese"] },
+  { id: "en-th", tag: "sound th", name: "The sound « th »", kind: "Phonics", level: "Year 1", words: [
+    "a bath", "a moth", "a tooth", "thin", "three", "this", "that", "then", "with", "a thum(b)"] },
+  { id: "en-ee", tag: "sound ee", name: "The sound « ee »", kind: "Phonics", level: "Year 1", words: [
+    "a tree", "a bee", "a seed", "green", "sleep", "a week", "feet", "a queen", "a sheep", "see"] },
+  { id: "en-oo", tag: "sound oo", name: "The sound « oo »", kind: "Phonics", level: "Year 1", words: [
+    "the moon", "a spoon", "a boot", "a zoo", "food", "soon", "a book", "a foot", "look", "good", "a hook"] },
+  { id: "en-ai", tag: "sound ai", name: "The sound « ai »", kind: "Phonics", level: "Year 1", words: [
+    "rain", "a train", "a snail", "a tail", "wait", "paint", "a nail", "a day", "play", "a tray"] },
+  { id: "en-ar", tag: "sound ar", name: "The sound « ar »", kind: "Phonics", level: "Year 1", words: [
+    "a car", "a star", "a park", "a farm", "a card", "dark", "a shark", "a jar", "hard", "an arm"] },
+  { id: "en-igh", tag: "sound igh", name: "The sound « igh »", kind: "Phonics", level: "Year 1", words: [
+    "night", "light", "high", "right", "bright", "fight", "might", "sight", "a (k)night"] },
+  { id: "en-ow", tag: "sound ow", name: "The sound « ow / ou »", kind: "Phonics", level: "Year 1", words: [
+    "a cow", "now", "a town", "a clown", "an owl", "out", "a mouse", "a house", "loud", "a cloud", "round"] },
+  { id: "en-silent", tag: "silent letters", name: "Silent letters", kind: "Phonics", level: "Year 2", words: [
+    "a (k)nife", "a (k)nee", "(k)now", "a (k)night", "(w)rite", "(w)rong", "a lam(b)", "a thum(b)", "a com(b)",
+    "lis(t)en", "a cas(t)le", "an (h)our", "t(w)o", "We(d)n(e)sday"] },
+  // --- Thèmes ----------------------------------------------------------------------------------------
+  { id: "en-animals", tag: "animals", name: "Animals", kind: "Themes", level: "Reception", words: [
+    "a cat", "a dog", "a hen", "a pig", "a fox", "a duck", "a frog", "a rabbit", "a horse", "a cow", "a sheep",
+    "a mouse", "a bird", "a fish", "a lion", "a tiger", "a monkey", "an elephant", "a snake", "a bear"] },
+  { id: "en-colours", tag: "colours", name: "Colours", kind: "Themes", level: "Reception", words: [
+    "red", "blue", "green", "yellow", "orange", "pink", "purple", "black", "white", "brown", "grey"] },
+  { id: "en-numbers", tag: "numbers", name: "Numbers", kind: "Themes", level: "Year 1", words: [
+    "one", "t(w)o", "three", "four", "five", "six", "seven", "eight", "nine", "ten"] },
+  { id: "en-body", tag: "family and body", name: "Family and body", kind: "Themes", level: "Reception", words: [
+    "mum", "dad", "a baby", "a brother", "a sister", "a hand", "a head", "an eye", "an ear", "a nose", "a mouth",
+    "a leg", "a foot", "an arm"] },
+  { id: "en-food", tag: "food", name: "Food", kind: "Themes", level: "Year 1", words: [
+    "an apple", "a banana", "an egg", "an orange", "a pear", "a cake", "bread", "milk", "cheese", "jam", "soup",
+    "rice", "a carrot", "a sandwich"] },
+  { id: "en-school", tag: "school", name: "School", kind: "Themes", level: "Year 1", words: [
+    "a book", "a pen", "a pencil", "a bag", "a desk", "a teacher", "a friend", "a ruler", "a chair", "a class"] },
+  { id: "en-days", tag: "days and months", name: "Days and months", kind: "Themes", level: "Year 2", words: [
+    "Monday", "Tuesday", "We(d)n(e)sday", "Thursday", "Friday", "Saturday", "Sunday", "January", "February",
+    "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] },
+];
+
 /** « cha(t) » -> { text: "chat", silent: [3] } (positions comptées en caractères). */
 export function parseIdea(raw) {
   const silent = [];
@@ -127,16 +184,17 @@ export function parseIdea(raw) {
 }
 
 /** Version du catalogue : l'augmenter ajoute les nouveaux mots aux comptes existants. */
-export const CATALOG_VERSION = 1;
+export const CATALOG_VERSION = 2; // 2 : mots anglais
 
-/** Tous les mots intégrés, fusionnés : { text, silent, tags: [niveau(x), son/thème(s)] }. */
+/** Tous les mots intégrés, fusionnés : { text, lang, silent, tags: [niveau(x), son/thème(s)] }. */
 export function catalogWords() {
   const byText = new Map();
-  for (const l of WORD_LISTS) {
+  const lists = [...WORD_LISTS.map((l) => ({ ...l, lang: "fr" })), ...EN_WORD_LISTS.map((l) => ({ ...l, lang: "en" }))];
+  for (const l of lists) {
     for (const raw of l.words) {
       const w = parseIdea(raw);
-      const k = w.text.toLocaleLowerCase("fr-FR");
-      if (!byText.has(k)) byText.set(k, { ...w, tags: [] });
+      const k = l.lang + ":" + w.text.toLocaleLowerCase("fr-FR");
+      if (!byText.has(k)) byText.set(k, { ...w, lang: l.lang, tags: [] });
       const t = byText.get(k).tags;
       for (const tag of [l.level, l.tag]) if (!t.includes(tag)) t.push(tag);
     }

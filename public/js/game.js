@@ -261,7 +261,7 @@ function startRound() {
   if (choiceKind) return startChoiceRound(word);
   if (play.kind === "syllables") return startSylRound();
   const chars = displayText(word.text);
-  const fixedUpTo = play.article ? 0 : articleLength(word.text); // « la girafe » : l'article est affiché tout fait (sauf option)
+  const fixedUpTo = play.article ? 0 : articleLength(word.text, wordLang(word)); // « la girafe » : l'article est affiché tout fait (sauf option)
   const slots = []; // { ci, expected, silent }
   chars.forEach((ch, ci) => {
     if (isLetter(ch) && ci >= fixedUpTo) slots.push({ ci, expected: ch, silent: word.silent.includes(ci) });
@@ -271,7 +271,7 @@ function startRound() {
   // Niveau avancé : quelques lettres en plus, choisies au hasard (souvent des lettres qu'on confond).
   if (play.level === "advanced") {
     const extra = Math.max(2, Math.min(4, Math.round(slots.length * 0.4)));
-    decoyLetters(word.text.slice(fixedUpTo), extra).forEach((ch, k) => tiles.push({ id: slots.length + k, ch, silent: false, decoy: true }));
+    decoyLetters(word.text.slice(fixedUpTo), extra, wordLang(word)).forEach((ch, k) => tiles.push({ id: slots.length + k, ch, silent: false, decoy: true }));
   }
   const same = (a) => slots.every((s, i) => a[i].ch === s.expected && a[i].silent === s.silent);
   let tries = 0;
@@ -370,7 +370,7 @@ function missingSlots(slots) {
 // --- Bon mot parmi 3, tables de multiplication -------------------------------
 function startChoiceRound(word) {
   // Le bon mot parmi 3 : « Avec aide » n'en propose que 2, « Avancé » en propose 4 (étape de parcours).
-  const options = play.kind === "mult" ? multOptions(word) : [word.text, ...wordDistractors(word.text, choiceWrong())];
+  const options = play.kind === "mult" ? multOptions(word) : [word.text, ...wordDistractors(word.text, choiceWrong(), wordLang(word))];
   round = { word, choice: true, options: shuffle(options.map((text) => ({ text, wrong: false }))), attempts: 0, hints: 0, firstAnswer: null, done: false, chars: displayText(word.text), fixedUpTo: 0, slots: [] };
   renderProgress();
   $("list-name").textContent = listName(run.list);
@@ -916,9 +916,9 @@ function startSylRound() {
   const starts = sylScreens(n);
   const at = starts.indexOf(run.index);
   const end = at >= 0 ? (starts[at + 1] ?? n) : Math.min(n, run.index + (play.syl_max || 3));
-  const fixed = (text) => (play.article ? 0 : articleLength(text)); // « la girafe » : l'article est affiché tout fait (sauf option)
+  const fixed = (w) => (play.article ? 0 : articleLength(w.text, wordLang(w))); // « la girafe » : l'article est affiché tout fait (sauf option)
   const words = run.words.slice(run.index, end).map((word) => ({
-    word, parts: sylParts(word.text, word.silent || [], fixed(word.text)), attempts: 0, hints: 0, firstAnswer: null, firstOk: null,
+    word, parts: sylParts(word.text, word.silent || [], fixed(word)), attempts: 0, hints: 0, firstAnswer: null, firstOk: null,
   }));
   const slots = [];
   let tiles = [];
@@ -936,8 +936,8 @@ function startSylRound() {
     const have = new Set(tiles.map((t) => t.ch.toLocaleLowerCase("fr-FR")));
     const extra = [];
     for (const w of words) {
-      for (const d of wordDistractors(w.word.text, 3)) {
-        for (const p of sylParts(d, [], fixed(d))) {
+      for (const d of wordDistractors(w.word.text, 3, wordLang(w.word))) {
+        for (const p of sylParts(d, [], fixed({ text: d, lang: wordLang(w.word) }))) {
           const key = p.chunk && p.chunk.text.toLocaleLowerCase("fr-FR");
           if (key && !have.has(key)) { have.add(key); extra.push(p.chunk); }
         }
@@ -990,7 +990,7 @@ function sayWords() {
   const next = (i) => {
     if (round !== current || i >= current.words.length) { btn.classList.remove("speaking"); return; }
     const w = current.words[i].word;
-    speech.say(w.say || w.text, { audioUrl: audioUrl(w), onEnd: () => setTimeout(() => next(i + 1), 500) });
+    speech.say(w.say || w.text, { audioUrl: audioUrl(w), lang: wordLang(w), onEnd: () => setTimeout(() => next(i + 1), 500) });
   };
   next(0);
   setTimeout(() => btn.classList.remove("speaking"), 4000 * current.words.length);
@@ -999,7 +999,7 @@ function sayWords() {
 /** Un seul mot (le petit 🔊 devant sa ligne). */
 function sayOne(w, btn) {
   btn.classList.add("speaking");
-  speech.say(w.say || w.text, { audioUrl: audioUrl(w), onEnd: () => btn.classList.remove("speaking") });
+  speech.say(w.say || w.text, { audioUrl: audioUrl(w), lang: wordLang(w), onEnd: () => btn.classList.remove("speaking") });
   setTimeout(() => btn.classList.remove("speaking"), 4000);
 }
 
@@ -1249,7 +1249,7 @@ function sayWord() {
   if (round.isSyl) return sayWords();
   const btn = $("speak-btn");
   btn.classList.add("speaking");
-  // Un calcul se lit dans la langue de l'interface ; un mot, dans sa langue (le français pour l'instant).
+  // Un calcul se lit dans la langue de l'interface ; un mot, dans sa langue.
   if (play.kind === "mult") speech.say(multSay(round.word), { onEnd: () => btn.classList.remove("speaking") });
   else speech.say(round.word.text, { audioUrl: audioUrl(round.word), lang: wordLang(round.word), onEnd: () => btn.classList.remove("speaking") });
   setTimeout(() => btn.classList.remove("speaking"), 4000);
@@ -1727,7 +1727,7 @@ function wordRow(chars, word, answer, ok, label) {
   const row = document.createElement("div");
   row.className = "result-word";
   const syl = syllableIndexes(word.text);
-  const art = articleLength(word.text);
+  const art = articleLength(word.text, wordLang(word));
   let si = 0;
   chars.forEach((ch, ci) => {
     if (ch === " ") {

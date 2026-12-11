@@ -72,7 +72,7 @@ test("mission avec des mots de départ, et tag posé sur beaucoup de mots d'un c
   await signup(page);
   const child = await (await page.request.post("/api/children", { data: { name: "Noé" } })).json();
   const words = await (await page.request.get("/api/words")).json();
-  const picked = words.slice(0, 150);
+  const picked = words.filter((w) => w.lang === "fr").slice(0, 150); // une mission garde une seule langue
   const res = await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: picked.map((w) => w.id), name: "Longue" } });
   expect(res.status()).toBe(201);
   const { id } = await res.json();

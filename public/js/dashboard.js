@@ -9,6 +9,9 @@ import { t, tn, locale, getLang, LANGS } from "./i18n.js";
 
 /** Même règle que le serveur : un mot ne diffère pas d'un autre par les majuscules ou les espaces. */
 const wordKey = (s) => String(s || "").normalize("NFC").replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
+/** Langue d'un mot : le même texte peut exister en français et en anglais. */
+const langOf = (w) => w.lang || "fr";
+const sameWord = (a, b) => langOf(a) === langOf(b) && wordKey(a.text) === wordKey(b.text);
 
 const AVATARS = ["🦊", "🐼", "🦁", "🐸", "🐯", "🐨", "🦄", "🐙", "🐧", "🐶", "🐱", "🦖"];
 const TABS = ["sessions", "words", "tags", "children", "account", "admin", "news"];
@@ -30,6 +33,7 @@ const state = {
   children: [], sessions: [], words: [], sessView: { q: "", filter: "all", shown: {} },
   tab: "sessions", draft: null, editChild: null,
   bank: { q: "", tags: [], shown: 40, tagEdit: null }, // filtres de l'onglet Mots
+  wordLang: null,                                       // langue des mots montrés dans l'onglet Mots (fr ou en)
   tagView: { open: null, q: "" },                       // onglet Tags : tag ouvert
 };
 
@@ -74,6 +78,25 @@ function renderTabs() {
     if (on) tab.setAttribute("aria-current", "page"); else tab.removeAttribute("aria-current");
   });
   document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("hidden", p.id !== "panel-" + state.tab));
+}
+
+/** Mots de l'onglet Mots : ceux de la langue choisie (celle de l'interface au départ). */
+const bankLang = () => state.wordLang || getLang();
+const bankWords = () => state.words.filter((w) => langOf(w) === bankLang());
+/** Mots qu'on peut mettre dans la mission : une mission ne mélange pas les langues. */
+const draftWords = () => state.words.filter((w) => langOf(w) === state.draft.lang);
+const childLang = (id) => state.children.find((c) => c.id === id)?.settings?.lang || getLang();
+/** Exemple de mot dans les champs de saisie, dans la langue des mots. */
+const wordExample = (lang) => (lang === "en" ? "a giraffe" : "la girafe");
+
+/** Choix de la langue des mots : Français / English. */
+function wordLangChoice(current, onPick) {
+  return el("div", { className: "choices lang-choice", role: "group", "aria-label": t("Langue des mots") },
+    el("span", { className: "lang-choice-label", textContent: t("🌍 Mots en") }),
+    ...Object.entries(LANGS).map(([code, name]) => el("button", {
+      type: "button", className: "choice" + (code === current ? " active" : ""), lang: code, textContent: name,
+      "aria-pressed": String(code === current), onclick: () => { if (code !== current) onPick(code); },
+    })));
 }
 
 function renderPanels() {
@@ -331,19 +354,29 @@ function tagBar(words, selected, onChange, key) {
 // --- Banque de mots ----------------------------------------------------------
 function renderWordBank() {
   const b = state.bank;
+  const words = bankWords();
+  $("words-lang").replaceChildren(wordLangChoice(bankLang(), (lang) => {
+    state.wordLang = lang;
+    Object.assign(b, { q: "", tags: [], shown: 40 });
+    $("bank-filter").value = "";
+    state.tagView.open = null;
+    renderTags();
+    renderWordBank();
+  }));
+  $("bank-input").placeholder = t("Nouveau mot (ex. {example})…", { example: wordExample(bankLang()) });
   const dupCount = new Map();
-  state.words.forEach((w) => dupCount.set(wordKey(w.text), (dupCount.get(wordKey(w.text)) || 0) + 1));
-  const list = filterWords(state.words, b.q, b.tags);
+  words.forEach((w) => dupCount.set(wordKey(w.text), (dupCount.get(wordKey(w.text)) || 0) + 1));
+  const list = filterWords(words, b.q, b.tags);
   const filtered = !!(b.q.trim() || b.tags.length);
-  $("bank-tags").replaceChildren(tagBar(state.words, b.tags, (tags) => { b.tags = tags; b.shown = 40; renderWordBank(); }, "bank"));
-  $("bank-count").textContent = filtered ? t("{part} sur {total}", { part: plural(list.length, "mot"), total: state.words.length }) : plural(state.words.length, "mot");
+  $("bank-tags").replaceChildren(tagBar(words, b.tags, (tags) => { b.tags = tags; b.shown = 40; renderWordBank(); }, "bank"));
+  $("bank-count").textContent = filtered ? t("{part} sur {total}", { part: plural(list.length, "mot"), total: words.length }) : plural(words.length, "mot");
   $("bank-bulk").classList.toggle("hidden", !filtered || !list.length);
   const novoice = list.filter((w) => !w.has_audio).length;
   $("bank-record").classList.toggle("hidden", !filtered || !novoice || !recorder.supported);
   $("bank-record").textContent = novoice === 1 ? t("🎙 Enregistrer ma voix pour le mot affiché sans voix") : t("🎙 Enregistrer ma voix pour les {n} mots affichés sans voix", { n: novoice });
   $("bank-bulk-btn").textContent = list.length === 1 ? t("Ajouter le mot affiché à cette famille") : t("Ajouter les {n} mots affichés à cette famille", { n: list.length });
   $("bank-create-hint").textContent = b.tags.length ? t("Le nouveau mot recevra : {tags}.", { tags: b.tags.join(", ") }) : "";
-  $("all-tags").replaceChildren(...allTags(state.words).map(({ tag }) => el("option", { value: tag })));
+  $("all-tags").replaceChildren(...allTags(words).map(({ tag }) => el("option", { value: tag })));
   $("bank-words").replaceChildren(...list.slice(0, b.shown).map((w, i) => wordItem(w, i, {
     rerender: renderWordBank,
     meta: (dupCount.get(wordKey(w.text)) > 1 ? t("⚠️ doublon · ") : "") + (w.session_count ? t("dans {missions}", { missions: plural(w.session_count, "mission") }) : ""),
@@ -406,7 +439,7 @@ function tagEditor(w, rerender) {
  * revient avec un nouvel identifiant : on le retrouve par son texte. Renvoie true si le mot est nouveau.
  */
 function upsertWord(w) {
-  const old = state.words.find((x) => x.id === w.id) || state.words.find((x) => wordKey(x.text) === wordKey(w.text));
+  const old = state.words.find((x) => x.id === w.id) || state.words.find((x) => sameWord(x, w));
   if (old) Object.assign(old, w);
   else state.words.push(w);
   state.words.sort((a, b) => a.text.localeCompare(b.text, locale()));
@@ -424,15 +457,15 @@ async function changeTag(words, { add, remove }) {
     w.tags = tags;
   }
 }
-const wordsWithTag = (tag) => state.words.filter((w) => (w.tags || []).some((t) => tagKey(t) === tagKey(tag)));
+const wordsWithTag = (tag) => bankWords().filter((w) => (w.tags || []).some((t) => tagKey(t) === tagKey(tag)));
 
 function renderTags() {
   const tv = state.tagView;
   const box = $("tags-body");
   if (state.tagsOpen || tv.open) { $("tags-card").open = true; state.tagsOpen = false; }
-  $("tags-count").textContent = `(${allTags(state.words).length})`;
+  $("tags-count").textContent = `(${allTags(bankWords()).length})`;
   if (!tv.open) {
-    const tags = allTags(state.words);
+    const tags = allTags(bankWords());
     box.replaceChildren(
       el("form", { className: "add-row", autocomplete: "off", onsubmit: (e) => {
         e.preventDefault();
@@ -463,21 +496,21 @@ function renderTags() {
     const to = nameInput.value.normalize("NFC").replace(/\s+/g, " ").trim().slice(0, 30);
     if (!to || to === tag) return;
     if (mine.length) { try { await changeTag(mine, { add: to, remove: tag }); } catch (_) { return; } }
-    tv.open = allTags(state.words).find((x) => tagKey(x.tag) === tagKey(to))?.tag || to;
+    tv.open = allTags(bankWords()).find((x) => tagKey(x.tag) === tagKey(to))?.tag || to;
     toast(t("Famille renommée en « {name} »", { name: to }), "good");
     renderPanels();
   } }, nameInput, el("button", { type: "submit", className: "btn btn-small btn-secondary", textContent: t("Renommer") }));
 
   const q = tv.q.normalize("NFC").replace(/\s+/g, " ").trim();
   const inTag = new Set(mine.map((w) => w.id));
-  const matches = q ? filterWords(state.words, q, []).filter((w) => !inTag.has(w.id)) : [];
-  const exact = q && state.words.find((w) => wordKey(w.text) === wordKey(q));
+  const matches = q ? filterWords(bankWords(), q, []).filter((w) => !inTag.has(w.id)) : [];
+  const exact = q && bankWords().find((w) => wordKey(w.text) === wordKey(q));
   const addWord = async (w) => { try { await changeTag([w], { add: tag }); } catch (_) { return; } tv.q = ""; renderPanels(); focusTagSearch(); };
   const results = [];
   if (q && !exact && Array.from(q).some(isLetter)) {
     results.push(el("button", { type: "button", className: "suggestion create", onclick: async () => {
       let w;
-      try { w = await run(() => api.post("/api/words", { text: q, tags: [tag] })); } catch (_) { return; }
+      try { w = await run(() => api.post("/api/words", { text: q, tags: [tag], lang: bankLang() })); } catch (_) { return; }
       upsertWord(w);
       tv.q = "";
       renderPanels();
@@ -497,7 +530,7 @@ function renderTags() {
     el("p", { className: "hint", textContent: mine.length ? t("{words} dans cette famille. × sort le mot de la famille (il reste dans tes mots).", { words: plural(mine.length, "mot") }) : t("Aucun mot pour l'instant : ajoute-en ci-dessous.") }),
     mine.length ? el("button", { type: "button", className: "btn btn-go", textContent: t("🎯 Créer une mission avec ces {words}", { words: plural(mine.length, "mot") }), onclick: () => {
       if (!state.children.length) { toast(t("Ajoute d'abord un enfant dans l'onglet Enfants."), "bad"); return; }
-      state.draft = { ...newDraft(), word_ids: mine.map((w) => w.id), name: tag, scroll: true };
+      state.draft = { ...newDraft(), lang: bankLang(), word_ids: mine.map((w) => w.id), name: tag, scroll: true };
       location.hash = "#/sessions";
     } }) : null,
     el("div", { className: "picked-words" }, ...(tv.all ? mine : mine.slice(0, 40)).map((w) => el("span", { className: "picked-word" }, displayText(w.text).join(""),
@@ -643,11 +676,12 @@ function renderGettingStarted() {
   const addChildBox = el("div", { className: "gs-child" }, addChild);
 
   // Étape 2 : choisir ses mots, ou essayer tout de suite avec des mots de CP.
-  const grade = "CP";
-  const cpWords = state.words.filter((w) => (w.tags || []).includes(grade));
+  const lang = childLang(child?.id);
+  const grade = lang === "en" ? "Reception" : "CP";
+  const cpWords = state.words.filter((w) => langOf(w) === lang && (w.tags || []).includes(grade));
   const mission = el("div", { className: "form-actions gs-actions" },
     el("button", { type: "button", className: "btn btn-go", textContent: t("＋ Choisir les mots"), onclick: () => {
-      state.draft = { ...newDraft(), child_id: child.id, scroll: true };
+      state.draft = { ...newDraft(child.id), scroll: true };
       renderSessionForm();
       $("session-search").focus();
     } }),
@@ -724,8 +758,8 @@ function renderOptionsSummary() {
   $("session-options-sum").textContent = parts.join(" · ");
 }
 
-function newDraft() {
-  return { child_id: state.children[0]?.id, kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, syl_max: 3, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups" }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
+function newDraft(childId = state.children[0]?.id) {
+  return { child_id: childId, lang: childLang(childId), kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, syl_max: 3, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups" }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
 }
 /** Ouvre le formulaire pour modifier une session, ou pour la dupliquer (nouvelle session pré-remplie). */
 function openDraft(s, copy, kind = null) {
@@ -734,6 +768,9 @@ function openDraft(s, copy, kind = null) {
     kind: s.kind || "spell", config: { tables: [2], count: 5, max: 10, syl_max: 3, ...(s.config || {}), steps: cloneSteps(s.config?.steps || DEFAULT_STEPS) },
     word_ids: s.word_ids.slice(), name: copy ? t("{name} (copie)", { name: s.name }) : s.name, q: "", tags: [],
   };
+  // Langue de la mission : celle de ses mots.
+  const first = state.words.find((w) => s.word_ids.includes(w.id));
+  state.draft.lang = first ? langOf(first) : childLang(s.child_id);
   state.draft.config.mult_steps = s.kind === "mult" ? multStepsOf(s.config || {}) : MULT_STEPS.slice();
   // « Faire un parcours avec ces mots » : mêmes mots, en étapes.
   if (kind) { state.draft.kind = kind; state.draft.name = t("{name} (parcours)", { name: s.name }); }
@@ -900,9 +937,16 @@ function renderKind() {
 /** Choix des mots d'une session : recherche (auto-complétion), tags, création directe. */
 function renderWordPicker() {
   const d = state.draft;
-  const byId = new Map(state.words.map((w) => [w.id, w]));
+  if (!d.lang) d.lang = childLang(d.child_id);
+  const byId = new Map(draftWords().map((w) => [w.id, w]));
   d.word_ids = d.word_ids.filter((id) => byId.has(id));
   const chosen = new Set(d.word_ids);
+  $("session-lang").replaceChildren(wordLangChoice(d.lang, async (lang) => {
+    if (d.word_ids.length && !(await askConfirm(t("Une mission garde une seule langue. Changer de langue retire les mots déjà choisis ?"), { ok: t("Changer de langue") }))) return;
+    Object.assign(d, { lang, word_ids: [], tags: [], q: "" });
+    renderWordPicker();
+  }));
+  $("session-search").placeholder = t("🔍 Chercher ou créer un mot (ex. {example})", { example: wordExample(d.lang) });
 
   // Mots choisis, dans l'ordre.
   $("session-chosen-title").textContent = d.word_ids.length ? t("Mots de la mission ({n})", { n: d.word_ids.length }) : t("Aucun mot choisi pour l'instant");
@@ -919,12 +963,12 @@ function renderWordPicker() {
     : t("🔈 {words} sans ta voix : la voix de l'appareil sera utilisée.", { words: plural(novoice.length, "mot") });
 
   if (document.activeElement !== $("session-search")) $("session-search").value = d.q;
-  $("session-tags").replaceChildren(tagBar(state.words, d.tags, (tags) => { d.tags = tags; renderWordPicker(); }, "session"));
+  $("session-tags").replaceChildren(tagBar(draftWords(), d.tags, (tags) => { d.tags = tags; renderWordPicker(); }, "session"));
 
   const q = d.q.normalize("NFC").replace(/\s+/g, " ").trim();
   const searching = !!(q || d.tags.length);
-  const matches = searching ? filterWords(state.words, q, d.tags).filter((w) => !chosen.has(w.id)) : [];
-  const exact = q && state.words.find((w) => wordKey(w.text) === wordKey(q));
+  const matches = searching ? filterWords(draftWords(), q, d.tags).filter((w) => !chosen.has(w.id)) : [];
+  const exact = q && draftWords().find((w) => wordKey(w.text) === wordKey(q));
   const results = [];
   if (q && !exact && Array.from(q).some(isLetter)) {
     results.push(el("button", { type: "button", className: "suggestion create", onclick: () => createAndPick(q) },
@@ -947,8 +991,8 @@ function renderWordPicker() {
 async function createAndPick(text) {
   const d = state.draft;
   let w;
-  try { w = await run(() => api.post("/api/words", { text, tags: d.tags })); } catch (_) { return; }
-  const before = state.words.find((x) => x.id !== w.id && wordKey(x.text) === wordKey(w.text));
+  try { w = await run(() => api.post("/api/words", { text, tags: d.tags, lang: d.lang })); } catch (_) { return; }
+  const before = state.words.find((x) => x.id !== w.id && sameWord(x, w));
   if (before) d.word_ids = d.word_ids.filter((id) => id !== before.id); // mot de départ : il vient de changer d'identifiant
   upsertWord(w);
   if (!d.word_ids.includes(w.id)) d.word_ids.push(w.id);
@@ -1218,7 +1262,7 @@ export function initDashboard() {
     const input = $("bank-input");
     const text = input.value.normalize("NFC").replace(/\s+/g, " ").trim();
     if (!text || !Array.from(text).some(isLetter)) return;
-    const w = await run(() => api.post("/api/words", { text, tags: state.bank.tags }));
+    const w = await run(() => api.post("/api/words", { text, tags: state.bank.tags, lang: bankLang() }));
     if (!upsertWord(w)) toast(t("Le mot « {word} » existe déjà", { word: w.text }));
     input.value = "";
     state.bank.q = w.text;
@@ -1231,7 +1275,7 @@ export function initDashboard() {
     e.preventDefault();
     const tag = $("bank-bulk-tag").value.trim();
     if (!tag) return;
-    const list = filterWords(state.words, state.bank.q, state.bank.tags);
+    const list = filterWords(bankWords(), state.bank.q, state.bank.tags);
     try { await run(() => api.post("/api/words/tags", { ids: list.map((w) => w.id), add: tag })); } catch (_) { return; }
     list.forEach((w) => { if (!(w.tags || []).some((x) => tagKey(x) === tagKey(tag))) w.tags = [...(w.tags || []), tag]; });
     $("bank-bulk-tag").value = "";
@@ -1246,7 +1290,12 @@ export function initDashboard() {
     renderSessionNext();
     renderSessionForm();
   });
-  $("session-child").addEventListener("change", (e) => { state.draft.child_id = e.target.value; });
+  $("session-child").addEventListener("change", (e) => {
+    const d = state.draft;
+    d.child_id = e.target.value;
+    // Pas encore de mot choisi : la mission prend la langue de l'enfant.
+    if (!d.word_ids.length && d.lang !== childLang(d.child_id)) { d.lang = childLang(d.child_id); d.tags = []; renderWordPicker(); }
+  });
   $("session-name").addEventListener("input", (e) => { state.draft.name = e.target.value; });
   document.querySelectorAll('input[name="session-mode"]').forEach((r) =>
     r.addEventListener("change", () => { state.draft.mode = r.value; renderOptionsSummary(); }));
@@ -1280,7 +1329,7 @@ export function initDashboard() {
   $("session-add-all").addEventListener("click", () => {
     const d = state.draft;
     const chosen = new Set(d.word_ids);
-    filterWords(state.words, d.q, d.tags).forEach((w) => { if (!chosen.has(w.id)) d.word_ids.push(w.id); });
+    filterWords(draftWords(), d.q, d.tags).forEach((w) => { if (!chosen.has(w.id)) d.word_ids.push(w.id); });
     renderWordPicker();
   });
   $("sessions-q").addEventListener("input", (e) => { state.sessView.q = e.target.value; state.sessView.shown = {}; renderSessions(); });
@@ -1290,7 +1339,7 @@ export function initDashboard() {
     recordWords(state.draft.word_ids.map((id) => byId.get(id)).filter((w) => w && !w.has_audio), () => { renderWordPicker(); renderWordBank(); });
   });
   $("bank-record").addEventListener("click", () => {
-    const list = filterWords(state.words, state.bank.q, state.bank.tags).filter((w) => !w.has_audio);
+    const list = filterWords(bankWords(), state.bank.q, state.bank.tags).filter((w) => !w.has_audio);
     recordWords(list, (n) => { renderWordBank(); if (n) toast(tn(n, "{n} mot enregistré 🎙", "{n} mots enregistrés 🎙"), "good"); });
   });
   $("session-form").addEventListener("submit", async (e) => {

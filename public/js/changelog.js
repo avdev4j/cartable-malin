@@ -7,21 +7,40 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-11",
+    title: "Des mots en anglais",
+    items: [
+      "Chaque mot a maintenant sa langue. Dans l'onglet Mots, « 🌍 Mots en » passe des mots français aux mots anglais. Un nouveau mot prend la langue affichée.",
+      "Environ 240 mots anglais sont prêts, de Reception à Year 2 : tricky words, sons (sh, ch, th, ee, oo…), lettres muettes, et des thèmes comme les animaux, les couleurs ou les jours. Les noms ont leur article « a » ou « an », affiché tout fait comme « le » et « la ».",
+      "Une mission garde une seule langue. Elle prend celle de l'enfant au départ, et tu peux la changer au-dessus des mots. La Mission du jour aussi : quand des mots des deux langues sont à revoir, elle prend la langue du mot le plus fragile.",
+      "Les mots anglais sont lus avec une voix anglaise. En avancé, les lettres en plus et les mots proposés dans « Le bon mot parmi 3 » suivent les erreurs fréquentes en anglais (ee / ea, ai / ay, ck / k…).",
+      "Les syllabes des mots anglais sont encore découpées comme en français. Le découpage anglais arrive bientôt.",
+    ],
+    en: {
+      title: "English words",
+      items: [
+        "Every word now has a language. In the Words tab, \"🌍 Words in\" switches between French and English words. A new word takes the language on screen.",
+        "About 240 English words are ready, from Reception to Year 2: tricky words, sounds (sh, ch, th, ee, oo…), silent letters, and themes such as animals, colours and days. Nouns come with \"a\" or \"an\", shown ready-made like \"le\" and \"la\" in French.",
+        "A mission uses only one language. It starts with the child's language, and you can change it above the words. Today's mission too: when words in both languages are due, it takes the language of the shakiest word.",
+        "English words are read with an English voice. At the advanced level, the extra letters and the words offered in \"The right word out of 3\" follow common English mistakes (ee / ea, ai / ay, ck / k…).",
+        "Syllables in English words are still split the French way. English splitting is coming soon.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-11",
     title: "Cartable Malin parle aussi anglais",
     items: [
       "L'app existe maintenant en français et en anglais. Chaque adulte choisit sa langue dans Mon compte (ou en bas de l'écran de connexion), sur chaque appareil.",
       "Chaque enfant a aussi sa langue, sur sa fiche : ses écrans, ses consignes et la voix de secours la suivent.",
       "Tes consignes enregistrées vont avec une langue : pour un enfant en anglais, enregistre-les aussi en anglais.",
-      "Les mots de départ et les syllabes restent en français pour l'instant. Les mots anglais arrivent bientôt.",
-    ],
+          ],
     en: {
       title: "Cartable Malin now speaks English too",
       items: [
         "The app is now available in French and English. Each adult picks a language in My account (or at the bottom of the sign-in screen), on each device.",
         "Each child also has a language, set on their profile: their screens, instructions and backup voice follow it.",
         "Recorded instructions belong to one language: for a child who uses English, record them in English too.",
-        "The starter words and syllables are still French for now. English words are coming soon.",
-      ],
+              ],
     },
   },
   {
