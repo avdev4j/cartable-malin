@@ -250,7 +250,7 @@ async function migrate(db, version) {
 }
 
 /** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js). */
-const PHRASE_KEYS = ["instr_spell", "instr_missing", "instr_choose", "instr_mult", "instr_mult_type", "instr_mult_build", "instr_mult_fill", "bravo", "almost", "try_other", "hint_wait",
+const PHRASE_KEYS = ["instr_spell", "instr_missing", "instr_choose", "instr_syllables", "instr_mult", "instr_mult_type", "instr_mult_build", "instr_mult_fill", "bravo", "almost", "try_other", "hint_wait",
   "end", "choose_mission", "feel_1", "feel_2", "feel_3", "feel_4", "feel_5"];
 
 async function phraseVersions(db, parentId) {
@@ -624,7 +624,7 @@ const SERIES = 10;
 // Parcours : plusieurs étapes sur la même liste de mots, enchaînées dans la même séance
 // ---------------------------------------------------------------------------
 /** Activités possibles pour une étape de parcours (jamais les tables : on ne mélange pas mots et calcul). */
-const STEP_KINDS = ["choose", "missing", "spell"];
+const STEP_KINDS = ["choose", "syllables", "missing", "spell"];
 const MAX_STEPS = 4;
 /** Une partie de parcours est finie quand elle a des résultats à la dernière étape. */
 const FINISHED = "(s.kind != 'path' OR r.step = json_array_length(json_extract(s.config, '$.steps')))";
@@ -675,6 +675,9 @@ async function pathInfo(db, s) {
 /** Temps d'affichage du mot montré avant l'exercice, en secondes. 0 : il reste jusqu'à ce que l'enfant touche le bouton. */
 const MODEL_TIMES = [0, 3, 5, 10];
 const modelTime = (v) => (MODEL_TIMES.includes(Number(v)) ? Number(v) : 0);
+/** Syllabes à assembler : nombre de mots au plus par écran (3 par défaut). */
+const SYL_MAX = [2, 3, 4, 5];
+const sylMax = (v) => (SYL_MAX.includes(Number(v)) ? Number(v) : 3);
 
 function stepSession(s, steps, n) {
   const st = steps[n - 1];
@@ -720,8 +723,10 @@ async function stepPayload(db, s, wordsBase = "/api/words") {
   // Anciennes missions : le réglage était sur l'enfant, on le garde tant que la mission n'est pas modifiée.
   let showModel = config.show_model;
   if (showModel === undefined && childRow) { try { showModel = !!JSON.parse(childRow.settings || "{}").show_model; } catch (_) { showModel = false; } }
-  return { id: s.id, name: s.name, mode: s.mode, level: s.level, kind, article: !!s.article, show_model: ["spell", "missing", "choose"].includes(kind) && !!showModel,
+  return { id: s.id, name: s.name, mode: s.mode, level: s.level, kind, article: !!s.article, show_model: ["spell", "missing", "choose", "syllables"].includes(kind) && !!showModel,
     model_time: modelTime(config.model_time),
+    // Syllabes : nombre de mots au plus sur un même écran.
+    syl_max: sylMax(config.syl_max),
     mult_mode: kind === "mult" && ["type", "build"].includes(config.mult_mode) ? config.mult_mode : "choose",
     // Chaque calcul passe par ces façons de jouer, l'une après l'autre : construire, trouver parmi 3, écrire.
     mult_steps: kind === "mult" ? multSteps(config) : null,
@@ -767,8 +772,8 @@ async function saveResults(db, s, b) {
         Math.max(0, Math.min(99, Number(w.hints) | 0)), s.name, String(b.list_name || "").slice(0, 60), s.mode, s.level,
         w.skipped ? 1 : 0, step, String(w.word_id || ""), s.parent_id));
   });
-  // « Le bon mot parmi 3 » seul : reconnaître le mot ne le fait pas monter de boîte (un échec le fait redescendre).
-  if (moveBoxes) ops.push(...(await boxUpdates(db, s.child_id, words.filter((w) => !String(w.word_id || "").startsWith("mult:")), now, { promote: s.kind !== "choose" })));
+  // « Le bon mot parmi 3 » ou les syllabes seuls : plus facile que d'écrire le mot, il ne monte pas de boîte (un échec le fait redescendre).
+  if (moveBoxes) ops.push(...(await boxUpdates(db, s.child_id, words.filter((w) => !String(w.word_id || "").startsWith("mult:")), now, { promote: !["choose", "syllables"].includes(s.kind) })));
   if (ops.length) await db.batch(ops);
   // Un autocollant par jour où l'enfant joue (la régularité, pas la note).
   return json({ ok: true, sticker: { days: sticker.today ? sticker.days : sticker.days + 1, new: !sticker.today && ops.length > 0 } }, 201);
@@ -777,7 +782,7 @@ async function saveResults(db, s, b) {
 // ---------------------------------------------------------------------------
 // Types de mission, tables de multiplication, autocollants
 // ---------------------------------------------------------------------------
-const KINDS = ["spell", "missing", "choose", "mult", "path"];
+const KINDS = ["spell", "missing", "choose", "syllables", "mult", "path"];
 
 /** Façons de jouer un calcul, toujours dans cet ordre : construire les groupes, trouver parmi 3, écrire le résultat. */
 const MULT_STEPS = ["build", "choose", "type"];
@@ -1218,7 +1223,7 @@ async function validSession(db, parent, b) {
     const owned = await db.prepare("SELECT id FROM words WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))").bind(pid, JSON.stringify(ids)).all();
     if (owned.results.length !== ids.length) fail(400, "Mot introuvable");
     // Montrer le mot avant l'exercice : un choix de la mission, avec le temps d'affichage (0 = jusqu'au bouton).
-    config = { show_model: b.config?.show_model === true, model_time: modelTime(b.config?.model_time) };
+    config = { show_model: b.config?.show_model === true, model_time: modelTime(b.config?.model_time), syl_max: sylMax(b.config?.syl_max) };
     if (kind === "path") {
       // Parcours : 2 à 4 étapes, chacune une activité de mots et un niveau.
       const raw = (Array.isArray(b.config?.steps) ? b.config.steps : []).slice(0, MAX_STEPS);

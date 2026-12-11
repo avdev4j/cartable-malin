@@ -4,6 +4,33 @@ import { $, el } from "./util.js";
 
 export const CHANGELOG = [
   {
+    date: "2026-12-11",
+    title: "Syllabes en couleur : les lettres posées gardent leur couleur",
+    items: [
+      "En niveau « Avec aide », une case perdait la couleur de sa syllabe dès qu'une lettre y était posée, parce que la tuile blanche la recouvrait. Maintenant, la lettre posée prend la couleur de sa syllabe.",
+      "Une lettre muette reste grise, avec un contour de la couleur de sa syllabe.",
+    ],
+  },
+  {
+    date: "2026-12-11",
+    title: "Nouvelle activité : assembler les syllabes",
+    items: [
+      "🧱 L'enfant voit plusieurs mots à la fois, chacun avec son 🔊 et ses cases. Les syllabes de ces mots sont mélangées en dessous, et il les range pour reformer chaque mot.",
+      "Tu choisis combien de mots au plus sur un écran (2 à 5, 3 par défaut). Les mots sont répartis au plus juste : 5 mots avec 3 au plus, ça fait un écran de 3 puis un de 2.",
+      "Avec aide, l'ampoule place la syllabe suivante. En avancé, quelques syllabes en trop se glissent parmi les bonnes, tirées d'erreurs plausibles (son proche, lettre doublée).",
+      "L'activité existe seule ou comme étape d'un parcours, par exemple entre « Le bon mot parmi 3 » et « Recomposer le mot ». Comme « Le bon mot parmi 3 », elle ne fait pas monter un mot de boîte de révision.",
+    ],
+  },
+  {
+    date: "2026-12-11",
+    title: "Tables : l'enfant passe lui-même au calcul suivant",
+    items: [
+      "Après une bonne réponse ou un calcul passé, la correction reste affichée. L'enfant touche « Calcul suivant » quand il a fini de lire. Avant, le calcul suivant arrivait tout seul au bout de 2 à 4 secondes.",
+      "Quand un calcul enchaîne plusieurs façons de jouer, le bouton « Continuer » mène à la suivante.",
+      "Le réglage « Je passe moi-même à la suite » n'apparaît plus dans ⚙️ pendant les tables, puisque l'enfant passe toujours lui-même au calcul suivant.",
+    ],
+  },
+  {
     date: "2026-12-10",
     title: "Le bon mot parmi 3 : les mots suivent les réglages de lecture",
     items: [
