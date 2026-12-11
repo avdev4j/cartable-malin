@@ -70,3 +70,20 @@ test("mots anglais : onglet Mots en anglais, mission d'un enfant anglais, articl
   await expect(page.locator("#slots .slot")).toHaveCount(5); // a-p-p-l-e
   expect(errors).toEqual([]);
 });
+
+test("syllabes anglaises : « Assembler les syllabes » découpe à l'anglaise (rab-bit, ti-ger, ap-ple)", async ({ page }) => {
+  const errors = trackErrors(page);
+  await signup(page);
+  const child = await (await page.request.post("/api/children", { data: { name: "Leo", settings: { lang: "en" } } })).json();
+  const words = await (await page.request.get("/api/words")).json();
+  const ids = ["a rabbit", "a tiger", "an apple"].map((t) => words.find((w) => w.text === t).id);
+  const s = await (await page.request.post("/api/sessions", { data: { child_id: child.id, kind: "syllables", word_ids: ids, level: "help", config: { syl_max: 3 } } })).json();
+  await page.goto(`/#/play/${s.id}`);
+  await page.click("#play-intro-start");
+  await expect(page.locator(".syl-row")).toHaveCount(3);
+  await expect(page.locator(".syl-row").first().locator(".fixed-char.article")).toHaveText("A");
+  for (const row of await page.locator(".syl-row").all()) await expect(row.locator(".syl-slot")).toHaveCount(2);
+  const tiles = (await page.locator("#tray .syl-tile").allTextContents()).map((x) => x.toLowerCase()).sort();
+  expect(tiles).toEqual(["ap", "bit", "ger", "ple", "rab", "ti"]);
+  expect(errors).toEqual([]);
+});
