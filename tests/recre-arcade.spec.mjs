@@ -26,13 +26,13 @@ async function answer(kid) {
   }
 }
 
-test("La Récré : La Fusée des calculs, une étoile par calcul trouvé, sans score", async ({ page, browser }, testInfo) => {
+test("La Récré : La Fusée des calculs, une planète par calcul trouvé, sans score", async ({ page, browser }, testInfo) => {
   const { child, kid } = await kidPage(page, browser, testInfo, "10.0.2.1", { pace: "manual", calm: true });
   const errors = trackErrors(kid);
   await kid.goto("/#/kid/recre");
   await expect(kid.locator(".recre-app")).toHaveCount(5);
   await kid.goto("/#/kid/recre/fusee-calcul");
-  await expect(kid.getByText("Ton ciel attend sa première étoile")).toBeVisible();
+  await expect(kid.getByText("Ta galaxie attend sa première planète")).toBeVisible();
   await kid.getByRole("button", { name: "Tables" }).click();
   await kid.getByRole("button", { name: "Table de 3" }).click();
   await expect(kid.locator(".arcade-calc")).toContainText(/^3 × \d+ = \?$/);
@@ -48,9 +48,9 @@ test("La Récré : La Fusée des calculs, une étoile par calcul trouvé, sans s
   // Au clavier : les flèches bougent la fusée sur un rocher, Entrée tire.
   await kid.getByRole("button", { name: `Rocher ${3 * Number(b)}`, exact: true }).focus();
   await kid.keyboard.press("Enter");
-  await expect(kid.locator(".arcade-msg")).toHaveText("Une étoile s'allume !");
+  await expect(kid.locator(".arcade-msg")).toHaveText("Une planète de plus !");
   await expect(kid.locator(".arcade-calc")).toHaveText(`3 × ${b} = ${3 * Number(b)}`);
-  await expect(kid.locator(".arcade-star")).toHaveCount(1);
+  await expect(kid.locator(".arcade-planet")).toHaveCount(1);
   await expect(kid.locator("#screen-app").locator(".stars, .score")).toHaveCount(0);
 
   // Les 9 autres calculs (un passé), puis la fin de la partie.
@@ -62,13 +62,13 @@ test("La Récré : La Fusée des calculs, une étoile par calcul trouvé, sans s
     await answer(kid);
   }
   await kid.click(".arcade-next");
-  await expect(kid.locator(".arcade-end")).toContainText("Ton ciel brille un peu plus.");
-  await expect(kid.locator(".arcade-star")).toHaveCount(9);
+  await expect(kid.locator(".arcade-end")).toContainText("Ta galaxie a grandi.");
+  await expect(kid.locator(".arcade-planet")).toHaveCount(9);
 
-  // Le ciel et le choix de la table sont gardés.
+  // La galaxie et le choix de la table sont gardés.
   await kid.goto("/#/kid/recre");
   await kid.goto("/#/kid/recre/fusee-calcul");
-  await expect(kid.locator(".arcade-star")).toHaveCount(9);
+  await expect(kid.locator(".arcade-planet")).toHaveCount(9);
   await expect(kid.getByRole("button", { name: "Tables" })).toBeVisible();
 
   const apps = await (await page.request.get(`/api/children/${child.id}/apps`)).json();
@@ -114,7 +114,7 @@ test("La Récré : La Fusée des mots et La Route des calculs en anglais, sans t
   await expect(kid.locator("#app-title")).toContainText("The Word Rocket");
   await expect(kid.locator(".arcade-target")).toHaveCount(3);
   await answer(kid);
-  await expect(kid.locator(".arcade-msg")).toHaveText("A star lights up!");
+  await expect(kid.locator(".arcade-msg")).toHaveText("One more planet!");
   await kid.click(".arcade-next");
   await kid.click(".arcade-skip");
   await expect(kid.locator(".arcade-msg")).toContainText("It was");

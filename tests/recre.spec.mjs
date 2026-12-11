@@ -69,7 +69,7 @@ test("La Récré : le guide désinstalle et réinstalle une appli pour un enfant
   await page.goto(`/#/child/${child.id}`);
   const card = page.locator(".recre-card");
   // Une ligne par appli : on prend celle du Jardin des mots.
-  const row = card.locator("li").filter({ hasText: "Le Jardin des mots" });
+  const row = card.locator(".recre-guide li").filter({ hasText: "Le Jardin des mots" });
   await expect(card.locator(".recre-guide li")).toHaveCount(5);
   await expect(row).toBeVisible();
   await expect(row.getByText("Pas encore ouvert")).toBeVisible();

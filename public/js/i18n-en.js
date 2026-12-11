@@ -885,15 +885,15 @@ export const EN = {
   "{app} n'est plus dans La Récré de {name}": "{app} has been removed from {name}'s Playtime",
   "📖 La Récré : pourquoi et comment": "📖 Playtime: why and how",
   "À quoi elle sert": "What it's for",
-  "Donner à l'enfant un temps de jeu qui entraîne ce qu'il apprend en mission : écrire un mot entendu aujourd'hui, les syllabes et les tables ensuite.":
-    "Give the child play time that still trains what they learn in missions: writing a word they hear for now, syllables and times tables later.",
+  "Donner à l'enfant un temps de jeu qui entraîne ce qu'il apprend en mission : écrire ou reconnaître un mot entendu, faire des additions, des soustractions et ses tables.":
+    "Give the child play time that still trains what they learn in missions: writing or recognising a word they hear, additions, subtractions and times tables.",
   "Lui laisser le choix : il ouvre La Récré quand il veut, sans que personne le lui demande.": "Let the child choose: they open Playtime whenever they like, without anyone asking them to.",
   "Lui faire revoir ses propres mots dans un autre décor, pour qu'il rencontre plus souvent la même orthographe.": "Let them see their own words again in another setting, so they meet the same spelling more often.",
   "Comment elle est construite": "How it's built",
-  "Chaque jeu reprend le geste d'un exercice des missions. Le Jardin des mots, c'est « Recomposer le mot » : seul le décor change.":
-    "Each game uses the same gesture as a mission exercise. The Word Garden is « Build the word »: only the setting changes.",
-  "Pas de score, d'étoiles, de vies ni de chrono. Une erreur fait rejouer sans rien perdre. Ce qui reste de la partie, c'est le jardin qui pousse.":
-    "No score, stars, lives or timer. A mistake means trying again, with nothing lost. What stays after a game is the garden that grows.",
+  "Chaque jeu reprend le geste d'un exercice des missions, dans un autre décor, et ne travaille qu'un type d'exercice : les mots ou le calcul. Le Jardin des mots et La Route des lettres reprennent « Recomposer le mot », La Fusée des mots reprend « Le bon mot parmi 3 », et les jeux de calcul font choisir le résultat parmi 3.":
+    "Each game uses the same gesture as a mission exercise, in another setting, and works on one kind of exercise only: words or maths. The Word Garden and The Letter Road use « Build the word », The Word Rocket uses « The right word out of 3 », and the maths games ask the child to pick the answer out of 3.",
+  "Pas de score, d'étoiles, de vies ni de chrono. Une erreur fait rejouer sans rien perdre. Ce qui reste de la partie, c'est un jardin qui pousse, des cartes postales ou des planètes dans une galaxie.":
+    "No score, stars, lives or timer. A mistake means trying again, with nothing lost. What stays after a game is a garden that grows, postcards, or planets in a galaxy.",
   "Les aides de lecture des missions marchent aussi : police, taille, fond, b/d/p/q en couleur, lettres muettes grisées, voix enregistrée par le guide. Le mode calme coupe les animations.":
     "The reading aids from missions work here too: font, size, background, b/d/p/q in colour, greyed-out silent letters, the guide's recorded voice. Calm mode turns animations off.",
   "Les parties ne changent ni les révisions ni les stats des missions. Le suivi des progrès reste celui des missions.":

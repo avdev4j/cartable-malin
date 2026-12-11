@@ -1,4 +1,4 @@
-/* Moteur des jeux d'arcade de La Récré : La Route… (une voiture choisit sa route) et La Fusée… (une fusée allume des étoiles).
+/* Moteur des jeux d'arcade de La Récré : La Route… (une voiture choisit sa route) et La Fusée… (une fusée change des rochers en planètes).
    Le jeu attend toujours l'enfant : les réponses arrivent puis s'arrêtent, rien ne passe avant qu'il ait choisi.
    Pas de score, de vie ni de chrono. Une mauvaise réponse se grise, simplement, et l'enfant en choisit une autre.
    Commandes : toucher une réponse ; ou ◀ ▶ puis le gros bouton ; ou les flèches du clavier puis Entrée.
@@ -8,8 +8,8 @@
 export const EN = {
   "Mes cartes postales": "My postcards",
   "Pas encore de carte postale. Fais ton premier voyage !": "No postcards yet. Go on your first trip!",
-  "Mon ciel": "My sky",
-  "Ton ciel attend sa première étoile.": "Your sky is waiting for its first star.",
+  "Ma galaxie": "My galaxy",
+  "Ta galaxie attend sa première planète.": "Your galaxy is waiting for its first planet.",
   "Mot {i} sur {n}": "Word {i} of {n}",
   "Calcul {i} sur {n}": "Sum {i} of {n}",
   "Choisis la bonne route : touche-la, ou tourne avec ◀ ▶.": "Pick the right road: touch it, or steer with ◀ ▶.",
@@ -25,14 +25,14 @@ export const EN = {
   "Route {text}": "Road {text}",
   "Rocher {text}": "Rock {text}",
   "Bonne route !": "Right road!",
-  "Une étoile s'allume !": "A star lights up!",
+  "Une planète de plus !": "One more planet!",
   "Pas cette route. Essaie une autre.": "Not this road. Try another one.",
   "Pas ce rocher. Essaie un autre.": "Not this rock. Try another one.",
   "C'était : {answer}": "It was: {answer}",
   "Arrivée : {place} !": "You've arrived: {place}!",
-  "Ton ciel brille un peu plus.": "Your sky shines a little brighter.",
-  "1 étoile de plus aujourd'hui.": "1 more star today.",
-  "{n} étoiles de plus aujourd'hui.": "{n} more stars today.",
+  "Ta galaxie a grandi.": "Your galaxy has grown.",
+  "1 planète de plus aujourd'hui.": "1 more planet today.",
+  "{n} planètes de plus aujourd'hui.": "{n} more planets today.",
   "🔁 Rejouer": "🔁 Play again",
   "⬅ Retour à La Récré": "⬅ Back to Playtime",
   "la plage": "the beach",
@@ -50,7 +50,8 @@ export const EN = {
 const PLACES = [["🏖️", "la plage"], ["⛰️", "la montagne"], ["🌲", "la forêt"], ["🏰", "le château"], ["🎡", "la fête foraine"],
   ["🌋", "le volcan"], ["🏝️", "l'île"], ["🚜", "la ferme"], ["🏙️", "la ville"], ["🛶", "le lac"]];
 const KEEP_CARDS = 30;
-const KEEP_STARS = 60;
+const KEEP_PLANETS = 60;
+const PLANETS = ["🪐", "🌍", "🌕", "🌎", "🌑", "🌏", "🌖", "☄️"];
 
 // Dessins faits pour le jeu (vus de dessus).
 const CAR = `<svg viewBox="0 0 60 90" width="60" height="90" aria-hidden="true" focusable="false">
@@ -75,7 +76,7 @@ const THEMES = {
   fusee: {
     vehicle: ROCKET, field: "Le ciel", target: "Rocher {text}", go: "✨ Lancer",
     instr: "Vise le bon rocher : touche-le, ou bouge avec ◀ ▶.",
-    right: "Une étoile s'allume !", wrong: "Pas ce rocher. Essaie un autre.",
+    right: "Une planète de plus !", wrong: "Pas ce rocher. Essaie un autre.",
   },
 };
 
@@ -96,9 +97,9 @@ export async function runArcade(ctx, { theme, prepare }) {
   const stage = el("div", { className: "arcade-stage" });
   root.replaceChildren(keepBox, stage);
 
-  // Ce que l'enfant garde d'une partie à l'autre : des cartes postales (la route), des étoiles (la fusée).
+  // Ce que l'enfant garde d'une partie à l'autre : des cartes postales (la route), des planètes (la fusée).
   const cards = () => (Array.isArray(ctx.progress.cards) ? ctx.progress.cards : []);
-  const stars = () => (Array.isArray(ctx.progress.stars) ? ctx.progress.stars : []);
+  const planets = () => (Array.isArray(ctx.progress.planets) ? ctx.progress.planets : []);
   const drawKeep = (fresh = 0) => {
     const grow = (i, len) => (i >= len - fresh && !ctx.calm ? " grow" : "");
     if (theme === "course") {
@@ -114,14 +115,14 @@ export async function runArcade(ctx, { theme, prepare }) {
             }))
           : el("p", { className: "hint", textContent: t("Pas encore de carte postale. Fais ton premier voyage !") }));
     } else {
-      const list = stars();
-      keepBox.setAttribute("aria-label", t("Mon ciel"));
-      keepBox.replaceChildren(el("h2", { textContent: "🌌 " + t("Mon ciel") }),
+      const list = planets();
+      keepBox.setAttribute("aria-label", t("Ma galaxie"));
+      keepBox.replaceChildren(el("h2", { textContent: "🌌 " + t("Ma galaxie") }),
         list.length
-          ? el("ul", { className: "arcade-stars" }, ...list.map((s, i) => el("li", { className: "arcade-star" + grow(i, list.length) },
-              el("span", { className: "arcade-star-pic", "aria-hidden": "true", textContent: "⭐" }),
-              el("span", { className: "arcade-star-name", textContent: s.w }))))
-          : el("p", { className: "hint", textContent: t("Ton ciel attend sa première étoile.") }));
+          ? el("ul", { className: "arcade-planets" }, ...list.map((s, i) => el("li", { className: "arcade-planet" + grow(i, list.length) },
+              el("span", { className: "arcade-planet-pic", "aria-hidden": "true", textContent: PLANETS[(s.p || 0) % PLANETS.length] }),
+              el("span", { className: "arcade-planet-name", textContent: s.w }))))
+          : el("p", { className: "hint", textContent: t("Ta galaxie attend sa première planète.") }));
     }
   };
   drawKeep();
@@ -254,8 +255,8 @@ export async function runArcade(ctx, { theme, prepare }) {
       }
       found++;
       if (theme === "fusee") {
-        const list = stars().concat([{ w: item.label }]).slice(-KEEP_STARS);
-        ctx.save({ ...ctx.progress, stars: list }, { items: 1 });
+        const list = planets().concat([{ w: item.label, p: Math.floor(Math.random() * PLANETS.length) }]).slice(-KEEP_PLANETS);
+        ctx.save({ ...ctx.progress, planets: list }, { items: 1 });
         drawKeep(1);
       } else {
         ctx.save({ ...ctx.progress }, { items: 1 });
@@ -316,8 +317,8 @@ export async function runArcade(ctx, { theme, prepare }) {
       title = `${PLACES[p][0]} ` + t("Arrivée : {place} !", { place: t(PLACES[p][1]) });
     } else {
       drawKeep(found);
-      title = "🌠 " + t("Ton ciel brille un peu plus.");
-      if (found) more = found === 1 ? t("1 étoile de plus aujourd'hui.") : t("{n} étoiles de plus aujourd'hui.", { n: found });
+      title = "🌌 " + t("Ta galaxie a grandi.");
+      if (found) more = found === 1 ? t("1 planète de plus aujourd'hui.") : t("{n} planètes de plus aujourd'hui.", { n: found });
     }
     stage.replaceChildren(el("div", { className: "card arcade-end" },
       el("p", { className: "arcade-end-title", textContent: title }),

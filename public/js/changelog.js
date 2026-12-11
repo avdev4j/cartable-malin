@@ -11,7 +11,7 @@ export const CHANGELOG = [
     items: [
       "Quatre jeux arrivent dans La Récré. Chacun travaille un seul type d'exercice : 🚗 La Route des lettres et 🚀 La Fusée des mots pour les mots, 🏎️ La Route des calculs et 🛸 La Fusée des calculs pour le calcul.",
       "Sur la route, l'enfant conduit une voiture vers la bonne lettre du mot entendu, ou vers le bon résultat. Au bout du trajet, il reçoit une carte postale de l'endroit où il arrive.",
-      "Dans la fusée, l'enfant vise le rocher où est écrit le mot entendu, ou le bon résultat. Le rocher devient une étoile qui reste dans son ciel. Les autres rochers portent d'autres mots de sa liste, jamais un mot mal écrit.",
+      "Dans la fusée, l'enfant vise le rocher où est écrit le mot entendu, ou le bon résultat. Le rocher devient une planète qui reste dans sa galaxie. Les autres rochers portent d'autres mots de sa liste, jamais un mot mal écrit.",
       "Le jeu attend l'enfant : les réponses s'arrêtent devant lui tant qu'il n'a pas choisi. Une mauvaise réponse se grise et il en choisit une autre. Il n'y a ni score, ni vie, ni chrono.",
       "Pour le calcul, l'enfant choisit les additions, les soustractions (jusqu'à 20) ou une table de multiplication.",
       "On joue en touchant la réponse, avec les boutons ◀ ▶, ou avec les flèches du clavier. En mode calme, rien ne bouge à l'écran.",
@@ -21,7 +21,7 @@ export const CHANGELOG = [
       items: [
         "Four games join Playtime. Each one works on a single kind of exercise: 🚗 The Letter Road and 🚀 The Word Rocket for words, 🏎️ The Sum Road and 🛸 The Sum Rocket for maths.",
         "On the road, the child drives a car towards the right letter of the word they hear, or towards the right answer. At the end of the trip, they get a postcard from the place they reach.",
-        "In the rocket, the child aims at the rock showing the word they hear, or the right answer. The rock turns into a star that stays in their sky. The other rocks carry other words from their list, never a misspelt word.",
+        "In the rocket, the child aims at the rock showing the word they hear, or the right answer. The rock turns into a planet that stays in their galaxy. The other rocks carry other words from their list, never a misspelt word.",
         "The game waits for the child: the answers stop in front of them until they choose. A wrong answer greys out and they pick another one. There's no score, no lives and no timer.",
         "For maths, the child picks additions, subtractions (up to 20) or a times table.",
         "Children play by touching the answer, with the ◀ ▶ buttons, or with the arrow keys. In calm mode, nothing moves on screen.",
