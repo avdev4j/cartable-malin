@@ -27,8 +27,8 @@ test("La Récré : l'enfant ouvre le Jardin des mots, une fleur pousse et reste 
   const errors = trackErrors(kid);
   await kid.goto("/#/kid");
   await kid.click("#kid-recre-link");
-  await expect(kid.locator(".recre-app")).toHaveCount(1);
-  await kid.click(".recre-open");
+  await expect(kid.locator(".recre-app")).toHaveCount(5);
+  await kid.locator(".recre-open").first().click();
   await expect(kid.locator("#app-title")).toContainText("Le Jardin des mots");
   await expect(kid.getByText("Ton jardin est encore vide")).toBeVisible();
 
@@ -68,18 +68,22 @@ test("La Récré : le guide désinstalle et réinstalle une appli pour un enfant
   const errors = trackErrors(page);
   await page.goto(`/#/child/${child.id}`);
   const card = page.locator(".recre-card");
-  await expect(card.getByText("Le Jardin des mots", { exact: true })).toBeVisible();
-  await expect(card.getByText("Pas encore ouvert")).toBeVisible();
+  // Une ligne par appli : on prend celle du Jardin des mots.
+  const row = card.locator("li").filter({ hasText: "Le Jardin des mots" });
+  await expect(card.locator(".recre-guide li")).toHaveCount(5);
+  await expect(row).toBeVisible();
+  await expect(row.getByText("Pas encore ouvert")).toBeVisible();
   // Fiche explicative : objectif, construction, études (avec leurs liens), limites.
   await card.getByText("📖 La Récré : pourquoi et comment").click();
   await expect(card.getByRole("heading", { name: "Les études sur lesquelles on s'appuie" })).toBeVisible();
   await expect(card.getByRole("link", { name: /Franceschini et al., 2017/ })).toHaveAttribute("href", "https://pmc.ncbi.nlm.nih.gov/articles/PMC5517521");
   await expect(card.locator(".recre-studies li")).toHaveCount(4);
-  await card.getByRole("button", { name: "Désinstaller" }).click();
-  await expect(card.getByText("désinstallé")).toBeVisible();
+  await row.getByRole("button", { name: "Désinstaller" }).click();
+  await expect(row.getByText("désinstallé")).toBeVisible();
 
   await kid.goto("/#/kid/recre");
-  await expect(kid.getByText("Pas de jeu pour l'instant")).toBeVisible();
+  await expect(kid.locator(".recre-app")).toHaveCount(4);
+  await expect(kid.getByText("Le Jardin des mots")).toHaveCount(0);
   // L'appli ne s'ouvre plus, même avec son adresse, et l'enfant ne peut pas y enregistrer.
   await kid.goto("/#/kid/recre/jardin");
   await expect(kid).toHaveURL(/#\/kid\/recre$/);
@@ -87,11 +91,11 @@ test("La Récré : le guide désinstalle et réinstalle une appli pour un enfant
   // L'enfant ne peut pas réinstaller lui-même (route du guide).
   expect((await kid.request.put(`/api/children/${child.id}/apps/jardin`, { data: { off: false } })).status()).toBe(401);
 
-  await card.getByRole("button", { name: "Réinstaller" }).click();
-  await expect(card.getByRole("button", { name: "Désinstaller" })).toBeVisible();
+  await row.getByRole("button", { name: "Réinstaller" }).click();
+  await expect(row.getByRole("button", { name: "Désinstaller" })).toBeVisible();
   await kid.goto("/#/kid");
   await kid.click("#kid-recre-link");
-  await expect(kid.locator(".recre-app")).toHaveCount(1);
+  await expect(kid.locator(".recre-app")).toHaveCount(5);
   expect(errors).toEqual([]);
   await kid.close();
 });
@@ -126,7 +130,7 @@ test("La Récré : en anglais, sans texte oublié, avec les mots de départ quan
   await expect(kid.locator("#kid-recre-link")).toContainText("Playtime");
   await kid.click("#kid-recre-link");
   await expect(kid.getByText("Pick a game")).toBeVisible();
-  await kid.click(".recre-open");
+  await kid.locator(".recre-open").first().click();
   await expect(kid.locator("#app-title")).toContainText("The Word Garden");
   await plantWithHints(kid);
   await expect(kid.locator(".jardin-msg")).toHaveText("A flower has grown!");
