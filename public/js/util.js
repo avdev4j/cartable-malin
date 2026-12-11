@@ -165,7 +165,8 @@ const INSEPARABLE = new Set(["bl", "br", "cl", "cr", "dr", "fl", "fr", "gl", "gr
  * Découpe approximative en syllabes écrites (méthode scolaire, à l'oral près).
  * Renvoie pour chaque caractère du texte le numéro de sa syllabe (-1 hors lettres).
  */
-export function syllableIndexes(text) {
+export function syllableIndexes(text, lang = "fr") {
+  if (lang === "en") return englishSyllableIndexes(text);
   const chars = Array.from(text.toLocaleLowerCase("fr-FR"));
   const out = new Array(chars.length).fill(-1);
   let syl = 0;
@@ -199,6 +200,89 @@ export function syllableIndexes(text) {
     for (let p = 0; p < w.length; p++) {
       if (k < cuts.length && p === cuts[k]) { syl++; k++; }
       out[i + p] = syl;
+    }
+    syl++;
+    i = j;
+  }
+  return out;
+}
+
+// --- Syllabes anglaises (règles de phonics des classes anglaises) ----------------------------------
+// Ex. « rab-bit », « ti-ger », « ap-ple », « farm-er » : approximatif, mais régulier, comme en français.
+const EN_VOWELS = "aeiou";
+// Consonnes qui ne se séparent jamais : elles restent avec la syllabe d'avant (« moth-er », « chick-en »)…
+const EN_KEEP_LEFT = ["tch", "ck", "ch", "sh", "th", "ng", "gh", "x"];
+// …ou avec celle d'après (« dol-phin », « some-where »).
+const EN_KEEP_RIGHT = ["ph", "wh", "qu"];
+// Groupes qui commencent une syllabe (« hun-dred », « mon-ster »).
+const EN_BLENDS = new Set(["bl", "br", "cl", "cr", "dr", "fl", "fr", "gl", "gr", "pl", "pr", "sc", "sk", "sl", "sm", "sn", "sp", "st", "sw", "tr", "tw", "str", "spr", "scr"]);
+// Voyelles qui se suivent mais se lisent séparément (« li-on », « gi-ant »).
+const EN_HIATUS = new Set(["io", "ia", "eo", "ua", "uo"]);
+
+// Mots courants où la voyelle avant une seule consonne reste courte (« sev-en » et pas « se-ven »).
+const EN_SYLLABLE_WORDS = Object.fromEntries(["sev-en", "el-e-phant", "jan-u-ar-y", "sat-ur-day", "lem-on", "rob-in", "riv-er",
+  "nev-er", "ev-er-y", "plan-et", "drag-on", "cab-in", "sev-en-ty", "e-lev-en", "met-al", "pan-ic", "lim-it", "vis-it",
+  "fam-i-ly", "an-i-mal", "pres-ent", "cam-el", "wag-on", "shad-ow", "wid-ow", "lev-el", "mod-el", "hab-it"]
+  .map((s) => [s.replace(/-/g, ""), s]));
+
+/** Découpe d'un mot anglais (lettres en minuscules) : positions où commence une nouvelle syllabe. */
+function englishCuts(w) {
+  const known = EN_SYLLABLE_WORDS[w.join("")];
+  if (known) {
+    const cuts = [];
+    let k = 0;
+    for (const ch of known) { if (ch === "-") cuts.push(k); else k++; }
+    return cuts;
+  }
+  const n = w.length;
+  const vowel = w.map((c, k) => EN_VOWELS.includes(c) || (c === "y" && k > 0 && !EN_VOWELS.includes(w[k - 1])));
+  // « u » après « q » se lit avec lui.
+  w.forEach((c, k) => { if (c === "u" && w[k - 1] === "q") vowel[k] = false; });
+  // « e » final muet : « cake », « five » (mais « the », « me » gardent leur seule voyelle).
+  const consLe = n >= 3 && w[n - 1] === "e" && w[n - 2] === "l" && !vowel[n - 3];
+  if (n >= 3 && w[n - 1] === "e" && !vowel[n - 2] && !consLe && vowel.slice(0, n - 2).some(Boolean)) vowel[n - 1] = false;
+  // Noyaux : suites de voyelles, coupées entre deux voyelles qui se lisent séparément.
+  const nuclei = [];
+  for (let k = 0; k < n; k++) {
+    if (!vowel[k]) continue;
+    if (k > 0 && vowel[k - 1] && !EN_HIATUS.has(w[k - 1] + w[k])) nuclei[nuclei.length - 1][1] = k;
+    else nuclei.push([k, k]);
+  }
+  const cuts = [];
+  for (let i = 0; i + 1 < nuclei.length; i++) {
+    let a = nuclei[i][1] + 1; // première consonne après le noyau
+    const b = nuclei[i + 1][0];
+    // « r » après une voyelle reste avec elle : « far-mer », « bird-ie ».
+    if (a < b && w[a] === "r") a++;
+    const cl = w.slice(a, b).join("");
+    if (!cl.length) { cuts.push(b); continue; }
+    // Consonne + « le » final : « ta-ble », « ap-ple », « can-dle ».
+    if (consLe && i + 1 === nuclei.length - 1) { cuts.push(Math.max(a, b - 2)); continue; }
+    const left = EN_KEEP_LEFT.find((g) => cl.startsWith(g));
+    if (left) { cuts.push(a + left.length); continue; }
+    const right = EN_KEEP_RIGHT.find((g) => cl.endsWith(g));
+    if (right && cl.length >= right.length) { cuts.push(b - right.length); continue; }
+    if (cl.length === 1) { cuts.push(a); continue; }           // « ti-ger », « ba-by »
+    if (cl.length === 2 || EN_BLENDS.has(cl.slice(1))) { cuts.push(a + 1); continue; } // « rab-bit », « hun-dred »
+    cuts.push(b - 1);                                            // « sand-wich », « hand-bag »
+  }
+  return cuts;
+}
+
+function englishSyllableIndexes(text) {
+  const chars = Array.from(String(text).toLocaleLowerCase("en-GB"));
+  const out = new Array(chars.length).fill(-1);
+  let syl = 0;
+  let i = 0;
+  while (i < chars.length) {
+    if (!isLetter(chars[i])) { i++; continue; }
+    let j = i;
+    while (j < chars.length && isLetter(chars[j])) j++;
+    const cuts = englishCuts(chars.slice(i, j));
+    let k = 0;
+    for (let p = i; p < j; p++) {
+      if (k < cuts.length && p - i === cuts[k]) { syl++; k++; }
+      out[p] = syl;
     }
     syl++;
     i = j;
