@@ -10,10 +10,10 @@ test("langue : l'écran de connexion passe en anglais et s'en souvient", async (
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await page.click('.lang-switch [data-lang="en"]');
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByText("Homework, made fun")).toBeVisible();
+  await expect(page.getByText("Your clever school bag: homework, made fun")).toBeVisible();
   await expect(page.locator('.lang-switch [data-lang="en"]')).toHaveAttribute("aria-pressed", "true");
   await page.reload();
-  await expect(page.getByText("Homework, made fun")).toBeVisible();
+  await expect(page.getByText("Your clever school bag: homework, made fun")).toBeVisible();
   await page.click('.lang-switch [data-lang="fr"]');
   await expect(page.getByText("Les devoirs, en s'amusant")).toBeVisible();
   expect(await missing(page)).toEqual([]);

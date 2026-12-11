@@ -5,7 +5,7 @@
 export const EN = {
   // --- Connexion, compte -------------------------------------------------------------------
   "Cartable Malin": "Cartable Malin",
-  "Les devoirs, en s'amusant": "Homework, made fun",
+  "Les devoirs, en s'amusant": "Your clever school bag: homework, made fun",
   "Espace guide : parent, orthophoniste, enseignant… Tu prépares ici les missions des enfants que tu accompagnes.":
     "Guide area: parent, speech therapist, teacher… This is where you prepare missions for the children you support.",
   "Connexion": "Sign in",
