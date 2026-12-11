@@ -28,7 +28,7 @@ test("La Récré : La Fusée des calculs, une planète par calcul trouvé, sans 
   const { child, kid } = await kidPage(page, browser, testInfo, "10.0.2.1", { pace: "manual" });
   const errors = trackErrors(kid);
   await kid.goto("/#/kid/recre");
-  await expect(kid.locator(".recre-app")).toHaveCount(5);
+  await expect(kid.locator(".recre-app")).toHaveCount(7);
   await kid.goto("/#/kid/recre/fusee-calcul");
   await expect(kid.getByText("Ta galaxie attend sa première planète")).toBeVisible();
   await kid.getByRole("button", { name: "Tables" }).click();

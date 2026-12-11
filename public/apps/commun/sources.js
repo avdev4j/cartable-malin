@@ -72,18 +72,35 @@ export function chooseCalc(ctx, box, last) {
   });
 }
 
+/**
+ * n calculs différents : { a, b, r, text (« 3 × 4 »), spoken (« 3 fois 4 ») }.
+ * uniqueResults : jamais deux fois le même résultat (le puzzle, où chaque résultat va sur un seul calcul).
+ */
+export function calcList(ctx, cfg, n, { uniqueResults = false } = {}) {
+  const { t } = ctx;
+  const list = [];
+  const seen = new Set();
+  const results = new Set();
+  for (let tries = 0; list.length < n && tries < 300; tries++) {
+    const c = makeCalc(cfg);
+    const key = `${c.a}${OPS[cfg.op] || "+"}${c.b}`;
+    if (seen.has(key) && tries < 150) continue;
+    if (uniqueResults && results.has(c.r)) continue;
+    seen.add(key);
+    results.add(c.r);
+    const text = `${c.a} ${OPS[cfg.op] || "+"} ${c.b}`;
+    const spoken = t(cfg.op === "sub" ? "{a} moins {b}" : cfg.op === "mult" ? "{a} fois {b}" : "{a} plus {b}", { a: c.a, b: c.b });
+    list.push({ ...c, text, spoken });
+  }
+  return list;
+}
+
 /** Une partie de 10 calculs. */
 export function calcRound(ctx, cfg, n = 10) {
   const { t, el } = ctx;
   const items = [];
-  const seen = new Set();
-  for (let tries = 0; items.length < n && tries < 200; tries++) {
-    const c = makeCalc(cfg);
-    const key = `${c.a}${OPS[cfg.op] || "+"}${c.b}`;
-    if (seen.has(key) && tries < 150) continue;
-    seen.add(key);
-    const text = `${c.a} ${OPS[cfg.op] || "+"} ${c.b}`;
-    const spoken = t(cfg.op === "sub" ? "{a} moins {b}" : cfg.op === "mult" ? "{a} fois {b}" : "{a} plus {b}", { a: c.a, b: c.b });
+  for (const c of calcList(ctx, cfg, n)) {
+    const { text, spoken } = c;
     const options = shuffleList([c.r, ...calcDecoys(cfg, c)]);
     items.push({
       label: `${text} = ${c.r}`,

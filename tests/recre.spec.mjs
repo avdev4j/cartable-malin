@@ -27,7 +27,7 @@ test("La Récré : l'enfant ouvre le Jardin des mots, une fleur pousse et reste 
   const errors = trackErrors(kid);
   await kid.goto("/#/kid");
   await kid.click("#kid-recre-link");
-  await expect(kid.locator(".recre-app")).toHaveCount(5);
+  await expect(kid.locator(".recre-app")).toHaveCount(7);
   await kid.locator(".recre-open").first().click();
   await expect(kid.locator("#app-title")).toContainText("Le Jardin des mots");
   await expect(kid.getByText("Ton jardin est encore vide")).toBeVisible();
@@ -71,7 +71,7 @@ test("La Récré : le guide désinstalle et réinstalle une appli pour un enfant
   const card = page.locator(".recre-card");
   // Une ligne par appli : on prend celle du Jardin des mots.
   const row = card.locator(".recre-guide li").filter({ hasText: "Le Jardin des mots" });
-  await expect(card.locator(".recre-guide li")).toHaveCount(5);
+  await expect(card.locator(".recre-guide li")).toHaveCount(7);
   await expect(row).toBeVisible();
   await expect(row.getByText("Pas encore ouvert")).toBeVisible();
   // Fiche explicative : objectif, construction, études (avec leurs liens), limites.
@@ -83,7 +83,7 @@ test("La Récré : le guide désinstalle et réinstalle une appli pour un enfant
   await expect(row.getByText("désinstallé")).toBeVisible();
 
   await kid.goto("/#/kid/recre");
-  await expect(kid.locator(".recre-app")).toHaveCount(4);
+  await expect(kid.locator(".recre-app")).toHaveCount(6);
   await expect(kid.getByText("Le Jardin des mots")).toHaveCount(0);
   // L'appli ne s'ouvre plus, même avec son adresse, et l'enfant ne peut pas y enregistrer.
   await kid.goto("/#/kid/recre/jardin");
@@ -96,7 +96,7 @@ test("La Récré : le guide désinstalle et réinstalle une appli pour un enfant
   await expect(row.getByRole("button", { name: "Désinstaller" })).toBeVisible();
   await kid.goto("/#/kid");
   await kid.click("#kid-recre-link");
-  await expect(kid.locator(".recre-app")).toHaveCount(5);
+  await expect(kid.locator(".recre-app")).toHaveCount(7);
   expect(errors).toEqual([]);
   await kid.close();
 });

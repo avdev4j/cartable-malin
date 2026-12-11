@@ -186,6 +186,17 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       await expect(kid.locator(".arcade-calc")).toBeVisible();
       await kid.waitForTimeout(2500);
       await check(kid, testInfo, `${screen}-recre-fusee-calculs`);
+      // Les puzzles : les mots (une rangée par mot), les calculs (une case par calcul).
+      await kid.goto("/#/kid/recre");
+      await kid.goto("/#/kid/recre/puzzle-mots");
+      await kid.click(".puzzle-start");
+      await expect(kid.locator(".puzzle-slot-btn").first()).toBeAttached();
+      await check(kid, testInfo, `${screen}-recre-puzzle-mots`);
+      await kid.goto("/#/kid/recre");
+      await kid.goto("/#/kid/recre/puzzle-calcul");
+      await kid.locator(".arcade-ops .btn").first().click();
+      await expect(kid.locator(".puzzle-slot-btn").first()).toBeAttached();
+      await check(kid, testInfo, `${screen}-recre-puzzle-calculs`);
       await kid.close();
     });
 

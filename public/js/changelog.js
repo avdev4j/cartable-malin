@@ -7,6 +7,25 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-11",
+    title: "La Récré : deux puzzles",
+    items: [
+      "Deux jeux arrivent dans La Récré : 🧩 Le Puzzle des mots et 🖼️ Le Puzzle des calculs. Une image est découpée en vraies pièces de puzzle, et chaque pièce bien placée en montre un morceau.",
+      "Dans le puzzle des mots, l'enfant écoute un mot et pose ses lettres dans l'ordre, une rangée par mot. Dans le puzzle des calculs, il pose chaque résultat sur son calcul (additions, soustractions ou une table).",
+      "On glisse la pièce avec le doigt, ou on la touche puis on touche sa case. Une pièce posée au mauvais endroit revient dans le bac. Il n'y a ni score, ni vie, ni chrono.",
+      "Chaque image finie rejoint l'album de l'enfant. Les images (la mer, un château, l'espace…) sont dessinées par l'app.",
+    ],
+    en: {
+      title: "Playtime: two puzzles",
+      items: [
+        "Two games join Playtime: 🧩 The Word Puzzle and 🖼️ The Sum Puzzle. A picture is cut into real jigsaw pieces, and each piece in the right place shows part of it.",
+        "In the word puzzle, the child hears a word and puts its letters in order, one row per word. In the sum puzzle, they put each answer on its sum (additions, subtractions or a times table).",
+        "Children drag a piece with a finger, or touch it and then its space. A piece in the wrong place goes back to the tray. There's no score, no lives and no timer.",
+        "Each finished picture goes into the child's album. The pictures (the sea, a castle, space…) are drawn by the app.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-11",
     title: "La Récré : la route et la fusée deviennent de vrais jeux d'action",
     items: [
       "La Route et la Fusée sont maintenant dessinées en mouvement continu. On pilote la voiture sur une route avec des virages et des côtes, et on dirige la fusée dans un espace qui défile.",

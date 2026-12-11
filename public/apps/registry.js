@@ -7,5 +7,7 @@ import * as courseMots from "./course-mots/app.js";
 import * as courseCalcul from "./course-calcul/app.js";
 import * as fuseeMots from "./fusee-mots/app.js";
 import * as fuseeCalcul from "./fusee-calcul/app.js";
+import * as puzzleMots from "./puzzle-mots/app.js";
+import * as puzzleCalcul from "./puzzle-calcul/app.js";
 
-export const APPS = [jardin, courseMots, fuseeMots, courseCalcul, fuseeCalcul];
+export const APPS = [jardin, courseMots, fuseeMots, puzzleMots, courseCalcul, fuseeCalcul, puzzleCalcul];

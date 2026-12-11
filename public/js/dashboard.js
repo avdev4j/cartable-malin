@@ -1209,8 +1209,8 @@ function recreInfo() {
     ]),
     el("h3", { textContent: t("Comment elle est construite") }),
     list([
-      "Chaque jeu reprend le geste d'un exercice des missions, dans un autre décor, et ne travaille qu'un type d'exercice : les mots ou le calcul. Le Jardin des mots et La Route des lettres reprennent « Recomposer le mot », La Fusée des mots reprend « Le bon mot parmi 3 », et les jeux de calcul font choisir le résultat parmi 3.",
-      "Pas de score, d'étoiles, de vies ni de chrono. Une erreur fait rejouer sans rien perdre. Ce qui reste de la partie, c'est un jardin qui pousse, des cartes postales ou des planètes dans une galaxie.",
+      "Chaque jeu reprend le geste d'un exercice des missions, dans un autre décor, et ne travaille qu'un type d'exercice : les mots ou le calcul. Le Jardin des mots, La Route des lettres et Le Puzzle des mots reprennent « Recomposer le mot », et La Fusée des mots reprend « Le bon mot parmi 3 ». Dans les jeux de calcul, l'enfant choisit le résultat parmi 3, ou pose chaque résultat sur son calcul dans le puzzle.",
+      "Pas de score, d'étoiles, de vies ni de chrono. Une erreur fait rejouer sans rien perdre. Ce qui reste de la partie, c'est un jardin qui pousse, des cartes postales, des planètes dans une galaxie ou des images dans un album.",
       "Les aides de lecture des missions marchent aussi : police, taille, fond, b/d/p/q en couleur, lettres muettes grisées, voix enregistrée par le guide. Le mode calme coupe les animations.",
       "Les parties ne changent ni les révisions ni les stats des missions. Le suivi des progrès reste celui des missions.",
     ]),
