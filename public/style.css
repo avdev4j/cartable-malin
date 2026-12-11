@@ -571,6 +571,9 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 .btn-kid-link { display: block; text-align: center; text-decoration: none; margin: 16px auto 0; max-width: 420px; background: var(--purple, #6c5ce7); color: #fff; box-shadow: 0 6px 0 #4b3fc4; }
 .lang-switch { display: flex; justify-content: center; gap: 8px; margin: 20px auto 0; }
 .lang-switch [aria-pressed="true"] { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+/* Langue des mots (onglet Mots, mission) */
+.lang-choice { align-items: center; margin-bottom: 12px; }
+.lang-choice-label { font-weight: 600; margin-right: 4px; }
 .kid-card { width: min(92vw, 420px); display: flex; flex-direction: column; gap: 10px; }
 .kid-code { font-family: var(--font-ui); font-size: 32px; letter-spacing: .12em; text-align: center; text-transform: uppercase; padding: 12px; border-radius: 18px; border: 3px solid #e6e4f5; width: 100%; box-sizing: border-box; }
 .kid-code:focus { outline: none; border-color: var(--purple); }

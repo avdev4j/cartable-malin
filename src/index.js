@@ -59,7 +59,7 @@ const fail = (status, message) => { throw new HttpError(status, message); };
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 
 async function ensureSchema(env) {
   if (schemaReady) return;
@@ -247,6 +247,10 @@ async function migrate(db, version) {
     // Parcours : numéro de l'étape jouée (vide pour une mission simple).
     await tryRun("ALTER TABLE word_results ADD COLUMN step INTEGER");
   }
+  if (version < 11) {
+    // Langue de chaque mot (fr ou en). Une mission ne mélange pas les langues.
+    await tryRun("ALTER TABLE words ADD COLUMN lang TEXT NOT NULL DEFAULT 'fr'");
+  }
 }
 
 /** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js).
@@ -273,10 +277,17 @@ function log(event, data = {}) {
   console.log(JSON.stringify({ event, ...data }));
 }
 
-/** Deux mots sont le même mot s'ils ne diffèrent que par les majuscules, les espaces ou l'apostrophe. */
-function wordKey(text) {
-  return String(text || "").normalize("NFC").replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
+/**
+ * Deux mots sont le même mot s'ils ne diffèrent que par les majuscules, les espaces ou l'apostrophe.
+ * Un mot anglais a sa clé à part (« en:orange » n'est pas « orange ») : le même texte peut exister dans les deux langues.
+ */
+function wordKey(text, lang = "fr") {
+  const key = String(text || "").normalize("NFC").replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
+  return lang === "en" ? "en:" + key : key;
 }
+/** Langues possibles pour un mot. */
+const WORD_LANGS = ["fr", "en"];
+const cleanLang = (v) => (WORD_LANGS.includes(v) ? v : "fr");
 
 // ---------------------------------------------------------------------------
 // Routage
@@ -457,23 +468,23 @@ async function route(request, url, env, ctx) {
   if (seg[0] === "words" && seg.length === 1 && m === "GET") {
     const [{ results }, counts] = await Promise.all([
       db.prepare(
-        `SELECT w.id, w.text, w.silent, w.tags, w.audio_v, (w.audio IS NOT NULL) AS has_audio
+        `SELECT w.id, w.text, w.lang, w.silent, w.tags, w.audio_v, (w.audio IS NOT NULL) AS has_audio
          FROM words w WHERE w.parent_id = ? ORDER BY w.text COLLATE NOCASE`).bind(pid).all(),
       sessionCounts(db, pid),
     ]);
     for (const w of results) w.session_count = counts.get(w.id) || 0;
     // Doublons créés avant la vérification d'unicité : signalés pour que le parent en supprime un.
     const seen = new Map();
-    for (const w of results) { const k = wordKey(w.text); seen.set(k, (seen.get(k) || 0) + 1); }
-    const out = results.map((w) => ({ ...wordOut(w), duplicate: seen.get(wordKey(w.text)) > 1 }));
+    for (const w of results) { const k = wordKey(w.text, w.lang); seen.set(k, (seen.get(k) || 0) + 1); }
+    const out = results.map((w) => ({ ...wordOut(w), duplicate: seen.get(wordKey(w.text, w.lang)) > 1 }));
     const shared = await virtualCatalog(db, parent, new Set(seen.keys()));
     if (!shared.length) return json(out);
-    for (const c of shared) out.push({ id: c.id, text: c.text, silent: c.silent, has_audio: false, audio_v: 0, tags: c.tags, session_count: 0, duplicate: false });
+    for (const c of shared) out.push({ id: c.id, text: c.text, lang: c.lang, silent: c.silent, has_audio: false, audio_v: 0, tags: c.tags, session_count: 0, duplicate: false });
     return json(out.sort((a, b) => a.text.localeCompare(b.text, "fr", { sensitivity: "base" })));
   }
   if (seg[0] === "words" && seg.length === 1 && m === "POST") {
     const b = await body(request);
-    const w = await findOrCreateWord(db, parent, b.text, b.silent, b.tags, Number(env.WORD_LIMIT) || MAX_WORDS); // WORD_LIMIT : seulement pour les tests locaux
+    const w = await findOrCreateWord(db, parent, b.text, b.silent, b.tags, cleanLang(b.lang), Number(env.WORD_LIMIT) || MAX_WORDS); // WORD_LIMIT : seulement pour les tests locaux
     return json({ ...(await getWord(db, w.id)), created: w.created }, w.created ? 201 : 200);
   }
   // Ajoute (ou retire) un tag à plusieurs mots d'un coup.
@@ -512,18 +523,19 @@ async function route(request, url, env, ctx) {
         [wordId] = await materialize(db, parent, [wordId]);
       }
     }
-    const word = await db.prepare("SELECT id, text_key, audio_type, audio_v FROM words WHERE id = ? AND parent_id = ?").bind(wordId, pid).first();
+    const word = await db.prepare("SELECT id, text_key, lang, audio_type, audio_v FROM words WHERE id = ? AND parent_id = ?").bind(wordId, pid).first();
     if (!word) fail(404, "Mot introuvable");
     if (seg.length === 2 && m === "PATCH") {
       const b = await body(request);
       if (b.text !== undefined) {
         // Changer le texte décale les lettres : on efface les lettres muettes.
         const text = cleanWord(b.text);
-        const dup = await db.prepare("SELECT text FROM words WHERE parent_id = ? AND text_key = ? AND id <> ?").bind(pid, wordKey(text), word.id).first();
+        const key = wordKey(text, word.lang);
+        const dup = await db.prepare("SELECT text FROM words WHERE parent_id = ? AND text_key = ? AND id <> ?").bind(pid, key, word.id).first();
         if (dup) fail(409, `Le mot « ${dup.text} » existe déjà`);
         await db.batch([
-          db.prepare("UPDATE words SET text = ?, text_key = ?, silent = '[]' WHERE id = ?").bind(text, wordKey(text), word.id),
-          ...(wordKey(text) !== word.text_key ? hideCatalogKey(db, parent, word.text_key) : []),
+          db.prepare("UPDATE words SET text = ?, text_key = ?, silent = '[]' WHERE id = ?").bind(text, key, word.id),
+          ...(key !== word.text_key ? hideCatalogKey(db, parent, word.text_key) : []),
         ]);
       }
       if (b.silent !== undefined) {
@@ -707,7 +719,7 @@ async function stepPayload(db, s, wordsBase = "/api/words") {
   const words = kind === "mult" ? multQuestions(JSON.parse(s.config || "{}")) : [];
   if (ids.length) {
     const { results } = await db.prepare(
-      `SELECT id, text, silent, audio_v, (audio IS NOT NULL) AS has_audio FROM words
+      `SELECT id, text, lang, silent, audio_v, (audio IS NOT NULL) AS has_audio FROM words
        WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))`).bind(pid, JSON.stringify(ids)).all();
     const byId = new Map(results.map((w) => [w.id, wordOut(w)]));
     for (const id of ids) if (byId.has(id)) words.push(byId.get(id));
@@ -852,7 +864,7 @@ async function boxUpdates(db, childId, words, now, { promote = true } = {}) {
 /** Mots à revoir aujourd'hui pour un enfant (les plus fragiles d'abord). */
 async function dueWords(db, child, limit = DAILY_MAX) {
   const { results } = await db.prepare(
-    `SELECT w.id, w.text, w.silent, w.audio_v, (w.audio IS NOT NULL) AS has_audio, b.box
+    `SELECT w.id, w.text, w.lang, w.silent, w.audio_v, (w.audio IS NOT NULL) AS has_audio, b.box
      FROM word_boxes b JOIN words w ON w.id = b.word_id
      WHERE b.child_id = ? AND w.parent_id = ? AND b.due_at <= ? ORDER BY b.box, b.due_at LIMIT ?`)
     .bind(child.id, child.parent_id, Date.now(), limit).all();
@@ -881,7 +893,9 @@ const DAILY_PATH_MAX = 8;
 async function dailySession(db, child) {
   const last = await db.prepare("SELECT level FROM sessions WHERE child_id = ? AND kind IN ('spell', 'missing') ORDER BY created_at DESC LIMIT 1").bind(child.id).first();
   const level = last ? last.level : "normal";
-  let words = await dueWords(db, child);
+  // Une seule langue : celle du mot le plus fragile. Les mots de l'autre langue attendent une prochaine mission du jour.
+  let words = await dueWords(db, child, DAILY_MAX * 3);
+  words = words.filter((w) => (w.lang || "fr") === (words[0]?.lang || "fr")).slice(0, DAILY_MAX);
   const fragile = words.some((w) => w.box <= FRAGILE_BOX);
   if (fragile) words = words.slice(0, DAILY_PATH_MAX); // les plus fragiles d'abord
   const ids = words.map((w) => w.id);
@@ -964,8 +978,8 @@ let catalogCache = null;
 function catalog() {
   if (!catalogCache) {
     const list = catalogWords().map((c) => {
-      const key = wordKey(c.text);
-      return { id: "c-" + keyHash(key), key, text: c.text, silent: c.silent, tags: cleanTags(c.tags) };
+      const key = wordKey(c.text, c.lang);
+      return { id: "c-" + keyHash(key), key, text: c.text, lang: c.lang, silent: c.silent, tags: cleanTags(c.tags) };
     });
     catalogCache = { list, byId: new Map(list.map((c) => [c.id, c])), byKey: new Map(list.map((c) => [c.key, c])) };
   }
@@ -1009,9 +1023,9 @@ async function materialize(db, parent, ids, extraTags = {}) {
   if (missing.length) {
     // INSERT … WHERE NOT EXISTS : deux requêtes en même temps ne créent pas deux fois le même mot.
     const ops = missing.map((c) => db.prepare(
-      `INSERT INTO words (id, list_id, parent_id, position, text, silent, text_key, tags)
-       SELECT ?, '', ?, 0, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM words WHERE parent_id = ? AND text_key = ?)`)
-      .bind(crypto.randomUUID(), parent.id, c.text, JSON.stringify(c.silent), c.key,
+      `INSERT INTO words (id, list_id, parent_id, position, text, lang, silent, text_key, tags)
+       SELECT ?, '', ?, 0, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM words WHERE parent_id = ? AND text_key = ?)`)
+      .bind(crypto.randomUUID(), parent.id, c.text, c.lang, JSON.stringify(c.silent), c.key,
         JSON.stringify(cleanTags([...c.tags, ...(extraTags[c.id] || [])])), parent.id, c.key));
     for (let i = 0; i < ops.length; i += 100) await db.batch(ops.slice(i, i + 100));
     const again = await db.prepare(ownSql).bind(parent.id, JSON.stringify(missing.map((c) => c.key))).all();
@@ -1045,14 +1059,14 @@ async function seedCatalog(db, pid) {
   const mine = new Map(results.map((w) => [w.text_key, w]));
   const ops = [];
   for (const c of catalogWords()) {
-    const key = wordKey(c.text);
+    const key = wordKey(c.text, c.lang);
     const have = mine.get(key);
     if (have) {
       const merged = cleanTags([...JSON.parse(have.tags || "[]"), ...c.tags]);
       ops.push(db.prepare("UPDATE words SET tags = ? WHERE id = ?").bind(JSON.stringify(merged), have.id));
     } else {
-      ops.push(db.prepare("INSERT INTO words (id, list_id, parent_id, position, text, silent, text_key, tags) VALUES (?, '', ?, 0, ?, ?, ?, ?)")
-        .bind(crypto.randomUUID(), pid, c.text, JSON.stringify(c.silent), key, JSON.stringify(cleanTags(c.tags))));
+      ops.push(db.prepare("INSERT INTO words (id, list_id, parent_id, position, text, lang, silent, text_key, tags) VALUES (?, '', ?, 0, ?, ?, ?, ?, ?)")
+        .bind(crypto.randomUUID(), pid, c.text, c.lang, JSON.stringify(c.silent), key, JSON.stringify(cleanTags(c.tags))));
     }
   }
   try {
@@ -1119,7 +1133,7 @@ function childOut(c) {
 }
 
 function wordOut(w) {
-  const out = { id: w.id, text: w.text, silent: JSON.parse(w.silent || "[]"), has_audio: !!w.has_audio, audio_v: w.audio_v };
+  const out = { id: w.id, text: w.text, lang: w.lang || "fr", silent: JSON.parse(w.silent || "[]"), has_audio: !!w.has_audio, audio_v: w.audio_v };
   if (w.tags !== undefined) out.tags = JSON.parse(w.tags || "[]");
   if (w.session_count !== undefined) out.session_count = w.session_count;
   return out;
@@ -1138,7 +1152,7 @@ function cleanTags(v) {
 
 async function getWord(db, id) {
   const w = await db.prepare(
-    `SELECT id, parent_id, text, silent, tags, audio_v, (audio IS NOT NULL) AS has_audio FROM words WHERE id = ?`).bind(id).first();
+    `SELECT id, parent_id, text, lang, silent, tags, audio_v, (audio IS NOT NULL) AS has_audio FROM words WHERE id = ?`).bind(id).first();
   const { results } = await db.prepare("SELECT word_ids FROM sessions WHERE parent_id = ? AND word_ids LIKE ?")
     .bind(w.parent_id, `%"${w.id}"%`).all();
   w.session_count = results.length;
@@ -1158,10 +1172,10 @@ async function sessionCounts(db, pid) {
 }
 
 /** Un même mot (sans tenir compte des majuscules ni des espaces) n'est créé qu'une fois. */
-async function findOrCreateWord(db, parent, rawText, rawSilent, rawTags, maxWords = MAX_WORDS) {
+async function findOrCreateWord(db, parent, rawText, rawSilent, rawTags, lang = "fr", maxWords = MAX_WORDS) {
   const pid = parent.id;
   const text = cleanWord(rawText);
-  const key = wordKey(text);
+  const key = wordKey(text, lang);
   const tags = cleanTags(rawTags);
   const c = catalog().byKey.get(key);
   if (c && parent.shared_catalog) {
@@ -1188,9 +1202,9 @@ async function findOrCreateWord(db, parent, rawText, rawSilent, rawTags, maxWord
   const id = crypto.randomUUID();
   // Le compte et l'ajout se font dans la même requête : des envois en rafale ne peuvent pas dépasser la limite.
   const res = await db.prepare(
-    `INSERT INTO words (id, list_id, parent_id, position, text, silent, text_key, tags)
-     SELECT ?, '', ?, 0, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM words WHERE parent_id = ?) < ?`)
-    .bind(id, pid, text, JSON.stringify(silent), key, JSON.stringify(tags), pid, maxWords).run();
+    `INSERT INTO words (id, list_id, parent_id, position, text, lang, silent, text_key, tags)
+     SELECT ?, '', ?, 0, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM words WHERE parent_id = ?) < ?`)
+    .bind(id, pid, text, lang, JSON.stringify(silent), key, JSON.stringify(tags), pid, maxWords).run();
   if (!res.meta || !res.meta.changes) fail(409, `Tu as atteint la limite de ${String(maxWords).replace(/\B(?=(\d{3})+$)/g, " ")} mots. Supprime ceux qui ne servent plus pour en ajouter d'autres.`);
   return { id, created: true };
 }
@@ -1224,8 +1238,9 @@ async function validSession(db, parent, b) {
     ids = Array.isArray(b.word_ids) ? [...new Set(b.word_ids.map(String))].slice(0, 200) : [];
     if (!ids.length) fail(400, "Choisis au moins un mot");
     ids = [...new Set(await materialize(db, parent, ids))]; // mots de départ copiés dans le compte
-    const owned = await db.prepare("SELECT id FROM words WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))").bind(pid, JSON.stringify(ids)).all();
+    const owned = await db.prepare("SELECT id, lang FROM words WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))").bind(pid, JSON.stringify(ids)).all();
     if (owned.results.length !== ids.length) fail(400, "Mot introuvable");
+    if (new Set(owned.results.map((w) => w.lang || "fr")).size > 1) fail(400, "Une mission ne mélange pas les mots français et anglais");
     // Montrer le mot avant l'exercice : un choix de la mission, avec le temps d'affichage (0 = jusqu'au bouton).
     config = { show_model: b.config?.show_model === true, model_time: modelTime(b.config?.model_time), syl_max: sylMax(b.config?.syl_max) };
     if (kind === "path") {
@@ -1668,7 +1683,7 @@ async function accountRoute(request, seg, m, env, parent) {
       exported_at: new Date().toISOString(),
       account: { email: parent.email },
       children: children.map((c) => ({ ...c, settings: JSON.parse(c.settings || "{}") })),
-      words: (await all("SELECT id, text, silent, tags, (audio IS NOT NULL) AS has_audio FROM words WHERE parent_id = ? ORDER BY text"))
+      words: (await all("SELECT id, text, lang, silent, tags, (audio IS NOT NULL) AS has_audio FROM words WHERE parent_id = ? ORDER BY text"))
         .map((w) => ({ ...w, silent: JSON.parse(w.silent || "[]"), tags: JSON.parse(w.tags || "[]"), has_audio: !!w.has_audio }))
         .concat(await exportCatalog(db, parent)),
       missions: (await all("SELECT id, child_id, name, mode, level, review, word_ids, created_at FROM sessions WHERE parent_id = ?"))

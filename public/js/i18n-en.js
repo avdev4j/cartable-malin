@@ -792,6 +792,15 @@ export const EN = {
   "(avec une lettre muette)": "(with a silent letter)",
   "Tu as assemblé tous les mots. 🌟": "You put all the words together. 🌟",
 
+  // --- Langue des mots ----------------------------------------------------------------------
+  "Langue des mots": "Word language",
+  "🌍 Mots en": "🌍 Words in",
+  "Nouveau mot (ex. {example})…": "New word (e.g. {example})…",
+  "🔍 Chercher ou créer un mot (ex. {example})": "🔍 Search for or create a word (e.g. {example})",
+  "Une mission garde une seule langue. Changer de langue retire les mots déjà choisis ?": "A mission uses only one language. Changing the language removes the words already chosen. Continue?",
+  "Changer de langue": "Change language",
+  "Une mission ne mélange pas les mots français et anglais": "A mission can't mix French and English words",
+
   // --- Messages du serveur ------------------------------------------------------------------
   "Requête refusée": "Request refused",
   "Base de données non configurée": "Database not set up",
