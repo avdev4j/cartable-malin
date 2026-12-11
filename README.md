@@ -1,6 +1,16 @@
 # Cartable Malin 🎒
 
+**Français** · [English](README.en.md)
+
 Application ludique d'aide aux devoirs pour les enfants dys (dyslexie, dysgraphie).
+
+## Langues
+
+L'app fonctionne en français et en anglais.
+- Chaque adulte choisit la langue de l'app sur son appareil, dans Mon compte ou sur l'écran de connexion. Sans choix, l'app suit la langue du navigateur.
+- Chaque enfant a sa propre langue, à choisir dans sa fiche.
+- Chaque mot a sa langue (français ou anglais), et une mission n'utilise que des mots d'une seule langue, Mission du jour comprise. La voix, les lettres en plus et les mots proposés suivent la langue du mot.
+- Environ 240 mots anglais de départ (Reception à Year 2) sont fournis avec chaque compte, en plus des mots français, avec « a » / « an » affichés tout faits. Les mots anglais sont aussi découpés en syllabes.
 
 ## Fonctionnement
 
@@ -64,6 +74,8 @@ Déploiement automatique : chaque push sur `main` est déployé par Cloudflare (
 ## Contribuer
 
 Chaque commit porte la ligne `Co-authored-by: Anthony <37835668+avdev4j@users.noreply.github.com>`, squash de PR compris. Voir [CLAUDE.md](CLAUDE.md). Pour l'ajouter automatiquement : `git config core.hooksPath .githooks`.
+
+Si vous modifiez le README, mettez à jour les deux langues : ce fichier et [README.en.md](README.en.md) (anglais).
 
 ## Licence
 
