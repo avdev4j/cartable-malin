@@ -1,14 +1,17 @@
 /* Jeu de l'enfant : recomposer les mots d'une session, groupe par groupe. */
 import { speech, sfx, confetti, setSfx } from "./audio.js";
 import { api } from "./api.js";
-import { $, el, show, keepFocus, trapFocus, isLetter, displayText, shuffle, FEELINGS, syllableIndexes, mirrorClass, decoyLetters, applyChildSettings, articleLength, wordDistractors, stickerFor, plainText } from "./util.js";
+import { $, el, show, keepFocus, trapFocus, isLetter, displayText, shuffle, FEELINGS, syllableIndexes, mirrorClass, decoyLetters, applyChildSettings, articleLength, wordDistractors, stickerFor, plainText, serverLabel } from "./util.js";
 import { sayText, setPhrases } from "./say.js";
+import { t, tn, getLang } from "./i18n.js";
 
 let play = null;  // { id, name, mode, child, lists, listIndex, onExit }
 let run = null;   // groupe en cours : { list, words, index, results, firstRun }
 let round = null; // mot en cours
 let chain = null; // tables : le calcul en cours et les façons de jouer déjà faites { word, stage, done: [résultats] }
 
+/** Langue d'un mot (pour la voix de secours) : le français tant que les mots n'ont pas de langue. */
+const wordLang = (w) => w.lang || "fr";
 const audioUrl = (w) => (w.has_audio ? `${(play && play.words_base) || "/api/words"}/${w.id}/audio?v=${w.audio_v}` : null);
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
@@ -28,25 +31,24 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   play.kind = data.kind || "spell";
   $("hint-btn").classList.toggle("hidden", data.level !== "help" || !SLOT_KINDS.includes(play.kind));
   $("play-intro-avatar").textContent = data.child ? data.child.avatar : "🎒";
-  $("play-intro-title").textContent = data.child ? `Salut ${data.child.name} !` : "C'est parti !";
+  $("play-intro-title").textContent = data.child ? t("Salut {name} !", { name: data.child.name }) : t("C'est parti !");
   const nWords = data.lists.reduce((n, l) => n + l.words.length, 0);
-  const s = nWords > 1 ? "s" : "";
   $("play-intro-text").textContent = {
-    spell: `${nWords} mot${s} à reconstruire.`,
-    missing: `${nWords} mot${s} à compléter : trouve les lettres qui manquent.`,
-    choose: `${nWords} mot${s} : écoute, puis trouve le mot bien écrit parmi ${choiceWrong() + 1}.`,
-    syllables: `${nWords} mot${s} à reconstruire avec leurs syllabes, ${Math.min(nWords, play.syl_max || 3)} à la fois.`,
-    mult: `${nWords} calcul${s} de tables de multiplication.`,
-  }[play.kind];
+    spell: () => tn(nWords, "{n} mot à reconstruire.", "{n} mots à reconstruire."),
+    missing: () => tn(nWords, "{n} mot à compléter : trouve les lettres qui manquent.", "{n} mots à compléter : trouve les lettres qui manquent."),
+    choose: () => tn(nWords, "{n} mot : écoute, puis trouve le mot bien écrit parmi {k}.", "{n} mots : écoute, puis trouve le mot bien écrit parmi {k}.", { k: choiceWrong() + 1 }),
+    syllables: () => tn(nWords, "{n} mot à reconstruire avec ses syllabes, {k} à la fois.", "{n} mots à reconstruire avec leurs syllabes, {k} à la fois.", { k: Math.min(nWords, play.syl_max || 3) }),
+    mult: () => tn(nWords, "{n} calcul de tables de multiplication.", "{n} calculs de tables de multiplication."),
+  }[play.kind]();
   // Tables : chaque calcul passe par les façons de jouer choisies (construire, trouver parmi 3, écrire), puis on passe au suivant.
   play.mult_steps = play.kind === "mult" ? (data.mult_steps && data.mult_steps.length ? data.mult_steps : [data.mult_mode || "choose"]) : null;
   const ms = play.mult_steps || [];
   if (ms.length > 1) {
-    const said = { build: "tu fais les groupes", choose: "tu trouves le résultat parmi 3", type: "tu écris le résultat" };
+    const said = { build: t("tu fais les groupes"), choose: t("tu trouves le résultat parmi 3"), type: t("tu écris le résultat") };
     const parts = ms.map((m) => said[m]);
-    $("play-intro-text").textContent += ` Pour chaque calcul, ${parts.slice(0, -1).join(", ")}, puis ${parts[parts.length - 1]}.`;
-  } else if (ms[0] === "build") $("play-intro-text").textContent += " Tu remplis un groupe d'objets, puis tu le copies.";
-  else if (ms[0] === "type") $("play-intro-text").textContent += " Tu écris toi-même le résultat.";
+    $("play-intro-text").textContent += " " + t("Pour chaque calcul, {first}, puis {last}.", { first: parts.slice(0, -1).join(", "), last: parts[parts.length - 1] });
+  } else if (ms[0] === "build") $("play-intro-text").textContent += " " + t("Tu remplis un groupe d'objets, puis tu le copies.");
+  else if (ms[0] === "type") $("play-intro-text").textContent += " " + t("Tu écris toi-même le résultat.");
   // Ce qu'on attend de l'enfant, en 2 ou 3 images : compris avant même de lire la consigne.
   const steps = {
     spell: [["🔊", "J'écoute le mot"], ["🔤", "Je range les lettres"], ["✔", "Je valide"]],
@@ -58,16 +60,16 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     mult_build: [["🍎", "Je remplis un groupe"], ["✨", "Je le copie"], ["✔", "Je valide"]],
     mult_chain: ms.map((m) => ({ build: ["🧺", "Je fais les groupes"], choose: ["🎯", "Je trouve le résultat parmi 3"], type: ["⌨️", "J'écris le résultat"] }[m])),
   }[ms.length > 1 ? "mult_chain" : ms[0] && ms[0] !== "choose" ? "mult_" + ms[0] : play.kind] || [];
-  if (data.path) $("play-intro-text").textContent = `Étape ${data.path.step} sur ${data.path.total}. ` + $("play-intro-text").textContent;
+  if (data.path) $("play-intro-text").textContent = t("Étape {step} sur {total}.", data.path) + " " + $("play-intro-text").textContent;
   renderPathDots($("play-intro-path"), data.path, false);
   $("play-intro-steps").replaceChildren(...steps.map(([icon, text], i) => el("li", { className: "intro-step" },
     el("span", { className: "intro-step-icon", "aria-hidden": "true", textContent: icon }),
-    el("span", { className: "intro-step-text", textContent: `${i + 1}. ${text}` }))));
+    el("span", { className: "intro-step-text", textContent: `${i + 1}. ${t(text)}` }))));
   $("play-intro-start").disabled = nWords === 0;
   const sylKind = play.kind === "syllables";
-  $("skip-btn").textContent = play.kind === "mult" ? "⏭ Passer ce calcul" : sylKind ? "⏭ Passer ces mots" : "⏭ Passer ce mot";
-  $("next-word-btn").textContent = play.kind === "mult" ? "➡ Calcul suivant" : sylKind ? "➡ Mots suivants" : "➡ Mot suivant";
-  $("speak-btn").setAttribute("aria-label", play.kind === "mult" ? "Écouter le calcul" : sylKind ? "Écouter tous les mots" : "Écouter le mot");
+  $("skip-btn").textContent = play.kind === "mult" ? t("⏭ Passer ce calcul") : sylKind ? t("⏭ Passer ces mots") : t("⏭ Passer ce mot");
+  $("next-word-btn").textContent = play.kind === "mult" ? t("➡ Calcul suivant") : sylKind ? t("➡ Mots suivants") : t("➡ Mot suivant");
+  $("speak-btn").setAttribute("aria-label", play.kind === "mult" ? t("Écouter le calcul") : sylKind ? t("Écouter tous les mots") : t("Écouter le mot"));
   play.saidInstr = new Set();
   chain = null;
   $("mult-stages").classList.add("hidden");
@@ -77,8 +79,10 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   const p = play.paused;
   $("play-intro-resume").classList.toggle("hidden", !p);
   $("play-intro-paused").classList.toggle("hidden", !p);
-  if (p) $("play-intro-paused").textContent = `Tu avais fait une pause. ${p.results.length} ${play.kind === "mult" ? "calcul" : "mot"}${p.results.length > 1 ? "s" : ""} déjà fait${p.results.length > 1 ? "s" : ""}.`;
-  $("play-intro-start").textContent = p ? "▶ Tout recommencer" : "▶ Commencer";
+  if (p) $("play-intro-paused").textContent = t("Tu avais fait une pause.") + " " + (play.kind === "mult"
+    ? tn(p.results.length, "{n} calcul déjà fait.", "{n} calculs déjà faits.")
+    : tn(p.results.length, "{n} mot déjà fait.", "{n} mots déjà faits."));
+  $("play-intro-start").textContent = p ? t("▶ Tout recommencer") : t("▶ Commencer");
   $("play-intro-start").classList.toggle("btn-giant", !p);
   $("play-intro-start").classList.toggle("btn-big", !!p);
   $("play-intro-start").classList.toggle("btn-ghost", !!p);
@@ -93,7 +97,7 @@ function setMultStage(mode) {
   play.mult_mode = mode;
   const instrKey = mode === "build" ? "instr_mult_fill" : mode === "type" ? "instr_mult_type" : "instr_" + play.kind;
   play.instrKey = instrKey;
-  $("instruction").textContent = INSTRUCTIONS[instrKey.replace("instr_", "")];
+  $("instruction").textContent = t(INSTRUCTIONS[instrKey.replace("instr_", "")]);
   $("instruction").parentElement.querySelector(".btn-say").dataset.key = instrKey;
 }
 
@@ -103,7 +107,7 @@ function shortLists(data) {
   if (n <= data.lists.length) return data.lists;
   return Array.from({ length: n }, (_, k) => {
     const from = Math.round((k * words.length) / n), to = Math.round(((k + 1) * words.length) / n);
-    return { id: `part-${k + 1}`, name: `${data.name} · série ${k + 1}/${n}`, words: words.slice(from, to) };
+    return { id: `part-${k + 1}`, name: `${listName(data)} · ${t("série {k}/{n}", { k: k + 1, n })}`, words: words.slice(from, to) };
   });
 }
 
@@ -186,13 +190,15 @@ function clearPause() { try { localStorage.removeItem(pauseKey()); } catch (_) {
 
 /** Tables : où en est le calcul en cours (🧺 → 🎯 → ⌨️). Pas de note, juste la façon de jouer du moment. */
 const STAGE_INFO = { build: ["🧺", "Faire les groupes"], choose: ["🎯", "Trouver le résultat"], type: ["⌨️", "Écrire le résultat"] };
+/** Nom affiché d'une série : les parties ajoutées par le serveur (« série 1/2 », « étape 2/3 ») sont traduites. */
+const listName = (l) => serverLabel(l.name);
 function renderStageDots() {
   const box = $("mult-stages");
   const ms = play.mult_steps || [];
   box.classList.toggle("hidden", ms.length < 2);
   box.replaceChildren(...ms.map((m, i) => el("li", {
     className: "path-dot" + (i < chain.stage ? " done" : i === chain.stage ? " now" : ""), "aria-current": i === chain.stage ? "step" : null,
-    "aria-label": `${STAGE_INFO[m][1]}${i < chain.stage ? ", fini" : i === chain.stage ? ", en cours" : ""}`,
+    "aria-label": t(STAGE_INFO[m][1]) + (i < chain.stage ? t(", fini") : i === chain.stage ? t(", en cours") : ""),
   }, el("span", { "aria-hidden": "true", textContent: i < chain.stage ? "✔" : STAGE_INFO[m][0] }))));
 }
 
@@ -204,7 +210,7 @@ function renderProgress() {
   const bar = $("progress-bar");
   bar.setAttribute("aria-valuemax", String(n));
   bar.setAttribute("aria-valuenow", String(run.index + 1));
-  bar.setAttribute("aria-valuetext", `${play.kind === "mult" ? "Calcul" : "Mot"} ${run.index + 1} sur ${n}`);
+  bar.setAttribute("aria-valuetext", play.kind === "mult" ? t("Calcul {i} sur {n}", { i: run.index + 1, n }) : t("Mot {i} sur {n}", { i: run.index + 1, n }));
   $("progress-fill").style.width = (run.index / n) * 100 + "%";
   $("progress-dots").replaceChildren(...(n <= 20 ? Array.from({ length: n }, (_, i) =>
     el("span", { className: i < run.index ? "done" : i === run.index ? "current" : "" })) : []));
@@ -241,7 +247,7 @@ function startRound() {
   const choiceKind = !SLOT_KINDS.includes(play.kind);
   $("slots").classList.toggle("hidden", choiceKind);
   $("slots").classList.toggle("syl-rows", play.kind === "syllables");
-  $("slots").setAttribute("aria-label", play.kind === "syllables" ? "Cases des mots" : "Cases du mot");
+  $("slots").setAttribute("aria-label", play.kind === "syllables" ? t("Cases des mots") : t("Cases du mot"));
   $("tray").classList.toggle("hidden", choiceKind);
   $("validate-btn").classList.toggle("hidden", choiceKind);
   const multPlay = play.kind === "mult" && play.mult_mode !== "choose";
@@ -304,7 +310,7 @@ function startRound() {
   };
 
   renderProgress();
-  $("list-name").textContent = run.list.name;
+  $("list-name").textContent = listName(run.list);
   setFeedback("");
   $("skip-btn").disabled = false;
   $("next-word-btn").classList.add("hidden");
@@ -327,7 +333,8 @@ function showDemo() {
   const tile = $("tray").querySelector(".tile");
   const slot = [...$("slots").querySelectorAll(".slot")].find((x) => !x.querySelector(".tile"));
   if (!tile || !slot) return;
-  setFeedback(round.isSyl ? "Touche une syllabe, ou fais-la glisser dans une case." : "Touche une lettre, ou fais-la glisser dans une case.");
+  const demoText = round.isSyl ? t("Touche une syllabe, ou fais-la glisser dans une case.") : t("Touche une lettre, ou fais-la glisser dans une case.");
+  setFeedback(demoText);
   const a = tile.getBoundingClientRect(), b = slot.getBoundingClientRect();
   const hand = el("div", { className: "demo-hand", "aria-hidden": "true", textContent: "👆" });
   hand.style.left = `${a.left + a.width / 2}px`;
@@ -337,7 +344,7 @@ function showDemo() {
     hand.remove();
     document.removeEventListener("pointerdown", stop, true);
     document.removeEventListener("keydown", stop, true);
-    if ($("feedback").textContent.startsWith("Touche une ")) setFeedback("");
+    if ($("feedback").textContent === demoText) setFeedback("");
   };
   document.addEventListener("pointerdown", stop, true);
   document.addEventListener("keydown", stop, true);
@@ -366,7 +373,7 @@ function startChoiceRound(word) {
   const options = play.kind === "mult" ? multOptions(word) : [word.text, ...wordDistractors(word.text, choiceWrong())];
   round = { word, choice: true, options: shuffle(options.map((text) => ({ text, wrong: false }))), attempts: 0, hints: 0, firstAnswer: null, done: false, chars: displayText(word.text), fixedUpTo: 0, slots: [] };
   renderProgress();
-  $("list-name").textContent = run.list.name;
+  $("list-name").textContent = listName(run.list);
   $("prompt").textContent = play.kind === "mult" ? `${word.prompt} = ?` : "";
   setFeedback("");
   $("skip-btn").disabled = false;
@@ -385,7 +392,7 @@ function renderChoices() {
     type: "button",
     className: "choice-answer" + (play.kind === "mult" ? " number" : "") + (o.wrong ? " wrong" : "") + (round.done && o.text === right ? " right" : ""),
     disabled: round.done || o.wrong,
-    "aria-label": (o.wrong ? "Faux : " : "") + o.text,
+    "aria-label": (o.wrong ? t("Faux : ") : "") + o.text,
     onclick: () => pickChoice(o),
   }, ...(play.kind === "mult" ? [o.text] : choiceLetters(o.text)))));
 }
@@ -422,13 +429,13 @@ function pickChoice(o) {
     setFeedback(c, "good");
     sfx.good();
     celebrate(24);
-    if (play.kind === "mult") speech.say(`${round.word.say}, ${round.word.text}`);
+    if (play.kind === "mult") speech.say(`${multSay(round.word)}, ${round.word.text}`);
     else readFeedback(c, "bravo");
     nextWord(1600);
   } else {
     o.wrong = true;
     renderChoices();
-    const msg = "Pas tout à fait ! Essaie une autre réponse.";
+    const msg = t("Pas tout à fait ! Essaie une autre réponse.");
     setFeedback(msg, "bad");
     if (!calm()) sfx.bad();
     readFeedback(msg, "try_other");
@@ -447,7 +454,7 @@ function multOptions(w) {
 function beginMultRound(word, extra) {
   round = { word, choice: true, multPlay: true, attempts: 0, hints: 0, firstAnswer: null, done: false, chars: displayText(word.text), fixedUpTo: 0, slots: [], ...extra };
   renderProgress();
-  $("list-name").textContent = run.list.name;
+  $("list-name").textContent = listName(run.list);
   $("prompt").textContent = `${word.prompt} = ?`;
   setFeedback("");
   $("skip-btn").disabled = false;
@@ -472,13 +479,13 @@ function renderTyped() {
   const r = round;
   const key = (label, aria, onclick, cls = "") => el("button", { type: "button", className: "num-key " + cls, "aria-label": aria, disabled: r.done, onclick }, label);
   $("mult-play").replaceChildren(
-    el("div", { className: "num-entry" + (r.wrong ? " wrong" : "") + (r.done && r.success ? " right" : ""), role: "status", "aria-label": r.entry ? `Ta réponse : ${r.entry}` : "Pas encore de réponse" },
+    el("div", { className: "num-entry" + (r.wrong ? " wrong" : "") + (r.done && r.success ? " right" : ""), role: "status", "aria-label": r.entry ? t("Ta réponse : {r}", { r: r.entry }) : t("Pas encore de réponse") },
       r.entry || el("span", { className: "num-placeholder", "aria-hidden": "true", textContent: "?" })),
     el("div", { className: "num-pad" },
       ...["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => key(d, d, () => typeDigit(d))),
-      key("⌫", "Effacer le dernier chiffre", typeBack, "num-back"),
+      key("⌫", t("Effacer le dernier chiffre"), typeBack, "num-back"),
       key("0", "0", () => typeDigit("0")),
-      key("✔", "Valider", checkTyped, "num-ok")),
+      key("✔", t("Valider"), checkTyped, "num-ok")),
   );
 }
 function typeDigit(d) {
@@ -498,7 +505,7 @@ function typeBack() {
 function checkTyped() {
   if (!round || !round.typed || round.done) return;
   if (!round.entry) {
-    setFeedback("Tape d'abord ta réponse avec les chiffres.", "");
+    setFeedback(t("Tape d'abord ta réponse avec les chiffres."), "");
     return;
   }
   const answer = String(Number(round.entry));
@@ -520,42 +527,101 @@ function checkTyped() {
     setFeedback(cheer(), "good");
     sfx.good();
     celebrate(24);
-    speech.say(`${round.word.say}, ${round.word.text}`);
+    speech.say(`${multSay(round.word)}, ${round.word.text}`);
     nextWord(1600);
   } else {
     round.wrong = true;
     round.entry = "";
     renderTyped();
-    const msg = "Pas tout à fait ! Essaie une autre réponse.";
+    const msg = t("Pas tout à fait ! Essaie une autre réponse.");
     setFeedback(msg, "bad");
     if (!calm()) sfx.bad();
     readFeedback(msg, "try_other");
   }
 }
 
-/** Groupes d'objets : un contenant et ce qu'on met dedans, toujours ensemble pour que ce soit logique. */
+/** Groupes d'objets : un contenant et ce qu'on met dedans, toujours ensemble pour que ce soit logique.
+ *  Les noms existent en français (avec le genre) et en anglais. */
 const GROUP_THEMES = [
-  { box: ["sac", "sacs"], boxIcon: "🛍️", item: ["ballon", "ballons"], itemIcon: "⚽" },
-  { box: ["panier", "paniers"], boxIcon: "🧺", item: ["pomme", "pommes"], itemF: true, itemIcon: "🍎" },
-  { box: ["boîte", "boîtes"], boxF: true, boxIcon: "📦", item: ["gâteau", "gâteaux"], itemIcon: "🍪" },
-  { box: ["assiette", "assiettes"], boxF: true, boxIcon: "🍽️", item: ["fraise", "fraises"], itemF: true, itemIcon: "🍓" },
-  { box: ["nid", "nids"], boxIcon: "🪹", item: ["œuf", "œufs"], itemIcon: "🥚" },
-  { box: ["bouquet", "bouquets"], boxIcon: "💐", item: ["fleur", "fleurs"], itemF: true, itemIcon: "🌷" },
-  { box: ["seau", "seaux"], boxIcon: "🪣", item: ["coquillage", "coquillages"], itemIcon: "🐚" },
-  { box: ["trousse", "trousses"], boxF: true, boxIcon: "👝", item: ["crayon", "crayons"], itemIcon: "✏️" },
+  { box: ["sac", "sacs"], boxIcon: "🛍️", item: ["ballon", "ballons"], itemIcon: "⚽", en: { box: ["bag", "bags"], item: ["ball", "balls"] } },
+  { box: ["panier", "paniers"], boxIcon: "🧺", item: ["pomme", "pommes"], itemF: true, itemIcon: "🍎", en: { box: ["basket", "baskets"], item: ["apple", "apples"] } },
+  { box: ["boîte", "boîtes"], boxF: true, boxIcon: "📦", item: ["gâteau", "gâteaux"], itemIcon: "🍪", en: { box: ["box", "boxes"], item: ["cookie", "cookies"] } },
+  { box: ["assiette", "assiettes"], boxF: true, boxIcon: "🍽️", item: ["fraise", "fraises"], itemF: true, itemIcon: "🍓", en: { box: ["plate", "plates"], item: ["strawberry", "strawberries"] } },
+  { box: ["nid", "nids"], boxIcon: "🪹", item: ["œuf", "œufs"], itemIcon: "🥚", en: { box: ["nest", "nests"], item: ["egg", "eggs"] } },
+  { box: ["bouquet", "bouquets"], boxIcon: "💐", item: ["fleur", "fleurs"], itemF: true, itemIcon: "🌷", en: { box: ["bunch", "bunches"], item: ["flower", "flowers"] } },
+  { box: ["seau", "seaux"], boxIcon: "🪣", item: ["coquillage", "coquillages"], itemIcon: "🐚", en: { box: ["bucket", "buckets"], item: ["shell", "shells"] } },
+  { box: ["trousse", "trousses"], boxF: true, boxIcon: "👝", item: ["crayon", "crayons"], itemIcon: "✏️", en: { box: ["pencil case", "pencil cases"], item: ["pencil", "pencils"] } },
 ];
-const nounN = (n, [one, many]) => `${n} ${n > 1 ? many : one}`;
+/** Noms du thème dans la langue de l'interface : [singulier, pluriel]. */
+const boxOf = (th) => (getLang() === "en" ? th.en.box : th.box);
+const itemOf = (th) => (getLang() === "en" ? th.en.item : th.item);
+const nounN = (n, [one, many]) => `${n} ${(getLang() === "en" ? n === 1 : n <= 1) ? one : many}`;
+const boxes = (n, th) => nounN(n, boxOf(th));
+const items = (n, th) => nounN(n, itemOf(th));
+const upper = (w) => w[0].toUpperCase() + w.slice(1);
+
+/** « le sac », « la boîte », « l'assiette » ; de : « du sac », « de la boîte », « de l'assiette ». En anglais : « the bag ». */
+function theBox(th, de = false) {
+  const w = boxOf(th)[0];
+  if (getLang() === "en") return "the " + w;
+  if (/^[aeiouyéèêâîôœh]/i.test(w)) return (de ? "de l'" : "l'") + w;
+  if (th.boxF) return (de ? "de la " : "la ") + w;
+  return (de ? "du " : "le ") + w;
+}
+
+/** Les phrases des groupes, qui dépendent du genre des noms en français : une version par langue. */
+const GROUP_TEXT = {
+  fr: {
+    goal: (g, p, th) => `Fais ${boxes(g, th)} de ${items(p, th)}.`,
+    picture: (g, p, th) => `${boxes(g, th)} de ${items(p, th)}`,
+    card: (th, n, k) => `${boxOf(th)[0]} ${k} : ${items(n, th)}. En tout : ${n * k}`,
+    into: (th) => `Dans ${theBox(th)}`,
+    ready: (th) => `✔ ${th.boxF ? "Cette" : "Ce"} ${boxOf(th)[0]} est ${th.boxF ? "prête" : "prêt"}`,
+    copy: (th) => `Copier ${theBox(th)}`,
+    uncopy: (th) => `➖ Enlever ${th.boxF ? "une" : "un"} ${boxOf(th)[0]}`,
+    put: (th) => `Mettre ${th.itemF ? "une" : "un"} ${itemOf(th)[0]} dans ${theBox(th)}`,
+    take: (th) => `Enlever ${th.itemF ? "une" : "un"} ${itemOf(th)[0]} ${theBox(th, true)}`,
+    inBox: (n, th) => `${items(n, th)} dans ${theBox(th)}`,
+    fillWrong: (want, n, th) => `Il faut ${items(want, th)} dans ${theBox(th)}. Là, il y en a ${n}.`,
+    fillOk: (th) => `${upper(boxOf(th)[0])} ${th.boxF ? "prête" : "prêt"} ! Maintenant, copie-${th.boxF ? "la" : "le"} ✨`,
+    inAll: (c, n, th) => `${boxes(c, th)}, ${items(n, th)} en tout`,
+    copiesWrong: (want, c, th) => `Il faut ${boxes(want, th)}. Là, il y en a ${c}.`,
+    summary: (g, p, th) => `${boxes(g, th)} de ${items(p, th)}, ça fait ${items(g * p, th)}.`,
+    allDone: (th) => `Tu as fait ${th.boxF ? "toutes" : "tous"} les ${boxOf(th)[1]} !`,
+  },
+  en: {
+    goal: (g, p, th) => `Make ${boxes(g, th)} of ${items(p, th)}.`,
+    picture: (g, p, th) => `${boxes(g, th)} of ${items(p, th)}`,
+    card: (th, n, k) => `${upper(boxOf(th)[0])} ${k}: ${items(n, th)}. Total: ${n * k}`,
+    into: (th) => `In ${theBox(th)}`,
+    ready: (th) => `✔ This ${boxOf(th)[0]} is ready`,
+    copy: (th) => `Copy ${theBox(th)}`,
+    uncopy: (th) => `➖ Take away a ${boxOf(th)[0]}`,
+    put: (th) => `Put a ${itemOf(th)[0]} in ${theBox(th)}`,
+    take: (th) => `Take a ${itemOf(th)[0]} out of ${theBox(th)}`,
+    inBox: (n, th) => `${items(n, th)} in ${theBox(th)}`,
+    fillWrong: (want, n, th) => `You need ${items(want, th)} in ${theBox(th)}. Right now there are ${n}.`,
+    fillOk: (th) => `${upper(boxOf(th)[0])} ready! Now copy it ✨`,
+    inAll: (c, n, th) => `${boxes(c, th)}, ${items(n, th)} in all`,
+    copiesWrong: (want, c, th) => `You need ${boxes(want, th)}. Right now there are ${c}.`,
+    summary: (g, p, th) => `${boxes(g, th)} of ${items(p, th)} makes ${items(g * p, th)}.`,
+    allDone: (th) => `You made all the ${boxOf(th)[1]}!`,
+  },
+};
+const gt = () => GROUP_TEXT[getLang()] || GROUP_TEXT.fr;
+/** « 4 fois 3 », « 4 times 3 » : le calcul lu à voix haute. */
+const multSay = (w) => t("{a} fois {b}", { a: w.a, b: w.b });
 const MAX_ITEMS = 15;
 
 function startBuildRound(word) {
   // Un thème au hasard, différent du calcul d'avant quand c'est possible.
   const prev = round && round.theme;
-  const pool = GROUP_THEMES.filter((t) => t !== prev);
+  const pool = GROUP_THEMES.filter((th) => th !== prev);
   const theme = pool[Math.floor(Math.random() * pool.length)];
   // 4 × 3 : 4 groupes de 3 (par défaut) ou 3 groupes de 4, selon le réglage de la mission. La consigne le dit en toutes lettres.
   const [groups, per] = play.mult_order === "items" ? [word.b, word.a] : [word.a, word.b];
   beginMultRound(word, { build: true, theme, want: groups, per, phase: "fill", current: 0, copies: 0, errors: 0 });
-  round.goal = `Fais ${nounN(groups, theme.box)} de ${nounN(per, theme.item)}.`;
+  round.goal = gt().goal(groups, per, theme);
   renderBuild();
   setTimeout(() => {
     if (!round || round.word !== word) return;
@@ -566,64 +632,57 @@ function startBuildRound(word) {
 
 /** Image d'aide : les groupes du calcul, en petit (4 × 3 : 4 paniers de 3 pommes). */
 function groupsPicture(word) {
-  const t = GROUP_THEMES[Math.floor(Math.random() * GROUP_THEMES.length)];
+  const th = GROUP_THEMES[Math.floor(Math.random() * GROUP_THEMES.length)];
   const [groups, per] = play.mult_order === "items" ? [word.b, word.a] : [word.a, word.b];
-  return el("div", { className: "groups-done groups-picture", role: "img", "aria-label": `${nounN(groups, t.box)} de ${nounN(per, t.item)}` },
+  return el("div", { className: "groups-done groups-picture", role: "img", "aria-label": gt().picture(groups, per, th) },
     ...Array.from({ length: groups }, () => el("div", { className: "group-card" },
-      el("div", { className: "group-icon", "aria-hidden": "true", textContent: t.boxIcon }), itemsGrid(per, t.itemIcon))));
+      el("div", { className: "group-icon", "aria-hidden": "true", textContent: th.boxIcon }), itemsGrid(per, th.itemIcon))));
 }
 
 /** Le plus de groupes qu'on peut faire en copiant (un peu plus que 10, pour pouvoir se tromper). */
 const MAX_COPIES = 12;
 
-/** « le sac », « la boîte », « l'assiette » ; de : « du sac », « de la boîte », « de l'assiette ». */
-function theBox(t, de = false) {
-  const w = t.box[0];
-  if (/^[aeiouyéèêâîôœh]/i.test(w)) return (de ? "de l'" : "l'") + w;
-  if (t.boxF) return (de ? "de la " : "la ") + w;
-  return (de ? "du " : "le ") + w;
-}
 
 function itemsGrid(n, icon) {
   return el("div", { className: "group-items", "aria-hidden": "true" }, ...Array.from({ length: n }, () => el("span", { className: "group-item", textContent: icon })));
 }
 
 /** Une carte de groupe déjà fait, avec le total qui monte : 3, 6, 9… (on compte de 3 en 3). */
-function groupCard(t, n, k, state, pop = false) {
+function groupCard(th, n, k, state, pop = false) {
   return el("div", { className: "group-card " + state + (pop ? " pop" : ""), role: "img",
-    "aria-label": `${t.box[0]} ${k} : ${nounN(n, t.item)}. En tout : ${n * k}` },
-  el("div", { className: "group-head" }, el("span", { className: "group-icon", "aria-hidden": "true", textContent: t.boxIcon }), ` ${t.box[0]} ${k}`),
-  itemsGrid(n, t.itemIcon),
+    "aria-label": gt().card(th, n, k) },
+  el("div", { className: "group-head" }, el("span", { className: "group-icon", "aria-hidden": "true", textContent: th.boxIcon }), ` ${boxOf(th)[0]} ${k}`),
+  itemsGrid(n, th.itemIcon),
   el("span", { className: "group-total", "aria-hidden": "true", textContent: String(n * k) }));
 }
 
 function renderBuild() {
-  const r = round, t = r.theme;
+  const r = round, th = r.theme;
   const parts = [el("p", { className: "build-goal" }, r.goal, " ",
-    el("button", { type: "button", className: "btn-say", "aria-label": "Écouter", onclick: () => speech.say(r.goal) }, "🔈"))];
+    el("button", { type: "button", className: "btn-say", "aria-label": t("Écouter"), onclick: () => speech.say(r.goal) }, "🔈"))];
   if (r.phase === "fill" && !r.done) {
     // 1. On remplit un seul groupe, en glissant les objets.
     const n = r.current;
     parts.push(el("div", { className: "group-card current" + (r.wrongCount ? " wrong" : "") },
-      el("div", { className: "group-head" }, el("span", { className: "group-icon", "aria-hidden": "true", textContent: t.boxIcon }), ` ${t.box[0]} 1`),
-      el("div", { className: "group-drop" + (n ? "" : " empty"), role: "group", "aria-label": `Dans ${theBox(t)}` },
-        ...(n ? Array.from({ length: n }, () => dragItem(t, "group")) : [el("span", { className: "group-empty", textContent: "Glisse les objets ici" })])),
-      el("p", { className: "group-count", textContent: nounN(n, t.item) }),
-      el("div", { className: "item-pool", role: "group", "aria-label": "Réserve" },
-        ...Array.from({ length: MAX_ITEMS - n }, () => dragItem(t, "pool"))),
-      el("button", { type: "button", className: "btn btn-big btn-validate group-ready", onclick: validateFill }, `✔ ${t.boxF ? "Cette" : "Ce"} ${t.box[0]} est ${t.boxF ? "prête" : "prêt"}`)));
+      el("div", { className: "group-head" }, el("span", { className: "group-icon", "aria-hidden": "true", textContent: th.boxIcon }), ` ${boxOf(th)[0]} 1`),
+      el("div", { className: "group-drop" + (n ? "" : " empty"), role: "group", "aria-label": gt().into(th) },
+        ...(n ? Array.from({ length: n }, () => dragItem(th, "group")) : [el("span", { className: "group-empty", textContent: t("Glisse les objets ici") })])),
+      el("p", { className: "group-count", textContent: items(n, th) }),
+      el("div", { className: "item-pool", role: "group", "aria-label": t("Réserve") },
+        ...Array.from({ length: MAX_ITEMS - n }, () => dragItem(th, "pool"))),
+      el("button", { type: "button", className: "btn btn-big btn-validate group-ready", onclick: validateFill }, gt().ready(th))));
   } else {
     // 2. On copie le groupe autant de fois qu'il faut ; le total s'affiche sous chaque groupe.
     const ok = r.fill === r.per;
     parts.push(el("div", { className: "groups-done" + (r.wrongCopies ? " wrong" : "") },
-      ...Array.from({ length: r.copies }, (_, i) => groupCard(t, r.fill, i + 1, ok ? "ok" : "off", i === r.popAt && !calm()))));
+      ...Array.from({ length: r.copies }, (_, i) => groupCard(th, r.fill, i + 1, ok ? "ok" : "off", i === r.popAt && !calm()))));
     if (!r.done) {
       parts.push(el("div", { className: "copy-actions" },
         el("button", { type: "button", className: "btn btn-big btn-go group-copy", disabled: r.copies >= MAX_COPIES, onclick: copyGroup },
-          el("span", { "aria-hidden": "true", textContent: "✨ " }), `Copier ${theBox(t)}`),
+          el("span", { "aria-hidden": "true", textContent: "✨ " }), gt().copy(th)),
         el("button", { type: "button", className: "btn btn-secondary group-uncopy", disabled: r.copies <= 1, onclick: uncopyGroup },
-          `➖ Enlever ${t.boxF ? "une" : "un"} ${t.box[0]}`),
-        el("button", { type: "button", className: "btn btn-big btn-validate group-done", onclick: validateCopies }, "✔ J'ai fini")));
+          gt().uncopy(th)),
+        el("button", { type: "button", className: "btn btn-big btn-validate group-done", onclick: validateCopies }, t("✔ J'ai fini"))));
     }
   }
   if (r.done && r.summary) parts.push(el("p", { className: "build-summary", textContent: r.summary }));
@@ -639,11 +698,10 @@ function renderBuild() {
 }
 
 /** Un objet qu'on glisse de la réserve vers le groupe (ou l'inverse). Toucher sans glisser marche aussi. */
-function dragItem(t, from) {
-  const un = t.itemF ? "une" : "un";
+function dragItem(th, from) {
   const b = el("button", { type: "button", className: "drag-item", "data-from": from,
-    "aria-label": from === "pool" ? `Mettre ${un} ${t.item[0]} dans ${theBox(t)}` : `Enlever ${un} ${t.item[0]} ${theBox(t, true)}`,
-    onclick: (e) => { if (e.detail === 0) changeItems(from === "pool" ? 1 : -1); } }, t.itemIcon); // clavier
+    "aria-label": from === "pool" ? gt().put(th) : gt().take(th),
+    onclick: (e) => { if (e.detail === 0) changeItems(from === "pool" ? 1 : -1); } }, th.itemIcon); // clavier
   b.addEventListener("pointerdown", onItemDown);
   return b;
 }
@@ -658,8 +716,8 @@ function onItemDown(e) {
   window.addEventListener("pointercancel", endItemDrag);
 }
 function itemTargetAt(x, y) {
-  const t = document.elementFromPoint(x, y);
-  return t ? t.closest(".group-drop, .item-pool") : null;
+  const hit = document.elementFromPoint(x, y);
+  return hit ? hit.closest(".group-drop, .item-pool") : null;
 }
 function onItemMove(e) {
   const d = itemDrag;
@@ -702,22 +760,21 @@ function changeItems(d) {
   sfx.drop();
   renderBuild();
   // Annoncé aux lecteurs d'écran : la zone de comptage est redessinée, celle-ci reste en place.
-  $("sr-status").textContent = `${nounN(round.current, round.theme.item)} dans ${theBox(round.theme)}`;
+  $("sr-status").textContent = gt().inBox(round.current, round.theme);
 }
-const upper = (w) => w[0].toUpperCase() + w.slice(1);
 
 /** Le premier groupe est prêt : on vérifie le nombre d'objets, puis on passe à la copie. */
 function validateFill() {
   const r = round;
   if (!r || !r.build || r.done || r.phase !== "fill") return;
-  const t = r.theme, n = r.current, want = r.per;
+  const th = r.theme, n = r.current, want = r.per;
   r.attempts++;
   if (n !== want) r.errors++;
   if (n !== want && play.mode !== "continuous") {
     // Correction tout de suite : on dit ce qui ne va pas, l'enfant corrige le même groupe.
     r.wrongCount = true;
     renderBuild();
-    const msg = `Il faut ${nounN(want, t.item)} dans ${theBox(t)}. Là, il y en a ${n}.`;
+    const msg = gt().fillWrong(want, n, th);
     setFeedback(msg, "bad");
     if (!calm()) sfx.bad();
     readFeedback(msg);
@@ -727,7 +784,7 @@ function validateFill() {
   r.phase = "copy";
   r.copies = 1;
   r.popAt = null;
-  const msg = play.mode === "continuous" ? "" : `${upper(t.box[0])} ${t.boxF ? "prête" : "prêt"} ! Maintenant, copie-${t.boxF ? "la" : "le"} ✨`;
+  const msg = play.mode === "continuous" ? "" : gt().fillOk(th);
   setFeedback(msg, msg ? "good" : "");
   sfx.drop();
   renderBuild();
@@ -745,7 +802,7 @@ function copyGroup() {
   sfx.copy();
   renderBuild();
   speech.say(String(r.copies * r.fill));
-  $("sr-status").textContent = `${nounN(r.copies, r.theme.box)}, ${nounN(r.copies * r.fill, r.theme.item)} en tout`;
+  $("sr-status").textContent = gt().inAll(r.copies, r.copies * r.fill, r.theme);
 }
 function uncopyGroup() {
   const r = round;
@@ -756,21 +813,21 @@ function uncopyGroup() {
   setFeedback("");
   sfx.drop();
   renderBuild();
-  $("sr-status").textContent = `${nounN(r.copies, r.theme.box)}, ${nounN(r.copies * r.fill, r.theme.item)} en tout`;
+  $("sr-status").textContent = gt().inAll(r.copies, r.copies * r.fill, r.theme);
 }
 
 /** « J'ai fini » : on vérifie le nombre de groupes. */
 function validateCopies() {
   const r = round;
   if (!r || !r.build || r.done || r.phase !== "copy") return;
-  const t = r.theme, want = r.want;
+  const th = r.theme, want = r.want;
   r.attempts++;
   if (r.copies !== want) r.errors++;
   if (r.copies !== want && play.mode !== "continuous") {
     r.wrongCopies = true;
     r.popAt = null;
     renderBuild();
-    const msg = `Il faut ${nounN(want, t.box)}. Là, il y en a ${r.copies}.`;
+    const msg = gt().copiesWrong(want, r.copies, th);
     setFeedback(msg, "bad");
     if (!calm()) sfx.bad();
     readFeedback(msg);
@@ -785,13 +842,13 @@ function validateCopies() {
     nextWord(400);
     return;
   }
-  r.summary = `${nounN(want, t.box)} de ${nounN(r.per, t.item)}, ça fait ${nounN(total, t.item)}.`;
+  r.summary = gt().summary(want, r.per, th);
   $("prompt").textContent = `${r.word.prompt} = ${r.word.text}`;
   renderBuild();
-  setFeedback(`${cheer()} Tu as fait ${t.boxF ? "toutes" : "tous"} les ${t.box[1]} !`, "good");
+  setFeedback(`${cheer()} ${gt().allDone(th)}`, "good");
   sfx.good();
   celebrate(30);
-  speech.say(`${r.summary} ${r.word.say}, ${r.word.text}.`);
+  speech.say(`${r.summary} ${multSay(r.word)}, ${r.word.text}.`);
   nextWord(4200);
 }
 
@@ -806,15 +863,15 @@ function skipMultRound() {
     r.fill = r.per;
     r.copies = r.want;
     r.popAt = null;
-    r.summary = `${nounN(r.want, r.theme.box)} de ${nounN(r.per, r.theme.item)}, ça fait ${nounN(r.want * r.per, r.theme.item)}.`;
+    r.summary = gt().summary(r.want, r.per, r.theme);
     renderBuild();
   } else {
     r.entry = r.word.text;
     r.success = true;
     renderTyped();
   }
-  setFeedback("Pas grave ! Voici la bonne réponse. 👀", "good");
-  speech.say(`${r.word.say}, ${r.word.text}`);
+  setFeedback(t("Pas grave ! Voici la bonne réponse. 👀"), "good");
+  speech.say(`${multSay(r.word)}, ${r.word.text}`);
   nextWord(r.build ? 4200 : 2600);
 }
 
@@ -920,7 +977,7 @@ function renderSylProgress() {
   const bar = $("progress-bar");
   bar.setAttribute("aria-valuemax", String(n));
   bar.setAttribute("aria-valuenow", String(at + 1));
-  bar.setAttribute("aria-valuetext", `Écran ${at + 1} sur ${n}`);
+  bar.setAttribute("aria-valuetext", t("Écran {i} sur {n}", { i: at + 1, n }));
   $("progress-fill").style.width = (at / n) * 100 + "%";
   $("progress-dots").replaceChildren(...Array.from({ length: n }, (_, i) => el("span", { className: i < at ? "done" : i === at ? "current" : "" })));
 }
@@ -962,9 +1019,9 @@ function sylLayoutSize() {
 
 function renderSylRound() {
   const rows = round.words.map((w, wi) => {
-    const speak = el("button", { type: "button", className: "btn btn-listen btn-listen-small", "aria-label": `Écouter le mot ${wi + 1}`, textContent: "🔊" });
+    const speak = el("button", { type: "button", className: "btn btn-listen btn-listen-small", "aria-label": t("Écouter le mot {n}", { n: wi + 1 }), textContent: "🔊" });
     speak.addEventListener("click", () => sayOne(w.word, speak));
-    const row = el("div", { className: "syl-row", role: "group", "aria-label": `Mot ${wi + 1}` }, speak);
+    const row = el("div", { className: "syl-row", role: "group", "aria-label": t("Mot {n}", { n: wi + 1 }) }, speak);
     let group = el("div", { className: "slot-word" });
     w.parts.forEach((p) => {
       if (p.fixed != null) {
@@ -1006,8 +1063,8 @@ function renderSylRound() {
 function sylAnswer(w) {
   return w.parts.map((p) => {
     if (p.fixed != null) return { text: p.fixed, fixed: true };
-    const t = round.tiles.find((x) => x.id === round.placement[p.slot]);
-    return { text: t ? t.ch : "?", mask: t ? t.silent : "0", ok: isRight(p.slot) };
+    const tile = round.tiles.find((x) => x.id === round.placement[p.slot]);
+    return { text: tile ? tile.ch : "?", mask: tile ? tile.silent : "0", ok: isRight(p.slot) };
   });
 }
 
@@ -1061,14 +1118,14 @@ function validateSyl() {
     const slot = !good && document.querySelector(`.slot[data-slot="${i}"]`);
     if (!slot) return;
     slot.classList.add("wrong");
-    const t = slot.querySelector(".tile");
-    if (t) t.setAttribute("aria-label", t.getAttribute("aria-label") + ", à changer");
+    const tile = slot.querySelector(".tile");
+    if (tile) tile.setAttribute("aria-label", tile.getAttribute("aria-label") + t(", à changer"));
   });
   const bad = ok.filter((g) => !g).length;
   const right = ok.filter(Boolean).length;
-  const well = right ? `${right} syllabe${right > 1 ? "s" : ""} bien placée${right > 1 ? "s" : ""} ✓. ` : "Presque ! ";
-  const msg = well + (bad === 1 ? "Change la syllabe marquée ✗." : `Change les ${bad} syllabes marquées ✗.`)
-    + (play.level === "help" && round.hintReady ? " L'ampoule peut t'aider 💡" : "");
+  const well = right ? tn(right, "{n} syllabe bien placée ✓.", "{n} syllabes bien placées ✓.") + " " : t("Presque !") + " ";
+  const msg = well + (bad === 1 ? t("Change la syllabe marquée ✗.") : t("Change les {n} syllabes marquées ✗.", { n: bad }))
+    + (play.level === "help" && round.hintReady ? " " + t("L'ampoule peut t'aider 💡") : "");
   setFeedback(msg, "bad");
   if (!calm()) sfx.bad();
   readFeedback(msg);
@@ -1096,7 +1153,7 @@ function skipSyl() {
     // On montre les bons mots avant de passer à la suite.
     $("slots").replaceChildren(...round.words.map((w) => wordRow(displayText(w.word.text), w.word, null, null, null)));
     $("tray").replaceChildren();
-    setFeedback("Pas grave ! Voici les mots. 👀", "good");
+    setFeedback(t("Pas grave ! Voici les mots. 👀"), "good");
     $("clear-btn").classList.add("hidden");
     sayWords();
     nextWord(2600 + 1200 * round.words.length);
@@ -1108,7 +1165,7 @@ function skipSyl() {
 /** Réponse donnée en continu : les syllabes posées, les fausses marquées ✗. */
 function sylAnswerRow(parts) {
   return el("div", { className: "result-syl" },
-    el("span", { className: "result-label", textContent: "Ta réponse" }),
+    el("span", { className: "result-label", textContent: t("Ta réponse") }),
     el("div", { className: "result-word" }, ...parts.map((p) => (p.fixed
       ? el("span", { className: "result-fixed", textContent: p.fixed })
       : el("span", { className: "mini syl-mini" + (p.ok ? "" : " err") }, ...Array.from(p.text).map((c, i) => el("span", {
@@ -1149,14 +1206,13 @@ function setHintReady(ready) {
   round.hintReady = ready;
   const b = $("hint-btn");
   b.classList.toggle("waiting", !ready);
-  const unit = round.isSyl ? "la syllabe suivante" : "la lettre suivante";
-  b.setAttribute("aria-label", ready ? `Indice : placer ${unit}` : "Indice : essaie d'abord, puis valide");
+  b.setAttribute("aria-label", ready ? (round.isSyl ? t("Indice : placer la syllabe suivante") : t("Indice : placer la lettre suivante")) : t("Indice : essaie d'abord, puis valide"));
 }
 
 function giveHint() {
   if (!round || round.done) return;
   if (!round.hintReady) {
-    const msg = `Pose d'abord une ${round.isSyl ? "syllabe" : "lettre"} toi-même. Ensuite, l'ampoule pourra t'aider 💡`;
+    const msg = round.isSyl ? t("Pose d'abord une syllabe toi-même. Ensuite, l'ampoule pourra t'aider 💡") : t("Pose d'abord une lettre toi-même. Ensuite, l'ampoule pourra t'aider 💡");
     setFeedback(msg, "");
     readFeedback(msg, round.isSyl ? null : "hint_wait");
     return;
@@ -1193,7 +1249,9 @@ function sayWord() {
   if (round.isSyl) return sayWords();
   const btn = $("speak-btn");
   btn.classList.add("speaking");
-  speech.say(round.word.say || round.word.text, { audioUrl: audioUrl(round.word), onEnd: () => btn.classList.remove("speaking") });
+  // Un calcul se lit dans la langue de l'interface ; un mot, dans sa langue (le français pour l'instant).
+  if (play.kind === "mult") speech.say(multSay(round.word), { onEnd: () => btn.classList.remove("speaking") });
+  else speech.say(round.word.text, { audioUrl: audioUrl(round.word), lang: wordLang(round.word), onEnd: () => btn.classList.remove("speaking") });
   setTimeout(() => btn.classList.remove("speaking"), 4000);
 }
 
@@ -1228,8 +1286,8 @@ function tileEl(tile, slotIndex) {
   el.dataset.tile = tile.id;
   el.setAttribute("role", "button");
   const locked = slotIndex != null && round.locked[slotIndex];
-  el.setAttribute("aria-label", (tile.syl ? "Syllabe " + tile.ch + (tile.silent.includes("1") ? " (avec une lettre muette)" : "") : "Lettre " + tile.ch + (tile.silent ? " (muette)" : ""))
-    + (slotIndex != null ? `, case ${slotIndex + 1}` : "") + (locked && !round.given.has(slotIndex) ? ", bien placée" : ""));
+  el.setAttribute("aria-label", (tile.syl ? t("Syllabe {ch}", { ch: tile.ch }) + (tile.silent.includes("1") ? t(" (avec une lettre muette)") : "") : t("Lettre {ch}", { ch: tile.ch }) + (tile.silent ? t(" (muette)") : ""))
+    + (slotIndex != null ? t(", case {n}", { n: slotIndex + 1 }) : "") + (locked && !round.given.has(slotIndex) ? t(", bien placée") : ""));
   if (locked) {
     el.classList.add("locked");
     el.setAttribute("aria-disabled", "true");
@@ -1555,15 +1613,15 @@ function validate() {
       const slot = !good && document.querySelector(`.slot[data-slot="${i}"]`);
       if (!slot) return;
       slot.classList.add("wrong");
-      const t = slot.querySelector(".tile");
-      if (t) t.setAttribute("aria-label", t.getAttribute("aria-label") + ", à changer");
+      const tl = slot.querySelector(".tile");
+      if (tl) tl.setAttribute("aria-label", tl.getAttribute("aria-label") + t(", à changer"));
     });
     // D'abord ce qui est juste, ensuite ce qu'il reste à changer.
     const n = ok.filter((g) => !g).length;
     const right = ok.filter((g, i) => g && !round.given.has(i)).length;
-    const well = right ? `${right} lettre${right > 1 ? "s" : ""} bien placée${right > 1 ? "s" : ""} ✓. ` : "Presque ! ";
-    const msg = well + (n === 1 ? "Change la lettre marquée ✗." : `Change les ${n} lettres marquées ✗.`)
-      + (play.level === "help" && round.hintReady ? " L'ampoule peut t'aider 💡" : "");
+    const well = right ? tn(right, "{n} lettre bien placée ✓.", "{n} lettres bien placées ✓.") : t("Presque !");
+    const msg = well + " " + (n === 1 ? t("Change la lettre marquée ✗.") : t("Change les {n} lettres marquées ✗.", { n }))
+      + (play.level === "help" && round.hintReady ? " " + t("L'ampoule peut t'aider 💡") : "");
     setFeedback(msg, "bad");
     if (!calm()) sfx.bad();
     readFeedback(msg, "almost");
@@ -1581,9 +1639,9 @@ function skipWord() {
     run.results.push({ word: round.word, success: false, skipped: true, attempts: Math.max(1, round.attempts), hints: 0, firstAnswer: round.firstAnswer });
     $("skip-btn").disabled = true;
     renderChoices(); // montre la bonne réponse
-    setFeedback("Pas grave ! Voici la bonne réponse. 👀", "good");
+    setFeedback(t("Pas grave ! Voici la bonne réponse. 👀"), "good");
     $("clear-btn").classList.add("hidden");
-    if (play.kind === "mult") speech.say(`${round.word.say}, ${round.word.text}`); else sayWord();
+    if (play.kind === "mult") speech.say(`${multSay(round.word)}, ${round.word.text}`); else sayWord();
     nextWord(2600);
     return;
   }
@@ -1598,7 +1656,7 @@ function skipWord() {
     // On montre le bon mot avant de passer au suivant.
     $("slots").replaceChildren(wordRow(round.chars, round.word, null, null, null));
     $("tray").replaceChildren();
-    setFeedback("Pas grave ! Voici le mot. 👀", "good");
+    setFeedback(t("Pas grave ! Voici le mot. 👀"), "good");
     $("clear-btn").classList.add("hidden");
     sayWord();
     nextWord(2600);
@@ -1633,7 +1691,7 @@ function nextWord(delay) {
   // Après une réponse juste ou un mot passé, l'enfant qui le souhaite passe lui-même au suivant.
   if (waitForNext() && delay > 1000) {
     const btn = $("next-word-btn");
-    if (play.kind === "mult") btn.textContent = moreStages ? "➡ Continuer" : "➡ Calcul suivant";
+    if (play.kind === "mult") btn.textContent = moreStages ? t("➡ Continuer") : t("➡ Calcul suivant");
     $("validate-btn").classList.add("hidden");
     btn.classList.remove("hidden");
     btn.onclick = () => { btn.onclick = null; $("validate-btn").classList.toggle("hidden", !SLOT_KINDS.includes(play.kind)); go(); };
@@ -1729,20 +1787,20 @@ function showListResults() {
       if (res && res.sticker && res.sticker.new && play && play.child) {
         const box = $("sticker-new");
         box.replaceChildren(el("span", { className: "sticker-big", textContent: stickerFor(res.sticker.days - 1) }),
-          el("span", { textContent: " Nouvel autocollant pour ton album !" }));
+          el("span", { textContent: " " + t("Nouvel autocollant pour ton album !") }));
         box.classList.remove("hidden");
       }
     }).catch(() => {});
   }
 
   $("sticker-new").classList.add("hidden");
-  $("result-group").textContent = run.list.name;
+  $("result-group").textContent = listName(run.list);
   // Pas de note : un message d'encouragement, et la liste des mots pour revoir ensemble.
-  $("result-title").textContent = ratio === 1 ? "Tout est juste !" : cheer();
+  $("result-title").textContent = ratio === 1 ? t("Tout est juste !") : cheer();
   $("result-mascot").textContent = ["🦉", "🏆", "🌈", "🚀", "💪", "🎉"][Math.floor(Math.random() * 6)];
-  $("result-score").textContent = ratio === 1
+  $("result-score").textContent = t(ratio === 1
     ? { spell: "Tu as reconstruit tous les mots. 🌟", missing: "Tu as trouvé toutes les lettres. 🌟", choose: "Tu as trouvé tous les bons mots. 🌟", syllables: "Tu as assemblé tous les mots. 🌟", mult: "Tous tes calculs sont justes. 🌟" }[play.kind]
-    : play.kind === "mult" ? "Tu as bien travaillé. Regardons les calculs ensemble." : "Tu as bien travaillé. Regardons les mots ensemble.";
+    : play.kind === "mult" ? "Tu as bien travaillé. Regardons les calculs ensemble." : "Tu as bien travaillé. Regardons les mots ensemble.");
   const list = $("result-list");
   list.innerHTML = "";
   run.results.forEach((r) => {
@@ -1758,19 +1816,19 @@ function showListResults() {
       const good = r.word.prompt ? `${r.word.prompt} = ${r.word.text}` : chars.join("");
       li.appendChild(el("div", { className: "result-choice" },
         el("span", { className: "result-choice-good", textContent: good }),
-        r.chosen && !r.success ? el("span", { className: "result-label" }, "Ta réponse : ", el("span", { className: "err-got", textContent: r.word.prompt ? r.chosen : displayText(r.chosen).join("") })) : null,
-        r.skipped ? el("span", { className: "result-label", textContent: "Passé" }) : null));
+        r.chosen && !r.success ? el("span", { className: "result-label" }, t("Ta réponse : "), el("span", { className: "err-got", textContent: r.word.prompt ? r.chosen : displayText(r.chosen).join("") })) : null,
+        r.skipped ? el("span", { className: "result-label", textContent: t("Passé") }) : null));
       list.appendChild(li);
       return;
     }
     if (r.skipped) {
-      li.appendChild(wordRow(chars, r.word, null, null, "Mot passé"));
+      li.appendChild(wordRow(chars, r.word, null, null, t("Mot passé")));
     } else if (play.mode === "continuous" && !r.success && r.sylAnswer) {
       li.appendChild(sylAnswerRow(r.sylAnswer));
-      li.appendChild(wordRow(chars, r.word, null, null, "La bonne réponse"));
+      li.appendChild(wordRow(chars, r.word, null, null, t("La bonne réponse")));
     } else if (play.mode === "continuous" && !r.success) {
-      li.appendChild(wordRow(chars, r.word, r.answer, r.ok, "Ta réponse"));
-      li.appendChild(wordRow(chars, r.word, null, null, "La bonne réponse"));
+      li.appendChild(wordRow(chars, r.word, r.answer, r.ok, t("Ta réponse")));
+      li.appendChild(wordRow(chars, r.word, null, null, t("La bonne réponse")));
     } else {
       li.appendChild(wordRow(chars, r.word, null, null, null));
     }
@@ -1779,8 +1837,8 @@ function showListResults() {
 
   const nextSeries = play.lists.slice(play.listIndex + 1).some((l) => l.words.length);
   $("fix-btn").classList.toggle("hidden", good === total);
-  $("fix-btn").textContent = play.kind === "mult" ? "✏️ Refaire les calculs ratés" : "✏️ Refaire les mots ratés";
-  $("next-btn").textContent = nextSeries ? "➡ Série suivante" : "🏁 Terminer";
+  $("fix-btn").textContent = play.kind === "mult" ? t("✏️ Refaire les calculs ratés") : t("✏️ Refaire les mots ratés");
+  $("next-btn").textContent = nextSeries ? t("➡ Série suivante") : t("🏁 Terminer");
   show("screen-results");
   sfx.end();
   if (!calm()) confetti(50);
@@ -1797,7 +1855,7 @@ function renderPathDots(box, path, currentDone) {
     const now = n === path.step && !currentDone;
     const kind = KIND_ICONS[st.kind] || "🔤";
     return el("li", { className: "path-dot" + (done ? " done" : "") + (now ? " now" : ""), "aria-current": now ? "step" : null,
-      "aria-label": `Étape ${n}${done ? ", finie" : now ? ", en cours" : ""}` },
+      "aria-label": t("Étape {n}", { n }) + (done ? t(", finie") : now ? t(", en cours") : "") },
     el("span", { "aria-hidden": "true", textContent: done ? "✔" : kind }));
   }));
 }
@@ -1812,9 +1870,9 @@ function showStepDone() {
   const path = play.path;
   const next = path.steps[path.step];
   $("end-avatar").textContent = play.child ? play.child.avatar : "🏆";
-  $("end-title").textContent = `Étape ${path.step} finie !`;
-  $("end-sub").textContent = play.child ? `Bravo ${play.child.name} ! 🌟` : "Bravo ! 🌟";
-  $("path-next-text").textContent = `La suite : ${KIND_ICONS[next.kind] || ""} ${STEP_NAMES[next.kind] || ""}`;
+  $("end-title").textContent = t("Étape {n} finie !", { n: path.step });
+  $("end-sub").textContent = play.child ? t("Bravo {name} !", { name: play.child.name }) + " 🌟" : t("Bravo !") + " 🌟";
+  $("path-next-text").textContent = t("La suite : {step}", { step: `${KIND_ICONS[next.kind] || ""} ${t(STEP_NAMES[next.kind] || "")}` });
   renderPathDots($("path-next-dots"), path, true);
   $("path-next").classList.remove("hidden");
   $("eval-box").classList.add("hidden");
@@ -1846,8 +1904,8 @@ function showEnd() {
   round = null;
   $("path-next").classList.add("hidden");
   $("end-avatar").textContent = play.child ? play.child.avatar : "🏆";
-  $("end-title").textContent = play.child ? `Bravo ${play.child.name} !` : "Bravo !";
-  $("end-sub").textContent = play.path ? "Parcours fini, tu as fait toutes les étapes ! 🌟" : END_SUB;
+  $("end-title").textContent = play.child ? t("Bravo {name} !", { name: play.child.name }) : t("Bravo !");
+  $("end-sub").textContent = play.path ? t("Parcours fini, tu as fait toutes les étapes ! 🌟") : t(END_SUB);
   // La phrase « fin de mission » enregistrée ne correspond plus au texte d'un parcours.
   $("end-sub").parentElement.querySelector(".btn-say").dataset.key = play.path ? "" : "end";
   $("eval-box").classList.remove("hidden");
@@ -1865,7 +1923,7 @@ function showEnd() {
 
 const END_SUB = "Mission terminée, tu as tout fait ! 🌟";
 const CHEERS = ["Bravo !", "Super !", "Génial !", "Bien joué !", "Trop fort !", "Excellent !", "Tu y es arrivé !", "Champion !"];
-const cheer = () => CHEERS[Math.floor(Math.random() * CHEERS.length)] + " " + ["🎉", "🌟", "✨", "💪", "🚀"][Math.floor(Math.random() * 5)];
+const cheer = () => t(CHEERS[Math.floor(Math.random() * CHEERS.length)]) + " " + ["🎉", "🌟", "✨", "💪", "🚀"][Math.floor(Math.random() * 5)];
 function cheerMascot() {
   const m = $("cheer");
   m.textContent = ["🦉", "🐸", "🦄", "🐼", "🦊", "🐙"][Math.floor(Math.random() * 6)];
@@ -1884,7 +1942,7 @@ function chooseFeeling(f, btn) {
   sfx.good();
   setTimeout(() => {
     $("eval-box").classList.add("hidden");
-    $("eval-thanks").textContent = `${f.emoji} Merci ! 💜`;
+    $("eval-thanks").textContent = `${f.emoji} ${t("Merci !")} 💜`;
     $("eval-thanks").classList.remove("hidden");
     $("end-back-btn").classList.remove("hidden");
     $("end-back-btn").focus({ preventScroll: true });
@@ -1940,21 +1998,21 @@ function renderFontPanel() {
   $("font-choices").replaceChildren(...PLAY_FONTS.map((f) => el("button", {
     type: "button", className: "font-choice" + (st.font === f.v ? " active" : ""), "aria-pressed": String(st.font === f.v),
     onclick: () => pick("font", f.v),
-  }, el("span", { className: "font-sample", style: `font-family:${f.css}`, textContent: "Bonjour" }), el("small", { textContent: f.label }))));
+  }, el("span", { className: "font-sample", style: `font-family:${f.css}`, textContent: t("Bonjour") }), el("small", { textContent: f.label }))));
   $("size-choices").replaceChildren(...PLAY_SIZES.map((z, i) => el("button", {
     type: "button", className: "size-choice" + ((st.size || "normal") === z.v ? " active" : ""), "aria-pressed": String((st.size || "normal") === z.v),
     style: `font-size:${18 + i * 6}px`, textContent: z.label, onclick: () => pick("size", z.v),
   })));
   // Confort de lecture : fond et aides visuelles, comme dans la fiche de l'enfant.
-  $("theme-choices").replaceChildren(...PLAY_THEMES.map((t) => el("button", {
-    type: "button", className: `theme-choice swatch-${t.v}` + ((st.theme || "cream") === t.v ? " active" : ""),
-    "aria-pressed": String((st.theme || "cream") === t.v), textContent: t.label, onclick: () => pick("theme", t.v),
+  $("theme-choices").replaceChildren(...PLAY_THEMES.map((th) => el("button", {
+    type: "button", className: `theme-choice swatch-${th.v}` + ((st.theme || "cream") === th.v ? " active" : ""),
+    "aria-pressed": String((st.theme || "cream") === th.v), textContent: t(th.label), onclick: () => pick("theme", th.v),
   })));
-  const isOn = (t) => (t.on ? st[t.k] === t.on : !!st[t.k]);
-  const toggles = (list) => list.map((t) => el("button", {
-    type: "button", className: "toggle-choice" + (isOn(t) ? " on" : ""), role: "switch", "aria-checked": String(isOn(t)),
-    onclick: () => pick(t.k, t.on ? (isOn(t) ? t.off : t.on) : !st[t.k]),
-  }, el("span", { className: "toggle-dot", "aria-hidden": "true" }), el("span", { textContent: t.label })));
+  const isOn = (tg) => (tg.on ? st[tg.k] === tg.on : !!st[tg.k]);
+  const toggles = (list) => list.map((tg) => el("button", {
+    type: "button", className: "toggle-choice" + (isOn(tg) ? " on" : ""), role: "switch", "aria-checked": String(isOn(tg)),
+    onclick: () => pick(tg.k, tg.on ? (isOn(tg) ? tg.off : tg.on) : !st[tg.k]),
+  }, el("span", { className: "toggle-dot", "aria-hidden": "true" }), el("span", { textContent: t(tg.label) })));
   $("read-toggles").replaceChildren(...toggles(READ_TOGGLES));
   $("screen-toggles").replaceChildren(...toggles(SCREEN_TOGGLES));
   $("sound-toggles").replaceChildren(...toggles(SOUND_TOGGLES));
