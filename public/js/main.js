@@ -219,7 +219,7 @@ async function showKidHome() {
 
 /** Les étapes d'un parcours sur la carte : finies ✔, en cours mise en avant. */
 function pathDots(path) {
-  const icons = { spell: "🔤", missing: "🧩", choose: "👀" };
+  const icons = { spell: "🔤", missing: "🧩", choose: "👀", syllables: "🧱" };
   return el("ol", { className: "path-dots small", "aria-hidden": "true" }, ...path.steps.map((k, i) => el("li", {
     className: "path-dot" + (i + 1 < path.step ? " done" : i + 1 === path.step ? " now" : ""),
     textContent: i + 1 < path.step ? "✔" : icons[k] || "🔤",

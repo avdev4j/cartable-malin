@@ -297,12 +297,13 @@ export const KINDS = {
   spell: { icon: "🔤", label: "Recomposer le mot", group: "words" },
   missing: { icon: "🧩", label: "Lettres manquantes", group: "words" },
   choose: { icon: "👀", label: "Le bon mot parmi 3", group: "words" },
+  syllables: { icon: "🧱", label: "Assembler les syllabes", group: "words" },
   mult: { icon: "✖️", label: "Tables de multiplication", group: "maths" },
   path: { icon: "📚", label: "Parcours en étapes", group: "words" },
 };
 
 /** Activités possibles pour une étape de parcours, de la plus aidée à la plus difficile. */
-export const STEP_KINDS = ["choose", "missing", "spell"];
+export const STEP_KINDS = ["choose", "syllables", "missing", "spell"];
 /** Parcours proposé par défaut : reconnaître le mot, le compléter, puis l'écrire en entier. */
 export const DEFAULT_STEPS = [{ kind: "choose", level: "help" }, { kind: "missing", level: "help" }, { kind: "spell", level: "normal" }];
 
