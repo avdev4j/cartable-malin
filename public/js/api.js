@@ -1,4 +1,6 @@
-/* Appels à l'API du Worker. Les erreurs portent le message renvoyé par le serveur. */
+/* Appels à l'API du Worker. Les erreurs portent le message renvoyé par le serveur, traduit si l'interface est en anglais. */
+import { t } from "./i18n.js";
+
 export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
@@ -16,12 +18,12 @@ async function request(method, url, body, headers = {}) {
   try {
     res = await fetch(url, init);
   } catch (_) {
-    throw new ApiError(0, "Pas de connexion internet");
+    throw new ApiError(0, t("Pas de connexion internet"));
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && api.onUnauthorized && !url.startsWith("/api/auth/")) api.onUnauthorized();
-    throw new ApiError(res.status, data.error || "Erreur " + res.status);
+    throw new ApiError(res.status, data.error ? t(data.error) : t("Erreur {n}", { n: res.status }));
   }
   return data;
 }

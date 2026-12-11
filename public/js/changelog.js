@@ -1,8 +1,29 @@
 /* Nouveautés de Cartable Malin, affichées dans le QG (#/news). La plus récente en premier.
    À compléter à chaque mise en ligne qui change quelque chose pour les guides ou les enfants. */
 import { $, el } from "./util.js";
+import { t, getLang, locale } from "./i18n.js";
 
+/* Chaque entrée peut avoir sa version anglaise (en : { title, items }). Sans elle, l'entrée reste en français. */
 export const CHANGELOG = [
+  {
+    date: "2026-12-11",
+    title: "Cartable Malin parle aussi anglais",
+    items: [
+      "L'app existe maintenant en français et en anglais. Chaque adulte choisit sa langue dans Mon compte (ou en bas de l'écran de connexion), sur chaque appareil.",
+      "Chaque enfant a aussi sa langue, sur sa fiche : ses écrans, ses consignes et la voix de secours la suivent.",
+      "Tes consignes enregistrées vont avec une langue : pour un enfant en anglais, enregistre-les aussi en anglais.",
+      "Les mots de départ et les syllabes restent en français pour l'instant. Les mots anglais arrivent bientôt.",
+    ],
+    en: {
+      title: "Cartable Malin now speaks English too",
+      items: [
+        "The app is now available in French and English. Each adult picks a language in My account (or at the bottom of the sign-in screen), on each device.",
+        "Each child also has a language, set on their profile: their screens, instructions and backup voice follow it.",
+        "Recorded instructions belong to one language: for a child who uses English, record them in English too.",
+        "The starter words and syllables are still French for now. English words are coming soon.",
+      ],
+    },
+  },
   {
     date: "2026-12-10",
     title: "Le bon mot parmi 3 : les mots suivent les réglages de lecture",
@@ -181,11 +202,14 @@ export function markNewsLink() {
 export function renderNews() {
   try { localStorage.setItem(SEEN_KEY, latest()); } catch (_) { /* navigation privée */ }
   markNewsLink();
-  const fmt = (d) => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  const fmt = (d) => new Date(d + "T12:00:00").toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" });
+  // Les anciennes nouveautés n'existent qu'en français : elles gardent leur langue (attribut lang pour la lecture d'écran).
+  const entry = (c) => (getLang() !== "fr" && c[getLang()]) ? { ...c, ...c[getLang()], lang: getLang() } : { ...c, lang: "fr" };
   $("news-body").replaceChildren(el("div", { className: "card" },
-    el("h2", { textContent: "🆕 Nouveautés" }),
-    el("p", { className: "hint", textContent: "Ce qui a changé dans Cartable Malin, du plus récent au plus ancien." }),
-    el("ol", { className: "changelog" }, ...CHANGELOG.map((c) => el("li", { className: "changelog-entry" },
+    el("h2", { textContent: t("🆕 Nouveautés") }),
+    el("p", { className: "hint", textContent: t("Ce qui a changé dans Cartable Malin, du plus récent au plus ancien.") }),
+    getLang() !== "fr" ? el("p", { className: "hint", textContent: t("Les nouveautés plus anciennes sont en français.") }) : null,
+    el("ol", { className: "changelog" }, ...CHANGELOG.map(entry).map((c) => el("li", { className: "changelog-entry", lang: c.lang },
       el("h3", {}, el("time", { dateTime: c.date, textContent: fmt(c.date) }), " · " + c.title),
-      el("ul", {}, ...c.items.map((t) => el("li", { textContent: t }))))))));
+      el("ul", {}, ...c.items.map((item) => el("li", { textContent: item }))))))));
 }

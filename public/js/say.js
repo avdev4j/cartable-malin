@@ -3,8 +3,10 @@
  * audio, ce qui marche aussi quand l'iPhone est en mode silencieux (la voix du navigateur, elle, y est coupée). */
 import { speech } from "./audio.js";
 import { el, plainText } from "./util.js";
+import { t, getLang } from "./i18n.js";
 
-/** Phrases fixes que le guide peut enregistrer avec sa voix (clés identiques côté serveur). */
+/** Phrases fixes que le guide peut enregistrer avec sa voix (clés identiques côté serveur).
+ * Le texte est en français ; en anglais, t(text) donne la phrase et la clé prend « _en » (voir phraseKey). */
 export const PHRASES = [
   { key: "instr_spell", text: "Écoute le mot, puis range les lettres dans les cases." },
   { key: "instr_missing", text: "Écoute le mot, puis mets les lettres qui manquent." },
@@ -32,19 +34,22 @@ export function setPhrases(map, phrasesBase) {
   recorded = map || {};
   if (phrasesBase) base = phrasesBase;
 }
+/** Clé de l'enregistrement dans la langue de l'interface : « bravo » en français, « bravo_en » en anglais. */
+export const phraseKey = (key) => (getLang() === "fr" ? key : `${key}_${getLang()}`);
 export const phraseUrl = (key, v, b = base) => `${b}/${key}/audio?v=${v}`;
 
 /** Lit un texte (sans les emojis) ; avec la voix du guide si la phrase a été enregistrée. */
 export function sayText(text, key, onEnd) {
-  if (key && recorded[key]) { speech.say(plainText(text) || " ", { audioUrl: phraseUrl(key, recorded[key]), onEnd }); return; }
+  const k = key && phraseKey(key);
+  if (k && recorded[k]) { speech.say(plainText(text) || " ", { audioUrl: phraseUrl(k, recorded[k]), onEnd }); return; }
   const t = plainText(text);
   if (t) speech.say(t, { onEnd }); else onEnd && onEnd();
 }
 
 /** Petit bouton haut-parleur qui lit le texte donné (ou renvoyé par la fonction). */
-export function sayButton(text, label = "Écouter", key = null) {
+export function sayButton(text, label = null, key = null) {
   return el("button", {
-    type: "button", className: "btn-say", "aria-label": label, textContent: "🔈",
+    type: "button", className: "btn-say", "aria-label": label || t("Écouter"), textContent: "🔈",
     onclick: (e) => { e.stopPropagation(); sayText(typeof text === "function" ? text() : text, key); },
   });
 }

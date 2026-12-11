@@ -1,4 +1,5 @@
 /* Petits utilitaires partagés. */
+import { t, setLang, deviceLang } from "./i18n.js";
 export const $ = (id) => document.getElementById(id);
 export const isLetter = (ch) => /\p{L}/u.test(ch);
 
@@ -135,21 +136,21 @@ export function el(tag, props = {}, ...children) {
 
 let toastTimer = null;
 export function toast(text, kind = "") {
-  const t = $("toast");
-  t.textContent = text;
-  t.className = "toast show " + kind;
+  const box = $("toast");
+  box.textContent = text;
+  box.className = "toast show " + kind;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.className = "toast"), 3500);
+  toastTimer = setTimeout(() => (box.className = "toast"), 3500);
 }
 
 /** Les 5 niveaux d'auto-évaluation de l'enfant. */
 export const FEELINGS = [
   // L'enfant ne voit que les visages (rien à lire) ; « say » est lu à voix haute, « label » sert au guide.
-  { level: 1, emoji: "😭", label: "Très difficile", say: "C'était très dur" },
-  { level: 2, emoji: "😣", label: "Difficile", say: "C'était un peu dur" },
-  { level: 3, emoji: "😐", label: "Moyen", say: "Ça allait" },
-  { level: 4, emoji: "😊", label: "Facile", say: "C'était facile" },
-  { level: 5, emoji: "🤩", label: "Très facile", say: "C'était super facile" },
+  { level: 1, emoji: "😭", get label() { return t("Très difficile"); }, get say() { return t("C'était très dur"); } },
+  { level: 2, emoji: "😣", get label() { return t("Difficile"); }, get say() { return t("C'était un peu dur"); } },
+  { level: 3, emoji: "😐", get label() { return t("Moyen"); }, get say() { return t("Ça allait"); } },
+  { level: 4, emoji: "😊", get label() { return t("Facile"); }, get say() { return t("C'était facile"); } },
+  { level: 5, emoji: "🤩", get label() { return t("Très facile"); }, get say() { return t("C'était super facile"); } },
 ];
 
 // ---------------------------------------------------------------------------
@@ -232,6 +233,8 @@ export function applyChildSettings(settings) {
   const b = document.body;
   [...b.classList].filter((c) => /^(font|size|theme)-/.test(c) || ["mirror-on", "syll-on", "spacing-on", "calm"].includes(c)).forEach((c) => b.classList.remove(c));
   lowercase = !!(settings && settings.lowercase);
+  // Langue de l'enfant (réglée sur sa fiche), sinon celle de l'appareil.
+  setLang((settings && settings.lang) || deviceLang());
   if (!settings) return;
   if (settings.calm) b.classList.add("calm");
   b.classList.add("font-" + settings.font, "size-" + settings.size, "theme-" + settings.theme);
@@ -292,13 +295,26 @@ export const STICKERS = ["🦊", "🐼", "🦁", "🐸", "🐯", "🐨", "🦄",
   "🌈", "⭐", "🚀", "🎈", "🍓", "🍉", "🌻", "🍀", "⚽", "🎸", "🏰", "🚂", "🦒", "🐘", "🦔", "🐳", "🦜", "🌙", "🍩", "🎨", "🧸", "🏆"];
 export const stickerFor = (k) => STICKERS[k % STICKERS.length];
 
+/**
+ * Noms composés par le serveur, en français : « Mission du jour », « Dictée · série 1/2 », « Dictée · étape 2/3 »,
+ * « Mots à revoir », « Mission supprimée ». Le nom choisi par l'adulte reste tel quel, le reste est traduit.
+ */
+export function serverLabel(name) {
+  const s = String(name || "");
+  if (["Mission du jour", "Mots à revoir", "Série", "Mission supprimée"].includes(s)) return t(s);
+  return s
+    .replace(/^Mission du jour(?= · |$)/, () => t("Mission du jour"))
+    .replace(/ · série (\d+)\/(\d+)/g, (m, k, n) => " · " + t("série {k}/{n}", { k, n }))
+    .replace(/ · étape (\d+)\/(\d+)/g, (m, k, n) => " · " + t("étape {k}/{n}", { k, n }));
+}
+
 /** Types de mission : icône et nom. */
 export const KINDS = {
-  spell: { icon: "🔤", label: "Recomposer le mot", group: "words" },
-  missing: { icon: "🧩", label: "Lettres manquantes", group: "words" },
-  choose: { icon: "👀", label: "Le bon mot parmi 3", group: "words" },
-  mult: { icon: "✖️", label: "Tables de multiplication", group: "maths" },
-  path: { icon: "📚", label: "Parcours en étapes", group: "words" },
+  spell: { icon: "🔤", get label() { return t("Recomposer le mot"); }, group: "words" },
+  missing: { icon: "🧩", get label() { return t("Lettres manquantes"); }, group: "words" },
+  choose: { icon: "👀", get label() { return t("Le bon mot parmi 3"); }, group: "words" },
+  mult: { icon: "✖️", get label() { return t("Tables de multiplication"); }, group: "maths" },
+  path: { icon: "📚", get label() { return t("Parcours en étapes"); }, group: "words" },
 };
 
 /** Activités possibles pour une étape de parcours, de la plus aidée à la plus difficile. */
@@ -307,7 +323,7 @@ export const STEP_KINDS = ["choose", "missing", "spell"];
 export const DEFAULT_STEPS = [{ kind: "choose", level: "help" }, { kind: "missing", level: "help" }, { kind: "spell", level: "normal" }];
 
 /** Types d'activités, pour les ranger par type dans le choix de l'activité. */
-export const KIND_GROUPS = { words: "Mots", maths: "Maths" };
+export const KIND_GROUPS = { get words() { return t("Mots"); }, get maths() { return t("Maths"); } };
 
 /** Images du code enfant (même ordre que PICTURE_ALPHABET côté serveur). */
 export const PICTURES = [
@@ -327,7 +343,7 @@ export function pictureCode(code) {
  * Fenêtre de confirmation aux couleurs de l'app (à la place de confirm() du navigateur).
  * Renvoie une promesse : true si la personne confirme, false sinon (Annuler, Échap ou clic à côté).
  */
-export function askConfirm(message, { ok = "Confirmer", cancel = "Annuler", danger = false, title = "" } = {}) {
+export function askConfirm(message, { ok = t("Confirmer"), cancel = t("Annuler"), danger = false, title = "" } = {}) {
   return new Promise((resolve) => {
     const overlay = el("div", { className: "overlay confirm-overlay", role: "alertdialog", "aria-modal": "true", "aria-labelledby": "confirm-msg" });
     let release = () => {};

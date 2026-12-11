@@ -2,6 +2,7 @@
 import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
 import { el, displayText, toast, trapFocus } from "./util.js";
+import { t } from "./i18n.js";
 
 const wordUrl = (w) => (w.has_audio ? `/api/words/${w.id}/audio?v=${w.audio_v}` : null);
 
@@ -12,13 +13,15 @@ const wordUrl = (w) => (w.has_audio ? `/api/words/${w.id}/audio?v=${w.audio_v}` 
 export function recordWords(words, onClose, opts = {}) {
   const audioUrl = opts.audioUrl || wordUrl;
   const putUrl = opts.putUrl || ((w) => `/api/words/${w.id}/audio`);
-  const unit = opts.unit || "Mot";
+  const unit = opts.unit || t("Mot");
+  // Langue de la voix de secours : les mots sont en français ; les consignes, dans la langue de l'interface.
+  const lang = opts.lang || "fr";
   const show = opts.show || ((w) => displayText(w.text).join(""));
   if (!words.length) return;
-  if (!recorder.supported) { toast("Le micro n'est pas disponible sur cet appareil.", "bad"); return; }
+  if (!recorder.supported) { toast(t("Le micro n'est pas disponible sur cet appareil."), "bad"); return; }
   let i = 0;
   let done = 0;
-  const overlay = el("div", { className: "overlay", role: "dialog", "aria-modal": "true", "aria-label": "Enregistrer ma voix" });
+  const overlay = el("div", { className: "overlay", role: "dialog", "aria-modal": "true", "aria-label": t("Enregistrer ma voix") });
   const close = () => {
     recorder.stop();
     release();
@@ -34,25 +37,25 @@ export function recordWords(words, onClose, opts = {}) {
     const recording = recorder.isRecording("batch");
     const box = el("div", { className: "card record-box" },
       el("div", { className: "record-head" },
-        el("span", { className: "hint", textContent: `${unit} ${i + 1} sur ${words.length}` }),
-        el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: "Fermer", onclick: close })),
+        el("span", { className: "hint", textContent: t("{unit} {i} sur {n}", { unit, i: i + 1, n: words.length }) }),
+        el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: t("Fermer"), onclick: close })),
       el("p", { className: "record-word" + (opts.unit ? " record-phrase" : ""), textContent: show(w) }),
-      el("p", { className: "hint", textContent: recording ? "Je t'écoute… touche ⏹ quand tu as fini." : w.has_audio ? "✅ Ta voix est enregistrée. Tu peux la réécouter ou recommencer." : (opts.unit ? "Touche 🎙 et lis la phrase clairement." : "Touche 🎙 et dis le mot clairement.") }),
+      el("p", { className: "hint", textContent: recording ? t("Je t'écoute… touche ⏹ quand tu as fini.") : w.has_audio ? t("✅ Ta voix est enregistrée. Tu peux la réécouter ou recommencer.") : (opts.unit ? t("Touche 🎙 et lis la phrase clairement.") : t("Touche 🎙 et dis le mot clairement.")) }),
       el("div", { className: "record-actions" },
         el("button", {
           type: "button", className: "btn btn-giant btn-mic" + (recording ? " recording" : ""),
-          textContent: recording ? "⏹" : "🎙", "aria-label": recording ? "Arrêter" : "Enregistrer " + w.text,
+          textContent: recording ? "⏹" : "🎙", "aria-label": recording ? t("Arrêter") : t("Enregistrer {mot}", { mot: w.text }),
           onclick: () => toggle(w),
         }),
         el("button", {
-          type: "button", className: "btn btn-big btn-secondary", textContent: "🔊", "aria-label": "Écouter",
-          onclick: () => speech.say(w.text, { audioUrl: audioUrl(w) }),
+          type: "button", className: "btn btn-big btn-secondary", textContent: "🔊", "aria-label": t("Écouter"),
+          onclick: () => speech.say(w.text, { audioUrl: audioUrl(w), lang }),
         })),
       el("div", { className: "record-nav" },
-        el("button", { type: "button", className: "btn btn-ghost", textContent: "⬅ Précédent", disabled: i === 0 || recording, onclick: () => { i--; render(); } }),
+        el("button", { type: "button", className: "btn btn-ghost", textContent: t("⬅ Précédent"), disabled: i === 0 || recording, onclick: () => { i--; render(); } }),
         el("button", {
           type: "button", className: "btn btn-go", disabled: recording,
-          textContent: i === words.length - 1 ? "🏁 Terminer" : w.has_audio ? "Suivant ➡" : "Passer ➡",
+          textContent: i === words.length - 1 ? t("🏁 Terminer") : w.has_audio ? t("Suivant ➡") : t("Passer ➡"),
           onclick: () => { if (i === words.length - 1) close(); else { i++; render(); } },
         })));
     overlay.replaceChildren(box);
@@ -72,12 +75,12 @@ export function recordWords(words, onClose, opts = {}) {
           w.has_audio = true;
           w.audio_v = r.audio_v;
           render();
-          speech.say(w.text, { audioUrl: audioUrl(w) });
+          speech.say(w.text, { audioUrl: audioUrl(w), lang });
         } catch (err) { toast(err.message, "bad"); }
       });
       render();
     } catch (err) {
-      toast(err && err.name === "NotAllowedError" ? "Le micro est refusé : autorise-le dans les réglages du navigateur." : "Le micro n'a pas pu démarrer.", "bad");
+      toast(err && err.name === "NotAllowedError" ? t("Le micro est refusé : autorise-le dans les réglages du navigateur.") : t("Le micro n'a pas pu démarrer."), "bad");
     }
   }
 

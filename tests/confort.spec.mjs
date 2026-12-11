@@ -159,13 +159,13 @@ test("ampoule : un indice tout de suite, puis une lettre posée avant chaque nou
   await expect(page.locator("#skip-btn")).toHaveText("⏭ Passer ce calcul");
 });
 
-test("réglages de l'enfant rangés en quatre parties ; séries courtes de 5", async ({ page }) => {
+test("réglages de l'enfant rangés en parties, la langue en premier ; séries courtes de 5", async ({ page }) => {
   await signup(page);
   const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
   await page.goto("/#/children");
   await page.getByRole("button", { name: "Modifier Léo" }).click();
   const edit = page.locator(".row-edit");
-  await expect(edit.locator(".settings-section")).toHaveText(["📖 Aide à la lecture", "🎨 Écran", "🔊 Sons et voix", "⏱️ Rythme"]);
+  await expect(edit.locator(".settings-section")).toHaveText(["🌍 Langue", "📖 Aide à la lecture", "🎨 Écran", "🔊 Sons et voix", "⏱️ Rythme"]);
   await expect(edit).not.toContainText("Ce qui l'aide");
   await expect(edit).not.toContainText("Classe");
   await edit.getByLabel(/Séries courtes/).check();
