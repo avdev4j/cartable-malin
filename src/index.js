@@ -249,9 +249,11 @@ async function migrate(db, version) {
   }
 }
 
-/** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js). */
-const PHRASE_KEYS = ["instr_spell", "instr_missing", "instr_choose", "instr_syllables", "instr_mult", "instr_mult_type", "instr_mult_build", "instr_mult_fill", "bravo", "almost", "try_other", "hint_wait",
+/** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js).
+ * Une version par langue de l'interface : « bravo » en français, « bravo_en » en anglais. */
+const PHRASE_BASE_KEYS = ["instr_spell", "instr_missing", "instr_choose", "instr_syllables", "instr_mult", "instr_mult_type", "instr_mult_build", "instr_mult_fill", "bravo", "almost", "try_other", "hint_wait",
   "end", "choose_mission", "feel_1", "feel_2", "feel_3", "feel_4", "feel_5"];
+const PHRASE_KEYS = [...PHRASE_BASE_KEYS, ...PHRASE_BASE_KEYS.map((k) => k + "_en")];
 
 async function phraseVersions(db, parentId) {
   const { results } = await db.prepare("SELECT key, v FROM phrases WHERE parent_id = ?").bind(parentId).all();
@@ -1088,6 +1090,7 @@ const SETTINGS_DEFAULTS = {
   read_aloud: false,       // consignes et encouragements lus à voix haute
   lowercase: false,        // mots tout en minuscules (pas de majuscule au début)
   short_series: false,     // séries de 5 mots au lieu de 10 (pauses plus fréquentes)
+  lang: null,              // langue de l'interface de l'enfant : fr | en (null : celle de l'appareil)
 };
 function cleanSettings(v) {
   const o = typeof v === "object" && v ? v : {};
@@ -1106,6 +1109,7 @@ function cleanSettings(v) {
     read_aloud: bool("read_aloud"),
     lowercase: bool("lowercase"),
     short_series: bool("short_series"),
+    lang: pick("lang", ["fr", "en"]),
   };
 }
 function childOut(c) {
@@ -2080,7 +2084,8 @@ async function tts(request, url, env, ctx) {
   const text = (url.searchParams.get("text") || "").normalize("NFC").replace(/\s+/g, " ").trim();
   if (!text || text.length > 80) fail(400, "Texte vide ou trop long");
   if (!env.GOOGLE_TTS_API_KEY) fail(503, "Aucune voix serveur configurée");
-  const cacheKey = new Request(`${url.origin}/tts-cache?v=1&text=${encodeURIComponent(text)}`);
+  const lang = url.searchParams.get("lang") === "en" ? "en" : "fr";
+  const cacheKey = new Request(`${url.origin}/tts-cache?v=1&text=${encodeURIComponent(text)}` + (lang === "fr" ? "" : "&lang=" + lang));
   const hit = await caches.default.match(cacheKey);
   if (hit) return withRange(request, hit);
   const res = await fetch(
@@ -2088,7 +2093,7 @@ async function tts(request, url, env, ctx) {
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ input: { text }, voice: { languageCode: "fr-FR", ssmlGender: "FEMALE" }, audioConfig: { audioEncoding: "MP3", speakingRate: 0.9 } }),
+      body: JSON.stringify({ input: { text }, voice: { languageCode: lang === "en" ? "en-GB" : "fr-FR", ssmlGender: "FEMALE" }, audioConfig: { audioEncoding: "MP3", speakingRate: 0.9 } }),
     });
   if (!res.ok) fail(503, "Synthèse indisponible");
   const { audioContent } = await res.json();

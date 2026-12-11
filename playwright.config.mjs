@@ -10,6 +10,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     ...devices["Pixel 7"],
+    locale: "fr-FR", // l'app suit la langue de l'appareil : les tests sont écrits en français
     trace: "off",
     launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
   },

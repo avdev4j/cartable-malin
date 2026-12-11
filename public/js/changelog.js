@@ -1,8 +1,29 @@
 /* Nouveautés de Cartable Malin, affichées dans le QG (#/news). La plus récente en premier.
    À compléter à chaque mise en ligne qui change quelque chose pour les guides ou les enfants. */
 import { $, el } from "./util.js";
+import { t, getLang, locale } from "./i18n.js";
 
+/* Chaque entrée peut avoir sa version anglaise (en : { title, items }). Sans elle, l'entrée reste en français. */
 export const CHANGELOG = [
+  {
+    date: "2026-12-11",
+    title: "Cartable Malin parle aussi anglais",
+    items: [
+      "L'app existe maintenant en français et en anglais. Chaque adulte choisit sa langue dans Mon compte (ou en bas de l'écran de connexion), sur chaque appareil.",
+      "Chaque enfant a aussi sa langue, sur sa fiche : ses écrans, ses consignes et la voix de secours la suivent.",
+      "Tes consignes enregistrées vont avec une langue : pour un enfant en anglais, enregistre-les aussi en anglais.",
+      "Les mots de départ et les syllabes restent en français pour l'instant. Les mots anglais arrivent bientôt.",
+    ],
+    en: {
+      title: "Cartable Malin now speaks English too",
+      items: [
+        "The app is now available in French and English. Each adult picks a language in My account (or at the bottom of the sign-in screen), on each device.",
+        "Each child also has a language, set on their profile: their screens, instructions and backup voice follow it.",
+        "Recorded instructions belong to one language: for a child who uses English, record them in English too.",
+        "The starter words and syllables are still French for now. English words are coming soon.",
+      ],
+    },
+  },
   {
     date: "2026-12-11",
     title: "Syllabes en couleur : les lettres posées gardent leur couleur",
@@ -10,6 +31,13 @@ export const CHANGELOG = [
       "En niveau « Avec aide », une case perdait la couleur de sa syllabe dès qu'une lettre y était posée, parce que la tuile blanche la recouvrait. Maintenant, la lettre posée prend la couleur de sa syllabe.",
       "Une lettre muette reste grise, avec un contour de la couleur de sa syllabe.",
     ],
+    en: {
+      title: "Syllables in colour: placed letters keep their colour",
+      items: [
+        "At the \"With help\" level, a box lost its syllable colour as soon as a letter was placed in it, because the white tile covered it. Now the placed letter takes its syllable's colour.",
+        "A silent letter stays grey, with an outline in its syllable's colour.",
+      ],
+    },
   },
   {
     date: "2026-12-11",
@@ -20,6 +48,15 @@ export const CHANGELOG = [
       "Avec aide, l'ampoule place la syllabe suivante. En avancé, quelques syllabes en trop se glissent parmi les bonnes, tirées d'erreurs plausibles (son proche, lettre doublée).",
       "L'activité existe seule ou comme étape d'un parcours, par exemple entre « Le bon mot parmi 3 » et « Recomposer le mot ». Comme « Le bon mot parmi 3 », elle ne fait pas monter un mot de boîte de révision.",
     ],
+    en: {
+      title: "New activity: put the syllables together",
+      items: [
+        "🧱 The child sees several words at once, each with its own 🔊 and boxes. The syllables of these words are mixed up below, and the child puts them in order to rebuild each word.",
+        "You choose the most words on one screen (2 to 5, 3 by default). Words are shared out as evenly as possible: 5 words with up to 3 gives one screen of 3, then one of 2.",
+        "With help, the light bulb places the next syllable. At the advanced level, a few extra syllables sneak in among the right ones, based on likely mistakes (a similar sound, a doubled letter).",
+        "The activity works on its own or as a step in a path, for example between \"The right word out of 3\" and \"Build the word\". Like \"The right word out of 3\", it doesn't move a word up a review box.",
+      ],
+    },
   },
   {
     date: "2026-12-11",
@@ -29,6 +66,14 @@ export const CHANGELOG = [
       "Quand un calcul enchaîne plusieurs façons de jouer, le bouton « Continuer » mène à la suivante.",
       "Le réglage « Je passe moi-même à la suite » n'apparaît plus dans ⚙️ pendant les tables, puisque l'enfant passe toujours lui-même au calcul suivant.",
     ],
+    en: {
+      title: "Times tables: the child moves on to the next sum",
+      items: [
+        "After a right answer or a skipped sum, the correction stays on screen. The child taps \"Next sum\" when they've finished reading. Before, the next sum came up on its own after 2 to 4 seconds.",
+        "When a sum goes through several ways of playing, the \"Continue\" button leads to the next one.",
+        "The \"I move on myself\" setting no longer shows in ⚙️ during times tables, since the child always moves on to the next sum themselves.",
+      ],
+    },
   },
   {
     date: "2026-12-10",
@@ -208,11 +253,14 @@ export function markNewsLink() {
 export function renderNews() {
   try { localStorage.setItem(SEEN_KEY, latest()); } catch (_) { /* navigation privée */ }
   markNewsLink();
-  const fmt = (d) => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  const fmt = (d) => new Date(d + "T12:00:00").toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" });
+  // Les anciennes nouveautés n'existent qu'en français : elles gardent leur langue (attribut lang pour la lecture d'écran).
+  const entry = (c) => (getLang() !== "fr" && c[getLang()]) ? { ...c, ...c[getLang()], lang: getLang() } : { ...c, lang: "fr" };
   $("news-body").replaceChildren(el("div", { className: "card" },
-    el("h2", { textContent: "🆕 Nouveautés" }),
-    el("p", { className: "hint", textContent: "Ce qui a changé dans Cartable Malin, du plus récent au plus ancien." }),
-    el("ol", { className: "changelog" }, ...CHANGELOG.map((c) => el("li", { className: "changelog-entry" },
+    el("h2", { textContent: t("🆕 Nouveautés") }),
+    el("p", { className: "hint", textContent: t("Ce qui a changé dans Cartable Malin, du plus récent au plus ancien.") }),
+    getLang() !== "fr" ? el("p", { className: "hint", textContent: t("Les nouveautés plus anciennes sont en français.") }) : null,
+    el("ol", { className: "changelog" }, ...CHANGELOG.map(entry).map((c) => el("li", { className: "changelog-entry", lang: c.lang },
       el("h3", {}, el("time", { dateTime: c.date, textContent: fmt(c.date) }), " · " + c.title),
-      el("ul", {}, ...c.items.map((t) => el("li", { textContent: t }))))))));
+      el("ul", {}, ...c.items.map((item) => el("li", { textContent: item }))))))));
 }
