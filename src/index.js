@@ -1191,7 +1191,7 @@ async function findOrCreateWord(db, parent, rawText, rawSilent, rawTags, maxWord
     `INSERT INTO words (id, list_id, parent_id, position, text, silent, text_key, tags)
      SELECT ?, '', ?, 0, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM words WHERE parent_id = ?) < ?`)
     .bind(id, pid, text, JSON.stringify(silent), key, JSON.stringify(tags), pid, maxWords).run();
-  if (!res.meta || !res.meta.changes) fail(409, `Tu as atteint la limite de ${maxWords.toLocaleString("fr-FR")} mots. Supprime ceux qui ne servent plus pour en ajouter d'autres.`);
+  if (!res.meta || !res.meta.changes) fail(409, `Tu as atteint la limite de ${String(maxWords).replace(/\B(?=(\d{3})+$)/g, " ")} mots. Supprime ceux qui ne servent plus pour en ajouter d'autres.`);
   return { id, created: true };
 }
 
