@@ -37,6 +37,7 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     spell: () => tn(nWords, "{n} mot à reconstruire.", "{n} mots à reconstruire."),
     missing: () => tn(nWords, "{n} mot à compléter : trouve les lettres qui manquent.", "{n} mots à compléter : trouve les lettres qui manquent."),
     choose: () => tn(nWords, "{n} mot : écoute, puis trouve le mot bien écrit parmi {k}.", "{n} mots : écoute, puis trouve le mot bien écrit parmi {k}.", { k: choiceWrong() + 1 }),
+    syllables: () => tn(nWords, "{n} mot à reconstruire avec ses syllabes, {k} à la fois.", "{n} mots à reconstruire avec leurs syllabes, {k} à la fois.", { k: Math.min(nWords, play.syl_max || 3) }),
     mult: () => tn(nWords, "{n} calcul de tables de multiplication.", "{n} calculs de tables de multiplication."),
   }[play.kind]();
   // Tables : chaque calcul passe par les façons de jouer choisies (construire, trouver parmi 3, écrire), puis on passe au suivant.
@@ -53,6 +54,7 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     spell: [["🔊", "J'écoute le mot"], ["🔤", "Je range les lettres"], ["✔", "Je valide"]],
     missing: [["🔊", "J'écoute le mot"], ["🧩", "J'ajoute les lettres qui manquent"], ["✔", "Je valide"]],
     choose: [["🔊", "J'écoute le mot"], ["👀", "Je touche le mot bien écrit"]],
+    syllables: [["🔊", "J'écoute les mots"], ["🧱", "Je range les syllabes"], ["✔", "Je valide"]],
     mult: [["👀", "Je lis le calcul"], ["👆", "Je touche le résultat"]],
     mult_type: [["👀", "Je lis le calcul"], ["⌨️", "J'écris le résultat"], ["✔", "Je valide"]],
     mult_build: [["🍎", "Je remplis un groupe"], ["✨", "Je le copie"], ["✔", "Je valide"]],
@@ -64,9 +66,10 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     el("span", { className: "intro-step-icon", "aria-hidden": "true", textContent: icon }),
     el("span", { className: "intro-step-text", textContent: `${i + 1}. ${t(text)}` }))));
   $("play-intro-start").disabled = nWords === 0;
-  $("skip-btn").textContent = play.kind === "mult" ? t("⏭ Passer ce calcul") : t("⏭ Passer ce mot");
-  $("next-word-btn").textContent = play.kind === "mult" ? t("➡ Calcul suivant") : t("➡ Mot suivant");
-  $("speak-btn").setAttribute("aria-label", play.kind === "mult" ? t("Écouter le calcul") : t("Écouter le mot"));
+  const sylKind = play.kind === "syllables";
+  $("skip-btn").textContent = play.kind === "mult" ? t("⏭ Passer ce calcul") : sylKind ? t("⏭ Passer ces mots") : t("⏭ Passer ce mot");
+  $("next-word-btn").textContent = play.kind === "mult" ? t("➡ Calcul suivant") : sylKind ? t("➡ Mots suivants") : t("➡ Mot suivant");
+  $("speak-btn").setAttribute("aria-label", play.kind === "mult" ? t("Écouter le calcul") : sylKind ? t("Écouter tous les mots") : t("Écouter le mot"));
   play.saidInstr = new Set();
   chain = null;
   $("mult-stages").classList.add("hidden");
@@ -147,12 +150,13 @@ const CHOICE_WRONG = { help: 1, normal: 2, advanced: 3 };
 const choiceWrong = () => (play.path ? CHOICE_WRONG[play.level] ?? 2 : 2);
 
 /** Types de mission qui utilisent les cases et les tuiles ; les autres proposent 3 réponses. */
-const SLOT_KINDS = ["spell", "missing"];
+const SLOT_KINDS = ["spell", "missing", "syllables"];
 
 const INSTRUCTIONS = {
   spell: "Écoute le mot, puis range les lettres dans les cases.",
   missing: "Écoute le mot, puis mets les lettres qui manquent.",
   choose: "Écoute le mot, puis touche celui qui est bien écrit.",
+  syllables: "Écoute les mots, puis range les syllabes dans les cases.",
   mult: "Trouve le résultat du calcul.",
   mult_type: "Écris le résultat du calcul avec les chiffres.",
   mult_fill: "Remplis le premier groupe, puis copie-le autant de fois qu'il faut.",
@@ -200,6 +204,7 @@ function renderStageDots() {
 
 /** Points de progression : un par mot, le mot en cours est mis en avant. */
 function renderProgress() {
+  if (round && round.isSyl) return renderSylProgress();
   const n = run.words.length;
   $("progress-text").textContent = `${run.index + 1}/${n}`;
   const bar = $("progress-bar");
@@ -241,6 +246,8 @@ function startRound() {
   }
   const choiceKind = !SLOT_KINDS.includes(play.kind);
   $("slots").classList.toggle("hidden", choiceKind);
+  $("slots").classList.toggle("syl-rows", play.kind === "syllables");
+  $("slots").setAttribute("aria-label", play.kind === "syllables" ? t("Cases des mots") : t("Cases du mot"));
   $("tray").classList.toggle("hidden", choiceKind);
   $("validate-btn").classList.toggle("hidden", choiceKind);
   const multPlay = play.kind === "mult" && play.mult_mode !== "choose";
@@ -252,6 +259,7 @@ function startRound() {
   $("prompt").classList.toggle("hidden", play.kind !== "mult");
   if (multPlay) return play.mult_mode === "build" ? startBuildRound(word) : startTypeRound(word);
   if (choiceKind) return startChoiceRound(word);
+  if (play.kind === "syllables") return startSylRound();
   const chars = displayText(word.text);
   const fixedUpTo = play.article ? 0 : articleLength(word.text); // « la girafe » : l'article est affiché tout fait (sauf option)
   const slots = []; // { ci, expected, silent }
@@ -325,7 +333,7 @@ function showDemo() {
   const tile = $("tray").querySelector(".tile");
   const slot = [...$("slots").querySelectorAll(".slot")].find((x) => !x.querySelector(".tile"));
   if (!tile || !slot) return;
-  const demoText = t("Touche une lettre, ou fais-la glisser dans une case.");
+  const demoText = round.isSyl ? t("Touche une syllabe, ou fais-la glisser dans une case.") : t("Touche une lettre, ou fais-la glisser dans une case.");
   setFeedback(demoText);
   const a = tile.getBoundingClientRect(), b = slot.getBoundingClientRect();
   const hand = el("div", { className: "demo-hand", "aria-hidden": "true", textContent: "👆" });
@@ -867,11 +875,310 @@ function skipMultRound() {
   nextWord(r.build ? 4200 : 2600);
 }
 
+// --- Assembler les syllabes : plusieurs mots par écran, leurs syllabes mélangées -------------
+/**
+ * Début de chaque écran dans la série : syl_max mots au plus, répartis au plus juste
+ * (5 mots et 3 au plus : 3 puis 2 ; 7 mots : 2, 3, 2 ; 4 mots : 2 et 2, jamais un mot tout seul à la fin).
+ */
+function sylScreens(n) {
+  const k = Math.ceil(n / (play.syl_max || 3));
+  return Array.from({ length: k }, (_, i) => Math.round((i * n) / k));
+}
+
+/**
+ * Un mot en morceaux : { fixed } pour ce qui est affiché tout fait (article, espace, tiret),
+ * { chunk: { text, mask } } pour une syllabe à ranger (mask : « 1 » pour chaque lettre muette).
+ */
+function sylParts(text, silent, fixedUpTo) {
+  const chars = displayText(text);
+  const syl = syllableIndexes(text);
+  const parts = [];
+  let cur = null;
+  chars.forEach((ch, ci) => {
+    const letter = isLetter(ch);
+    if (ci < fixedUpTo || (!letter && !(cur && /['’]/.test(ch)))) {
+      cur = null;
+      const last = parts[parts.length - 1];
+      if (last && last.fixed != null) last.fixed += ch; else parts.push({ fixed: ch });
+      return;
+    }
+    const mute = letter && silent.includes(ci) ? "1" : "0";
+    // L'apostrophe reste avec sa lettre (« l' ») ; une nouvelle syllabe ouvre une nouvelle tuile.
+    if (cur && (!letter || cur.syl === syl[ci])) { cur.text += ch; cur.mask += mute; return; }
+    cur = { text: ch, mask: mute, syl: syl[ci] };
+    parts.push({ chunk: cur });
+  });
+  return parts;
+}
+
+function startSylRound() {
+  const n = run.words.length;
+  const starts = sylScreens(n);
+  const at = starts.indexOf(run.index);
+  const end = at >= 0 ? (starts[at + 1] ?? n) : Math.min(n, run.index + (play.syl_max || 3));
+  const fixed = (text) => (play.article ? 0 : articleLength(text)); // « la girafe » : l'article est affiché tout fait (sauf option)
+  const words = run.words.slice(run.index, end).map((word) => ({
+    word, parts: sylParts(word.text, word.silent || [], fixed(word.text)), attempts: 0, hints: 0, firstAnswer: null, firstOk: null,
+  }));
+  const slots = [];
+  let tiles = [];
+  words.forEach((w, wi) => {
+    let k = 0;
+    w.parts.forEach((p) => {
+      if (!p.chunk) return;
+      p.slot = slots.length;
+      slots.push({ wi, k: k++, expected: p.chunk.text, silent: p.chunk.mask });
+      tiles.push({ id: tiles.length, ch: p.chunk.text, silent: p.chunk.mask, syl: true });
+    });
+  });
+  // Niveau avancé : quelques syllabes en trop, prises dans des erreurs plausibles (son proche, lettre doublée…).
+  if (play.level === "advanced") {
+    const have = new Set(tiles.map((t) => t.ch.toLocaleLowerCase("fr-FR")));
+    const extra = [];
+    for (const w of words) {
+      for (const d of wordDistractors(w.word.text, 3)) {
+        for (const p of sylParts(d, [], fixed(d))) {
+          const key = p.chunk && p.chunk.text.toLocaleLowerCase("fr-FR");
+          if (key && !have.has(key)) { have.add(key); extra.push(p.chunk); }
+        }
+      }
+    }
+    shuffle(extra).slice(0, Math.min(3, Math.max(2, words.length)))
+      .forEach((c) => tiles.push({ id: tiles.length, ch: c.text, silent: "0".repeat(c.mask.length), syl: true, decoy: true }));
+  }
+  const same = (a) => slots.every((sl, i) => a[i].ch === sl.expected && a[i].silent === sl.silent);
+  let tries = 0;
+  do { tiles = shuffle(tiles); } while (tiles.length > 1 && same(tiles) && ++tries < 20);
+  round = {
+    isSyl: true, words, word: words[0].word, count: words.length, chars: [], slots, tiles,
+    placement: new Array(slots.length).fill(null), locked: new Array(slots.length).fill(false), given: new Set(),
+    attempts: 0, hints: 0, firstAnswer: null, done: false,
+  };
+  renderProgress();
+  $("list-name").textContent = run.list.name;
+  setFeedback("");
+  $("skip-btn").disabled = false;
+  $("next-word-btn").classList.add("hidden");
+  $("clear-btn").classList.remove("hidden");
+  $("model-again").classList.toggle("hidden", !play.show_model);
+  layoutSize();
+  renderRound();
+  setHintReady(true);
+  if (play.show_model) showModel();
+  else { setTimeout(sayFirst, 350); setTimeout(showDemo, 900); }
+}
+
+/** Progression : un point par écran (pas par mot), l'écran en cours mis en avant. */
+function renderSylProgress() {
+  const starts = sylScreens(run.words.length);
+  const n = starts.length;
+  const at = Math.max(0, starts.filter((x) => x <= run.index).length - 1);
+  $("progress-text").textContent = `${at + 1}/${n}`;
+  const bar = $("progress-bar");
+  bar.setAttribute("aria-valuemax", String(n));
+  bar.setAttribute("aria-valuenow", String(at + 1));
+  bar.setAttribute("aria-valuetext", t("Écran {i} sur {n}", { i: at + 1, n }));
+  $("progress-fill").style.width = (at / n) * 100 + "%";
+  $("progress-dots").replaceChildren(...Array.from({ length: n }, (_, i) => el("span", { className: i < at ? "done" : i === at ? "current" : "" })));
+}
+
+/** Les mots de l'écran, l'un après l'autre (le gros 🔊). */
+function sayWords() {
+  const btn = $("speak-btn");
+  const current = round;
+  btn.classList.add("speaking");
+  const next = (i) => {
+    if (round !== current || i >= current.words.length) { btn.classList.remove("speaking"); return; }
+    const w = current.words[i].word;
+    speech.say(w.say || w.text, { audioUrl: audioUrl(w), onEnd: () => setTimeout(() => next(i + 1), 500) });
+  };
+  next(0);
+  setTimeout(() => btn.classList.remove("speaking"), 4000 * current.words.length);
+}
+
+/** Un seul mot (le petit 🔊 devant sa ligne). */
+function sayOne(w, btn) {
+  btn.classList.add("speaking");
+  speech.say(w.say || w.text, { audioUrl: audioUrl(w), onEnd: () => btn.classList.remove("speaking") });
+  setTimeout(() => btn.classList.remove("speaking"), 4000);
+}
+
+/** Taille des tuiles : la ligne la plus longue (en lettres et en syllabes) doit tenir dans la largeur de l'écran. */
+function sylLayoutSize() {
+  const avail = Math.min(window.innerWidth, 980) - 40 - 64; // 64 : le petit 🔊 devant chaque mot
+  const rows = round.words.map((w) => {
+    const chunks = w.parts.filter((p) => p.chunk);
+    return { letters: chunks.reduce((a, p) => a + Array.from(p.chunk.text).length, 0), chunks: chunks.length };
+  });
+  const widest = Math.max(...rows.map((r) => r.letters * 0.62 + r.chunks * 0.75), 2);
+  const gap = play.settings.spacing ? 16 : 8;
+  const scale = { large: 1.15, xlarge: 1.3 }[play.settings.size] || 1;
+  const fit = Math.floor((avail - 8 * gap) / widest);
+  document.documentElement.style.setProperty("--tile-size", Math.round(Math.max(40, Math.min(72 * scale, fit))) + "px");
+}
+
+function renderSylRound() {
+  const rows = round.words.map((w, wi) => {
+    const speak = el("button", { type: "button", className: "btn btn-listen btn-listen-small", "aria-label": t("Écouter le mot {n}", { n: wi + 1 }), textContent: "🔊" });
+    speak.addEventListener("click", () => sayOne(w.word, speak));
+    const row = el("div", { className: "syl-row", role: "group", "aria-label": t("Mot {n}", { n: wi + 1 }) }, speak);
+    let group = el("div", { className: "slot-word" });
+    w.parts.forEach((p) => {
+      if (p.fixed != null) {
+        // Article, espace ou tiret : affichés tels quels ; une espace sépare deux blocs.
+        for (const ch of Array.from(p.fixed)) {
+          if (ch === " ") { if (group.childNodes.length) row.append(group); group = el("div", { className: "slot-word" }); continue; }
+          const last = group.lastElementChild;
+          if (last && last.classList.contains("fixed-char")) last.textContent += ch;
+          else group.append(el("span", { className: "fixed-char article", textContent: ch }));
+        }
+        return;
+      }
+      const idx = p.slot;
+      const slot = document.createElement("div");
+      slot.className = "slot syl-slot";
+      // Niveau « avec aide » et syllabes en couleur : une couleur sur deux, comme dans les autres exercices.
+      if (play.level === "help" && play.settings.syllables) slot.classList.add(round.slots[idx].k % 2 ? "syl-b" : "syl-a");
+      slot.dataset.slot = idx;
+      const tid = round.placement[idx];
+      if (tid != null) {
+        slot.classList.add("filled");
+        slot.appendChild(tileEl(round.tiles.find((t) => t.id === tid), idx));
+      }
+      if (round.locked[idx]) slot.classList.add("right");
+      group.append(slot);
+    });
+    if (group.childNodes.length) row.append(group);
+    return row;
+  });
+  $("slots").replaceChildren(...rows);
+  const tray = $("tray");
+  tray.innerHTML = "";
+  const placed = new Set(round.placement.filter((x) => x != null));
+  round.tiles.forEach((t) => { if (!placed.has(t.id)) tray.appendChild(tileEl(t, null)); });
+  $("validate-btn").disabled = round.done || round.placement.some((x) => x == null);
+}
+
+/** Ce que l'enfant a mis pour un mot : les syllabes posées, l'article tout fait compris. */
+function sylAnswer(w) {
+  return w.parts.map((p) => {
+    if (p.fixed != null) return { text: p.fixed, fixed: true };
+    const tile = round.tiles.find((x) => x.id === round.placement[p.slot]);
+    return { text: tile ? tile.ch : "?", mask: tile ? tile.silent : "0", ok: isRight(p.slot) };
+  });
+}
+
+function validateSyl() {
+  round.attempts++;
+  const ok = checkRound();
+  const wordOk = round.words.map((w, wi) => round.slots.every((sl, i) => sl.wi !== wi || ok[i]));
+  round.words.forEach((w, wi) => {
+    if (w.firstOk != null && w.done) return;
+    w.attempts++;
+    if (w.firstOk == null) {
+      w.firstOk = wordOk[wi];
+      w.firstAnswer = sylAnswer(w).map((a) => a.text).join("");
+      w.sylAnswer = sylAnswer(w);
+    }
+    if (wordOk[wi]) w.done = true;
+  });
+  const allGood = wordOk.every(Boolean);
+  const results = () => round.words.map((w) => ({
+    word: w.word, success: w.firstOk && w.attempts === 1 && !w.skipped, skipped: !!w.skipped, attempts: w.attempts || 1, hints: w.hints,
+    firstAnswer: w.firstAnswer, sylAnswer: w.sylAnswer,
+  }));
+
+  if (play.mode === "continuous") {
+    run.results.push(...results());
+    round.done = true;
+    $("validate-btn").disabled = true;
+    sfx.drop();
+    nextWord(250);
+    return;
+  }
+  if (allGood) {
+    round.done = true;
+    round.locked.fill(true);
+    run.results.push(...results());
+    renderRound();
+    $("slots").classList.add("celebrate");
+    setTimeout(() => $("slots").classList.remove("celebrate"), 700);
+    const c = cheer();
+    setFeedback(c, "good");
+    sfx.good();
+    celebrate(24);
+    readFeedback(c, "bravo");
+    nextWord(1600);
+    return;
+  }
+  // Les bonnes syllabes restent en place, les fausses sont signalées.
+  ok.forEach((good, i) => { if (good) round.locked[i] = true; });
+  renderRound();
+  ok.forEach((good, i) => {
+    const slot = !good && document.querySelector(`.slot[data-slot="${i}"]`);
+    if (!slot) return;
+    slot.classList.add("wrong");
+    const tile = slot.querySelector(".tile");
+    if (tile) tile.setAttribute("aria-label", tile.getAttribute("aria-label") + t(", à changer"));
+  });
+  const bad = ok.filter((g) => !g).length;
+  const right = ok.filter(Boolean).length;
+  const well = right ? tn(right, "{n} syllabe bien placée ✓.", "{n} syllabes bien placées ✓.") + " " : t("Presque !") + " ";
+  const msg = well + (bad === 1 ? t("Change la syllabe marquée ✗.") : t("Change les {n} syllabes marquées ✗.", { n: bad }))
+    + (play.level === "help" && round.hintReady ? " " + t("L'ampoule peut t'aider 💡") : "");
+  setFeedback(msg, "bad");
+  if (!calm()) sfx.bad();
+  readFeedback(msg);
+  $("validate-btn").disabled = false;
+}
+
+/** « Passer » : les mots déjà justes gardent leur résultat, les autres sont comptés à revoir. */
+function skipSyl() {
+  round.words.forEach((w, wi) => {
+    if (w.done) return;
+    w.skipped = true;
+    w.attempts = Math.max(1, w.attempts);
+    if (w.firstAnswer == null && round.slots.some((sl, i) => sl.wi === wi && round.placement[i] != null)) {
+      w.firstAnswer = sylAnswer(w).map((a) => a.text).join("");
+      w.sylAnswer = sylAnswer(w);
+    }
+  });
+  run.results.push(...round.words.map((w) => ({
+    word: w.word, success: !w.skipped && w.firstOk && w.attempts === 1, skipped: !!w.skipped, attempts: w.attempts || 1, hints: w.hints,
+    firstAnswer: w.firstAnswer, sylAnswer: w.sylAnswer,
+  })));
+  $("validate-btn").disabled = true;
+  $("skip-btn").disabled = true;
+  if (play.mode === "immediate") {
+    // On montre les bons mots avant de passer à la suite.
+    $("slots").replaceChildren(...round.words.map((w) => wordRow(displayText(w.word.text), w.word, null, null, null)));
+    $("tray").replaceChildren();
+    setFeedback(t("Pas grave ! Voici les mots. 👀"), "good");
+    $("clear-btn").classList.add("hidden");
+    sayWords();
+    nextWord(2600 + 1200 * round.words.length);
+  } else {
+    nextWord(250);
+  }
+}
+
+/** Réponse donnée en continu : les syllabes posées, les fausses marquées ✗. */
+function sylAnswerRow(parts) {
+  return el("div", { className: "result-syl" },
+    el("span", { className: "result-label", textContent: t("Ta réponse") }),
+    el("div", { className: "result-word" }, ...parts.map((p) => (p.fixed
+      ? el("span", { className: "result-fixed", textContent: p.fixed })
+      : el("span", { className: "mini syl-mini" + (p.ok ? "" : " err") }, ...Array.from(p.text).map((c, i) => el("span", {
+        className: (p.mask[i] === "1" ? "silent" : "") + (mirrorClass(c) ? " " + mirrorClass(c) : ""), textContent: c,
+      })))))));
+}
+
 // --- Mot modèle : montré avant l'exercice (recomposer, lettres manquantes, bon mot parmi 3) ---
 let modelTimer = null;
 function showModel() {
   const box = $("model");
-  box.replaceChildren(wordRow(round.chars, round.word, null, null, null));
+  if (round.isSyl) box.replaceChildren(...round.words.map((w) => wordRow(displayText(w.word.text), w.word, null, null, null)));
+  else box.replaceChildren(wordRow(round.chars, round.word, null, null, null));
   $("model-wrap").classList.remove("hidden");
   $("game-area").classList.add("hidden");
   sayFirst();
@@ -899,15 +1206,15 @@ function setHintReady(ready) {
   round.hintReady = ready;
   const b = $("hint-btn");
   b.classList.toggle("waiting", !ready);
-  b.setAttribute("aria-label", ready ? t("Indice : placer la lettre suivante") : t("Indice : essaie d'abord, puis valide"));
+  b.setAttribute("aria-label", ready ? (round.isSyl ? t("Indice : placer la syllabe suivante") : t("Indice : placer la lettre suivante")) : t("Indice : essaie d'abord, puis valide"));
 }
 
 function giveHint() {
   if (!round || round.done) return;
   if (!round.hintReady) {
-    const msg = t("Pose d'abord une lettre toi-même. Ensuite, l'ampoule pourra t'aider 💡");
+    const msg = round.isSyl ? t("Pose d'abord une syllabe toi-même. Ensuite, l'ampoule pourra t'aider 💡") : t("Pose d'abord une lettre toi-même. Ensuite, l'ampoule pourra t'aider 💡");
     setFeedback(msg, "");
-    readFeedback(msg, "hint_wait");
+    readFeedback(msg, round.isSyl ? null : "hint_wait");
     return;
   }
   const i = round.slots.findIndex((s, k) => !round.locked[k] && !isRight(k));
@@ -924,6 +1231,7 @@ function giveHint() {
   if (occupant != null && from != null) round.placement[from] = occupant;
   round.locked[i] = true;
   round.hints++;
+  if (round.isSyl) round.words[s.wi].hints++;
   setHintReady(false);
   clearMarks();
   sfx.drop();
@@ -938,6 +1246,7 @@ function isRight(k) {
 
 function sayWord() {
   if (!round) return;
+  if (round.isSyl) return sayWords();
   const btn = $("speak-btn");
   btn.classList.add("speaking");
   // Un calcul se lit dans la langue de l'interface ; un mot, dans sa langue (le français pour l'instant).
@@ -949,6 +1258,7 @@ function sayWord() {
 /** Taille des tuiles adaptée à l'écran et au nombre de lettres. */
 function layoutSize() {
   if (!round) return;
+  if (round.isSyl) return sylLayoutSize();
   const avail = Math.min(window.innerWidth, 980) - 40;
   const longest = Math.max(...round.word.text.split(" ").map((w) => Array.from(w).length));
   const perRow = Math.max(longest, 5);
@@ -963,12 +1273,20 @@ function layoutSize() {
 
 function tileEl(tile, slotIndex) {
   const el = document.createElement("div");
-  el.className = "tile" + (tile.silent ? " silent" : "") + (mirrorClass(tile.ch) ? " " + mirrorClass(tile.ch) : "");
-  el.textContent = tile.ch;
+  if (tile.syl) {
+    // Syllabe : une seule tuile, chaque lettre garde ses aides (muette grisée, b d p q en couleur).
+    el.className = "tile syl-tile";
+    Array.from(tile.ch).forEach((c, i) => el.appendChild(Object.assign(document.createElement("span"), {
+      textContent: c, className: (tile.silent[i] === "1" ? "silent" : "") + (mirrorClass(c) ? " " + mirrorClass(c) : ""),
+    })));
+  } else {
+    el.className = "tile" + (tile.silent ? " silent" : "") + (mirrorClass(tile.ch) ? " " + mirrorClass(tile.ch) : "");
+    el.textContent = tile.ch;
+  }
   el.dataset.tile = tile.id;
   el.setAttribute("role", "button");
   const locked = slotIndex != null && round.locked[slotIndex];
-  el.setAttribute("aria-label", t("Lettre {ch}", { ch: tile.ch }) + (tile.silent ? t(" (muette)") : "")
+  el.setAttribute("aria-label", (tile.syl ? t("Syllabe {ch}", { ch: tile.ch }) + (tile.silent.includes("1") ? t(" (avec une lettre muette)") : "") : t("Lettre {ch}", { ch: tile.ch }) + (tile.silent ? t(" (muette)") : ""))
     + (slotIndex != null ? t(", case {n}", { n: slotIndex + 1 }) : "") + (locked && !round.given.has(slotIndex) ? t(", bien placée") : ""));
   if (locked) {
     el.classList.add("locked");
@@ -1015,6 +1333,7 @@ function keyTap(tileId) {
 }
 
 function renderRound() {
+  if (round.isSyl) return renderSylRound();
   const slotsBox = $("slots");
   slotsBox.innerHTML = "";
   let group = document.createElement("div");
@@ -1128,7 +1447,7 @@ function onKey(e) {
     }
     return;
   }
-  if (Array.from(e.key).length !== 1 || !isLetter(e.key)) return;
+  if (round.isSyl || Array.from(e.key).length !== 1 || !isLetter(e.key)) return;
   const free = round.placement.findIndex((x, i) => x == null && !round.locked[i]);
   if (free === -1) return;
   const key = e.key.toLocaleLowerCase("fr-FR");
@@ -1239,6 +1558,7 @@ function checkRound() {
 
 function validate() {
   if (!round || round.done || round.placement.some((x) => x == null)) return;
+  if (round.isSyl) return validateSyl();
   round.attempts++;
   // Première réponse proposée, gardée pour l'historique (le parent peut revoir les erreurs).
   if (round.firstAnswer == null) {
@@ -1314,6 +1634,7 @@ function skipWord() {
   if (!round || round.done) return;
   round.done = true;
   if (round.multPlay) return skipMultRound();
+  if (round.isSyl) return skipSyl();
   if (round.choice) {
     run.results.push({ word: round.word, success: false, skipped: true, attempts: Math.max(1, round.attempts), hints: 0, firstAnswer: round.firstAnswer });
     $("skip-btn").disabled = true;
@@ -1363,7 +1684,7 @@ function nextWord(delay) {
       last.attempts = all.reduce((n, r) => n + (r.attempts || 1), 0);
       chain.done = [];
     }
-    run.index++;
+    run.index += current.count || 1; // syllabes : plusieurs mots sur le même écran
     if (run.index >= run.words.length) showListResults();
     else startRound();
   };
@@ -1478,7 +1799,7 @@ function showListResults() {
   $("result-title").textContent = ratio === 1 ? t("Tout est juste !") : cheer();
   $("result-mascot").textContent = ["🦉", "🏆", "🌈", "🚀", "💪", "🎉"][Math.floor(Math.random() * 6)];
   $("result-score").textContent = t(ratio === 1
-    ? { spell: "Tu as reconstruit tous les mots. 🌟", missing: "Tu as trouvé toutes les lettres. 🌟", choose: "Tu as trouvé tous les bons mots. 🌟", mult: "Tous tes calculs sont justes. 🌟" }[play.kind]
+    ? { spell: "Tu as reconstruit tous les mots. 🌟", missing: "Tu as trouvé toutes les lettres. 🌟", choose: "Tu as trouvé tous les bons mots. 🌟", syllables: "Tu as assemblé tous les mots. 🌟", mult: "Tous tes calculs sont justes. 🌟" }[play.kind]
     : play.kind === "mult" ? "Tu as bien travaillé. Regardons les calculs ensemble." : "Tu as bien travaillé. Regardons les mots ensemble.");
   const list = $("result-list");
   list.innerHTML = "";
@@ -1502,6 +1823,9 @@ function showListResults() {
     }
     if (r.skipped) {
       li.appendChild(wordRow(chars, r.word, null, null, t("Mot passé")));
+    } else if (play.mode === "continuous" && !r.success && r.sylAnswer) {
+      li.appendChild(sylAnswerRow(r.sylAnswer));
+      li.appendChild(wordRow(chars, r.word, null, null, t("La bonne réponse")));
     } else if (play.mode === "continuous" && !r.success) {
       li.appendChild(wordRow(chars, r.word, r.answer, r.ok, t("Ta réponse")));
       li.appendChild(wordRow(chars, r.word, null, null, t("La bonne réponse")));
@@ -1536,8 +1860,8 @@ function renderPathDots(box, path, currentDone) {
   }));
 }
 
-const KIND_ICONS = { spell: "🔤", missing: "🧩", choose: "👀" };
-const STEP_NAMES = { spell: "Recomposer le mot", missing: "Lettres manquantes", choose: "Le bon mot parmi 3" };
+const KIND_ICONS = { spell: "🔤", missing: "🧩", choose: "👀", syllables: "🧱" };
+const STEP_NAMES = { spell: "Recomposer le mot", missing: "Lettres manquantes", choose: "Le bon mot parmi 3", syllables: "Assembler les syllabes" };
 
 /** Fin d'une étape de parcours (pas la dernière) : on enchaîne, ou on fait une pause. */
 function showStepDone() {

@@ -11,6 +11,7 @@ export const PHRASES = [
   { key: "instr_spell", text: "Écoute le mot, puis range les lettres dans les cases." },
   { key: "instr_missing", text: "Écoute le mot, puis mets les lettres qui manquent." },
   { key: "instr_choose", text: "Écoute le mot, puis touche celui qui est bien écrit." },
+  { key: "instr_syllables", text: "Écoute les mots, puis range les syllabes dans les cases." },
   { key: "instr_mult", text: "Trouve le résultat du calcul." },
   { key: "instr_mult_type", text: "Écris le résultat du calcul avec les chiffres." },
   { key: "instr_mult_fill", text: "Remplis le premier groupe, puis copie-le autant de fois qu'il faut." },

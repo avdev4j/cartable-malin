@@ -568,7 +568,7 @@ function renderSessions() {
             el("div", { className: "badges" },
               el("span", { className: "badge", textContent: `${kind.icon} ${kind.label}` }),
               el("span", { className: "badge", textContent: s.mode === "continuous" ? t("⏩ Continu") : t("🎯 Correction immédiate") }),
-              ["spell", "missing"].includes(s.kind || "spell") ? el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }) : null,
+              ["spell", "missing", "syllables"].includes(s.kind || "spell") ? el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }) : null,
               s.kind === "path" ? el("span", { className: "badge", textContent: stepsText(s.config.steps) }) : null,
               mult ? el("span", { className: "badge", textContent: multStepsText(multStepsOf(s.config)) }) : null,
             ),
@@ -714,23 +714,24 @@ function renderOptionsSummary() {
   const d = state.draft;
   if (!d) return;
   const parts = [];
-  if (["spell", "missing"].includes(d.kind)) parts.push(LEVELS[d.level] || LEVELS.normal);
+  if (["spell", "missing", "syllables"].includes(d.kind)) parts.push(LEVELS[d.level] || LEVELS.normal);
   if (d.kind === "path") parts.push(t("{n} étapes", { n: d.config.steps.length }));
+  if (usesSyllables(d)) parts.push(t("🧱 {n} mots par écran", { n: d.config.syl_max || 3 }));
   if (d.kind === "mult" && d.level === "help" && d.config.mult_steps.includes("choose")) parts.push(t("💡 image d'aide"));
   parts.push(d.mode === "continuous" ? t("⏩ Continu") : t("🎯 Correction immédiate"));
   if (d.kind !== "mult" && d.config.show_model) parts.push(d.config.model_time ? t("👀 mot montré {s} s", { s: d.config.model_time }) : t("👀 mot montré avant"));
-  if (["spell", "missing", "path"].includes(d.kind) && d.article) parts.push(t("article à recomposer"));
+  if (["spell", "missing", "syllables", "path"].includes(d.kind) && d.article) parts.push(t("article à recomposer"));
   $("session-options-sum").textContent = parts.join(" · ");
 }
 
 function newDraft() {
-  return { child_id: state.children[0]?.id, kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups" }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
+  return { child_id: state.children[0]?.id, kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, syl_max: 3, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups" }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
 }
 /** Ouvre le formulaire pour modifier une session, ou pour la dupliquer (nouvelle session pré-remplie). */
 function openDraft(s, copy, kind = null) {
   state.draft = {
     id: copy ? undefined : s.id, child_id: s.child_id, mode: s.mode, level: s.level || "normal", article: !!s.article,
-    kind: s.kind || "spell", config: { tables: [2], count: 5, max: 10, ...(s.config || {}), steps: cloneSteps(s.config?.steps || DEFAULT_STEPS) },
+    kind: s.kind || "spell", config: { tables: [2], count: 5, max: 10, syl_max: 3, ...(s.config || {}), steps: cloneSteps(s.config?.steps || DEFAULT_STEPS) },
     word_ids: s.word_ids.slice(), name: copy ? t("{name} (copie)", { name: s.name }) : s.name, q: "", tags: [],
   };
   state.draft.config.mult_steps = s.kind === "mult" ? multStepsOf(s.config || {}) : MULT_STEPS.slice();
@@ -772,6 +773,7 @@ function renderSessionForm() {
 function updateCreateButton() {
   const d = state.draft;
   if (!d) return;
+  renderSylField(); // l'exemple de répartition suit le nombre de mots
   $("session-create").disabled = !d.child_id || (d.kind === "mult" ? !d.config.tables.length || !d.config.mult_steps.length : !d.word_ids.length);
 }
 
@@ -806,7 +808,7 @@ function renderSteps() {
     el("span", { className: "path-step-n", textContent: t("Étape {n}", { n: i + 1 }) }),
     el("select", {
       "aria-label": t("Activité de l'étape {n}", { n: i + 1 }),
-      onchange: (e) => { st.kind = e.target.value; st.level = st.level || "normal"; renderSteps(); renderOptionsSummary(); },
+      onchange: (e) => { st.kind = e.target.value; st.level = st.level || "normal"; renderSteps(); renderSylField(); renderOptionsSummary(); },
     }, ...STEP_KINDS.map((k) => el("option", { value: k, selected: st.kind === k, textContent: `${KINDS[k].icon} ${KINDS[k].label}` }))),
     el("select", {
       "aria-label": t("Niveau de l'étape {n}", { n: i + 1 }),
@@ -814,9 +816,29 @@ function renderSteps() {
     }, ...Object.entries(st.kind === "choose" ? CHOICE_LEVELS : LEVELS).map(([v, label]) => el("option", { value: v, selected: (st.level || "normal") === v, textContent: label }))),
     el("button", {
       type: "button", className: "btn btn-icon btn-del", textContent: "✕", "aria-label": t("Retirer l'étape {n}", { n: i + 1 }),
-      disabled: steps.length <= 2, onclick: () => { steps.splice(i, 1); renderSteps(); renderOptionsSummary(); },
+      disabled: steps.length <= 2, onclick: () => { steps.splice(i, 1); renderSteps(); renderSylField(); renderOptionsSummary(); },
     }))));
   $("session-step-add").disabled = steps.length >= 4;
+}
+
+/** La mission fait-elle assembler des syllabes (seule ou comme étape d'un parcours) ? */
+const usesSyllables = (d) => d.kind === "syllables" || (d.kind === "path" && d.config.steps.some((st) => st.kind === "syllables"));
+
+/** Syllabes : combien de mots au plus sur un écran. Les mots sont répartis au plus juste entre les écrans. */
+function renderSylField() {
+  const d = state.draft;
+  const on = usesSyllables(d);
+  $("session-syl-field").classList.toggle("hidden", !on);
+  if (!on) return;
+  const max = d.config.syl_max || 3;
+  $("session-syl-max").value = String(max);
+  const n = d.word_ids.length;
+  const k = Math.ceil(Math.min(n, 10) / max);
+  const sizes = Array.from({ length: k }, (_, i) => Math.round(((i + 1) * Math.min(n, 10)) / k) - Math.round((i * Math.min(n, 10)) / k));
+  const example = n > max && n <= 10 ? " " + t("Avec ces {n} mots : {sizes} mots.", { n, sizes: sizes.join(t(" puis ")) }) : "";
+  $("session-syl-hint").textContent = t("Les syllabes de plusieurs mots sont mélangées, et l'enfant reforme chaque mot.") + " "
+    + t("Les mots sont répartis au plus juste entre les écrans : 5 mots avec 3 au plus, ça fait 3 puis 2.") + example
+    + " " + t("Avec aide : l'ampoule place la syllabe suivante. Avancé : quelques syllabes en trop se glissent parmi les bonnes.");
 }
 
 /** Type d'activité : montre seulement les réglages utiles. */
@@ -835,6 +857,7 @@ function renderKind() {
   $("session-article-field").classList.toggle("hidden", mult || d.kind === "choose");
   $("session-path").classList.toggle("hidden", d.kind !== "path");
   if (d.kind === "path") renderSteps();
+  renderSylField();
   $("session-model-field").classList.toggle("hidden", mult);
   $("session-tables").replaceChildren(...Array.from({ length: 10 }, (_, i) => i + 1).map((tb) => {
     const on = d.config.tables.includes(tb);
@@ -1235,6 +1258,7 @@ export function initDashboard() {
     $("session-model-time-field").classList.toggle("hidden", !e.target.checked);
     renderOptionsSummary();
   });
+  $("session-syl-max").addEventListener("change", (e) => { state.draft.config.syl_max = Number(e.target.value); renderSylField(); renderOptionsSummary(); });
   $("session-model-time").addEventListener("change", (e) => { state.draft.config.model_time = Number(e.target.value); renderOptionsSummary(); });
   $("session-count").addEventListener("change", (e) => { state.draft.config.count = Number(e.target.value); });
   $("session-max").addEventListener("change", (e) => { state.draft.config.max = Number(e.target.value); renderKind(); });

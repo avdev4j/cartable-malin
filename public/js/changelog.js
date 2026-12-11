@@ -26,6 +26,25 @@ export const CHANGELOG = [
   },
   {
     date: "2026-12-11",
+    title: "Nouvelle activité : assembler les syllabes",
+    items: [
+      "🧱 L'enfant voit plusieurs mots à la fois, chacun avec son 🔊 et ses cases. Les syllabes de ces mots sont mélangées en dessous, et il les range pour reformer chaque mot.",
+      "Tu choisis combien de mots au plus sur un écran (2 à 5, 3 par défaut). Les mots sont répartis au plus juste : 5 mots avec 3 au plus, ça fait un écran de 3 puis un de 2.",
+      "Avec aide, l'ampoule place la syllabe suivante. En avancé, quelques syllabes en trop se glissent parmi les bonnes, tirées d'erreurs plausibles (son proche, lettre doublée).",
+      "L'activité existe seule ou comme étape d'un parcours, par exemple entre « Le bon mot parmi 3 » et « Recomposer le mot ». Comme « Le bon mot parmi 3 », elle ne fait pas monter un mot de boîte de révision.",
+    ],
+    en: {
+      title: "New activity: put the syllables together",
+      items: [
+        "🧱 The child sees several words at once, each with its own 🔊 and boxes. The syllables of these words are mixed up below, and the child puts them in order to rebuild each word.",
+        "You choose the most words on one screen (2 to 5, 3 by default). Words are shared out as evenly as possible: 5 words with up to 3 gives one screen of 3, then one of 2.",
+        "With help, the light bulb places the next syllable. At the advanced level, a few extra syllables sneak in among the right ones, based on likely mistakes (a similar sound, a doubled letter).",
+        "The activity works on its own or as a step in a path, for example between \"The right word out of 3\" and \"Build the word\". Like \"The right word out of 3\", it doesn't move a word up a review box.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-11",
     title: "Tables : l'enfant passe lui-même au calcul suivant",
     items: [
       "Après une bonne réponse ou un calcul passé, la correction reste affichée. L'enfant touche « Calcul suivant » quand il a fini de lire. Avant, le calcul suivant arrivait tout seul au bout de 2 à 4 secondes.",

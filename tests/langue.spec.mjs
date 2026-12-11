@@ -40,6 +40,8 @@ test("langue : tout le QG et une mission en anglais, sans texte oublié", async 
   await expect(page.getByText("Missions", { exact: true }).first()).toBeVisible();
   await page.click("text=+ New mission");
   await page.waitForTimeout(400);
+  await page.click('.kind-choice:has-text("Put the syllables together")');
+  await page.waitForTimeout(300);
   expect(await missing(page)).toEqual([]);
 
   await page.goto(`/#/play/${s.id}`);
@@ -48,6 +50,14 @@ test("langue : tout le QG et une mission en anglais, sans texte oublié", async 
   await expect(page.locator("#progress-bar")).toHaveAttribute("aria-valuetext", "Word 1 of 2");
   await expect(page.locator("#validate-btn")).toContainText("Check");
   await page.click("text=Skip this word");
+  await page.waitForTimeout(600);
+
+  const syl = await (await page.request.post("/api/sessions", { data: { child_id: child.id, kind: "syllables", word_ids: ids, level: "help" } })).json();
+  await page.goto(`/#/play/${syl.id}`);
+  await page.click("#play-intro-start");
+  await expect(page.locator("#skip-btn")).toContainText("Skip these words");
+  await page.locator("#tray .tile").first().click();
+  await page.click("text=Skip these words");
   await page.waitForTimeout(600);
 
   await page.goto(`/#/play/${mult.id}`);
