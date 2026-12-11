@@ -1073,3 +1073,25 @@ a.btn { text-decoration: none; display: inline-block; }
 .path-dots.small { justify-content: flex-start; margin: 4px 0 0; gap: 5px; }
 .path-dots.small .path-dot { width: 30px; height: 30px; font-size: 15px; border-width: 2px; }
 .path-next { display: grid; gap: 12px; justify-items: center; }
+
+/* ---------- Assembler les syllabes : une ligne par mot ---------- */
+/* Les lignes sont alignées à gauche dans un bloc centré : les cases des mots commencent au même endroit. */
+.slots.syl-rows { display: grid; grid-template-columns: minmax(0, max-content); justify-content: center; gap: 14px; }
+.syl-row { display: flex; align-items: center; justify-content: flex-start; gap: 10px; flex-wrap: wrap; }
+.btn-listen.btn-listen-small { width: 52px; height: 52px; font-size: 26px; box-shadow: 0 4px 0 #0890b3; animation: none; flex: none; }
+.slot.syl-slot { width: auto; min-width: calc(var(--tile-size) * 1.6); padding: 0; }
+.slot.syl-slot.filled { min-width: 0; }
+.tile.syl-tile { width: auto; min-width: calc(var(--tile-size) * 1.2); padding: 0 calc(var(--tile-size) * .18); gap: 1px; }
+.tile.syl-tile .silent { color: var(--silent-ink); background: var(--silent-bg); border-radius: 6px; padding: 0 2px; }
+body.mirror-on .tile.syl-tile .mir-b { color: #1e6fd9; }
+body.mirror-on .tile.syl-tile .mir-d { color: #d63031; }
+body.mirror-on .tile.syl-tile .mir-p { color: #1e9e55; }
+body.mirror-on .tile.syl-tile .mir-q { color: #e17000; }
+body.mirror-on .tile.syl-tile .mir-m { color: #8e44ad; }
+body.mirror-on .tile.syl-tile .mir-n { color: #00897b; }
+body.mirror-on .tile.syl-tile .silent[class*="mir-"] { color: var(--silent-ink); }
+body.spacing-on .tile.syl-tile { letter-spacing: .12em; }
+.result-syl { display: flex; flex-direction: column; gap: 4px; }
+.result-fixed { font-family: var(--font-letters); font-size: 24px; font-weight: 700; white-space: pre; }
+.mini.syl-mini { padding: 0 8px; }
+.mini.syl-mini .silent { color: var(--silent-ink); background: var(--silent-bg); border-radius: 4px; }
