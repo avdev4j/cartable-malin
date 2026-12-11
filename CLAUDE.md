@@ -2,6 +2,8 @@
 
 ## Commits
 
+Les messages de commit (titre et corps), y compris ceux des commits de squash, sont écrits en anglais.
+
 Chaque commit doit contenir ce trailer, y compris les commits de squash créés au moment de fusionner une PR :
 
 ```
@@ -14,4 +16,4 @@ Co-authored-by: Anthony <37835668+avdev4j@users.noreply.github.com>
 
 ## README
 
-Le README existe en deux langues : `README.md` (français) et `README.en.md` (anglais). Toute modification de l'un doit être reportée dans l'autre.
+`README.md` contient deux parties : anglais puis français. Toute modification d'une partie doit être reportée dans l'autre.
