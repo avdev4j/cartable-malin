@@ -2,7 +2,7 @@
  * - Fichiers de l'app : réseau d'abord (pour recevoir les mises à jour), copie locale si hors ligne.
  * - Enregistrements de voix (adresse versionnée ?v=), polices et icônes : copie locale d'abord.
  * - Le reste de l'API n'est jamais mis en cache. */
-const CACHE = "cm-v35"; // à changer à chaque mise en ligne : les appareils prennent alors la nouvelle version
+const CACHE = "cm-v36"; // à changer à chaque mise en ligne : les appareils prennent alors la nouvelle version
 const SHELL = ["/", "/style.css", "/js/main.js", "/js/api.js", "/js/util.js", "/js/audio.js", "/js/game.js",
   "/js/dashboard.js", "/js/wordlists.js", "/js/account.js", "/js/recordall.js", "/js/learning.js", "/js/passkey.js", "/js/admin.js", "/js/changelog.js", "/js/say.js", "/js/i18n.js", "/js/i18n-en.js", "/js/recre.js", "/apps/registry.js", "/apps/jardin/app.js", "/apps/commun/moteur.js", "/apps/commun/course.js", "/apps/commun/fusee.js", "/apps/commun/sources.js", "/apps/course-mots/app.js", "/apps/course-calcul/app.js", "/apps/fusee-mots/app.js", "/apps/fusee-calcul/app.js", "/manifest.webmanifest", "/icons/icon-192.png"];
 
@@ -43,7 +43,10 @@ self.addEventListener("fetch", (e) => {
     }));
     return;
   }
-  e.respondWith(fetch(req).then((res) => {
+  // « no-cache » : on demande toujours au serveur si le fichier a changé, sans se fier au cache HTTP du navigateur
+  // (Safari gardait parfois d'anciens modules après une mise en ligne). Une page (navigate) ne peut pas être recopiée.
+  const fresh = req.mode === "navigate" ? req : new Request(req, { cache: "no-cache" });
+  e.respondWith(fetch(fresh).then((res) => {
     if (res.ok && res.status === 200 && res.type === "basic") {
       const copy = res.clone();
       caches.open(CACHE).then((c) => c.put(req.mode === "navigate" ? "/" : req, copy));

@@ -10,3 +10,23 @@
 
 /icons/*
   Cache-Control: public, max-age=604800
+
+# Fichiers de l'app : le navigateur redemande toujours s'ils ont changé (réponse 304 rapide s'ils sont identiques).
+# Sans ça, Safari peut garder d'anciens modules JS après une mise en ligne et mélanger deux versions de l'app.
+/
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/sw.js
+  Cache-Control: no-cache
+
+/style.css
+  Cache-Control: no-cache
+
+/js/*
+  Cache-Control: no-cache
+
+/apps/*
+  Cache-Control: no-cache
