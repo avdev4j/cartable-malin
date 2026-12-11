@@ -207,6 +207,8 @@ function renderProgress() {
 
 /** Rythme : « auto » passe au mot suivant tout seul, « manual » attend que l'enfant touche « Mot suivant ». */
 const manualPace = () => play && play.settings.pace === "manual";
+/** En calcul, l'enfant passe toujours lui-même au suivant : il a le temps de lire la correction. */
+const waitForNext = () => manualPace() || (play && play.kind === "mult");
 const calm = () => play && play.settings.calm;
 function celebrate(n) {
   if (calm()) return;
@@ -1307,7 +1309,7 @@ function nextWord(delay) {
     else startRound();
   };
   // Après une réponse juste ou un mot passé, l'enfant qui le souhaite passe lui-même au suivant.
-  if (manualPace() && delay > 1000) {
+  if (waitForNext() && delay > 1000) {
     const btn = $("next-word-btn");
     if (play.kind === "mult") btn.textContent = moreStages ? "➡ Continuer" : "➡ Calcul suivant";
     $("validate-btn").classList.add("hidden");
@@ -1632,6 +1634,10 @@ function renderFontPanel() {
   $("screen-toggles").replaceChildren(...toggles(SCREEN_TOGGLES));
   $("sound-toggles").replaceChildren(...toggles(SOUND_TOGGLES));
   $("pace-toggles").replaceChildren(...toggles(PACE_TOGGLES));
+  // En calcul, le bouton « Calcul suivant » est toujours là : le réglage ne servirait à rien.
+  const noPace = play.kind === "mult";
+  $("pace-title").classList.toggle("hidden", noPace);
+  $("pace-toggles").classList.toggle("hidden", noPace);
 }
 /** Bloque le défilement de la page derrière une fenêtre (sur iOS, overflow: hidden ne suffit pas). */
 let lockedY = null;

@@ -29,7 +29,13 @@ test("tables de multiplication : 3 réponses, la bonne fait avancer", async ({ p
       await expect(wrong).toHaveClass(/wrong/);
     }
     await page.locator(".choice-answer", { hasText: new RegExp(`^${a * b}$`) }).click();
-    await page.waitForTimeout(1700);
+    if (i === 0) {
+      // L'enfant a le temps de lire : on ne passe au calcul suivant qu'avec le bouton.
+      await page.waitForTimeout(2000);
+      await expect(page.locator("#progress-text")).toHaveText("1/10");
+    }
+    await expect(page.locator("#next-word-btn")).toHaveText("➡ Calcul suivant");
+    await page.click("#next-word-btn");
   }
   await expect(page.locator("#screen-results")).toBeVisible();
   await expect(page.locator("#sticker-new")).toContainText("Nouvel autocollant");
@@ -53,7 +59,8 @@ test("tables : écrire le résultat au pavé de chiffres", async ({ page }) => {
     await expect(page.locator(".num-entry")).toHaveText(String(a * b));
     await page.locator(".num-ok").click();
     await expect(page.locator("#prompt")).toHaveText(`${a} × ${b} = ${a * b}`);
-    await page.waitForTimeout(1700);
+    await expect(page.locator("#next-word-btn")).toHaveText("➡ Calcul suivant");
+    await page.click("#next-word-btn");
   }
   await expect(page.locator("#screen-results")).toBeVisible();
   expect(errors).toEqual([]);
@@ -102,7 +109,8 @@ test("tables : remplir un groupe, puis le copier", async ({ page }) => {
     await page.locator(".group-done").click();
     await expect(page.locator("#prompt")).toHaveText(`${a} × ${b} = ${a * b}`);
     await expect(page.locator(".build-summary")).toContainText(`ça fait ${a * b}`);
-    await page.waitForTimeout(4400);
+    await expect(page.locator("#next-word-btn")).toHaveText("➡ Calcul suivant");
+    await page.click("#next-word-btn");
   }
   // Passer un calcul : les groupes complets sont montrés.
   const [, a, b] = /(\d+) × (\d+)/.exec(await page.locator("#prompt").textContent());
@@ -136,25 +144,32 @@ test("tables : chaque calcul enchaîne construire, trouver parmi 3 et écrire", 
   for (let g = 1; g < Number(b); g++) await page.locator(".group-copy").click();
   await page.locator(".group-done").click();
   await expect(page.locator(".build-summary")).toContainText(`ça fait ${a * b}`);
+  await expect(page.locator("#next-word-btn")).toHaveText("➡ Continuer");
+  await page.click("#next-word-btn");
   // 2. Le même calcul, trouver parmi 3, avec l'image d'aide.
   await stage(1);
   await expect(page.locator("#prompt")).toHaveText(`${a} × ${b} = ?`, { timeout: 8000 });
   await expect(page.locator(".choice-answer")).toHaveCount(3);
   await expect(page.locator(".groups-picture")).toBeVisible();
   await page.locator(".choice-answer", { hasText: new RegExp(`^${a * b}$`) }).click();
+  await page.click("#next-word-btn");
   // 3. Le même calcul, écrire le résultat.
   await stage(2);
   await expect(page.locator(".num-pad")).toBeVisible({ timeout: 8000 });
   for (const d of String(a * b)) await page.locator(".num-key", { hasText: new RegExp(`^${d}$`) }).click();
   await page.locator(".num-ok").click();
+  await expect(page.locator("#next-word-btn")).toHaveText("➡ Calcul suivant");
+  await page.click("#next-word-btn");
   // Puis le calcul suivant, qui recommence par la construction.
   await expect(page.locator("#progress-text")).toHaveText("2/3", { timeout: 8000 });
   await stage(0);
   await expect(page.locator(".group-ready")).toBeVisible();
   // Passer un calcul le termine, quelle que soit la façon de jouer.
   await page.click("#skip-btn");
+  await page.click("#next-word-btn");
   await expect(page.locator("#progress-text")).toHaveText("3/3", { timeout: 8000 });
   await page.click("#skip-btn");
+  await page.click("#next-word-btn");
   await expect(page.locator("#screen-results")).toBeVisible({ timeout: 8000 });
   await expect(page.locator("#result-list li")).toHaveCount(3);
   expect(errors).toEqual([]);
