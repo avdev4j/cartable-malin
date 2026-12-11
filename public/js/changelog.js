@@ -14,6 +14,15 @@ export const CHANGELOG = [
     ],
   },
   {
+    date: "2026-12-11",
+    title: "Tables : l'enfant passe lui-même au calcul suivant",
+    items: [
+      "Après une bonne réponse ou un calcul passé, la correction reste affichée. L'enfant touche « Calcul suivant » quand il a fini de lire. Avant, le calcul suivant arrivait tout seul au bout de 2 à 4 secondes.",
+      "Quand un calcul enchaîne plusieurs façons de jouer, le bouton « Continuer » mène à la suivante.",
+      "Le réglage « Je passe moi-même à la suite » n'apparaît plus dans ⚙️ pendant les tables, puisque l'enfant passe toujours lui-même au calcul suivant.",
+    ],
+  },
+  {
     date: "2026-12-10",
     title: "Le bon mot parmi 3 : les mots suivent les réglages de lecture",
     items: [
