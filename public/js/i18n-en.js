@@ -482,6 +482,8 @@ export const EN = {
   "Lettres plus espacées": "More space between letters",
   "Lettres qui se ressemblent en couleur (b, d, p, q, m, n)": "Letters that look alike in colour (b, d, p, q, m, n)",
   "Syllabes en couleur (mot modèle, corrections, cases en niveau « avec aide »)": "Syllables in colour (model word, corrections, boxes at the \"with help\" level)",
+  "Sons en blocs : un arc sous les lettres qui font un seul son (ch, ou, eau), en orange pour le son travaillé dans la mission":
+    "Sound blocks: an arc under letters that make one sound (sh, ee, igh), in orange for the sound the mission works on",
   "Mots tout en minuscules (sans majuscule au début)": "Words all in lower case (no capital at the start)",
   "🎨 Écran": "🎨 Screen",
   "Fond": "Background",
@@ -650,6 +652,7 @@ export const EN = {
   "Bonjour": "Hello",
   "b d p q en couleur": "b d p q in colour",
   "Syllabes en couleur": "Syllables in colour",
+  "Sons en blocs": "Sound blocks",
   "Lettres espacées": "Spaced-out letters",
   "Mode calme": "Calm mode",
   "Lire les consignes": "Read instructions aloud",
@@ -789,6 +792,7 @@ export const EN = {
   "Indice : placer la syllabe suivante": "Hint: place the next syllable",
   "Pose d'abord une syllabe toi-même. Ensuite, l'ampoule pourra t'aider 💡": "Place a syllable yourself first. Then the light bulb can help you 💡",
   "Syllabe {ch}": "Syllable {ch}",
+  "Son {ch}": "Sound {ch}",
   "(avec une lettre muette)": "(with a silent letter)",
   "Tu as assemblé tous les mots. 🌟": "You put all the words together. 🌟",
 

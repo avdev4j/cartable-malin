@@ -743,7 +743,7 @@ async function stepPayload(db, s, wordsBase = "/api/words") {
   const words = kind === "mult" ? multQuestions(JSON.parse(s.config || "{}")) : [];
   if (ids.length) {
     const { results } = await db.prepare(
-      `SELECT id, text, lang, silent, audio_v, (audio IS NOT NULL) AS has_audio FROM words
+      `SELECT id, text, lang, silent, tags, audio_v, (audio IS NOT NULL) AS has_audio FROM words
        WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))`).bind(pid, JSON.stringify(ids)).all();
     const byId = new Map(results.map((w) => [w.id, wordOut(w)]));
     for (const id of ids) if (byId.has(id)) words.push(byId.get(id));
@@ -1122,6 +1122,7 @@ const SETTINGS_DEFAULTS = {
   sounds: true,            // petits sons du jeu
   mirror_colors: true,     // b/d/p/q… en couleur
   syllables: true,         // syllabes colorées
+  graphemes: false,        // sons en blocs : arc sous « ou », « ch »…, son de la mission en couleur
   spacing: false,          // lettres plus espacées
   pace: "auto",            // auto : mot suivant tout seul | manual : l'enfant touche « Mot suivant »
   calm: false,             // mode calme : ni confettis, ni son d'erreur, moins d'animations
@@ -1141,6 +1142,7 @@ function cleanSettings(v) {
     sounds: bool("sounds"),
     mirror_colors: bool("mirror_colors"),
     syllables: bool("syllables"),
+    graphemes: bool("graphemes"),
     spacing: bool("spacing"),
     pace: pick("pace", ["auto", "manual"]),
     calm: bool("calm"),

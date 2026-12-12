@@ -1282,3 +1282,23 @@ body.spacing-on .arcade-heard { letter-spacing: .12em; }
 .recre-info p, .recre-info-list { line-height: 1.5; }
 .recre-info-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
 .recre-studies a { font-weight: 700; }
+
+/* ---------- Sons en blocs : un arc sous les lettres qui font un seul son ---------- */
+.gph { position: relative; display: inline-flex; align-items: center; gap: inherit; }
+.choice-answer .gph { gap: 0; }
+.gph.gph-show::after, .tile.gph-tile::after {
+  content: ""; position: absolute; left: 10%; right: 10%; bottom: -10px; height: 8px;
+  border: 3px solid #475569; border-top: 0; border-radius: 0 0 999px 999px; pointer-events: none;
+}
+.choice-answer .gph.gph-show::after { bottom: -4px; height: 6px; }
+.tile.gph-tile { position: relative; }
+.tile.gph-tile::after { bottom: -16px; }
+.slot .tile.gph-tile::after { bottom: -13px; }
+/* Le son travaillé dans la mission : un arc plus épais, en orange. */
+.gph.gph-target.gph-show::after, .tile.gph-tile.gph-target::after { border-color: #f08c00; border-width: 5px; height: 9px; }
+body.theme-contrast .gph.gph-show::after, body.theme-contrast .tile.gph-tile::after { border-color: #000; }
+body.theme-contrast .gph.gph-target.gph-show::after, body.theme-contrast .tile.gph-tile.gph-target::after { border-color: #b35900; }
+.slots .slot-word .gph { padding-bottom: 6px; }
+.slot.gph-slot { width: auto; min-width: calc(var(--tile-size) * 1.5); padding: 0; }
+.slot.gph-slot.filled { min-width: 0; }
+.result-word { row-gap: 14px; }

@@ -276,7 +276,12 @@ function settingsEditor(st, rerender) {
     ...[["b", "mir-b"], ["o", ""], ["n", "mir-n syl-a"], ["b", "mir-b syl-b"], ["o", "syl-b"], ["n", "mir-n syl-b"]].map(([c, cl], i) =>
       el("span", { className: `mini ${i < 3 ? "syl-a" : "syl-b"} ${st.mirror_colors ? cl : ""}`, textContent: i === 0 && !st.lowercase ? "B" : c })),
     el("span", { className: "preview-sep", textContent: "  " }),
-    ...["d", "p", "q", "m"].map((c) => el("span", { className: `mini ${st.mirror_colors ? "mir-" + c : ""}`, textContent: c })));
+    ...["d", "p", "q", "m"].map((c) => el("span", { className: `mini ${st.mirror_colors ? "mir-" + c : ""}`, textContent: c })),
+    // Sons en blocs : « chapeau », avec un arc sous « ch » et sous « eau ».
+    ...(st.graphemes ? [el("span", { className: "preview-sep", textContent: "  " }),
+      ...[["c", "h"], ["a"], ["p"], ["e", "a", "u"]].map((g) => (g.length > 1
+        ? el("span", { className: "gph gph-show" }, ...g.map((c) => el("span", { className: "mini", textContent: c })))
+        : el("span", { className: "mini", textContent: g[0] })))] : []));
   return el("div", { className: "settings" },
     el("h3", { textContent: t("⚙️ Réglages de l'enfant") }),
     el("p", { className: "hint", textContent: t("Ce sont ses réglages de départ pour toutes ses missions. Pendant une mission, l'enfant peut les changer avec le bouton ⚙️.") }),
@@ -291,6 +296,7 @@ function settingsEditor(st, rerender) {
     toggle("spacing", "Lettres plus espacées"),
     toggle("mirror_colors", "Lettres qui se ressemblent en couleur (b, d, p, q, m, n)"),
     toggle("syllables", "Syllabes en couleur (mot modèle, corrections, cases en niveau « avec aide »)"),
+    toggle("graphemes", "Sons en blocs : un arc sous les lettres qui font un seul son (ch, ou, eau), en orange pour le son travaillé dans la mission"),
     toggle("lowercase", "Mots tout en minuscules (sans majuscule au début)"),
     el("h4", { className: "settings-section", textContent: t("🎨 Écran") }),
     el("div", { className: "setting" }, el("span", { textContent: t("Fond") }), choice("theme", THEMES)),
