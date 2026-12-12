@@ -59,7 +59,7 @@ const fail = (status, message) => { throw new HttpError(status, message); };
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 12;
+const SCHEMA_VERSION = 13;
 
 async function ensureSchema(env) {
   if (schemaReady) return;
@@ -258,6 +258,11 @@ async function migrate(db, version) {
       child_id TEXT NOT NULL, app_id TEXT NOT NULL, off INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL DEFAULT '{}',
       opens INTEGER NOT NULL DEFAULT 0, items INTEGER NOT NULL DEFAULT 0, updated_at INTEGER,
       PRIMARY KEY (child_id, app_id))`);
+  }
+  if (version < 13) {
+    // Sons en blocs : découpe en graphèmes corrigée par le guide (liste JSON des lettres reliées à la suivante).
+    // Vide (NULL) : découpe automatique.
+    await tryRun("ALTER TABLE words ADD COLUMN graphemes TEXT");
   }
 }
 
@@ -492,7 +497,7 @@ async function route(request, url, env, ctx) {
   if (seg[0] === "words" && seg.length === 1 && m === "GET") {
     const [{ results }, counts] = await Promise.all([
       db.prepare(
-        `SELECT w.id, w.text, w.lang, w.silent, w.tags, w.audio_v, (w.audio IS NOT NULL) AS has_audio
+        `SELECT w.id, w.text, w.lang, w.silent, w.tags, w.graphemes, w.audio_v, (w.audio IS NOT NULL) AS has_audio
          FROM words w WHERE w.parent_id = ? ORDER BY w.text COLLATE NOCASE`).bind(pid).all(),
       sessionCounts(db, pid),
     ]);
@@ -503,7 +508,7 @@ async function route(request, url, env, ctx) {
     const out = results.map((w) => ({ ...wordOut(w), duplicate: seen.get(wordKey(w.text, w.lang)) > 1 }));
     const shared = await virtualCatalog(db, parent, new Set(seen.keys()));
     if (!shared.length) return json(out);
-    for (const c of shared) out.push({ id: c.id, text: c.text, lang: c.lang, silent: c.silent, has_audio: false, audio_v: 0, tags: c.tags, session_count: 0, duplicate: false });
+    for (const c of shared) out.push({ id: c.id, text: c.text, lang: c.lang, silent: c.silent, graphemes: null, has_audio: false, audio_v: 0, tags: c.tags, session_count: 0, duplicate: false });
     return json(out.sort((a, b) => a.text.localeCompare(b.text, "fr", { sensitivity: "base" })));
   }
   if (seg[0] === "words" && seg.length === 1 && m === "POST") {
@@ -552,19 +557,24 @@ async function route(request, url, env, ctx) {
     if (seg.length === 2 && m === "PATCH") {
       const b = await body(request);
       if (b.text !== undefined) {
-        // Changer le texte décale les lettres : on efface les lettres muettes.
+        // Changer le texte décale les lettres : on efface les lettres muettes et la découpe en sons.
         const text = cleanWord(b.text);
         const key = wordKey(text, word.lang);
         const dup = await db.prepare("SELECT text FROM words WHERE parent_id = ? AND text_key = ? AND id <> ?").bind(pid, key, word.id).first();
         if (dup) fail(409, `Le mot « ${dup.text} » existe déjà`);
         await db.batch([
-          db.prepare("UPDATE words SET text = ?, text_key = ?, silent = '[]' WHERE id = ?").bind(text, key, word.id),
+          db.prepare("UPDATE words SET text = ?, text_key = ?, silent = '[]', graphemes = NULL WHERE id = ?").bind(text, key, word.id),
           ...(key !== word.text_key ? hideCatalogKey(db, parent, word.text_key) : []),
         ]);
       }
       if (b.silent !== undefined) {
         const silent = Array.isArray(b.silent) ? b.silent.filter((n) => Number.isInteger(n) && n >= 0 && n < 100) : [];
         await db.prepare("UPDATE words SET silent = ? WHERE id = ?").bind(JSON.stringify(silent), word.id).run();
+      }
+      if (b.graphemes !== undefined) {
+        // Lettres reliées à la suivante (sons en blocs) ; null : retour à la découpe automatique.
+        const joins = Array.isArray(b.graphemes) ? [...new Set(b.graphemes.filter((n) => Number.isInteger(n) && n >= 0 && n < 100))].sort((x, y) => x - y) : null;
+        await db.prepare("UPDATE words SET graphemes = ? WHERE id = ?").bind(joins ? JSON.stringify(joins) : null, word.id).run();
       }
       if (b.tags !== undefined) {
         await db.prepare("UPDATE words SET tags = ? WHERE id = ?").bind(JSON.stringify(cleanTags(b.tags)), word.id).run();
@@ -743,7 +753,7 @@ async function stepPayload(db, s, wordsBase = "/api/words") {
   const words = kind === "mult" ? multQuestions(JSON.parse(s.config || "{}")) : [];
   if (ids.length) {
     const { results } = await db.prepare(
-      `SELECT id, text, lang, silent, tags, audio_v, (audio IS NOT NULL) AS has_audio FROM words
+      `SELECT id, text, lang, silent, tags, graphemes, audio_v, (audio IS NOT NULL) AS has_audio FROM words
        WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))`).bind(pid, JSON.stringify(ids)).all();
     const byId = new Map(results.map((w) => [w.id, wordOut(w)]));
     for (const id of ids) if (byId.has(id)) words.push(byId.get(id));
@@ -888,7 +898,7 @@ async function boxUpdates(db, childId, words, now, { promote = true } = {}) {
 /** Mots à revoir aujourd'hui pour un enfant (les plus fragiles d'abord). */
 async function dueWords(db, child, limit = DAILY_MAX) {
   const { results } = await db.prepare(
-    `SELECT w.id, w.text, w.lang, w.silent, w.audio_v, (w.audio IS NOT NULL) AS has_audio, b.box
+    `SELECT w.id, w.text, w.lang, w.silent, w.graphemes, w.audio_v, (w.audio IS NOT NULL) AS has_audio, b.box
      FROM word_boxes b JOIN words w ON w.id = b.word_id
      WHERE b.child_id = ? AND w.parent_id = ? AND b.due_at <= ? ORDER BY b.box, b.due_at LIMIT ?`)
     .bind(child.id, child.parent_id, Date.now(), limit).all();
@@ -1161,6 +1171,7 @@ function childOut(c) {
 function wordOut(w) {
   const out = { id: w.id, text: w.text, lang: w.lang || "fr", silent: JSON.parse(w.silent || "[]"), has_audio: !!w.has_audio, audio_v: w.audio_v };
   if (w.tags !== undefined) out.tags = JSON.parse(w.tags || "[]");
+  if (w.graphemes !== undefined) out.graphemes = w.graphemes ? JSON.parse(w.graphemes) : null;
   if (w.session_count !== undefined) out.session_count = w.session_count;
   return out;
 }
@@ -1178,7 +1189,7 @@ function cleanTags(v) {
 
 async function getWord(db, id) {
   const w = await db.prepare(
-    `SELECT id, parent_id, text, lang, silent, tags, audio_v, (audio IS NOT NULL) AS has_audio FROM words WHERE id = ?`).bind(id).first();
+    `SELECT id, parent_id, text, lang, silent, tags, graphemes, audio_v, (audio IS NOT NULL) AS has_audio FROM words WHERE id = ?`).bind(id).first();
   const { results } = await db.prepare("SELECT word_ids FROM sessions WHERE parent_id = ? AND word_ids LIKE ?")
     .bind(w.parent_id, `%"${w.id}"%`).all();
   w.session_count = results.length;
@@ -1795,8 +1806,8 @@ async function accountRoute(request, seg, m, env, parent) {
       exported_at: new Date().toISOString(),
       account: { email: parent.email },
       children: children.map((c) => ({ ...c, settings: JSON.parse(c.settings || "{}") })),
-      words: (await all("SELECT id, text, lang, silent, tags, (audio IS NOT NULL) AS has_audio FROM words WHERE parent_id = ? ORDER BY text"))
-        .map((w) => ({ ...w, silent: JSON.parse(w.silent || "[]"), tags: JSON.parse(w.tags || "[]"), has_audio: !!w.has_audio }))
+      words: (await all("SELECT id, text, lang, silent, tags, graphemes, (audio IS NOT NULL) AS has_audio FROM words WHERE parent_id = ? ORDER BY text"))
+        .map((w) => ({ ...w, silent: JSON.parse(w.silent || "[]"), tags: JSON.parse(w.tags || "[]"), graphemes: w.graphemes ? JSON.parse(w.graphemes) : null, has_audio: !!w.has_audio }))
         .concat(await exportCatalog(db, parent)),
       missions: (await all("SELECT id, child_id, name, mode, level, review, word_ids, created_at FROM sessions WHERE parent_id = ?"))
         .map((s) => ({ ...s, word_ids: JSON.parse(s.word_ids || "[]") })),
