@@ -6,6 +6,25 @@ import { t, getLang, locale } from "./i18n.js";
 /* Chaque entrée peut avoir sa version anglaise (en : { title, items }). Sans elle, l'entrée reste en français. */
 export const CHANGELOG = [
   {
+    date: "2026-12-12",
+    title: "Sons en blocs",
+    items: [
+      "Un nouveau réglage de lecture, Sons en blocs, relie d'un arc les lettres qui font un seul son : « ch », « ou », « eau ».",
+      "Quand la mission travaille un son (par exemple les mots du son « ou »), ce son a un arc orange dans tous les mots.",
+      "Au niveau Avec aide, l'enfant pose « ou » ou « eau » d'un seul bloc. Aux autres niveaux, l'arc apparaît une fois le mot trouvé, pour ne pas donner la réponse.",
+      "Le réglage est éteint au départ. L'adulte l'allume dans la fiche de l'enfant, et l'enfant peut le changer pendant la mission avec le bouton ⚙️.",
+    ],
+    en: {
+      title: "Sound blocks",
+      items: [
+        "A new reading setting, Sound blocks, joins letters that make one sound with an arc: \"sh\", \"ee\", \"igh\".",
+        "When the mission works on a sound (for example the words with \"sh\"), that sound has an orange arc in every word.",
+        "At the With help level, the child places \"sh\" or \"igh\" as one block. At the other levels, the arc appears once the word is found, so it doesn't give the answer away.",
+        "The setting starts off. The adult turns it on in the child's profile, and the child can change it during the mission with the ⚙️ button.",
+      ],
+    },
+  },
+  {
     date: "2026-12-11",
     title: "La Récré : deux puzzles",
     items: [

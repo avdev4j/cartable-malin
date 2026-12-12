@@ -315,7 +315,7 @@ export function decoyLetters(word, count, lang = "fr") {
 /** Applique les réglages d'un enfant à la page (police, taille, fond, couleurs). */
 export function applyChildSettings(settings) {
   const b = document.body;
-  [...b.classList].filter((c) => /^(font|size|theme)-/.test(c) || ["mirror-on", "syll-on", "spacing-on", "calm"].includes(c)).forEach((c) => b.classList.remove(c));
+  [...b.classList].filter((c) => /^(font|size|theme)-/.test(c) || ["mirror-on", "syll-on", "gph-on", "spacing-on", "calm"].includes(c)).forEach((c) => b.classList.remove(c));
   lowercase = !!(settings && settings.lowercase);
   // Langue de l'enfant (réglée sur sa fiche), sinon celle de l'appareil.
   setLang((settings && settings.lang) || deviceLang());
@@ -324,6 +324,7 @@ export function applyChildSettings(settings) {
   b.classList.add("font-" + settings.font, "size-" + settings.size, "theme-" + settings.theme);
   if (settings.mirror_colors) b.classList.add("mirror-on");
   if (settings.syllables) b.classList.add("syll-on");
+  if (settings.graphemes) b.classList.add("gph-on");
   if (settings.spacing) b.classList.add("spacing-on");
 }
 

@@ -1,6 +1,7 @@
 /* Jeu de l'enfant : recomposer les mots d'une session, groupe par groupe. */
 import { speech, sfx, confetti, setSfx } from "./audio.js";
 import { api } from "./api.js";
+import { graphemes, targetSounds } from "./graphemes.js";
 import { $, el, show, keepFocus, trapFocus, isLetter, displayText, shuffle, FEELINGS, syllableIndexes, mirrorClass, decoyLetters, applyChildSettings, articleLength, wordDistractors, stickerFor, plainText, serverLabel } from "./util.js";
 import { sayText, setPhrases } from "./say.js";
 import { t, tn, getLang } from "./i18n.js";
@@ -29,6 +30,8 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   applyChildSettings(play.settings);
   setSfx(play.settings.sounds !== false);
   play.kind = data.kind || "spell";
+  // Sons en blocs : le son travaillé dans la mission (d'après les tags des mots) prend une couleur.
+  play.target = targetSounds(data.lists.flatMap((l) => l.words));
   $("hint-btn").classList.toggle("hidden", data.level !== "help" || !SLOT_KINDS.includes(play.kind));
   $("play-intro-avatar").textContent = data.child ? data.child.avatar : "🎒";
   $("play-intro-title").textContent = data.child ? t("Salut {name} !", { name: data.child.name }) : t("C'est parti !");
@@ -262,12 +265,27 @@ function startRound() {
   if (play.kind === "syllables") return startSylRound();
   const chars = displayText(word.text);
   const fixedUpTo = play.article ? 0 : articleLength(word.text, wordLang(word)); // « la girafe » : l'article est affiché tout fait (sauf option)
-  const slots = []; // { ci, expected, silent }
-  chars.forEach((ch, ci) => {
-    if (isLetter(ch) && ci >= fixedUpTo) slots.push({ ci, expected: ch, silent: word.silent.includes(ci) });
-  });
+  const marks = gphMarks(word.text, wordLang(word), word.silent);
+  // Sons en blocs, niveau « avec aide » : « ou », « ch », « eau » se posent d'un seul bloc.
+  const unitTiles = gphOn() && play.level === "help" && play.kind === "spell";
+  const slots = []; // { ci, expected, silent } (+ end : dernière lettre d'un bloc de sons)
+  if (unitTiles) {
+    marks.units.forEach((u) => {
+      if (u.start < fixedUpTo) return;
+      const text = chars.slice(u.start, u.end + 1).join("");
+      if (u.end === u.start) slots.push({ ci: u.start, expected: text, silent: word.silent.includes(u.start), target: u.target });
+      else {
+        const mask = Array.from(text).map((_, k) => (word.silent.includes(u.start + k) ? "1" : "0")).join("");
+        slots.push({ ci: u.start, end: u.end, expected: text, silent: mask, multi: true, target: u.target });
+      }
+    });
+  } else {
+    chars.forEach((ch, ci) => {
+      if (isLetter(ch) && ci >= fixedUpTo) slots.push({ ci, expected: ch, silent: word.silent.includes(ci) });
+    });
+  }
   // On évite de proposer les lettres déjà dans le bon ordre (si possible).
-  let tiles = slots.map((s, i) => ({ id: i, ch: s.expected, silent: s.silent }));
+  let tiles = slots.map((s, i) => ({ id: i, ch: s.expected, silent: s.silent, ...(s.multi ? { syl: true, gph: true } : {}), target: s.target }));
   // Niveau avancé : quelques lettres en plus, choisies au hasard (souvent des lettres qu'on confond).
   if (play.level === "advanced") {
     const extra = Math.max(2, Math.min(4, Math.round(slots.length * 0.4)));
@@ -298,6 +316,8 @@ function startRound() {
     chars,
     fixedUpTo,
     syl,
+    marks,
+    unitTiles,
     slots,
     tiles,
     placement, // slot -> tile id
@@ -401,11 +421,50 @@ function renderChoices() {
  *  Pas de lettres muettes grisées : seul le bon mot en a, ce serait donner la réponse. */
 function choiceLetters(text, lang) {
   const syl = syllableIndexes(text, lang);
-  return displayText(text).map((ch, ci) => {
-    if (!isLetter(ch)) return ch;
+  const items = displayText(text).map((ch, ci) => {
+    if (!isLetter(ch)) return [null, document.createTextNode(ch)];
     const cls = [mirrorClass(ch), syl[ci] >= 0 ? (syl[ci] % 2 ? "syl-b" : "syl-a") : ""].filter(Boolean).join(" ");
-    return el("span", { className: "ch " + cls, textContent: ch });
+    return [ci, el("span", { className: "ch " + cls, textContent: ch })];
   });
+  return gphOn() ? gphGroup(items, gphMarks(text, lang, [])) : items.map((x) => x[1]);
+}
+
+// --- Sons en blocs : un arc sous les lettres d'un même son, le son de la mission en couleur ---
+const gphOn = () => !!(play && play.settings.graphemes);
+/** Graphèmes d'un texte, avec ceux à marquer : plusieurs lettres (« ou »), ou le son travaillé dans la mission. */
+function gphMarks(text, lang, silent) {
+  const g = graphemes(text, lang, silent || []);
+  const target = (play && play.target) || [];
+  return { unit: g.unit, units: g.units.map((u) => ({ ...u, multi: u.end > u.start, target: !!u.sound && target.includes(u.sound) })) };
+}
+const gphMarked = (u) => !!u && (u.multi || u.target);
+/** Range les éléments [position du caractère, élément] dans des blocs « .gph », un par graphème marqué. */
+function gphGroup(items, marks, { tag = "span", show = true } = {}) {
+  const out = [];
+  let box = null, boxUnit = -1;
+  for (const [ci, node] of items) {
+    const ui = ci == null ? -1 : marks.unit[ci];
+    const u = ui >= 0 ? marks.units[ui] : null;
+    if (!gphMarked(u)) { box = null; boxUnit = -1; out.push(node); continue; }
+    if (!box || boxUnit !== ui) {
+      box = document.createElement(tag);
+      box.className = "gph" + (show ? " gph-show" : "") + (u.target ? " gph-target" : "");
+      boxUnit = ui;
+      out.push(box);
+    }
+    box.appendChild(node);
+  }
+  return out;
+}
+/** Réponse lettre par lettre (les blocs de sons dépliés), pour la montrer dans le résumé. */
+function perLetter(answer, ok) {
+  if (!round.unitTiles) return { answer, ok };
+  const a = [], o = [];
+  answer.forEach((tl, i) => {
+    if (tl && tl.gph) Array.from(tl.ch).forEach((c, k) => { a.push({ ch: c, silent: tl.silent[k] === "1" }); o.push(ok[i]); });
+    else { a.push(tl); o.push(ok[i]); }
+  });
+  return { answer: a, ok: o };
 }
 
 function pickChoice(o) {
@@ -1275,18 +1334,19 @@ function tileEl(tile, slotIndex) {
   const el = document.createElement("div");
   if (tile.syl) {
     // Syllabe : une seule tuile, chaque lettre garde ses aides (muette grisée, b d p q en couleur).
-    el.className = "tile syl-tile";
+    el.className = "tile syl-tile" + (tile.gph ? " gph-tile" : "") + (tile.target && gphOn() ? " gph-target" : "");
     Array.from(tile.ch).forEach((c, i) => el.appendChild(Object.assign(document.createElement("span"), {
       textContent: c, className: (tile.silent[i] === "1" ? "silent" : "") + (mirrorClass(c) ? " " + mirrorClass(c) : ""),
     })));
   } else {
-    el.className = "tile" + (tile.silent ? " silent" : "") + (mirrorClass(tile.ch) ? " " + mirrorClass(tile.ch) : "");
+    el.className = "tile" + (tile.silent ? " silent" : "") + (mirrorClass(tile.ch) ? " " + mirrorClass(tile.ch) : "")
+      + (tile.target && gphOn() ? " gph-tile gph-target" : "");
     el.textContent = tile.ch;
   }
   el.dataset.tile = tile.id;
   el.setAttribute("role", "button");
   const locked = slotIndex != null && round.locked[slotIndex];
-  el.setAttribute("aria-label", (tile.syl ? t("Syllabe {ch}", { ch: tile.ch }) + (tile.silent.includes("1") ? t(" (avec une lettre muette)") : "") : t("Lettre {ch}", { ch: tile.ch }) + (tile.silent ? t(" (muette)") : ""))
+  el.setAttribute("aria-label", (tile.syl ? (tile.gph ? t("Son {ch}", { ch: tile.ch }) : t("Syllabe {ch}", { ch: tile.ch })) + (tile.silent.includes("1") ? t(" (avec une lettre muette)") : "") : t("Lettre {ch}", { ch: tile.ch }) + (tile.silent ? t(" (muette)") : ""))
     + (slotIndex != null ? t(", case {n}", { n: slotIndex + 1 }) : "") + (locked && !round.given.has(slotIndex) ? t(", bien placée") : ""));
   if (locked) {
     el.classList.add("locked");
@@ -1336,29 +1396,34 @@ function renderRound() {
   if (round.isSyl) return renderSylRound();
   const slotsBox = $("slots");
   slotsBox.innerHTML = "";
-  let group = document.createElement("div");
-  group.className = "slot-word";
-  let si = 0;
+  // Sons en blocs : les cases d'un même son sont regroupées ; l'arc se montre en niveau « avec aide », ou une fois le mot trouvé.
+  const wrap = gphOn() && !round.unitTiles && round.marks;
+  const arcs = play.level === "help" || round.done;
+  let items = []; // [position du caractère, élément] du mot en cours
+  const flush = () => {
+    const group = document.createElement("div");
+    group.className = "slot-word";
+    group.append(...(wrap ? gphGroup(items, round.marks, { tag: "div", show: arcs }) : items.map((x) => x[1])));
+    slotsBox.appendChild(group);
+    items = [];
+  };
+  const starts = new Map(round.slots.map((s, i) => [s.ci, i]));
   round.chars.forEach((ch, ci) => {
-    if (ch === " ") {
-      slotsBox.appendChild(group);
-      group = document.createElement("div");
-      group.className = "slot-word";
-      return;
-    }
+    if (ch === " ") return flush();
     if (!isLetter(ch) || ci < round.fixedUpTo) {
       // L'article (« La », « L' ») forme un seul bloc, tout fait.
-      const last = group.lastElementChild;
+      const last = items.length ? items[items.length - 1][1] : null;
       if (ci < round.fixedUpTo && last && last.classList.contains("article")) { last.textContent += ch; return; }
       const fx = document.createElement("span");
       fx.className = "fixed-char" + (ci < round.fixedUpTo ? " article" : "");
       fx.textContent = ch;
-      group.appendChild(fx);
+      items.push([null, fx]);
       return;
     }
-    const idx = si++;
+    if (!starts.has(ci)) return; // lettre d'un bloc de sons, déjà dans sa case
+    const idx = starts.get(ci);
     const slot = document.createElement("div");
-    slot.className = "slot";
+    slot.className = "slot" + (round.slots[idx].end != null ? " gph-slot" : "");
     // Niveau « avec aide » : les cases d'une même syllabe ont la même couleur de fond.
     if (play.level === "help" && play.settings.syllables) slot.classList.add(round.slots[idx].syl % 2 ? "syl-b" : "syl-a");
     slot.dataset.slot = idx;
@@ -1368,9 +1433,9 @@ function renderRound() {
       slot.appendChild(tileEl(round.tiles.find((t) => t.id === tid), idx));
     }
     if (round.locked[idx]) slot.classList.add(round.given.has(idx) ? "given" : "right");
-    group.appendChild(slot);
+    items.push([ci, slot]);
   });
-  slotsBox.appendChild(group);
+  flush();
 
   const tray = $("tray");
   tray.innerHTML = "";
@@ -1562,13 +1627,13 @@ function validate() {
   round.attempts++;
   // Première réponse proposée, gardée pour l'historique (le parent peut revoir les erreurs).
   if (round.firstAnswer == null) {
-    let si = 0;
-    round.firstAnswer = round.chars.map((ch, ci) => {
-      if (!isLetter(ch) || ci < round.fixedUpTo) return ch;
-      const tid = round.placement[si++];
-      const t = round.tiles.find((x) => x.id === tid);
-      return t ? t.ch : "?";
-    }).join("");
+    const out = round.chars.slice();
+    round.slots.forEach((s, i) => {
+      const tl = round.tiles.find((x) => x.id === round.placement[i]);
+      out[s.ci] = tl ? tl.ch : "?";
+      for (let k = s.ci + 1; k <= (s.end ?? s.ci); k++) out[k] = ""; // bloc de sons : une case pour plusieurs lettres
+    });
+    round.firstAnswer = out.join("");
   }
   const ok = checkRound();
   const allGood = ok.every(Boolean);
@@ -1576,8 +1641,7 @@ function validate() {
   if (play.mode === "continuous") {
     run.results.push({
       word: round.word,
-      answer: round.placement.map((tid) => round.tiles.find((t) => t.id === tid)),
-      ok,
+      ...perLetter(round.placement.map((tid) => round.tiles.find((t) => t.id === tid)), ok),
       success: allGood,
       attempts: 1,
       hints: round.hints,
@@ -1648,7 +1712,7 @@ function skipWord() {
   const answer = round.placement.map((tid) => round.tiles.find((t) => t.id === tid) || null);
   run.results.push({
     word: round.word, success: false, skipped: true, attempts: Math.max(1, round.attempts), hints: round.hints,
-    firstAnswer: round.firstAnswer, answer, ok: checkRound(),
+    firstAnswer: round.firstAnswer, ...perLetter(answer, checkRound()),
   });
   $("validate-btn").disabled = true;
   $("skip-btn").disabled = true;
@@ -1728,18 +1792,19 @@ function wordRow(chars, word, answer, ok, label) {
   row.className = "result-word";
   const syl = syllableIndexes(word.text, wordLang(word));
   const art = articleLength(word.text, wordLang(word));
+  const items = []; // [position du caractère, élément]
   let si = 0;
   chars.forEach((ch, ci) => {
     if (ch === " ") {
       const g = document.createElement("span");
       g.className = "mini-gap";
-      row.appendChild(g);
+      items.push([null, g]);
     } else if (!isLetter(ch) || ci < art) {
       // Article (tout fait) ou ponctuation : affiché tel quel.
       const f = document.createElement("span");
       f.textContent = ch;
       f.style.fontSize = "24px";
-      row.appendChild(f);
+      items.push([null, f]);
     } else {
       const i = si++;
       const m = document.createElement("span");
@@ -1753,9 +1818,11 @@ function wordRow(chars, word, answer, ok, label) {
         // Syllabes colorées en alternance sur la bonne réponse et le mot modèle.
         if (syl[ci] >= 0) m.classList.add(syl[ci] % 2 ? "syl-b" : "syl-a");
       }
-      row.appendChild(m);
+      items.push([ci, m]);
     }
   });
+  // Sons en blocs sur le bon mot (mot modèle, correction) ; pas sur la réponse de l'enfant.
+  row.append(...(gphOn() && !answer ? gphGroup(items, gphMarks(word.text, wordLang(word), word.silent)) : items.map((x) => x[1])));
   wrap.appendChild(row);
   return wrap;
 }
@@ -1965,6 +2032,7 @@ const PLAY_THEMES = [
 const READ_TOGGLES = [
   { k: "mirror_colors", label: "b d p q en couleur" },
   { k: "syllables", label: "Syllabes en couleur" },
+  { k: "graphemes", label: "Sons en blocs" },
   { k: "spacing", label: "Lettres espacées" },
 ];
 const SCREEN_TOGGLES = [{ k: "calm", label: "Mode calme" }];
