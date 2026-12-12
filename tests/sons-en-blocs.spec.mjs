@@ -130,3 +130,54 @@ test("pendant la mission, l'enfant allume « Sons en blocs » dans ⚙️ et le 
   }).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("l'adulte corrige la découpe d'un mot ; la mission suit sa découpe ; changer le texte l'efface", async ({ page }) => {
+  const errors = trackErrors(page);
+  const { id } = await ouMission(page, { level: "help", texts: ["le chou"] });
+  // Dans ses mots, « ⌒ » ouvre la découpe de « le chou » : on sépare « o » et « u ».
+  await page.goto("/#/words");
+  await page.fill("#bank-filter", "le chou");
+  const item = page.locator("#bank-words .word-item").filter({ hasText: "ta voix" }).or(page.locator("#bank-words .word-item")).first();
+  await item.getByRole("button", { name: /Sons en blocs : corriger la découpe pour le chou/ }).click();
+  await expect(page.locator(".gph-edit .gph-preview .gph")).toHaveCount(2); // « ch », « ou »
+  await page.getByRole("button", { name: "Séparer o et u" }).click();
+  await expect(page.locator(".gph-edit .gph-preview .gph")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "↺ Revenir à la découpe automatique" })).toBeVisible();
+  let word;
+  await expect.poll(async () => {
+    word = (await (await page.request.get("/api/words")).json()).find((w) => w.text === "le chou");
+    return JSON.stringify(word.graphemes);
+  }).toBe("[3]"); // « c » reste relié à « h »
+
+  // Dans la mission « avec aide » : « ch », puis « o » et « u » séparés.
+  await page.goto(`/#/play/${id}`);
+  await page.click("#play-intro-start");
+  await expect(page.locator("#slots .slot")).toHaveCount(3);
+  await expect(page.locator("#tray .tile.gph-tile")).toHaveCount(1);
+  await expect(page.locator("#tray .tile.gph-tile")).toHaveText("ch");
+
+  // Retour à la découpe automatique, puis changer le texte efface aussi une découpe corrigée.
+  await page.request.patch(`/api/words/${word.id}`, { data: { graphemes: [3, 5] } });
+  expect((await (await page.request.patch(`/api/words/${word.id}`, { data: { graphemes: null } })).json()).graphemes).toBeNull();
+  await page.request.patch(`/api/words/${word.id}`, { data: { graphemes: [3] } });
+  expect((await (await page.request.patch(`/api/words/${word.id}`, { data: { text: "le choux" } })).json()).graphemes).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test("découpe corrigée : relier des lettres donne un bloc, et son son s'il en a un", async ({ page }) => {
+  await page.goto("/");
+  const out = await page.evaluate(async () => {
+    const { graphemes, joinsOf } = await import("/js/graphemes.js");
+    const cut = (text, joins, silent = []) => graphemes(text, "fr", silent, joins).units.map((u) => u.text + ":" + u.sound).join(" ");
+    return {
+      femme: cut("femme", [2]), // même découpe que l'automatique : les sons lus dans le mot restent
+      ville: cut("ville", [1, 2]), // « ill » relié à la main : son son tout seul
+      none: cut("chou", []), // « c » et « h » séparés : chacun garde le son de la découpe automatique, s'il en a un
+      joins: joinsOf(graphemes("le bateau").units),
+    };
+  });
+  expect(out.femme).toBe("f:f e:è mm:m e:");
+  expect(out.ville).toBe("v:v ill:ill e:");
+  expect(out.none).toBe("c:k h: o:o u:u");
+  expect(out.joins).toEqual([6, 7]);
+});

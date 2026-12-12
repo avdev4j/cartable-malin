@@ -3,6 +3,7 @@ import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
 import { $, el, keepFocus, askConfirm, isLetter, displayText, show, toast, FEELINGS, KINDS, KIND_GROUPS, STEP_KINDS, DEFAULT_STEPS, pictureCode, serverLabel } from "./util.js";
 import { LEVELS_ORDER } from "./wordlists.js";
+import { graphemes, joinsOf } from "./graphemes.js";
 import { recordWords } from "./recordall.js";
 import { learningCards } from "./learning.js";
 import { t, tn, locale, getLang, LANGS } from "./i18n.js";
@@ -1049,10 +1050,18 @@ function wordItem(w, index, { rerender, remove, meta, extra }) {
   });
   mic.setAttribute("aria-label", t("{action} pour {word}", { action: mic.title, word: w.text }));
 
+  const gphBtn = el("button", {
+    type: "button", className: "btn btn-icon btn-secondary btn-gph" + (gphOpen.has(w.id) ? " active" : ""), textContent: "⌒",
+    title: t("Sons en blocs : corriger la découpe"), "aria-expanded": String(gphOpen.has(w.id)),
+    onclick: () => { if (gphOpen.has(w.id)) gphOpen.delete(w.id); else gphOpen.add(w.id); rerender(); },
+  });
+  gphBtn.setAttribute("aria-label", t("{action} pour {word}", { action: gphBtn.title, word: w.text }));
+
   return el("li", { className: "word-item" },
     el("span", { className: "word-num", textContent: index + 1 }),
-    el("div", { className: "word-main" }, chips, extra || null),
+    el("div", { className: "word-main" }, chips, extra || null, gphOpen.has(w.id) ? gphEditor(w, rerender) : null),
     el("div", { className: "word-actions" },
+      gphBtn,
       mic,
       el("button", {
         type: "button", className: "btn btn-icon btn-secondary", textContent: "🔊", "aria-label": t("Écouter {word}", { word: w.text }),
@@ -1064,6 +1073,55 @@ function wordItem(w, index, { rerender, remove, meta, extra }) {
       }),
     ),
   );
+}
+
+// Sons en blocs : l'adulte relie ou sépare les lettres d'un même son quand la découpe automatique se trompe.
+const gphOpen = new Set();
+function gphEditor(w, rerender) {
+  const chars = displayText(w.text);
+  const g = graphemes(w.text, w.lang || "fr", w.silent, w.graphemes);
+  const joins = new Set(joinsOf(g.units));
+  const save = async (next) => {
+    const before = w.graphemes;
+    w.graphemes = next;
+    rerender();
+    try { await api.patch(`/api/words/${w.id}`, { graphemes: next }); }
+    catch (err) { w.graphemes = before; rerender(); toast(err.message, "bad"); }
+  };
+  // Aperçu tel que l'enfant le voit : un arc sous chaque bloc de plusieurs lettres.
+  const preview = [];
+  chars.forEach((ch, ci) => {
+    const u = g.unit[ci] >= 0 ? g.units[g.unit[ci]] : null;
+    const letter = el("span", { className: "mini" + (w.silent.includes(ci) ? " silent" : ""), textContent: ch });
+    if (!u) preview.push(ch === " " ? el("span", { className: "mini-gap" }) : el("span", { className: "chip-fixed", textContent: ch }));
+    else if (u.end === u.start) preview.push(letter);
+    else if (ci === u.start) preview.push(el("span", { className: "gph gph-show" }, letter));
+    else preview[preview.length - 1].append(letter);
+  });
+  // Entre deux lettres d'un même mot : un bouton pour les relier ou les séparer.
+  const links = [];
+  chars.forEach((ch, ci) => {
+    if (!isLetter(ch)) { links.push(el("span", { className: "gph-gap", textContent: ch === " " ? "\u00a0" : ch })); return; }
+    links.push(el("span", { className: "gph-char", textContent: ch }));
+    if (!isLetter(chars[ci + 1] || "")) return;
+    const on = joins.has(ci);
+    links.push(el("button", {
+      type: "button", className: "gph-link" + (on ? " on" : ""), "aria-pressed": String(on), textContent: on ? "⌒" : "+",
+      "aria-label": on ? t("Séparer {a} et {b}", { a: ch, b: chars[ci + 1] }) : t("Relier {a} et {b}", { a: ch, b: chars[ci + 1] }),
+      onclick: () => {
+        const next = new Set(joins);
+        if (on) next.delete(ci); else next.add(ci);
+        save([...next].sort((a, b) => a - b));
+      },
+    }));
+  });
+  return el("div", { className: "gph-edit" },
+    el("div", { className: "result-word gph-preview" }, ...preview),
+    el("div", { className: "gph-links" }, ...links),
+    el("p", { className: "hint", textContent: w.graphemes
+      ? t("Découpe corrigée à la main. Touche + pour relier deux lettres en un seul son, ⌒ pour les séparer.")
+      : t("Découpe automatique. Touche + pour relier deux lettres en un seul son, ⌒ pour les séparer.") }),
+    w.graphemes ? el("button", { type: "button", className: "btn btn-small btn-secondary", textContent: t("↺ Revenir à la découpe automatique"), onclick: () => save(null) }) : null);
 }
 
 async function toggleRecord(w, rerender) {

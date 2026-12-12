@@ -144,8 +144,10 @@ function englishUnits(w, mute) {
  * - units : [{ start, end, text, sound }], positions en caractères du texte (fin incluse) ;
  * - unit : pour chaque caractère, le numéro de son graphème (-1 hors lettres).
  * silent : positions des lettres muettes (chacune est un graphème à part, sans son).
+ * joins : découpe corrigée par l'adulte, les positions des lettres reliées à la suivante (null : découpe automatique).
  */
-export function graphemes(text, lang = "fr", silent = []) {
+export function graphemes(text, lang = "fr", silent = [], joins = null) {
+  if (Array.isArray(joins)) return manualGraphemes(text, lang, silent, joins);
   const chars = Array.from(String(text || ""));
   const unit = new Array(chars.length).fill(-1);
   const units = [];
@@ -166,6 +168,38 @@ export function graphemes(text, lang = "fr", silent = []) {
     i = j;
   }
   return { unit, units };
+}
+
+/** Découpe corrigée : les blocs suivent les lettres reliées ; le son d'un bloc est celui que les règles lui donnent seul. */
+function manualGraphemes(text, lang, silent, joins) {
+  const chars = Array.from(String(text || ""));
+  const unit = new Array(chars.length).fill(-1);
+  const units = [];
+  const linked = new Set(joins);
+  const mutes = new Set(silent || []);
+  // Un bloc que la découpe automatique avait aussi garde son son (lu dans le mot) ; sinon, son son tout seul.
+  const auto = new Map(graphemes(text, lang, silent).units.map((u) => [`${u.start}-${u.end}`, u.sound]));
+  for (let i = 0; i < chars.length; i++) {
+    if (!isLetter(chars[i])) continue;
+    const start = i;
+    while (linked.has(i) && i + 1 < chars.length && isLetter(chars[i + 1])) i++;
+    const piece = chars.slice(start, i + 1).join("");
+    let sound = auto.get(`${start}-${i}`) ?? "";
+    if (!auto.has(`${start}-${i}`) && !(start === i && mutes.has(start))) {
+      const alone = graphemes(piece, lang).units;
+      sound = alone.length === 1 ? alone[0].sound : "";
+    }
+    for (let k = start; k <= i; k++) unit[k] = units.length;
+    units.push({ start, end: i, text: piece, sound });
+  }
+  return { unit, units };
+}
+
+/** Lettres reliées à la suivante dans une découpe (pour partir de la découpe automatique et la corriger). */
+export function joinsOf(units) {
+  const out = [];
+  for (const u of units) for (let k = u.start; k < u.end; k++) out.push(k);
+  return out;
 }
 
 // ---------------------------------------------------------------------------

@@ -13,6 +13,7 @@ export const CHANGELOG = [
       "Quand la mission travaille un son (par exemple les mots du son « ou »), ce son a un arc orange dans tous les mots.",
       "Au niveau Avec aide, l'enfant pose « ou » ou « eau » d'un seul bloc. Aux autres niveaux, l'arc apparaît une fois le mot trouvé, pour ne pas donner la réponse.",
       "Le réglage est éteint au départ. L'adulte l'allume dans la fiche de l'enfant, et l'enfant peut le changer pendant la mission avec le bouton ⚙️.",
+      "Si l'app coupe mal un mot, l'adulte corrige la découpe dans ses mots avec le bouton ⌒ : il relie ou sépare deux lettres.",
     ],
     en: {
       title: "Sound blocks",
@@ -21,6 +22,7 @@ export const CHANGELOG = [
         "When the mission works on a sound (for example the words with \"sh\"), that sound has an orange arc in every word.",
         "At the With help level, the child places \"sh\" or \"igh\" as one block. At the other levels, the arc appears once the word is found, so it doesn't give the answer away.",
         "The setting starts off. The adult turns it on in the child's profile, and the child can change it during the mission with the ⚙️ button.",
+        "If the app splits a word wrongly, the adult fixes it in their words with the ⌒ button, joining or separating two letters.",
       ],
     },
   },

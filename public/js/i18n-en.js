@@ -793,6 +793,14 @@ export const EN = {
   "Pose d'abord une syllabe toi-même. Ensuite, l'ampoule pourra t'aider 💡": "Place a syllable yourself first. Then the light bulb can help you 💡",
   "Syllabe {ch}": "Syllable {ch}",
   "Son {ch}": "Sound {ch}",
+  "Sons en blocs : corriger la découpe": "Sound blocks: fix the split",
+  "Séparer {a} et {b}": "Separate {a} and {b}",
+  "Relier {a} et {b}": "Join {a} and {b}",
+  "Découpe corrigée à la main. Touche + pour relier deux lettres en un seul son, ⌒ pour les séparer.":
+    "Split fixed by hand. Tap + to join two letters into one sound, ⌒ to separate them.",
+  "Découpe automatique. Touche + pour relier deux lettres en un seul son, ⌒ pour les séparer.":
+    "Automatic split. Tap + to join two letters into one sound, ⌒ to separate them.",
+  "↺ Revenir à la découpe automatique": "↺ Back to the automatic split",
   "(avec une lettre muette)": "(with a silent letter)",
   "Tu as assemblé tous les mots. 🌟": "You put all the words together. 🌟",
 

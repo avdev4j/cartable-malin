@@ -265,7 +265,7 @@ function startRound() {
   if (play.kind === "syllables") return startSylRound();
   const chars = displayText(word.text);
   const fixedUpTo = play.article ? 0 : articleLength(word.text, wordLang(word)); // « la girafe » : l'article est affiché tout fait (sauf option)
-  const marks = gphMarks(word.text, wordLang(word), word.silent);
+  const marks = gphMarks(word.text, wordLang(word), word.silent, word.graphemes);
   // Sons en blocs, niveau « avec aide » : « ou », « ch », « eau » se posent d'un seul bloc.
   const unitTiles = gphOn() && play.level === "help" && play.kind === "spell";
   const slots = []; // { ci, expected, silent } (+ end : dernière lettre d'un bloc de sons)
@@ -432,8 +432,8 @@ function choiceLetters(text, lang) {
 // --- Sons en blocs : un arc sous les lettres d'un même son, le son de la mission en couleur ---
 const gphOn = () => !!(play && play.settings.graphemes);
 /** Graphèmes d'un texte, avec ceux à marquer : plusieurs lettres (« ou »), ou le son travaillé dans la mission. */
-function gphMarks(text, lang, silent) {
-  const g = graphemes(text, lang, silent || []);
+function gphMarks(text, lang, silent, joins = null) {
+  const g = graphemes(text, lang, silent || [], joins);
   const target = (play && play.target) || [];
   return { unit: g.unit, units: g.units.map((u) => ({ ...u, multi: u.end > u.start, target: !!u.sound && target.includes(u.sound) })) };
 }
@@ -1822,7 +1822,7 @@ function wordRow(chars, word, answer, ok, label) {
     }
   });
   // Sons en blocs sur le bon mot (mot modèle, correction) ; pas sur la réponse de l'enfant.
-  row.append(...(gphOn() && !answer ? gphGroup(items, gphMarks(word.text, wordLang(word), word.silent)) : items.map((x) => x[1])));
+  row.append(...(gphOn() && !answer ? gphGroup(items, gphMarks(word.text, wordLang(word), word.silent, word.graphemes)) : items.map((x) => x[1])));
   wrap.appendChild(row);
   return wrap;
 }
