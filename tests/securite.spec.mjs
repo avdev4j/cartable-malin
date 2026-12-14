@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { signup, uniqueEmail, PASSWORD, trackErrors, acceptDialogs } from "./helpers.mjs";
 
+const BASE = "http://localhost:8788";
+
 test("en-têtes de sécurité sur l'app et l'API", async ({ request }) => {
   const page = await request.get("/");
   expect(page.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
@@ -15,16 +17,45 @@ test("l'API refuse ce qui n'est pas du JSON", async ({ request }) => {
   expect(res.status()).toBe(415);
 });
 
-test("trop d'essais de mot de passe : connexion bloquée", async ({ page }) => {
-  const { email } = await signup(page);
+test("trop d'essais de mot de passe : un nouvel appareil est bloqué, pas un appareil déjà connu", async ({ page, playwright }) => {
+  const { email } = await signup(page); // l'inscription rend cet appareil connu
   await page.request.post("/api/auth/logout", { data: {} });
+  // Quelqu'un d'autre, sur un autre appareil, essaie des mots de passe avec cet e-mail.
+  const other = await playwright.request.newContext({ baseURL: BASE, extraHTTPHeaders: { "CF-Connecting-IP": "192.0.2.10" } });
   for (let i = 0; i < 10; i++) {
-    const r = await page.request.post("/api/auth/login", { data: { email, password: "mauvais-mdp" } });
+    const r = await other.post("/api/auth/login", { data: { email, password: "mauvais-mdp" } });
     expect(r.status()).toBe(401);
   }
-  const blocked = await page.request.post("/api/auth/login", { data: { email, password: PASSWORD } });
+  const blocked = await other.post("/api/auth/login", { data: { email, password: PASSWORD } });
   expect(blocked.status()).toBe(429);
   expect((await blocked.json()).error).toContain("Trop d'essais");
+  // L'appareil connu entre toujours (le cookie d'appareil reste après la déconnexion).
+  const ok = await page.request.post("/api/auth/login", { headers: { "CF-Connecting-IP": "192.0.2.11" }, data: { email, password: PASSWORD } });
+  expect(ok.status()).toBe(200);
+  await other.dispose();
+});
+
+test("un appareil connu garde la limite par adresse", async ({ page }) => {
+  const { email } = await signup(page);
+  const headers = { "CF-Connecting-IP": "192.0.2.20" };
+  const st = [];
+  for (let i = 0; i < 21; i++) st.push((await page.request.post("/api/auth/login", { headers, data: { email, password: "mauvais-mdp" } })).status());
+  expect(st.slice(0, 20).every((s) => s === 401)).toBeTruthy();
+  expect(st[20]).toBe(429);
+});
+
+test("changer le mot de passe oublie les autres appareils connus", async ({ playwright }) => {
+  const email = uniqueEmail();
+  const a = await playwright.request.newContext({ baseURL: BASE, extraHTTPHeaders: { "CF-Connecting-IP": "192.0.2.30" } });
+  const b = await playwright.request.newContext({ baseURL: BASE, extraHTTPHeaders: { "CF-Connecting-IP": "192.0.2.31" } });
+  expect((await a.post("/api/auth/signup", { data: { email, password: PASSWORD } })).ok()).toBeTruthy();
+  expect((await b.post("/api/auth/login", { data: { email, password: PASSWORD } })).ok()).toBeTruthy();
+  expect((await a.post("/api/account/password", { data: { password: PASSWORD, new_password: "nouveau-mdp-2" } })).ok()).toBeTruthy();
+  // b n'est plus connu : 10 erreurs suffisent à le bloquer ; a reste connu.
+  for (let i = 0; i < 10; i++) expect((await b.post("/api/auth/login", { data: { email, password: "mauvais" + i } })).status()).toBe(401);
+  expect((await b.post("/api/auth/login", { data: { email, password: "nouveau-mdp-2" } })).status()).toBe(429);
+  expect((await a.post("/api/auth/login", { data: { email, password: "nouveau-mdp-2" } })).status()).toBe(200);
+  await a.dispose(); await b.dispose();
 });
 
 test("trop de codes enfant faux : accès bloqué", async ({ request }) => {

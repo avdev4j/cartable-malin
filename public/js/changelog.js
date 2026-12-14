@@ -7,6 +7,25 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-14",
+    title: "Connexion adulte plus sûre",
+    items: [
+      "Un appareil où tu t'es déjà connecté est reconnu pendant un an. Si quelqu'un tape de faux mots de passe avec ton e-mail, il ne peut plus te bloquer sur cet appareil.",
+      "Sur un nouvel appareil, la connexion est bloquée un quart d'heure après 10 erreurs. Le code de secours et les passkeys marchent toujours.",
+      "Quand tu changes de mot de passe ou que tu utilises le code de secours, les autres appareils ne sont plus reconnus.",
+      "Une passkey demande maintenant ton empreinte, ton visage ou ton code à chaque fois. Rien ne change sur un téléphone ou un ordinateur. Une clé USB sans code PIN n'est plus acceptée.",
+    ],
+    en: {
+      title: "Safer adult sign-in",
+      items: [
+        "A device where you have already signed in is recognized for a year. If someone types wrong passwords with your email, they can no longer lock you out on that device.",
+        "On a new device, sign-in is blocked for 15 minutes after 10 mistakes. The recovery code and passkeys still work.",
+        "When you change your password or use the recovery code, your other devices are no longer recognized.",
+        "A passkey now asks for your fingerprint, face or code every time. Nothing changes on a phone or a computer. A USB key without a PIN is no longer accepted.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-14",
     title: "Accès enfant : un nouveau lien",
     items: [
       "Le lien et le QR code d'un enfant portent maintenant un code de famille, en plus de son code. Un code deviné au hasard ne suffit plus pour entrer.",

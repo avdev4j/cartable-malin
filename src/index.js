@@ -11,6 +11,9 @@ import {
 
 const SESSION_COOKIE = "cm_session";
 const SESSION_DAYS = 90;
+/** Appareil connu : cookie gardé un an, même après la déconnexion. */
+const DEVICE_COOKIE = "cm_device";
+const DEVICE_DAYS = 365;
 const MAX_AUDIO_BYTES = 1024 * 1024; // 1 Mo par enregistrement
 const MAX_AUDIO_TOTAL = 60 * 1024 * 1024; // 60 Mo d'enregistrements par guide (environ 2 000 mots)
 const MAX_WORDS = 5000; // mots par guide (le catalogue en apporte un peu plus de 400)
@@ -59,7 +62,7 @@ const fail = (status, message) => { throw new HttpError(status, message); };
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 15;
+const SCHEMA_VERSION = 16;
 
 async function ensureSchema(env) {
   if (schemaReady) return;
@@ -278,6 +281,12 @@ async function migrate(db, version) {
     }
     await tryRun("CREATE UNIQUE INDEX IF NOT EXISTS parents_family ON parents(family_code)");
     await tryRun("CREATE INDEX IF NOT EXISTS children_parent_code ON children(parent_id, access_code)");
+  }
+  if (version < 16) {
+    // Appareils connus : un appareil où le guide s'est déjà connecté n'est pas bloqué par la limite d'essais par e-mail.
+    await tryRun(`CREATE TABLE IF NOT EXISTS known_devices (token_hash TEXT NOT NULL, parent_id TEXT NOT NULL, expires_at INTEGER NOT NULL,
+      PRIMARY KEY (token_hash, parent_id))`);
+    await tryRun("CREATE INDEX IF NOT EXISTS known_devices_parent ON known_devices(parent_id)");
   }
 }
 
@@ -1703,8 +1712,10 @@ async function login(request, env) {
   const ipKey = await limitKey("login", clientIp(request));
   const mailKey = await limitKey("login-mail", email);
   await takeAttempt(env, ipKey, 20);
-  await takeAttempt(env, mailKey, 10);
   const row = await env.DB.prepare("SELECT id, pass_hash, salt, disabled_at, must_reset FROM parents WHERE email = ?").bind(email).first();
+  // Sur un appareil où ce compte s'est déjà connecté, seule la limite par adresse compte : quelqu'un qui tape de faux
+  // mots de passe avec l'e-mail du guide ne peut bloquer que les nouveaux appareils.
+  if (!(row && (await isKnownDevice(request, env, row.id)))) await takeAttempt(env, mailKey, 10);
   const hash = await hashPassword(String(b.password || ""), row ? row.salt : "00");
   if (!row || !timingSafeEqual(hash, row.pass_hash)) fail(401, "E-mail ou mot de passe incorrect");
   await giveBackAttempt(env, ipKey);
@@ -1734,6 +1745,7 @@ async function recover(request, env) {
     env.DB.prepare("UPDATE parents SET pass_hash = ?, salt = ?, recovery_hash = ?, must_reset = 0 WHERE id = ?")
       .bind(await hashPassword(password, salt), salt, await sha256(normCode(recovery)), row.id),
     env.DB.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(row.id),
+    env.DB.prepare("DELETE FROM known_devices WHERE parent_id = ?").bind(row.id),
     // Les passkeys aussi : une passkey ajoutée par quelqu'un d'autre ne doit pas survivre à la récupération du compte.
     env.DB.prepare("DELETE FROM passkeys WHERE parent_id = ?").bind(row.id),
   ]);
@@ -1849,6 +1861,7 @@ async function accountRoute(request, seg, m, env, parent) {
       db.prepare("UPDATE parents SET pass_hash = ?, salt = ?, recovery_hash = ?, must_reset = 0 WHERE id = ?")
         .bind(await hashPassword(password, salt), salt, await sha256(normCode(recovery)), pid),
       db.prepare("DELETE FROM auth_sessions WHERE parent_id = ? AND token_hash <> ?").bind(pid, keep),
+      db.prepare("DELETE FROM known_devices WHERE parent_id = ? AND token_hash <> ?").bind(pid, await deviceHash(request)),
     ]);
     return json({ ok: true, recovery_code: recovery });
   }
@@ -1859,8 +1872,9 @@ async function accountRoute(request, seg, m, env, parent) {
     const keep = await sha256(getCookie(request, SESSION_COOKIE) || "");
     await db.batch([
       db.prepare("UPDATE parents SET pass_hash = ?, salt = ? WHERE id = ?").bind(await hashPassword(cleanPassword(b.new_password), salt), salt, pid),
-      // Les autres appareils sont déconnectés (celui-ci reste connecté).
+      // Les autres appareils sont déconnectés et oubliés (celui-ci reste connecté et connu).
       db.prepare("DELETE FROM auth_sessions WHERE parent_id = ? AND token_hash <> ?").bind(pid, keep),
+      db.prepare("DELETE FROM known_devices WHERE parent_id = ? AND token_hash <> ?").bind(pid, await deviceHash(request)),
     ]);
     return json({ ok: true });
   }
@@ -1912,6 +1926,7 @@ async function deleteGuide(db, pid) {
       db.prepare("DELETE FROM words WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM children WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(pid),
+      db.prepare("DELETE FROM known_devices WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM passkeys WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM phrases WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM catalog_hidden WHERE parent_id = ?").bind(pid),
@@ -2006,6 +2021,7 @@ async function adminRoute(request, seg, m, env, admin) {
     await db.batch([
       db.prepare("UPDATE parents SET recovery_hash = ? WHERE id = ?").bind(await sha256(normCode(recovery)), guide.id),
       db.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(guide.id),
+      db.prepare("DELETE FROM known_devices WHERE parent_id = ?").bind(guide.id),
     ]);
     log("admin_recovery", { guide: guide.id });
     return json({ recovery_code: recovery });
@@ -2136,7 +2152,7 @@ async function passkeyRoute(request, seg, m, env, parent) {
       rpName: "Cartable Malin", rpID, userName: parent.email, userDisplayName: parent.email,
       userID: new TextEncoder().encode(parent.id), attestationType: "none",
       excludeCredentials: results.map((k) => ({ id: k.id, transports: JSON.parse(k.transports || "[]") })),
-      authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
+      authenticatorSelection: { residentKey: "required", userVerification: "required" },
     });
     return json({ options, challenge_id: await saveChallenge(env, options.challenge, parent.id) });
   }
@@ -2146,7 +2162,7 @@ async function passkeyRoute(request, seg, m, env, parent) {
     const { id: rpID, origin } = rp(request);
     let v;
     try {
-      v = await verifyRegistrationResponse({ response: b.response, expectedChallenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: false });
+      v = await verifyRegistrationResponse({ response: b.response, expectedChallenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true });
     } catch (err) {
       log("passkey_register_failed", { message: String(err && err.message) });
       fail(400, "La passkey n'a pas pu être vérifiée");
@@ -2174,7 +2190,7 @@ async function passkeyLoginOptions(request, env) {
   await takeAttempt(env, await limitKey("passkey-options", clientIp(request)), 30);
   const { id: rpID } = rp(request);
   // Passkeys « découvrables » : l'appareil propose lui-même les comptes, pas besoin de taper l'e-mail.
-  const options = await generateAuthenticationOptions({ rpID, userVerification: "preferred" });
+  const options = await generateAuthenticationOptions({ rpID, userVerification: "required" });
   return json({ options, challenge_id: await saveChallenge(env, options.challenge, null) });
 }
 
@@ -2191,7 +2207,7 @@ async function passkeyLogin(request, env) {
   let v;
   try {
     v = await verifyAuthenticationResponse({
-      response: b.response, expectedChallenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: false,
+      response: b.response, expectedChallenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true,
       credential: { id: key.id, publicKey: fromB64url(key.public_key), counter: key.counter, transports: JSON.parse(key.transports || "[]") },
     });
   } catch (err) {
@@ -2213,17 +2229,41 @@ async function logout(request, env) {
 
 async function startSession(env, parentId, email, request, extra = {}) {
   const token = toHex(crypto.getRandomValues(new Uint8Array(32)));
-  const expires = Date.now() + SESSION_DAYS * 86400000;
+  const now = Date.now();
+  const expires = now + SESSION_DAYS * 86400000;
+  // Appareil connu : on garde le jeton de l'appareil s'il en a un (plusieurs comptes peuvent partager un appareil).
+  const device = validToken(getCookie(request, DEVICE_COOKIE)) || toHex(crypto.getRandomValues(new Uint8Array(32)));
   await env.DB.batch([
-    env.DB.prepare("DELETE FROM auth_sessions WHERE expires_at < ?").bind(Date.now()),
+    env.DB.prepare("DELETE FROM auth_sessions WHERE expires_at < ?").bind(now),
+    env.DB.prepare("DELETE FROM known_devices WHERE expires_at < ?").bind(now),
     env.DB.prepare("INSERT INTO auth_sessions (token_hash, parent_id, expires_at) VALUES (?, ?, ?)").bind(await sha256(token), parentId, expires),
-    env.DB.prepare("UPDATE parents SET last_login_at = ? WHERE id = ?").bind(Date.now(), parentId),
+    env.DB.prepare(`INSERT INTO known_devices (token_hash, parent_id, expires_at) VALUES (?, ?, ?)
+      ON CONFLICT(token_hash, parent_id) DO UPDATE SET expires_at = excluded.expires_at`).bind(await sha256(device), parentId, now + DEVICE_DAYS * 86400000),
+    env.DB.prepare("UPDATE parents SET last_login_at = ? WHERE id = ?").bind(now, parentId),
   ]);
   await seedCatalog(env.DB, parentId); // mots intégrés prêts dès la connexion
   const secure = new URL(request.url).protocol === "https:" ? " Secure;" : "";
-  return json({ email, ...extra }, 200, {
-    "Set-Cookie": `${SESSION_COOKIE}=${token}; Path=/; HttpOnly;${secure} SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`,
-  });
+  return json({ email, ...extra }, 200, [
+    ["Set-Cookie", `${SESSION_COOKIE}=${token}; Path=/; HttpOnly;${secure} SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`],
+    ["Set-Cookie", `${DEVICE_COOKIE}=${device}; Path=/; HttpOnly;${secure} SameSite=Lax; Max-Age=${DEVICE_DAYS * 86400}`],
+  ]);
+}
+
+/** Jeton d'appareil bien formé (64 caractères hexadécimaux), sinon null. */
+const validToken = (t) => (t && /^[0-9a-f]{64}$/.test(t) ? t : null);
+
+/** Empreinte du jeton d'appareil envoyé (chaîne vide s'il n'y en a pas). */
+async function deviceHash(request) {
+  const t = validToken(getCookie(request, DEVICE_COOKIE));
+  return t ? sha256(t) : "";
+}
+
+/** Cet appareil s'est-il déjà connecté à ce compte (dans l'année, et depuis le dernier changement de mot de passe) ? */
+async function isKnownDevice(request, env, parentId) {
+  const hash = await deviceHash(request);
+  if (!hash) return false;
+  return !!(await env.DB.prepare("SELECT 1 FROM known_devices WHERE token_hash = ? AND parent_id = ? AND expires_at > ?")
+    .bind(hash, parentId, Date.now()).first());
 }
 
 async function currentParent(request, env) {
@@ -2374,8 +2414,8 @@ const SECURITY_HEADERS = {
 };
 
 function json(data, status = 200, extra = {}) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...SECURITY_HEADERS, ...extra },
-  });
+  const headers = new Headers({ "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...SECURITY_HEADERS });
+  // extra : objet simple, ou liste de paires quand il faut plusieurs Set-Cookie.
+  for (const [k, v] of Array.isArray(extra) ? extra : Object.entries(extra)) headers.append(k, v);
+  return new Response(JSON.stringify(data), { status, headers });
 }

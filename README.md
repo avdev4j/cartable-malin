@@ -77,8 +77,8 @@ Voice used: the guide's recording, otherwise a server voice if `GOOGLE_TTS_API_K
 - Translations: texts are written in French in the code, and `public/js/i18n-en.js` holds their English version (key: the French text). A missing translation falls back to French. Starter word lists are in `public/js/wordlists.js`.
 - `src/index.js`: Cloudflare Worker, JSON API under `/api/*`, **D1** database (binding `DB`), schema created automatically. Passwords are hashed (PBKDF2); the session is kept in an HttpOnly cookie.
 - The D1 database is created automatically on first deploy (Wrangler automatic provisioning).
-- Passkeys (WebAuthn, `@simplewebauthn/server`): the guide adds one in My account (the password is asked again), then signs in with « 🔑 Sign in with a passkey », with no email or password.
-- Security: sign-in attempts are rate limited (guide, child code, recovery code; 429 beyond the limit), security headers (`public/_headers` for the app, strict CSP), and the API accepts JSON only.
+- Passkeys (WebAuthn, `@simplewebauthn/server`): the guide adds one in My account (the password is asked again), then signs in with « 🔑 Sign in with a passkey », with no email or password. User verification is required (fingerprint, face or PIN).
+- Security: sign-in attempts are rate limited (guide, child code, recovery code; 429 beyond the limit). A device already signed in to the account (cookie kept for a year) is not blocked by the per-email limit, only by the per-IP one. Also: security headers (`public/_headers` for the app, strict CSP), and the API accepts JSON only.
 - Installable app (PWA): `manifest.webmanifest`, `sw.js` (network first, local copy when offline), icons in `public/icons/`.
 - Versioned schema (`meta` table, `schema_version`): each migration runs only once. Structured logs (Workers Logs, free) for errors and migrations.
 - Voice recordings are stored in D1, because R2 would require turning on Cloudflare billing.
@@ -193,8 +193,8 @@ Voix utilisée : l'enregistrement du guide, sinon une voix serveur si `GOOGLE_TT
 - `public/` : interface (HTML, CSS, modules JS sans dépendance).
 - `src/index.js` : Worker Cloudflare, API JSON `/api/*`, base **D1** (binding `DB`), schéma créé automatiquement. Mots de passe hachés (PBKDF2), mission par cookie HttpOnly.
 - La base D1 est créée automatiquement au premier déploiement (provisionnement automatique de Wrangler).
-- Passkeys (WebAuthn, `@simplewebauthn/server`) : le guide en ajoute dans Mon compte (le mot de passe est redemandé), puis se connecte avec « 🔑 Se connecter avec une passkey », sans e-mail ni mot de passe.
-- Sécurité : essais de connexion limités (guide, code enfant, code de secours ; 429 au-delà), en-têtes de sécurité (`public/_headers` pour l'app, CSP stricte), l'API n'accepte que du JSON.
+- Passkeys (WebAuthn, `@simplewebauthn/server`) : le guide en ajoute dans Mon compte (le mot de passe est redemandé), puis se connecte avec « 🔑 Se connecter avec une passkey », sans e-mail ni mot de passe. La vérification est obligatoire (empreinte, visage ou code PIN).
+- Sécurité : essais de connexion limités (guide, code enfant, code de secours ; 429 au-delà). Un appareil déjà connecté au compte (cookie gardé un an) n'est pas bloqué par la limite par e-mail, seulement par celle par adresse IP. Aussi : en-têtes de sécurité (`public/_headers` pour l'app, CSP stricte), l'API n'accepte que du JSON.
 - Application installable (PWA) : `manifest.webmanifest`, `sw.js` (réseau d'abord, copie locale hors ligne), icônes dans `public/icons/`.
 - Schéma versionné (table `meta`, `schema_version`) : les migrations ne tournent qu'une fois. Journaux structurés (Workers Logs, gratuits) pour les erreurs et migrations.
 - Les enregistrements de voix restent dans D1 : R2 demanderait d'activer la facturation Cloudflare.
