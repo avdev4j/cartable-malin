@@ -151,11 +151,12 @@ function passkeyCard() {
     try { keys = await api.get("/api/account/passkeys"); } catch (_) { /* liste vide */ }
     const fmt = (d) => new Date(d).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
     const name = el("input", { type: "text", maxlength: "40", placeholder: t("Nom (ex. iPhone, ordinateur du cabinet)"), "aria-label": t("Nom de la passkey") });
-    const add = el("form", { className: "add-row", autocomplete: "off" }, name,
+    const pwd = el("input", { type: "password", required: true, autocomplete: "current-password", placeholder: t("Mot de passe actuel"), "aria-label": t("Mot de passe actuel") });
+    const add = el("form", { className: "add-row", autocomplete: "off" }, name, pwd,
       el("button", { type: "submit", className: "btn btn-small btn-go", textContent: t("Ajouter sur cet appareil") }));
     add.addEventListener("submit", async (e) => {
       e.preventDefault();
-      try { await addPasskey(name.value); toast(t("Passkey ajoutée 🔑"), "good"); draw(); } catch (err) { toast(err.message, "bad"); }
+      try { await addPasskey(name.value, pwd.value); toast(t("Passkey ajoutée 🔑"), "good"); draw(); } catch (err) { toast(err.message, "bad"); }
     });
     card.replaceChildren(
       el("h2", { textContent: t("🔑 Passkeys") }),

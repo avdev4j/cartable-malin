@@ -1452,18 +1452,16 @@ const KID_GLOBAL = [
 async function kidLogin(request, env) {
   const b = await body(request);
   const ipKey = await limitKey("kid", clientIp(request));
-  await checkLimit(env, ipKey, 10);
+  await takeAttempt(env, ipKey, 10);
   // Limite globale : contre une attaque lancée depuis beaucoup d'adresses à la fois. Pendant une attaque, les appareils
   // déjà connectés le restent, et le guide peut toujours lancer une mission depuis son QG.
-  for (const g of KID_GLOBAL) await checkLimit(env, g.key, Number(env[g.env]) || g.max);
+  for (const g of KID_GLOBAL) await takeAttempt(env, g.key, Number(env[g.env]) || g.max, g.minutes);
   const code = normCode(b.code);
   const child = code.length >= 6 && code.length <= 20
     ? await env.DB.prepare("SELECT c.id, c.name, c.avatar, c.settings, p.disabled_at FROM children c JOIN parents p ON p.id = c.parent_id WHERE c.access_code = ?").bind(code).first() : null;
-  if (!child) {
-    await countFailure(env, ipKey);
-    for (const g of KID_GLOBAL) await countFailure(env, g.key, g.minutes);
-    fail(401, "Code incorrect");
-  }
+  if (!child) fail(401, "Code incorrect");
+  // Bon code : l'essai n'est pas compté comme une erreur.
+  await giveBackAttempt(env, ipKey, ...KID_GLOBAL.map((g) => g.key));
   if (child.disabled_at) fail(403, "Ce code ne marche plus pour l'instant. Demande à ton guide.");
   const token = toHex(crypto.getRandomValues(new Uint8Array(32)));
   await env.DB.batch([
@@ -1633,12 +1631,19 @@ async function kidApps(request, seg, m, db, kid) {
 async function signup(request, env) {
   const b = await body(request);
   const ipKey = await limitKey("signup", clientIp(request));
-  await checkLimit(env, ipKey, Number(env.SIGNUP_LIMIT) || 10); // SIGNUP_LIMIT : seulement pour les tests locaux
   const email = cleanEmail(b.email);
   const password = cleanPassword(b.password);
-  const exists = await env.DB.prepare("SELECT id FROM parents WHERE email = ?").bind(email).first();
-  if (exists) fail(409, "Un compte existe déjà avec cet e-mail");
-  await countFailure(env, ipKey, 60); // compte les créations, pas seulement les échecs
+  // Compte les créations, pas seulement les échecs (SIGNUP_LIMIT : seulement pour les tests locaux).
+  await takeAttempt(env, ipKey, Number(env.SIGNUP_LIMIT) || 10, 60);
+  // L'e-mail du superadmin ne s'inscrit pas depuis l'app : sinon, tant que son compte n'existe pas (ou après l'avoir
+  // supprimé), n'importe qui pourrait le créer et devenir superadmin. Même réponse qu'un e-mail déjà pris.
+  // ALLOW_ADMIN_SIGNUP : seulement pour les tests locaux.
+  const adminEmail = isAdmin(env, { email }) && env.ALLOW_ADMIN_SIGNUP !== "1";
+  const exists = adminEmail || await env.DB.prepare("SELECT id FROM parents WHERE email = ?").bind(email).first();
+  if (exists) {
+    await giveBackAttempt(env, ipKey);
+    fail(409, "Un compte existe déjà avec cet e-mail");
+  }
   const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
   const hash = await hashPassword(password, salt);
   const id = crypto.randomUUID();
@@ -1653,15 +1658,12 @@ async function login(request, env) {
   const email = cleanEmail(b.email);
   const ipKey = await limitKey("login", clientIp(request));
   const mailKey = await limitKey("login-mail", email);
-  await checkLimit(env, ipKey, 20);
-  await checkLimit(env, mailKey, 10);
+  await takeAttempt(env, ipKey, 20);
+  await takeAttempt(env, mailKey, 10);
   const row = await env.DB.prepare("SELECT id, pass_hash, salt, disabled_at, must_reset FROM parents WHERE email = ?").bind(email).first();
   const hash = await hashPassword(String(b.password || ""), row ? row.salt : "00");
-  if (!row || !timingSafeEqual(hash, row.pass_hash)) {
-    await countFailure(env, ipKey);
-    await countFailure(env, mailKey);
-    fail(401, "E-mail ou mot de passe incorrect");
-  }
+  if (!row || !timingSafeEqual(hash, row.pass_hash)) fail(401, "E-mail ou mot de passe incorrect");
+  await giveBackAttempt(env, ipKey);
   await env.DB.prepare("DELETE FROM attempts WHERE key = ?").bind(mailKey).run();
   if (row.disabled_at) fail(403, DISABLED_MESSAGE); // dit seulement à qui a le bon mot de passe
   return startSession(env, row.id, email, request, row.must_reset ? { must_reset: true } : {});
@@ -1673,16 +1675,13 @@ async function recover(request, env) {
   const email = cleanEmail(b.email);
   const ipKey = await limitKey("recover", clientIp(request));
   const mailKey = await limitKey("recover-mail", email);
-  await checkLimit(env, ipKey, 5);
-  await checkLimit(env, mailKey, 5);
   const password = cleanPassword(b.password);
+  await takeAttempt(env, ipKey, 5);
+  await takeAttempt(env, mailKey, 5);
   const row = await env.DB.prepare("SELECT id, recovery_hash, disabled_at FROM parents WHERE email = ?").bind(email).first();
   const given = await sha256(normCode(b.code));
-  if (!row || !row.recovery_hash || !timingSafeEqual(given, row.recovery_hash)) {
-    await countFailure(env, ipKey);
-    await countFailure(env, mailKey);
-    fail(401, "E-mail ou code de secours incorrect");
-  }
+  if (!row || !row.recovery_hash || !timingSafeEqual(given, row.recovery_hash)) fail(401, "E-mail ou code de secours incorrect");
+  await giveBackAttempt(env, ipKey);
   if (row.disabled_at) fail(403, DISABLED_MESSAGE);
   // Le code ne sert qu'une fois : on en donne un nouveau, et on déconnecte tous les appareils.
   const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
@@ -1691,6 +1690,8 @@ async function recover(request, env) {
     env.DB.prepare("UPDATE parents SET pass_hash = ?, salt = ?, recovery_hash = ?, must_reset = 0 WHERE id = ?")
       .bind(await hashPassword(password, salt), salt, await sha256(normCode(recovery)), row.id),
     env.DB.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(row.id),
+    // Les passkeys aussi : une passkey ajoutée par quelqu'un d'autre ne doit pas survivre à la récupération du compte.
+    env.DB.prepare("DELETE FROM passkeys WHERE parent_id = ?").bind(row.id),
     env.DB.prepare("DELETE FROM attempts WHERE key = ?").bind(mailKey),
   ]);
   return startSession(env, row.id, email, request, { recovery_code: recovery });
@@ -1744,16 +1745,32 @@ async function checkLimit(env, key, max) {
   }
 }
 
-async function countFailure(env, key, windowMin = LIMIT_WINDOW_MIN) {
+/**
+ * Compte un essai AVANT de vérifier le mot de passe ou le code, en une seule requête : des essais envoyés tous en même
+ * temps ne passent pas avant d'être comptés. Au-delà de max dans la fenêtre : refusé. Un essai réussi est rendu
+ * (giveBackAttempt), pour que seules les erreurs comptent.
+ */
+async function takeAttempt(env, key, max, windowMin = LIMIT_WINDOW_MIN) {
   const now = Date.now();
-  await env.DB.batch([
+  const [, res] = await env.DB.batch([
     env.DB.prepare("DELETE FROM attempts WHERE reset_at < ?").bind(now - 86400000),
     env.DB.prepare(
       `INSERT INTO attempts (key, count, reset_at) VALUES (?1, 1, ?2)
        ON CONFLICT(key) DO UPDATE SET
          count = CASE WHEN reset_at < ?3 THEN 1 ELSE count + 1 END,
-         reset_at = CASE WHEN reset_at < ?3 THEN ?2 ELSE reset_at END`).bind(key, now + windowMin * 60000, now),
+         reset_at = CASE WHEN reset_at < ?3 THEN ?2 ELSE reset_at END
+       RETURNING count, reset_at`).bind(key, now + windowMin * 60000, now),
   ]);
+  const row = res.results[0];
+  if (row && row.count > max) {
+    const min = Math.max(1, Math.ceil((row.reset_at - now) / 60000));
+    fail(429, `Trop d'essais. Réessaie dans ${min} minute${min > 1 ? "s" : ""}.`);
+  }
+}
+
+/** Rend un essai compté par takeAttempt (il a réussi). */
+async function giveBackAttempt(env, ...keys) {
+  await env.DB.batch(keys.map((k) => env.DB.prepare("UPDATE attempts SET count = MAX(0, count - 1) WHERE key = ?").bind(k)));
 }
 
 // ---------------------------------------------------------------------------
@@ -2060,6 +2077,9 @@ async function passkeyRoute(request, seg, m, env, parent) {
     return json(results);
   }
   if (seg[0] === "options" && m === "POST") {
+    // Le mot de passe est redemandé : avec une session volée (appareil resté ouvert), on ne peut pas ajouter sa passkey
+    // pour garder l'accès après un changement de mot de passe.
+    await checkPassword(env, parent.id, (await body(request)).password);
     const { results } = await db.prepare("SELECT id, transports FROM passkeys WHERE parent_id = ?").bind(parent.id).all();
     const { id: rpID } = rp(request);
     const options = await generateRegistrationOptions({
@@ -2109,12 +2129,12 @@ async function passkeyLoginOptions(request, env) {
 async function passkeyLogin(request, env) {
   const b = await body(request);
   const ipKey = await limitKey("login", clientIp(request));
-  await checkLimit(env, ipKey, 20);
+  await takeAttempt(env, ipKey, 20);
   const expectedChallenge = await takeChallenge(env, b.challenge_id, null);
   const credId = String(b.response && b.response.id || "");
   const key = await env.DB.prepare(
     "SELECT k.id, k.public_key, k.counter, k.transports, k.parent_id, p.email, p.disabled_at, p.must_reset FROM passkeys k JOIN parents p ON p.id = k.parent_id WHERE k.id = ?").bind(credId).first();
-  if (!key) { await countFailure(env, ipKey); fail(401, "Cette passkey n'est pas (ou plus) liée à un compte"); }
+  if (!key) fail(401, "Cette passkey n'est pas (ou plus) liée à un compte");
   const { id: rpID, origin } = rp(request);
   let v;
   try {
@@ -2126,7 +2146,8 @@ async function passkeyLogin(request, env) {
     log("passkey_login_failed", { message: String(err && err.message) });
     v = { verified: false };
   }
-  if (!v.verified) { await countFailure(env, ipKey); fail(401, "La passkey n'a pas pu être vérifiée"); }
+  if (!v.verified) fail(401, "La passkey n'a pas pu être vérifiée");
+  await giveBackAttempt(env, ipKey);
   if (key.disabled_at) fail(403, DISABLED_MESSAGE);
   await env.DB.prepare("UPDATE passkeys SET counter = ?, last_used_at = ? WHERE id = ?").bind(v.authenticationInfo.newCounter || 0, Date.now(), key.id).run();
   return startSession(env, key.parent_id, key.email, request, key.must_reset ? { must_reset: true } : {});
