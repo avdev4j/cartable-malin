@@ -1446,9 +1446,20 @@ const KID_COOKIE = "cm_kid";
 const KID_DAYS = 365;
 const CODE_ALPHABET = "ABCDEFGHJKMNPRSTUVWXYZ23456789"; // sans lettres ni chiffres qu'on confond
 
+/** n caractères de CODE_ALPHABET, tous aussi probables : les octets au-delà d'un multiple de 30 sont retirés. */
+function randomCode(n) {
+  const size = CODE_ALPHABET.length, limit = 256 - (256 % size);
+  let out = "";
+  while (out.length < n) {
+    for (const b of crypto.getRandomValues(new Uint8Array(n * 2))) {
+      if (b < limit && out.length < n) out += CODE_ALPHABET[b % size];
+    }
+  }
+  return out;
+}
+
 function newAccessCode() {
-  const bytes = crypto.getRandomValues(new Uint8Array(8));
-  return [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
+  return randomCode(8);
 }
 
 const PICTURE_ALPHABET = "ABCDEFGHJKMNPRST"; // une lettre par image (16 images côté app)
@@ -1471,8 +1482,7 @@ const normCode = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f
 /** Code de famille : 10 caractères au hasard, un par guide. Il désigne la famille, le code de l'enfant fait le reste. */
 const FAMILY_LEN = 10;
 function newFamilyCode() {
-  const bytes = crypto.getRandomValues(new Uint8Array(FAMILY_LEN));
-  return [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
+  return randomCode(FAMILY_LEN);
 }
 
 /**
@@ -1734,9 +1744,7 @@ const DISABLED_MESSAGE = "Ce compte est désactivé. Contacte l'administrateur d
 
 /** Code de secours : 16 caractères faciles à recopier, par blocs de 4. */
 function newRecoveryCode() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  const c = [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
-  return c.match(/.{4}/g).join("-");
+  return randomCode(16).match(/.{4}/g).join("-");
 }
 
 function cleanPassword(v) {
