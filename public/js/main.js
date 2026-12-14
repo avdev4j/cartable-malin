@@ -278,9 +278,20 @@ $("kid-form").addEventListener("submit", async (e) => {
     $("kid-submit").disabled = false;
   }
 });
+/** À la déconnexion, les voix gardées par le service worker sont effacées : sur un appareil partagé, rien ne reste pour le suivant. */
+async function clearSavedVoices() {
+  try {
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name);
+      for (const req of await cache.keys()) if (new URL(req.url).pathname.startsWith("/api/")) await cache.delete(req);
+    }
+  } catch (_) { /* pas de cache sur cet appareil */ }
+}
+
 $("kid-logout").addEventListener("click", async () => {
   if (!(await askConfirm(t("Sortir ? Il faudra retaper le code pour revenir."), { ok: t("Sortir"), cancel: t("Rester") }))) return;
   await api.post("/api/kid/logout").catch(() => {});
+  await clearSavedVoices();
   kid = null;
   applyChildSettings(null);
   location.hash = "#/enfant";
@@ -376,6 +387,7 @@ $("first-pwd-logout").addEventListener("click", () => $("logout-btn").click());
 
 $("logout-btn").addEventListener("click", async () => {
   await api.post("/api/auth/logout").catch(() => {});
+  await clearSavedVoices();
   me = null;
   location.hash = "";
   show("screen-login");
