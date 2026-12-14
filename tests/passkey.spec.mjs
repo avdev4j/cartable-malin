@@ -26,3 +26,20 @@ test("ajouter une passkey puis se connecter avec", async ({ page, browserName })
   await expect(page.locator("#me-email")).toContainText(email);
   expect(errors).toEqual([]);
 });
+
+test("une passkey sans vérification de l'utilisateur (clé sans code) est refusée", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "authentificateur virtuel Chrome");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", { options: {
+    protocol: "ctap2", transport: "usb", hasResidentKey: true, hasUserVerification: false, automaticPresenceSimulation: true,
+  } });
+  await signup(page);
+  await page.goto("/#/account");
+  await page.fill('input[aria-label="Nom de la passkey"]', "Clé sans code");
+  await page.fill('#account-body input[aria-label="Mot de passe actuel"][placeholder]', PASSWORD);
+  await page.click("text=Ajouter sur cet appareil");
+  await page.waitForTimeout(1500);
+  const keys = await (await page.request.get("/api/account/passkeys")).json();
+  expect(keys).toEqual([]);
+});
