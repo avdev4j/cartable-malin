@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signup, trackErrors } from "./helpers.mjs";
+import { signup, trackErrors, PASSWORD } from "./helpers.mjs";
 
 test("ajouter une passkey puis se connecter avec", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "authentificateur virtuel Chrome");
@@ -13,6 +13,9 @@ test("ajouter une passkey puis se connecter avec", async ({ page, browserName })
   const { email } = await signup(page);
   await page.goto("/#/account");
   await page.fill('input[aria-label="Nom de la passkey"]', "Téléphone de test");
+  // Sans le bon mot de passe, pas de passkey.
+  expect((await page.request.post("/api/account/passkeys/options", { data: { password: "mauvais-mdp" } })).status()).toBe(403);
+  await page.fill('#account-body input[aria-label="Mot de passe actuel"][placeholder]', PASSWORD);
   await page.click("text=Ajouter sur cet appareil");
   await expect(page.locator("#account-body")).toContainText("Téléphone de test");
 

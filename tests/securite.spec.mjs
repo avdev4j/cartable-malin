@@ -29,12 +29,11 @@ test("trop d'essais de mot de passe : connexion bloquée", async ({ page }) => {
 
 test("trop de codes enfant faux : accès bloqué", async ({ request }) => {
   // Les autres tests ont pu déjà compter quelques erreurs pour cette adresse : au plus 10 essais faux, puis blocage.
-  let status = 0;
-  for (let i = 0; i < 11 && status !== 429; i++) {
-    status = (await request.post("/api/kid/login", { data: { code: "FAUX" + i + "CODE" } })).status();
-    if (i < 1) expect(status).toBe(401);
-  }
-  expect(status).toBe(429);
+  // Les essais partent tous en même temps : aucun ne doit passer avant d'être compté.
+  const statuses = await Promise.all(Array.from({ length: 25 }, (_, i) =>
+    request.post("/api/kid/login", { data: { code: "FAUX" + i + "CODE" } }).then((r) => r.status())));
+  expect(statuses.filter((s) => s === 401).length).toBeLessThanOrEqual(10);
+  expect(statuses).toContain(429);
   expect((await request.post("/api/kid/login", { data: { code: "ENCOREFAUX" } })).status()).toBe(429);
 });
 

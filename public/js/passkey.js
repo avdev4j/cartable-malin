@@ -14,9 +14,9 @@ function friendly(err) {
   return err instanceof Error ? err : new Error(t("La passkey n'a pas fonctionné."));
 }
 
-/** Crée une passkey pour le compte connecté. */
-export async function addPasskey(name) {
-  const { options: o, challenge_id } = await api.post("/api/account/passkeys/options", {});
+/** Crée une passkey pour le compte connecté (le mot de passe est redemandé). */
+export async function addPasskey(name, password) {
+  const { options: o, challenge_id } = await api.post("/api/account/passkeys/options", { password });
   let cred;
   try {
     cred = await navigator.credentials.create({
