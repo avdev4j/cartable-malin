@@ -117,3 +117,22 @@ test("un enregistrement de plus d'1 Mo est refusé", async () => {
   expect(res.status()).toBe(413);
   expect((await a.ctx.get("/api/phrases")).ok()).toBeTruthy();
 });
+
+test("on ne peut pas chercher les codes des autres enfants en essayant des codes choisis", async () => {
+  const a = await guide();
+  const zoe = await (await a.ctx.post("/api/children", { data: { name: "Zoé" } })).json();
+  const picture = (await (await a.ctx.post(`/api/children/${zoe.id}/access`, { data: { pictures: true } })).json()).access_code;
+  const b = await guide();
+  const own = await (await b.ctx.post("/api/children", { data: { name: "Moi" } })).json();
+  // La forme des codes en images est réservée : le serveur ne dit pas si celui-ci existe.
+  const img = await b.ctx.post(`/api/children/${own.id}/access`, { data: { code: picture } });
+  expect(img.status()).toBe(400);
+  // 10 codes choisis par heure et par compte, puis plus rien, même pour un code déjà pris.
+  for (let i = 0; i < 10; i++) {
+    expect((await b.ctx.post(`/api/children/${own.id}/access`, { data: { code: "ESSAI" + (100 + i) } })).ok()).toBeTruthy();
+  }
+  expect((await b.ctx.post(`/api/children/${own.id}/access`, { data: { code: "ESSAI999" } })).status()).toBe(429);
+  // Les codes tirés par le serveur ne sont pas limités.
+  expect((await b.ctx.post(`/api/children/${own.id}/access`, { data: { pictures: true } })).ok()).toBeTruthy();
+  expect((await b.ctx.post(`/api/children/${own.id}/access`, { data: {} })).ok()).toBeTruthy();
+});

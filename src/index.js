@@ -405,6 +405,13 @@ async function route(request, url, env, ctx) {
           if (!code) fail(503, "Réessaie dans un instant");
         } else if (b && b.code) {
           code = cleanAccessCode(b.code);
+          // « IMG… » : forme des codes en images, tirés au hasard par le serveur. Un code choisi ne peut pas la prendre.
+          if (code.startsWith("IMG")) fail(400, "Choisis un code qui ne commence pas par IMG");
+          // La réponse « déjà utilisé » dit qu'un code existe chez un autre guide : sans limite, on pourrait essayer
+          // des codes en boucle pour trouver ceux des autres enfants. Chaque code choisi compte, accepté ou non.
+          // CODE_LIMIT : seulement pour les tests locaux.
+          await takeAttempt(env, "code:" + pid, 10, 60);
+          await takeAttempt(env, await limitKey("code", clientIp(request)), Number(env.CODE_LIMIT) || 20, 60);
           const taken = await db.prepare("SELECT id FROM children WHERE access_code = ? AND id <> ?").bind(code, child.id).first();
           if (taken) fail(409, "Ce code est déjà utilisé, choisis-en un autre");
         } else {
