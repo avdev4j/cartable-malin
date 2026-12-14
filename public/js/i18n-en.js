@@ -824,6 +824,7 @@ export const EN = {
   "Enfant introuvable": "Child not found",
   "Réessaie dans un instant": "Try again in a moment",
   "Ce code est déjà utilisé, choisis-en un autre": "This code is already taken, choose another one",
+  "Choisis un code qui ne commence pas par IMG": "Choose a code that doesn't start with IMG",
   "Rien à changer": "Nothing to change",
   "Mot introuvable": "Word not found",
   "Mission introuvable": "Mission not found",
