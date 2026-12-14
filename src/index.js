@@ -59,7 +59,7 @@ const fail = (status, message) => { throw new HttpError(status, message); };
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 13;
+const SCHEMA_VERSION = 14;
 
 async function ensureSchema(env) {
   if (schemaReady) return;
@@ -263,6 +263,10 @@ async function migrate(db, version) {
     // Sons en blocs : découpe en graphèmes corrigée par le guide (liste JSON des lettres reliées à la suivante).
     // Vide (NULL) : découpe automatique.
     await tryRun("ALTER TABLE words ADD COLUMN graphemes TEXT");
+  }
+  if (version < 14) {
+    // La Récré d'enfants dont le compte a été supprimé avant que la suppression n'efface aussi cette table.
+    await tryRun("DELETE FROM child_apps WHERE child_id NOT IN (SELECT id FROM children)");
   }
 }
 
@@ -664,7 +668,7 @@ async function route(request, url, env, ctx) {
   }
 
   // Voix serveur optionnelle (Google Cloud TTS si une clé est configurée)
-  if (p === "/api/tts" && m === "GET") return tts(request, url, env, ctx);
+  if (p === "/api/tts" && m === "GET") return tts(request, url, env, ctx, pid);
 
   fail(404, "Route inconnue");
 }
@@ -828,7 +832,14 @@ async function saveResults(db, s, b) {
         w.skipped ? 1 : 0, step, String(w.word_id || ""), s.parent_id));
   });
   // « Le bon mot parmi 3 » ou les syllabes seuls : plus facile que d'écrire le mot, il ne monte pas de boîte (un échec le fait redescendre).
-  if (moveBoxes) ops.push(...(await boxUpdates(db, s.child_id, words.filter((w) => !String(w.word_id || "").startsWith("mult:")), now, { promote: !["choose", "syllables"].includes(s.kind) })));
+  if (moveBoxes) {
+    // Seulement les mots du guide : un identifiant inventé ne crée pas de ligne dans les boîtes.
+    const sent = [...new Set(words.map((w) => String(w.word_id || "")).filter((id) => id && !id.startsWith("mult:")))].slice(0, 200);
+    const { results: mine } = sent.length ? await db.prepare("SELECT id FROM words WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))")
+      .bind(s.parent_id, JSON.stringify(sent)).all() : { results: [] };
+    const owned = new Set(mine.map((r) => r.id));
+    ops.push(...(await boxUpdates(db, s.child_id, words.filter((w) => owned.has(String(w.word_id || ""))), now, { promote: !["choose", "syllables"].includes(s.kind) })));
+  }
   if (ops.length) await db.batch(ops);
   // Un autocollant par jour où l'enfant joue (la régularité, pas la note).
   return json({ ok: true, sticker: { days: sticker.today ? sticker.days : sticker.days + 1, new: !sticker.today && ops.length > 0 } }, 201);
@@ -1681,10 +1692,10 @@ async function recover(request, env) {
   const b = await body(request);
   const email = cleanEmail(b.email);
   const ipKey = await limitKey("recover", clientIp(request));
-  const mailKey = await limitKey("recover-mail", email);
   const password = cleanPassword(b.password);
+  // Limite par adresse seulement. Une limite par e-mail laisserait n'importe qui bloquer la récupération d'un compte
+  // avec quelques faux codes, et le code de secours (16 caractères au hasard) ne se devine pas.
   await takeAttempt(env, ipKey, 5);
-  await takeAttempt(env, mailKey, 5);
   const row = await env.DB.prepare("SELECT id, recovery_hash, disabled_at FROM parents WHERE email = ?").bind(email).first();
   const given = await sha256(normCode(b.code));
   if (!row || !row.recovery_hash || !timingSafeEqual(given, row.recovery_hash)) fail(401, "E-mail ou code de secours incorrect");
@@ -1699,7 +1710,6 @@ async function recover(request, env) {
     env.DB.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(row.id),
     // Les passkeys aussi : une passkey ajoutée par quelqu'un d'autre ne doit pas survivre à la récupération du compte.
     env.DB.prepare("DELETE FROM passkeys WHERE parent_id = ?").bind(row.id),
-    env.DB.prepare("DELETE FROM attempts WHERE key = ?").bind(mailKey),
   ]);
   return startSession(env, row.id, email, request, { recovery_code: recovery });
 }
@@ -1720,10 +1730,17 @@ function cleanPassword(v) {
   return password;
 }
 
+/**
+ * Mot de passe redemandé à un guide déjà connecté (code de secours, mot de passe, passkey, suppression du compte).
+ * Les essais sont comptés par compte : sur un appareil resté connecté, on ne peut pas essayer des mots de passe en boucle.
+ */
 async function checkPassword(env, parentId, password) {
+  const key = "pw:" + parentId;
+  await takeAttempt(env, key, 10);
   const row = await env.DB.prepare("SELECT pass_hash, salt FROM parents WHERE id = ?").bind(parentId).first();
   const hash = await hashPassword(String(password || ""), row.salt);
   if (!timingSafeEqual(hash, row.pass_hash)) fail(403, "Mot de passe incorrect");
+  await giveBackAttempt(env, key);
 }
 
 // ---------------------------------------------------------------------------
@@ -1865,6 +1882,8 @@ async function deleteGuide(db, pid) {
       db.prepare(`DELETE FROM evals WHERE child_id IN (${kids})`).bind(pid),
       db.prepare(`DELETE FROM kid_sessions WHERE child_id IN (${kids})`).bind(pid),
       db.prepare(`DELETE FROM word_boxes WHERE child_id IN (${kids})`).bind(pid),
+      db.prepare(`DELETE FROM child_apps WHERE child_id IN (${kids})`).bind(pid),
+      db.prepare("DELETE FROM webauthn_challenges WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM sessions WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM words WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM children WHERE parent_id = ?").bind(pid),
@@ -2127,6 +2146,8 @@ async function passkeyRoute(request, seg, m, env, parent) {
 async function passkeyLoginOptions(request, env) {
   const ipKey = await limitKey("login", clientIp(request));
   await checkLimit(env, ipKey, 20);
+  // Chaque demande garde un défi 5 minutes : comptées à part, pour qu'on ne puisse pas en créer sans fin.
+  await takeAttempt(env, await limitKey("passkey-options", clientIp(request)), 30);
   const { id: rpID } = rp(request);
   // Passkeys « découvrables » : l'appareil propose lui-même les comptes, pas besoin de taper l'e-mail.
   const options = await generateAuthenticationOptions({ rpID, userVerification: "preferred" });
@@ -2249,7 +2270,10 @@ function cleanAvatar(v) {
 // ---------------------------------------------------------------------------
 // Voix serveur optionnelle
 // ---------------------------------------------------------------------------
-async function tts(request, url, env, ctx) {
+/** Appels à la voix serveur par compte et par jour (seuls ceux qui partent vraiment chez Google comptent). */
+const TTS_PER_DAY = 300;
+
+async function tts(request, url, env, ctx, pid) {
   const text = (url.searchParams.get("text") || "").normalize("NFC").replace(/\s+/g, " ").trim();
   if (!text || text.length > 80) fail(400, "Texte vide ou trop long");
   if (!env.GOOGLE_TTS_API_KEY) fail(503, "Aucune voix serveur configurée");
@@ -2257,6 +2281,8 @@ async function tts(request, url, env, ctx) {
   const cacheKey = new Request(`${url.origin}/tts-cache?v=1&text=${encodeURIComponent(text)}` + (lang === "fr" ? "" : "&lang=" + lang));
   const hit = await caches.default.match(cacheKey);
   if (hit) return withRange(request, hit);
+  // La voix serveur est payante au-delà d'un quota : un compte ne peut pas la faire tourner sans fin.
+  await takeAttempt(env, "tts:" + pid, Number(env.TTS_LIMIT) || TTS_PER_DAY, 1440); // TTS_LIMIT : seulement pour les tests locaux
   const res = await fetch(
     `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(env.GOOGLE_TTS_API_KEY)}`,
     {

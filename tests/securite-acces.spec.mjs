@@ -136,3 +136,43 @@ test("on ne peut pas chercher les codes des autres enfants en essayant des codes
   expect((await b.ctx.post(`/api/children/${own.id}/access`, { data: { pictures: true } })).ok()).toBeTruthy();
   expect((await b.ctx.post(`/api/children/${own.id}/access`, { data: {} })).ok()).toBeTruthy();
 });
+
+test("le mot de passe redemandé à un guide connecté a une limite d'essais", async () => {
+  const a = await guide();
+  for (let i = 0; i < 10; i++) {
+    expect((await a.ctx.post("/api/account/recovery", { data: { password: "mauvais-mdp-" + i } })).status()).toBe(403);
+  }
+  // Au-delà : refusé, même avec le bon mot de passe, et sur les autres actions qui le redemandent.
+  expect((await a.ctx.post("/api/account/recovery", { data: { password: PASSWORD } })).status()).toBe(429);
+  expect((await a.ctx.delete("/api/account", { data: { password: PASSWORD } })).status()).toBe(429);
+  // Un autre guide n'est pas gêné, et un bon mot de passe ne compte pas comme un essai.
+  const b = await guide();
+  for (let i = 0; i < 12; i++) {
+    expect((await b.ctx.post("/api/account/recovery", { data: { password: PASSWORD } })).ok()).toBeTruthy();
+  }
+});
+
+test("de faux codes de secours envoyés par quelqu'un d'autre ne bloquent pas la récupération du compte", async () => {
+  const ctx = await pwRequest.newContext({ baseURL: BASE });
+  const email = uniqueEmail();
+  const { recovery_code } = await (await ctx.post("/api/auth/signup", { data: { email, password: PASSWORD } })).json();
+  for (let i = 0; i < 8; i++) {
+    const res = await ctx.post("/api/auth/recover", { headers: { "CF-Connecting-IP": `203.0.113.${i + 1}` }, data: { email, code: "AAAA-AAAA-AAAA-AAAA", password: "nouveau-mdp-9" } });
+    expect(res.status()).toBe(401);
+  }
+  const ok = await ctx.post("/api/auth/recover", { headers: { "CF-Connecting-IP": "203.0.113.200" }, data: { email, code: recovery_code, password: "nouveau-mdp-9" } });
+  expect(ok.ok()).toBeTruthy();
+  // Une même adresse reste limitée à 5 essais.
+  const st = [];
+  for (let i = 0; i < 6; i++) {
+    st.push((await ctx.post("/api/auth/recover", { headers: { "CF-Connecting-IP": "203.0.113.250" }, data: { email, code: "AAAA-AAAA-AAAA-AAAA", password: "nouveau-mdp-9" } })).status());
+  }
+  expect(st).toEqual([401, 401, 401, 401, 401, 429]);
+});
+
+test("les demandes de défi passkey sans compte sont limitées par adresse", async () => {
+  const ctx = await pwRequest.newContext({ baseURL: BASE });
+  const headers = { "CF-Connecting-IP": "198.51.100.7" };
+  for (let i = 0; i < 30; i++) expect((await ctx.post("/api/auth/passkey/options", { headers, data: {} })).ok()).toBeTruthy();
+  expect((await ctx.post("/api/auth/passkey/options", { headers, data: {} })).status()).toBe(429);
+});
