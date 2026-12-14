@@ -447,10 +447,10 @@ export const EN = {
   "Lien copié 👍": "Link copied 👍",
   "Copie impossible : sélectionne le lien à la main": "Couldn't copy: select the link by hand",
   "🔑 Accès de {name}": "🔑 {name}'s access",
-  "{name} ouvre Cartable Malin, touche « Je suis un enfant » puis touche ces 5 images dans l'ordre. Ou ouvre directement le lien sur sa tablette : l'appareil reste connecté.":
-    "{name} opens Cartable Malin, taps \"I'm a child\", then taps these 5 pictures in order. Or open the link directly on their tablet: the device stays signed in.",
-  "{name} ouvre Cartable Malin, touche « Je suis un enfant » et tape ce code. Ou ouvre directement le lien sur sa tablette : l'appareil reste connecté.":
-    "{name} opens Cartable Malin, taps \"I'm a child\" and types this code. Or open the link directly on their tablet: the device stays signed in.",
+  "La première fois, ouvre ce lien ou scanne le QR code sur l'appareil de {name} : il reste connecté. Pour se reconnecter plus tard, {name} touche « Je suis un enfant » puis ces 5 images dans l'ordre.":
+    "The first time, open this link or scan the QR code on {name}'s device: it stays signed in. To sign in again later, {name} taps \"I'm a child\", then these 5 pictures in order.",
+  "La première fois, ouvre ce lien ou scanne le QR code sur l'appareil de {name} : il reste connecté. Pour se reconnecter plus tard, {name} touche « Je suis un enfant » et tape ce code.":
+    "The first time, open this link or scan the QR code on {name}'s device: it stays signed in. To sign in again later, {name} taps \"I'm a child\" and types this code.",
   "Code en images :": "Picture code:",
   "📋 Copier le lien": "📋 Copy the link",
   "🔄 Code au hasard": "🔄 Random code",
@@ -825,6 +825,17 @@ export const EN = {
   "Réessaie dans un instant": "Try again in a moment",
   "Ce code est déjà utilisé, choisis-en un autre": "This code is already taken, choose another one",
   "Choisis un code qui ne commence pas par IMG": "Choose a code that doesn't start with IMG",
+  "Sans le lien ni le QR code, tape d'abord le code de famille {family} sur l'appareil. Il se tape une seule fois.":
+    "Without the link or the QR code, first type the family code {family} on the device. You only type it once.",
+  "Code de la famille": "Family code",
+  "Ton guide le trouve dans son QG, à côté de ton code. Il se tape une seule fois sur cet appareil.":
+    "Your guide finds it in their HQ, next to your code. You only type it once on this device.",
+  "▶ Continuer": "▶ Continue",
+  "Changer de famille": "Change family",
+  "Demande à ton guide le code de la famille.": "Ask your guide for the family code.",
+  "Le code de la famille fait 10 lettres ou chiffres.": "The family code has 10 letters or numbers.",
+  "Ce code de famille n'existe pas": "This family code doesn't exist",
+  "Ce lien ne marche plus. Demande le nouveau lien à ton guide.": "This link no longer works. Ask your guide for the new link.",
   "Rien à changer": "Nothing to change",
   "Mot introuvable": "Word not found",
   "Mission introuvable": "Mission not found",

@@ -179,13 +179,16 @@ function renderChildren() {
 
 /** Accès enfant : un code (ou un lien) pour ouvrir ses sessions sans le compte du guide. */
 function accessBox(c) {
-  const link = c.access_code ? `${location.origin}/#/enfant/${c.access_code}` : null;
+  // Le lien porte le code de famille puis le code de l'enfant : sans le premier, le second ne sert à rien.
+  const link = c.access_code ? `${location.origin}/#/enfant/${c.family_code}/${c.access_code}` : null;
+  const family = String(c.family_code || "").replace(/^(.{5})(.+)$/, "$1-$2");
   const pics = pictureCode(c.access_code);
   const setCode = async (method, code, pictures = false) => {
     let r;
     try { r = await run(() => (method === "DELETE" ? api.del(`/api/children/${c.id}/access`) : api.post(`/api/children/${c.id}/access`, code ? { code } : pictures ? { pictures: true } : {}))); }
     catch (_) { return; } // message déjà affiché
     c.access_code = r.access_code || null;
+    if (r.family_code) c.family_code = r.family_code;
     renderChildren();
   };
   // Code choisi à la main, plus facile à retenir.
@@ -206,13 +209,14 @@ function accessBox(c) {
       c.access_code
         ? el("div", { className: "access-inner" },
             pics
-              ? el("p", { className: "hint", textContent: t("{name} ouvre Cartable Malin, touche « Je suis un enfant » puis touche ces 5 images dans l'ordre. Ou ouvre directement le lien sur sa tablette : l'appareil reste connecté.", { name: c.name }) })
-              : el("p", { className: "hint", textContent: t("{name} ouvre Cartable Malin, touche « Je suis un enfant » et tape ce code. Ou ouvre directement le lien sur sa tablette : l'appareil reste connecté.", { name: c.name }) }),
+              ? el("p", { className: "hint", textContent: t("La première fois, ouvre ce lien ou scanne le QR code sur l'appareil de {name} : il reste connecté. Pour se reconnecter plus tard, {name} touche « Je suis un enfant » puis ces 5 images dans l'ordre.", { name: c.name }) })
+              : el("p", { className: "hint", textContent: t("La première fois, ouvre ce lien ou scanne le QR code sur l'appareil de {name} : il reste connecté. Pour se reconnecter plus tard, {name} touche « Je suis un enfant » et tape ce code.", { name: c.name }) }),
             pics
               ? el("span", { className: "access-pics", "aria-label": t("Code en images : ") + pics.map((p) => t(p[1])).join(", ") }, ...pics.map((p) => el("span", { className: "access-pic", textContent: p[0] })))
               : el("span", { className: "access-code", textContent: c.access_code }),
             qrBox(link, c.name),
             el("span", { className: "access-link", textContent: link }),
+            el("p", { className: "hint access-family", textContent: t("Sans le lien ni le QR code, tape d'abord le code de famille {family} sur l'appareil. Il se tape une seule fois.", { family }) }),
             el("div", { className: "form-actions" },
               el("button", { type: "button", className: "btn btn-small btn-go", textContent: t("📋 Copier le lien"), onclick: copy }),
               el("button", {

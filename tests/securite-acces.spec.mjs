@@ -22,7 +22,7 @@ async function guideWithData() {
   expect(put.ok()).toBeTruthy();
   const mission = await (await g.ctx.post("/api/sessions", { data: { child_id: child.id, word_ids: [word.id], name: "Secrète" } })).json();
   const access = await (await g.ctx.post(`/api/children/${child.id}/access`, { data: {} })).json();
-  return { ...g, child, word, mission, code: access.access_code };
+  return { ...g, child, word, mission, code: access.access_code, family: access.family_code };
 }
 
 test("un guide ne peut ni lire ni changer les données d'un autre guide", async () => {
@@ -68,7 +68,7 @@ test("un enfant connecté ne voit que ses missions, et pas l'espace du guide", a
   const a = await guideWithData();
   const other = await guideWithData();
   const kid = await pwRequest.newContext({ baseURL: BASE });
-  expect((await kid.post("/api/kid/login", { data: { code: a.code } })).ok()).toBeTruthy();
+  expect((await kid.post("/api/kid/login", { data: { family: a.family, code: a.code } })).ok()).toBeTruthy();
   expect((await kid.get(`/api/kid/sessions/${a.mission.id}`)).ok()).toBeTruthy();
   expect((await kid.get(`/api/kid/sessions/${other.mission.id}`)).status()).toBe(404);
   expect((await kid.post(`/api/kid/sessions/${other.mission.id}/results`, { data: { words: [] } })).status()).toBe(404);
@@ -118,23 +118,38 @@ test("un enregistrement de plus d'1 Mo est refusé", async () => {
   expect((await a.ctx.get("/api/phrases")).ok()).toBeTruthy();
 });
 
-test("on ne peut pas chercher les codes des autres enfants en essayant des codes choisis", async () => {
-  const a = await guide();
-  const zoe = await (await a.ctx.post("/api/children", { data: { name: "Zoé" } })).json();
-  const picture = (await (await a.ctx.post(`/api/children/${zoe.id}/access`, { data: { pictures: true } })).json()).access_code;
+test("choisir un code ne dit rien des codes des autres guides", async () => {
+  const a = await guideWithData();
+  await a.ctx.post(`/api/children/${a.child.id}/access`, { data: { code: "ZOE2026" } });
   const b = await guide();
   const own = await (await b.ctx.post("/api/children", { data: { name: "Moi" } })).json();
-  // La forme des codes en images est réservée : le serveur ne dit pas si celui-ci existe.
-  const img = await b.ctx.post(`/api/children/${own.id}/access`, { data: { code: picture } });
-  expect(img.status()).toBe(400);
-  // 10 codes choisis par heure et par compte, puis plus rien, même pour un code déjà pris.
-  for (let i = 0; i < 10; i++) {
-    expect((await b.ctx.post(`/api/children/${own.id}/access`, { data: { code: "ESSAI" + (100 + i) } })).ok()).toBeTruthy();
+  const other = await (await b.ctx.post("/api/children", { data: { name: "Autre" } })).json();
+  // Le même code qu'un enfant d'un autre guide : accepté, sans rien révéler.
+  expect((await b.ctx.post(`/api/children/${own.id}/access`, { data: { code: "ZOE2026" } })).ok()).toBeTruthy();
+  // Dans la même famille, deux enfants n'ont pas le même code.
+  expect((await b.ctx.post(`/api/children/${other.id}/access`, { data: { code: "ZOE2026" } })).status()).toBe(409);
+  // La forme des codes en images est réservée aux codes tirés par le serveur.
+  expect((await b.ctx.post(`/api/children/${own.id}/access`, { data: { code: "IMGABCDE" } })).status()).toBe(400);
+});
+
+test("un code enfant ne vaut que dans sa famille", async () => {
+  const a = await guideWithData();
+  const b = await guideWithData();
+  const ip = (n) => ({ "CF-Connecting-IP": `192.0.2.${n}` });
+  const kid = await pwRequest.newContext({ baseURL: BASE });
+  // Sans code de famille, ou avec un code de famille inconnu : refusé, même avec le bon code enfant.
+  expect((await kid.post("/api/kid/login", { headers: ip(1), data: { code: a.code } })).status()).toBe(404);
+  expect((await kid.post("/api/kid/login", { headers: ip(1), data: { family: "AAAAAAAAAA", code: a.code } })).status()).toBe(404);
+  // Le code d'un enfant avec le code d'une autre famille : refusé.
+  expect((await kid.post("/api/kid/login", { headers: ip(1), data: { family: b.family, code: a.code } })).status()).toBe(401);
+  // Les faux codes sont comptés par famille : 20 erreurs bloquent cette famille, pas les autres.
+  for (let i = 0; i < 20; i++) {
+    expect((await kid.post("/api/kid/login", { headers: ip(10 + i), data: { family: a.family, code: "FAUX" + (1000 + i) } })).status()).toBe(401);
   }
-  expect((await b.ctx.post(`/api/children/${own.id}/access`, { data: { code: "ESSAI999" } })).status()).toBe(429);
-  // Les codes tirés par le serveur ne sont pas limités.
-  expect((await b.ctx.post(`/api/children/${own.id}/access`, { data: { pictures: true } })).ok()).toBeTruthy();
-  expect((await b.ctx.post(`/api/children/${own.id}/access`, { data: {} })).ok()).toBeTruthy();
+  expect((await kid.post("/api/kid/login", { headers: ip(40), data: { family: a.family, code: a.code } })).status()).toBe(429);
+  const fine = await kid.post("/api/kid/login", { headers: ip(41), data: { family: b.family, code: b.code } });
+  expect(fine.ok()).toBeTruthy();
+  expect((await fine.json()).name).toBe("Zoé");
 });
 
 test("le mot de passe redemandé à un guide connecté a une limite d'essais", async () => {

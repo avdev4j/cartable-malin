@@ -113,6 +113,14 @@
     <div class="mascot big" aria-hidden="true">🧒</div>
     <h1 id="kid-login-title">Coucou !</h1>
     <p class="subtitle say-row"><span id="kid-login-sub">Touche tes 5 images, dans l'ordre.</span> <button type="button" class="btn-say" data-say="kid-login-title kid-login-sub" aria-label="Écouter">🔈</button></p>
+    <form id="kid-family-form" class="card kid-card hidden" autocomplete="off">
+      <label for="kid-family">Code de la famille</label>
+      <p class="hint">Ton guide le trouve dans son QG, à côté de ton code. Il se tape une seule fois sur cet appareil.</p>
+      <input id="kid-family" class="kid-code" type="text" maxlength="12" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK">
+      <p id="kid-family-error" class="form-error" aria-live="polite"></p>
+      <button type="submit" class="btn btn-giant btn-go">▶ Continuer</button>
+    </form>
+    <div id="kid-code-step" class="kid-code-step">
     <div class="card kid-card">
       <div id="kid-pics-chosen" class="kid-pics-chosen" role="group" aria-label="Images choisies"></div>
       <div id="kid-pics" class="kid-pics" role="group" aria-label="Images à toucher"></div>
@@ -127,6 +135,8 @@
         <button id="kid-submit" type="submit" class="btn btn-giant btn-go">▶ Entrer</button>
       </form>
     </details>
+    <button id="kid-family-change" type="button" class="btn btn-small btn-ghost">Changer de famille</button>
+    </div>
     <a href="#/" class="btn btn-small btn-ghost">Je suis un guide</a>
   </section>
 

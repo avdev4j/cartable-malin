@@ -126,8 +126,8 @@ async function fixture(page) {
   const words = await (await page.request.get("/api/words")).json();
   const ids = ["le chat", "la girafe", "un éléphant"].map((t) => words.find((w) => w.text === t)?.id).filter(Boolean);
   const session = await (await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: ids, name: "Les animaux de la ferme" } })).json();
-  const { access_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
-  return { child, session, access_code };
+  const { access_code, family_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
+  return { child, session, access_code, family_code };
 }
 
 for (const [screen, options] of Object.entries(SCREENS)) {
@@ -154,12 +154,12 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     });
 
     test(`espace enfant sur ${screen}`, async ({ page, browser }, testInfo) => {
-      const { session, access_code } = await fixture(page);
+      const { session, access_code, family_code } = await fixture(page);
       // Une adresse à part : securite.spec.mjs bloque volontairement les codes enfant de l'adresse habituelle pendant 15 min.
       const kid = await browser.newPage({ ...options, baseURL: testInfo.project.use.baseURL, extraHTTPHeaders: { "CF-Connecting-IP": "10.0.0." + (screen === "mobile" ? 1 : 2) } });
       await kid.goto("/#/enfant");
       await check(kid, testInfo, `${screen}-enfant-code`);
-      await kid.goto(`/#/enfant/${access_code}`);
+      await kid.goto(`/#/enfant/${family_code}/${access_code}`);
       await expect(kid.locator(".kid-session").first()).toBeVisible();
       await check(kid, testInfo, `${screen}-enfant-accueil`);
       await kid.goto(`/#/kid/play/${session.id}`);

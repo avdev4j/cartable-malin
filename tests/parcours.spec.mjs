@@ -48,9 +48,9 @@ test("espace enfant : la mission par laquelle commencer est mise en avant", asyn
   const child = await (await page.request.post("/api/children", { data: { name: "Zoé" } })).json();
   const words = await (await page.request.get("/api/words")).json();
   for (const name of ["Une", "Deux"]) await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: words.slice(0, 2).map((w) => w.id), name } });
-  await page.request.post(`/api/children/${child.id}/access`, { data: { code: "ZOE2026" } });
+  const { family_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: { code: "ZOE2026" } })).json();
   const kid = await browser.newPage();
-  await kid.goto("/#/enfant/ZOE2026");
+  await kid.goto(`/#/enfant/${family_code}/ZOE2026`);
   await expect(kid.locator(".kid-session.next")).toHaveCount(1);
   await expect(kid.locator(".kid-session.next")).toContainText("Commence par celle-ci");
   await expect(kid.locator("#kid-sessions")).not.toContainText("null");

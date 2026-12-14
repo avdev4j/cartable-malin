@@ -6,6 +6,25 @@ import { t, getLang, locale } from "./i18n.js";
 /* Chaque entrée peut avoir sa version anglaise (en : { title, items }). Sans elle, l'entrée reste en français. */
 export const CHANGELOG = [
   {
+    date: "2026-12-14",
+    title: "Accès enfant : un nouveau lien",
+    items: [
+      "Le lien et le QR code d'un enfant portent maintenant un code de famille, en plus de son code. Un code deviné au hasard ne suffit plus pour entrer.",
+      "Les appareils déjà connectés le restent, rien à faire pour eux.",
+      "Les anciens liens ne marchent plus. Pour connecter un nouvel appareil, ouvre le nouveau lien ou scanne le nouveau QR code, dans la fiche de l'enfant, bouton Accès enfant.",
+      "Sans le lien, on tape une fois le code de famille sur l'appareil. Ensuite l'enfant touche ses images ou tape son code, comme avant.",
+    ],
+    en: {
+      title: "Child access: a new link",
+      items: [
+        "A child's link and QR code now carry a family code as well as the child's code. A code guessed at random is no longer enough to get in.",
+        "Devices that are already signed in stay signed in, with nothing to do.",
+        "Old links no longer work. To sign in on a new device, open the new link or scan the new QR code, in the child's profile, Child access button.",
+        "Without the link, you type the family code once on the device. After that the child taps their pictures or types their code, as before.",
+      ],
+    },
+  },
+  {
     date: "2026-12-12",
     title: "Sons en blocs",
     items: [

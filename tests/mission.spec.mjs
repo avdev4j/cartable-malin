@@ -36,11 +36,14 @@ test("l'enfant entre avec son code et voit ses missions", async ({ page, browser
   const child = await (await page.request.post("/api/children", { data: { name: "Mia" } })).json();
   const words = await (await page.request.get("/api/words")).json();
   await page.request.post("/api/sessions", { data: { child_id: child.id, mode: "immediate", level: "normal", review: true, word_ids: words.slice(0, 3).map((w) => w.id), name: "Dictée" } });
-  const { access_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: { code: "MIA2026" } })).json();
+  const { access_code, family_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: { code: "MIA2026" } })).json();
   expect(access_code).toBe("MIA2026");
 
   const kid = await browser.newPage();
   await kid.goto("/#/enfant");
+  // Appareil neuf : le code de famille d'abord (une seule fois), puis le code de l'enfant.
+  await kid.fill("#kid-family", family_code);
+  await kid.click("#kid-family-form button[type=submit]");
   await kid.click(".kid-letters > summary");
   await kid.fill("#kid-code", "mia 2026");
   await kid.click("#kid-submit");
