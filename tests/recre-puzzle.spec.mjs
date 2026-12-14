@@ -7,10 +7,10 @@ import { signup, trackErrors } from "./helpers.mjs";
 async function kidPage(page, browser, testInfo, ip, settings = {}) {
   await signup(page);
   const child = await (await page.request.post("/api/children", { data: { name: "Lou", settings } })).json();
-  const { access_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
+  const { access_code, family_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
   const kid = await browser.newPage({ baseURL: testInfo.project.use.baseURL, extraHTTPHeaders: { "CF-Connecting-IP": ip } });
   if (settings.lang === "en") await kid.addInitScript(() => localStorage.setItem("cm-lang", "en"));
-  expect((await kid.request.post("/api/kid/login", { data: { code: access_code } })).ok()).toBeTruthy();
+  expect((await kid.request.post("/api/kid/login", { data: { family: family_code, code: access_code } })).ok()).toBeTruthy();
   return { child, kid };
 }
 

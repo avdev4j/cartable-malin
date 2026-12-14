@@ -207,9 +207,9 @@ test("l'album d'autocollants de l'enfant", async ({ page, browser }) => {
   const { child, id } = await mission(page, { texts: ["le chat"] });
   const words = await (await page.request.get("/api/words")).json();
   await page.request.post(`/api/sessions/${id}/results`, { data: { list_id: "part-1", words: [{ word_id: words.find((w) => w.text === "le chat").id, success: true, attempts: 1 }] } });
-  await page.request.post(`/api/children/${child.id}/access`, { data: { code: "ALBUM2026" } });
+  const { family_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: { code: "ALBUM2026" } })).json();
   const kid = await browser.newPage();
-  await kid.goto("/#/enfant/ALBUM2026");
+  await kid.goto(`/#/enfant/${family_code}/ALBUM2026`);
   await expect(kid.locator("#kid-album")).toContainText("1 autocollant");
   await expect(kid.locator("#kid-album .sticker:not(.next)")).toHaveCount(1);
 });

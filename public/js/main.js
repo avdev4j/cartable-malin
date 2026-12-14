@@ -97,16 +97,21 @@ function showMe() {
 // --- Accès enfant ------------------------------------------------------------
 async function kidRoute(page, id, sub) {
   if (page === "enfant") {
-    if (id) {
-      // Lien direct donné par le guide : connexion automatique avec le code.
+    if (id && sub) {
+      // Lien direct donné par le guide (code de famille, puis code de l'enfant) : connexion automatique.
+      // L'appareil garde le code de famille : pour revenir, l'enfant n'a plus que son code à donner.
+      saveFamily(id);
       try {
-        kid = await api.post("/api/kid/login", { code: id });
+        kid = await api.post("/api/kid/login", { family: id, code: sub });
         location.replace("#/kid");
       } catch (err) {
+        if (err.status === 404) saveFamily("");
         showKidLogin(err.message);
       }
       return;
     }
+    // Ancien lien, sans code de famille : il ne suffit plus pour entrer.
+    if (id) return showKidLogin(t("Ce lien ne marche plus. Demande le nouveau lien à ton guide."));
     if (!kid) kid = await api.get("/api/kid/me").catch(() => null);
     if (kid) { location.replace("#/kid"); return; }
     return showKidLogin();
@@ -134,13 +139,49 @@ async function kidRoute(page, id, sub) {
   return showKidHome();
 }
 
+/** Code de famille gardé par l'appareil (donné une fois, par le lien du guide ou à la main). */
+const FAMILY_KEY = "cm-family";
+const cleanFamily = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+function savedFamily() {
+  try { return cleanFamily(localStorage.getItem(FAMILY_KEY)); } catch (_) { return kidFamily; }
+}
+let kidFamily = "";
+function saveFamily(v) {
+  kidFamily = cleanFamily(v);
+  try { if (kidFamily) localStorage.setItem(FAMILY_KEY, kidFamily); else localStorage.removeItem(FAMILY_KEY); } catch (_) { /* gardé le temps de la visite */ }
+}
+
+/** Connexion avec le code de l'enfant, dans la famille gardée par l'appareil. Famille inconnue : on la redemande. */
+async function kidLogin(code) {
+  try {
+    return await api.post("/api/kid/login", { family: savedFamily() || kidFamily, code });
+  } catch (err) {
+    if (err.status === 404) { saveFamily(""); showKidLogin(err.message); }
+    throw err;
+  }
+}
+
 function showKidLogin(error = "") {
+  const family = savedFamily() || kidFamily;
+  $("kid-family-form").classList.toggle("hidden", !!family);
+  $("kid-code-step").classList.toggle("hidden", !family);
+  $("kid-login-sub").textContent = family ? t("Touche tes 5 images, dans l'ordre.") : t("Demande à ton guide le code de la famille.");
+  $("kid-family-error").textContent = family ? "" : error;
   $("kid-error").textContent = error;
   $("kid-pics-error").textContent = error;
   kidPics = [];
   renderKidPics();
   show("screen-kid-login");
 }
+$("kid-family-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const family = cleanFamily($("kid-family").value);
+  if (family.length !== 10) { $("kid-family-error").textContent = t("Le code de la famille fait 10 lettres ou chiffres."); return; }
+  saveFamily(family);
+  $("kid-family").value = "";
+  showKidLogin();
+});
+$("kid-family-change").addEventListener("click", () => { saveFamily(""); showKidLogin(); });
 
 // Code en images : l'enfant touche 5 images dans l'ordre, sans rien avoir à lire ni recopier.
 let kidPics = [];
@@ -163,9 +204,10 @@ async function pickKidPic(i) {
   if (kidPics.length < PICTURE_COUNT) return;
   const code = "IMG" + kidPics.map((k) => PICTURE_LETTERS[k]).join("");
   try {
-    kid = await api.post("/api/kid/login", { code });
+    kid = await kidLogin(code);
     location.hash = "#/kid";
   } catch (err) {
+    if (err.status === 404) return;
     $("kid-pics-error").textContent = err.status === 401 ? t("Ce ne sont pas les bonnes images. Essaie encore !") : err.message;
     setTimeout(() => { kidPics = []; keepFocus($("screen-kid-login"), renderKidPics); }, 900);
   }
@@ -269,11 +311,11 @@ $("kid-form").addEventListener("submit", async (e) => {
   $("kid-submit").disabled = true;
   $("kid-error").textContent = "";
   try {
-    kid = await api.post("/api/kid/login", { code });
+    kid = await kidLogin(code);
     $("kid-code").value = "";
     location.hash = "#/kid";
   } catch (err) {
-    $("kid-error").textContent = err.message;
+    if (err.status !== 404) $("kid-error").textContent = err.message;
   } finally {
     $("kid-submit").disabled = false;
   }

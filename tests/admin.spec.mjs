@@ -98,9 +98,9 @@ test("le superadmin voit la fiche d'un guide, ses enfants et les stats ; il peut
   const other = await browser.newPage();
   const { email } = await signup(other);
   const child = await (await other.request.post("/api/children", { data: { name: "Lilou" } })).json();
-  const { access_code } = await (await other.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
+  const { access_code, family_code } = await (await other.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
   const kid = await browser.newPage();
-  expect((await kid.request.post("/api/kid/login", { data: { code: access_code } })).ok()).toBeTruthy();
+  expect((await kid.request.post("/api/kid/login", { data: { family: family_code, code: access_code } })).ok()).toBeTruthy();
 
   await loginAdmin(page);
   const stats = await (await page.request.get("/api/admin/stats")).json();
@@ -121,7 +121,7 @@ test("le superadmin voit la fiche d'un guide, ses enfants et les stats ; il peut
   expect((await other.request.get("/api/children")).status()).toBe(401);
   expect((await other.request.post("/api/auth/login", { data: { email, password: PASSWORD } })).status()).toBe(403);
   expect((await kid.request.get("/api/kid/me")).status()).toBe(401);
-  expect((await kid.request.post("/api/kid/login", { data: { code: access_code } })).status()).toBe(403);
+  expect((await kid.request.post("/api/kid/login", { data: { family: family_code, code: access_code } })).status()).toBe(403);
   // Le superadmin ne peut pas se désactiver lui-même.
   const meId = (await (await page.request.get("/api/admin/guides?q=admin-test")).json()).guides[0].id;
   expect((await page.request.post(`/api/admin/guides/${meId}/disable`, { data: {} })).status()).toBe(400);
@@ -131,7 +131,7 @@ test("le superadmin voit la fiche d'un guide, ses enfants et les stats ; il peut
   await expect(page.locator("#admin-body")).not.toContainText("Désactivé le");
   expect((await other.request.post("/api/auth/login", { data: { email, password: PASSWORD } })).ok()).toBeTruthy();
   expect((await (await other.request.get("/api/children")).json()).map((c) => c.name)).toContain("Lilou");
-  expect((await kid.request.post("/api/kid/login", { data: { code: access_code } })).ok()).toBeTruthy();
+  expect((await kid.request.post("/api/kid/login", { data: { family: family_code, code: access_code } })).ok()).toBeTruthy();
 });
 
 test("nouveautés : la page est dans le QG, avec un point tant qu'elle n'a pas été vue", async ({ page }) => {

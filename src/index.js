@@ -59,7 +59,7 @@ const fail = (status, message) => { throw new HttpError(status, message); };
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 14;
+const SCHEMA_VERSION = 15;
 
 async function ensureSchema(env) {
   if (schemaReady) return;
@@ -268,6 +268,17 @@ async function migrate(db, version) {
     // La Récré d'enfants dont le compte a été supprimé avant que la suppression n'efface aussi cette table.
     await tryRun("DELETE FROM child_apps WHERE child_id NOT IN (SELECT id FROM children)");
   }
+  if (version < 15) {
+    // Code de famille : un par guide, porté par le lien et le QR code de ses enfants. Un code enfant ne vaut que dans sa famille.
+    await tryRun("ALTER TABLE parents ADD COLUMN family_code TEXT");
+    for (;;) {
+      const { results } = await db.prepare("SELECT id FROM parents WHERE family_code IS NULL LIMIT 200").all();
+      if (!results.length) break;
+      await db.batch(results.map((g) => db.prepare("UPDATE parents SET family_code = ? WHERE id = ?").bind(newFamilyCode(), g.id)));
+    }
+    await tryRun("CREATE UNIQUE INDEX IF NOT EXISTS parents_family ON parents(family_code)");
+    await tryRun("CREATE INDEX IF NOT EXISTS children_parent_code ON children(parent_id, access_code)");
+  }
 }
 
 /** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js).
@@ -375,7 +386,7 @@ async function route(request, url, env, ctx) {
   if (seg[0] === "children") {
     if (seg.length === 1 && m === "GET") {
       const { results } = await db.prepare("SELECT id, name, avatar, settings, access_code FROM children WHERE parent_id = ? ORDER BY created_at").bind(pid).all();
-      return json(results.map((c) => ({ ...childOut(c), access_code: c.access_code || null })));
+      return json(results.map((c) => ({ ...childOut(c), access_code: c.access_code || null, family_code: parent.family_code })));
     }
     if (seg.length === 1 && m === "POST") {
       const b = await body(request);
@@ -404,19 +415,15 @@ async function route(request, url, env, ctx) {
           // Code en images : 4 images parmi 16, plus facile qu'un code à recopier pour un enfant dys.
           for (let i = 0; i < 20 && !code; i++) {
             const c = newPictureCode();
-            if (!(await db.prepare("SELECT id FROM children WHERE access_code = ?").bind(c).first())) code = c;
+            if (!(await db.prepare("SELECT id FROM children WHERE parent_id = ? AND access_code = ?").bind(pid, c).first())) code = c;
           }
           if (!code) fail(503, "Réessaie dans un instant");
         } else if (b && b.code) {
           code = cleanAccessCode(b.code);
           // « IMG… » : forme des codes en images, tirés au hasard par le serveur. Un code choisi ne peut pas la prendre.
           if (code.startsWith("IMG")) fail(400, "Choisis un code qui ne commence pas par IMG");
-          // La réponse « déjà utilisé » dit qu'un code existe chez un autre guide : sans limite, on pourrait essayer
-          // des codes en boucle pour trouver ceux des autres enfants. Chaque code choisi compte, accepté ou non.
-          // CODE_LIMIT : seulement pour les tests locaux.
-          await takeAttempt(env, "code:" + pid, 10, 60);
-          await takeAttempt(env, await limitKey("code", clientIp(request)), Number(env.CODE_LIMIT) || 20, 60);
-          const taken = await db.prepare("SELECT id FROM children WHERE access_code = ? AND id <> ?").bind(code, child.id).first();
+          // Un code n'est unique que dans la famille : la réponse « déjà utilisé » ne dit rien des autres guides.
+          const taken = await db.prepare("SELECT id FROM children WHERE parent_id = ? AND access_code = ? AND id <> ?").bind(pid, code, child.id).first();
           if (taken) fail(409, "Ce code est déjà utilisé, choisis-en un autre");
         } else {
           code = newAccessCode();
@@ -426,7 +433,7 @@ async function route(request, url, env, ctx) {
         db.prepare("UPDATE children SET access_code = ? WHERE id = ?").bind(code, child.id),
         db.prepare("DELETE FROM kid_sessions WHERE child_id = ?").bind(child.id),
       ]);
-      return json({ access_code: code });
+      return json({ access_code: code, family_code: parent.family_code });
     }
     if (seg.length === 3 && seg[2] === "stats" && m === "DELETE") {
       // Remise à zéro : résultats, historique et ressentis. Les sessions, mots et réglages restent.
@@ -1461,26 +1468,35 @@ function cleanAccessCode(v) {
 }
 const normCode = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
-/** Codes enfant faux, tous appareils confondus : 150 par heure et 500 par jour au plus. */
-const KID_GLOBAL = [
-  { key: "kid-all-hour", minutes: 60, max: 150, env: "KID_GLOBAL_HOUR" },
-  { key: "kid-all-day", minutes: 1440, max: 500, env: "KID_GLOBAL_DAY" },
-];
+/** Code de famille : 10 caractères au hasard, un par guide. Il désigne la famille, le code de l'enfant fait le reste. */
+const FAMILY_LEN = 10;
+function newFamilyCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(FAMILY_LEN));
+  return [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
+}
 
+/**
+ * Connexion enfant : le code de famille (dans le lien ou le QR code du guide, gardé ensuite par l'appareil) puis le code
+ * de l'enfant. Les faux codes sont comptés par adresse et par famille : deviner un code en images sans connaître la
+ * famille ne mène à rien, et personne ne peut bloquer les enfants des autres familles.
+ */
 async function kidLogin(request, env) {
   const b = await body(request);
   const ipKey = await limitKey("kid", clientIp(request));
   await takeAttempt(env, ipKey, 10);
-  // Limite globale : contre une attaque lancée depuis beaucoup d'adresses à la fois. Pendant une attaque, les appareils
-  // déjà connectés le restent, et le guide peut toujours lancer une mission depuis son QG.
-  for (const g of KID_GLOBAL) await takeAttempt(env, g.key, Number(env[g.env]) || g.max, g.minutes);
+  const familyCode = normCode(b.family);
+  const family = familyCode.length === FAMILY_LEN
+    ? await env.DB.prepare("SELECT id, disabled_at FROM parents WHERE family_code = ?").bind(familyCode).first() : null;
+  if (!family) fail(404, "Ce code de famille n'existe pas");
+  const familyKey = "kid-family:" + family.id;
+  await takeAttempt(env, familyKey, 20);
   const code = normCode(b.code);
   const child = code.length >= 6 && code.length <= 20
-    ? await env.DB.prepare("SELECT c.id, c.name, c.avatar, c.settings, p.disabled_at FROM children c JOIN parents p ON p.id = c.parent_id WHERE c.access_code = ?").bind(code).first() : null;
+    ? await env.DB.prepare("SELECT id, name, avatar, settings FROM children WHERE parent_id = ? AND access_code = ?").bind(family.id, code).first() : null;
   if (!child) fail(401, "Code incorrect");
   // Bon code : l'essai n'est pas compté comme une erreur.
-  await giveBackAttempt(env, ipKey, ...KID_GLOBAL.map((g) => g.key));
-  if (child.disabled_at) fail(403, "Ce code ne marche plus pour l'instant. Demande à ton guide.");
+  await giveBackAttempt(env, ipKey, familyKey);
+  if (family.disabled_at) fail(403, "Ce code ne marche plus pour l'instant. Demande à ton guide.");
   const token = toHex(crypto.getRandomValues(new Uint8Array(32)));
   await env.DB.batch([
     env.DB.prepare("DELETE FROM kid_sessions WHERE expires_at < ?").bind(Date.now()),
@@ -1666,8 +1682,8 @@ async function signup(request, env) {
   const hash = await hashPassword(password, salt);
   const id = crypto.randomUUID();
   const recovery = newRecoveryCode();
-  await env.DB.prepare("INSERT INTO parents (id, email, pass_hash, salt, created_at, recovery_hash, catalog_v, shared_catalog) VALUES (?, ?, ?, ?, ?, ?, ?, 1)")
-    .bind(id, email, hash, salt, Date.now(), await sha256(normCode(recovery)), CATALOG_VERSION).run();
+  await env.DB.prepare("INSERT INTO parents (id, email, pass_hash, salt, created_at, recovery_hash, catalog_v, shared_catalog, family_code) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)")
+    .bind(id, email, hash, salt, Date.now(), await sha256(normCode(recovery)), CATALOG_VERSION, newFamilyCode()).run();
   return startSession(env, id, email, request, { recovery_code: recovery });
 }
 
@@ -1918,8 +1934,8 @@ async function adminRoute(request, seg, m, env, admin) {
     const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
     const id = crypto.randomUUID();
     await db.prepare(
-      "INSERT INTO parents (id, email, pass_hash, salt, created_at, catalog_v, shared_catalog, must_reset) VALUES (?, ?, ?, ?, ?, ?, 1, 1)")
-      .bind(id, email, await hashPassword(password, salt), salt, Date.now(), CATALOG_VERSION).run();
+      "INSERT INTO parents (id, email, pass_hash, salt, created_at, catalog_v, shared_catalog, must_reset, family_code) VALUES (?, ?, ?, ?, ?, ?, 1, 1, ?)")
+      .bind(id, email, await hashPassword(password, salt), salt, Date.now(), CATALOG_VERSION, newFamilyCode()).run();
     log("admin_create_guide", { guide: id });
     return json({ id, email }, 201);
   }
@@ -2206,7 +2222,7 @@ async function currentParent(request, env) {
   const token = getCookie(request, SESSION_COOKIE);
   if (!token) return null;
   return env.DB.prepare(
-    `SELECT p.id, p.email, p.catalog_v, p.recovery_hash, p.shared_catalog, p.must_reset, p.last_login_at FROM auth_sessions s JOIN parents p ON p.id = s.parent_id
+    `SELECT p.id, p.email, p.catalog_v, p.recovery_hash, p.shared_catalog, p.must_reset, p.last_login_at, p.family_code FROM auth_sessions s JOIN parents p ON p.id = s.parent_id
      WHERE s.token_hash = ? AND s.expires_at > ? AND p.disabled_at IS NULL`).bind(await sha256(token), Date.now()).first();
 }
 

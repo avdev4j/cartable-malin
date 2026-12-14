@@ -9,10 +9,10 @@ async function setup(page, browser, testInfo, ip, settings = {}) {
   const words = await (await page.request.get("/api/words")).json();
   const ids = ["le chat", "la girafe"].map((t) => words.find((w) => w.text === t).id);
   await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: ids } });
-  const { access_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
+  const { access_code, family_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
   // Une adresse à part : securite.spec.mjs bloque volontairement les codes enfant de l'adresse habituelle.
   const kid = await browser.newPage({ baseURL: testInfo.project.use.baseURL, extraHTTPHeaders: { "CF-Connecting-IP": ip } });
-  expect((await kid.request.post("/api/kid/login", { data: { code: access_code } })).ok()).toBeTruthy();
+  expect((await kid.request.post("/api/kid/login", { data: { family: family_code, code: access_code } })).ok()).toBeTruthy();
   return { child, kid };
 }
 
@@ -117,11 +117,11 @@ test("La Récré : identifiant d'appli refusé, données limitées, rien chez un
 test("La Récré : en anglais, sans texte oublié, avec les mots de départ quand il n'y a pas de mission", async ({ page, browser }, testInfo) => {
   await signup(page);
   const child = await (await page.request.post("/api/children", { data: { name: "Leo", settings: { lang: "en", pace: "manual" } } })).json();
-  const { access_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
+  const { access_code, family_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
   const kid = await browser.newPage({ baseURL: testInfo.project.use.baseURL, extraHTTPHeaders: { "CF-Connecting-IP": "10.0.1.4" } });
   await kid.addInitScript(() => localStorage.setItem("cm-lang", "en"));
   const errors = trackErrors(kid);
-  expect((await kid.request.post("/api/kid/login", { data: { code: access_code } })).ok()).toBeTruthy();
+  expect((await kid.request.post("/api/kid/login", { data: { family: family_code, code: access_code } })).ok()).toBeTruthy();
   const words = await (await kid.request.get("/api/kid/apps/words")).json();
   expect(words.lang).toBe("en");
   expect(words.words.length).toBe(10);

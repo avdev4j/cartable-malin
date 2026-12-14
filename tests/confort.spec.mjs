@@ -16,7 +16,7 @@ async function setup(page, settings = {}) {
 
 test("code en images : l'enfant touche 5 images pour entrer", async ({ page, browser }) => {
   const { child } = await setup(page);
-  const { access_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: { pictures: true } })).json();
+  const { access_code, family_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: { pictures: true } })).json();
   expect(access_code).toMatch(/^IMG[A-HJKMNPRST]{5}$/);
   await page.goto("/#/children");
   await page.getByRole("button", { name: /Accès enfant/ }).click();
@@ -24,6 +24,9 @@ test("code en images : l'enfant touche 5 images pour entrer", async ({ page, bro
 
   const kid = await browser.newPage();
   await kid.goto("/#/enfant");
+  // Appareil neuf : le code de famille d'abord (une seule fois), puis le code de l'enfant.
+  await kid.fill("#kid-family", family_code);
+  await kid.click("#kid-family-form button[type=submit]");
   // Mauvaises images d'abord, puis les bonnes.
   for (let k = 0; k < 5; k++) await kid.getByRole("button", { name: NAMES[(PICS.indexOf(access_code[3]) + 1) % 16], exact: true }).click();
   await expect(kid.locator("#kid-pics-error")).toContainText("pas les bonnes images");
@@ -220,9 +223,9 @@ test("ma voix pour les consignes : enregistrer une phrase, elle est jouée comme
   expect(data.phrases).toEqual({ instr_spell: 1 });
   expect(data.phrases_base).toBe("/api/phrases");
   // L'enfant y a accès avec son code, pas aux autres phrases.
-  const { access_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
+  const { access_code, family_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
   const kid = await browser.newContext();
-  await kid.request.post(new URL("/api/kid/login", page.url()).href, { data: { code: access_code } });
+  await kid.request.post(new URL("/api/kid/login", page.url()).href, { data: { family: family_code, code: access_code } });
   expect((await kid.request.get(new URL("/api/kid/phrases/instr_spell/audio", page.url()).href)).status()).toBe(200);
   expect((await kid.request.get(new URL("/api/kid/phrases/bravo/audio", page.url()).href)).status()).toBe(404);
   // Pendant la mission, le bouton 🔈 de la consigne utilise cet enregistrement.
@@ -250,9 +253,9 @@ test("missions : 5 par enfant puis « Voir plus », filtre et recherche ; espace
   await page.fill("#sessions-q", "mission 7");
   await expect(page.locator(".session-card")).toHaveCount(1);
 
-  const { access_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: { code: "LEO2026" } })).json();
+  const { access_code, family_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: { code: "LEO2026" } })).json();
   const kid = await browser.newPage();
-  await kid.goto(`/#/enfant/${access_code}`);
+  await kid.goto(`/#/enfant/${family_code}/${access_code}`);
   await expect(kid.locator("#kid-sessions > .kid-session")).toHaveCount(7);
   await expect(kid.locator(".kid-done summary")).toHaveText("✅ Missions déjà faites (1)");
   await kid.click(".kid-done summary");

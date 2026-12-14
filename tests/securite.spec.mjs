@@ -28,13 +28,17 @@ test("trop d'essais de mot de passe : connexion bloquée", async ({ page }) => {
 });
 
 test("trop de codes enfant faux : accès bloqué", async ({ request }) => {
+  const g = await request.post("/api/auth/signup", { data: { email: uniqueEmail(), password: PASSWORD } });
+  expect(g.ok()).toBeTruthy();
+  const child = await (await request.post("/api/children", { data: { name: "Lou" } })).json();
+  const { family_code } = await (await request.post(`/api/children/${child.id}/access`, { data: {} })).json();
   // Les autres tests ont pu déjà compter quelques erreurs pour cette adresse : au plus 10 essais faux, puis blocage.
   // Les essais partent tous en même temps : aucun ne doit passer avant d'être compté.
   const statuses = await Promise.all(Array.from({ length: 25 }, (_, i) =>
-    request.post("/api/kid/login", { data: { code: "FAUX" + i + "CODE" } }).then((r) => r.status())));
+    request.post("/api/kid/login", { data: { family: family_code, code: "FAUX" + i + "CODE" } }).then((r) => r.status())));
   expect(statuses.filter((s) => s === 401).length).toBeLessThanOrEqual(10);
   expect(statuses).toContain(429);
-  expect((await request.post("/api/kid/login", { data: { code: "ENCOREFAUX" } })).status()).toBe(429);
+  expect((await request.post("/api/kid/login", { data: { family: family_code, code: "ENCOREFAUX" } })).status()).toBe(429);
 });
 
 test("mot de passe oublié avec le code de secours", async ({ page }) => {
