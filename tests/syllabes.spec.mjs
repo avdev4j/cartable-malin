@@ -90,6 +90,10 @@ test("syllabes : une étape de parcours, et le réglage dans le formulaire", asy
   await page.click("#new-session-btn");
   await expect(page.locator("#session-syl-field")).toBeHidden();
   await page.click('.kind-choice:has-text("Assembler les syllabes")');
+  await page.click("#session-forward");
+  await page.fill("#session-search", "le chat");
+  await page.press("#session-search", "Enter");
+  await page.click("#session-forward");
   await expect(page.locator("#session-syl-field")).toBeVisible();
   await expect(page.locator("#session-syl-max")).toHaveValue("3");
   expect(errors).toEqual([]);

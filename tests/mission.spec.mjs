@@ -9,13 +9,14 @@ test("créer une mission et la jouer jusqu'au bout", async ({ page }) => {
 
   await page.goto("/#/sessions");
   await page.click("#new-session-btn");
+  await page.click("#session-forward"); // activité : recomposer le mot, déjà choisie
   for (const w of ["le chat", "la girafe"]) {
     await page.fill("#session-search", w);
     await page.press("#session-search", "Enter");
   }
   await expect(page.locator("#session-chosen .picked-word")).toHaveCount(2);
   await expect(page.locator("#session-novoice")).toContainText("ta voix");
-  await page.click("#session-options > summary"); // réglages repliés par défaut
+  await page.click("#session-forward"); // dernière page : les réglages
   await page.check('input[name="session-level"][value="help"]', { force: true });
   await page.fill("#session-name", "Test");
   await page.click("#session-form button[type=submit]");

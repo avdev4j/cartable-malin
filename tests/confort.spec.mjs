@@ -89,7 +89,10 @@ test("« montrer le mot avant » est une option de la mission", async ({ page })
   // Dans le formulaire de mission, la case existe ; elle n'est plus dans les réglages de l'enfant.
   await page.goto("/#/sessions");
   await page.click("#new-session-btn");
-  await page.click("#session-options > summary");
+  await page.click("#session-forward");
+  await page.fill("#session-search", "le chat");
+  await page.press("#session-search", "Enter");
+  await page.click("#session-forward");
   await expect(page.locator("#session-model-field")).toBeVisible();
 });
 
@@ -118,8 +121,11 @@ test("« montrer le mot avant » : bon mot parmi 3, et temps d'affichage", async
   // Dans le formulaire, la case et le temps existent pour le bon mot parmi 3.
   await page.goto("/#/sessions");
   await page.click("#new-session-btn");
-  await page.click("#session-options > summary");
   await page.getByRole("radio", { name: /Le bon mot parmi 3/ }).click();
+  await page.click("#session-forward");
+  await page.fill("#session-search", "le chat");
+  await page.press("#session-search", "Enter");
+  await page.click("#session-forward");
   await expect(page.locator("#session-model-field")).toBeVisible();
   await expect(page.locator("#session-model-time-field")).toBeHidden();
   await page.check("#session-model");

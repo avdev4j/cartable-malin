@@ -210,12 +210,16 @@
           <button id="new-session-btn" type="button" class="btn btn-go">+ Nouvelle mission</button>
         </div>
         <p id="sessions-missing" class="hint hidden"></p>
-        <form id="session-form" class="session-form hidden">
+        <form id="session-form" class="session-form wizard hidden" novalidate>
           <h3 id="session-form-title">Nouvelle mission</h3>
-          <label id="session-child-field" class="field">Pour
-            <select id="session-child"></select>
-          </label>
-          <div class="field">Activité
+          <ol id="session-stepper" class="wizard-steps"></ol>
+          <div id="session-page-child" class="wizard-page" data-page="child">
+            <h4 class="wizard-q" tabindex="-1">Pour qui est cette mission ?</h4>
+            <div id="session-children" class="child-cards" role="radiogroup" aria-label="Enfant"></div>
+          </div>
+          <div id="session-page-kind" class="wizard-page" data-page="kind">
+            <h4 class="wizard-q" tabindex="-1">Quelle activité ?</h4>
+          <div class="field">
             <div id="session-kinds" class="kind-groups" role="radiogroup" aria-label="Type de mission"></div>
           </div>
           <div id="session-path" class="field hidden">Étapes
@@ -223,17 +227,9 @@
             <ol id="session-steps" class="path-steps"></ol>
             <button id="session-step-add" type="button" class="btn btn-small btn-secondary">＋ Ajouter une étape</button>
           </div>
-          <div id="session-syl-field" class="field hidden">
-            <label class="field">🧱 Syllabes : mots sur un même écran
-              <select id="session-syl-max">
-                <option value="2">2 au plus</option>
-                <option value="3">3 au plus</option>
-                <option value="4">4 au plus</option>
-                <option value="5">5 au plus</option>
-              </select>
-            </label>
-            <p id="session-syl-hint" class="hint"></p>
           </div>
+          <div id="session-page-content" class="wizard-page" data-page="content">
+            <h4 id="session-content-q" class="wizard-q" tabindex="-1">Quels mots ?</h4>
           <div id="session-mult" class="field hidden">Tables
             <div id="session-tables" class="table-choices"></div>
             <label class="field">Nombre de calculs
@@ -254,7 +250,7 @@
             </div>
             <label id="session-mult-help-field" class="check"><input type="checkbox" id="session-mult-help"> 💡 Avec aide : pour « Trouver le résultat », une image des groupes s'affiche à côté du calcul.</label>
           </div>
-          <div id="session-words-field" class="field word-picker">Mots
+          <div id="session-words-field" class="field word-picker">
             <div id="session-lang"></div>
             <p id="session-chosen-title" class="hint"></p>
             <div id="session-chosen" class="picked-words"></div>
@@ -267,12 +263,25 @@
             <p id="session-results-hint" class="hint"></p>
             <button id="session-add-all" type="button" class="btn btn-small btn-secondary hidden">Ajouter tous les mots trouvés</button>
           </div>
+          </div>
+          <div id="session-page-settings" class="wizard-page" data-page="settings">
+            <h4 class="wizard-q" tabindex="-1">Derniers réglages</h4>
+            <p id="session-recap" class="wizard-recap"></p>
+            <p class="hint">Les réglages ci-dessous conviennent pour commencer. Change-les si besoin.</p>
           <label class="field">Nom (facultatif)
             <input id="session-name" type="text" maxlength="60" placeholder="ex. Dictée de jeudi">
           </label>
-          <details id="session-options" class="session-options">
-            <summary><span class="session-options-title">⚙️ Réglages de la mission</span> <span id="session-options-sum" class="session-options-sum"></span></summary>
-            <p class="hint">Les réglages ci-dessous conviennent pour commencer. Change-les si besoin.</p>
+          <div id="session-syl-field" class="field hidden">
+            <label class="field">🧱 Syllabes : mots sur un même écran
+              <select id="session-syl-max">
+                <option value="2">2 au plus</option>
+                <option value="3">3 au plus</option>
+                <option value="4">4 au plus</option>
+                <option value="5">5 au plus</option>
+              </select>
+            </label>
+            <p id="session-syl-hint" class="hint"></p>
+          </div>
           <div id="session-level-field" class="field">Niveau
             <div class="modes modes-3">
               <label class="mode">
@@ -333,9 +342,12 @@
               </label>
             </div>
           </div>
-          </details>
-          <div class="form-actions">
+          </div>
+          <p id="session-wait" class="hint wizard-wait"></p>
+          <div class="form-actions wizard-nav">
             <button id="session-cancel" type="button" class="btn btn-ghost">Annuler</button>
+            <button id="session-back" type="button" class="btn btn-secondary">← Retour</button>
+            <button id="session-forward" type="button" class="btn btn-go">Suivant →</button>
             <button id="session-create" type="submit" class="btn btn-go">Créer la mission</button>
           </div>
         </form>
@@ -394,14 +406,11 @@
 
     <div id="panel-children" class="panel hidden">
       <div class="card">
-        <h2>Enfants</h2>
-        <form id="child-form" autocomplete="off">
-          <div class="add-row">
-            <input id="child-name" type="text" maxlength="40" placeholder="Prénom" aria-label="Prénom de l'enfant">
-            <button type="submit" class="btn btn-primary">Ajouter</button>
-          </div>
-          <div id="avatar-picker"></div>
-        </form>
+        <div class="card-head">
+          <h2>Enfants</h2>
+          <button id="new-child-btn" type="button" class="btn btn-go">+ Ajouter un enfant</button>
+        </div>
+        <div id="child-wizard" class="wizard child-wizard hidden"></div>
         <ul id="children-list" class="rows"></ul>
         <p id="children-empty" class="empty">Aucun enfant pour l'instant.</p>
       </div>
