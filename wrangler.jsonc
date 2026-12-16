@@ -15,6 +15,8 @@
   // Journaux du Worker (Workers Logs, inclus dans l'offre gratuite) : erreurs et migrations.
   "observability": { "enabled": true, "head_sampling_rate": 1 },
   // Garde les variables ajoutées dans le tableau de bord Cloudflare (ex. SUPERADMIN_EMAIL en texte) à chaque déploiement.
-  "keep_vars": true
+  "keep_vars": true,
+  // Pas d'URL de préversion : chaque version envoyée aurait sinon sa propre adresse publique, branchée sur la base de production.
+  "preview_urls": false
   // Optionnel : secret GOOGLE_TTS_API_KEY pour une voix serveur.
 }
