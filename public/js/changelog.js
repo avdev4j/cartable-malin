@@ -6,6 +6,25 @@ import { t, getLang, locale } from "./i18n.js";
 /* Chaque entrée peut avoir sa version anglaise (en : { title, items }). Sans elle, l'entrée reste en français. */
 export const CHANGELOG = [
   {
+    date: "2026-12-16",
+    title: "Ajouter un enfant et créer une mission, pas à pas",
+    items: [
+      "« Ajouter un enfant » se fait en quatre pages : le prénom et l'avatar, le confort de lecture, l'accès sur son appareil, puis une première mission à préparer. Seul le prénom est obligatoire.",
+      "« Nouvelle mission » pose une question par page : pour quel enfant, quelle activité, quels mots ou quels calculs, puis les réglages.",
+      "Les enfants s'affichent en cartes avec leur avatar. Avec un seul enfant, cette page n'apparaît pas.",
+      "Le fil des étapes en haut permet de revenir en arrière. Pour modifier une mission, l'assistant s'ouvre sur son contenu, et « Enregistrer » marche depuis chaque page.",
+    ],
+    en: {
+      title: "Add a child and create a mission, step by step",
+      items: [
+        "\"Add a child\" now takes four pages: name and avatar, reading comfort, access on their device, then a first mission to prepare. Only the name is required.",
+        "\"New mission\" asks one question per page: which child, which activity, which words or sums, then the settings.",
+        "Children show up as cards with their avatar. With only one child, that page is skipped.",
+        "The steps at the top let you go back. To edit a mission, the assistant opens on its content, and \"Save\" works from every page.",
+      ],
+    },
+  },
+  {
     date: "2026-12-14",
     title: "Connexion adulte plus sûre",
     items: [

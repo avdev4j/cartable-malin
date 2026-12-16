@@ -220,6 +220,7 @@ test("créer une mission de tables depuis le formulaire", async ({ page }) => {
   await page.goto("/#/sessions");
   await page.click("#new-session-btn");
   await page.click('.kind-choice:has-text("Tables")');
+  await page.click("#session-forward");
   await page.click('.table-choice:has-text("× 7")');
   // Les 3 façons de jouer sont cochées ; on en garde au moins une.
   await expect(page.locator("#session-mult-mode input:checked")).toHaveCount(3);
@@ -232,6 +233,8 @@ test("créer une mission de tables depuis le formulaire", async ({ page }) => {
   await page.selectOption("#session-count", "3");
   await page.selectOption("#session-max", "12");
   await expect(page.locator("#session-max-hint")).toContainText("2 × 12");
+  await page.click("#session-forward");
+  await expect(page.locator("#session-recap")).toContainText("Tables de 2, 7");
   await expect(page.locator("#session-create")).toBeEnabled();
   await page.click("#session-create");
   await expect(page.locator("#sessions-by-child")).toContainText("Tables de 2, 7 · 3 calculs · jusqu'à × 12");

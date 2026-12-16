@@ -55,11 +55,13 @@ test("mots anglais : onglet Mots en anglais, mission d'un enfant anglais, articl
   // Mission : l'enfant est en anglais, la mission aussi ; on ne voit que des mots anglais.
   await page.goto("/#/sessions");
   await page.click("#new-session-btn");
+  await page.click("#session-forward");
   await expect(page.locator("#session-lang [aria-pressed=true]")).toHaveText("English");
   await page.fill("#session-search", "apple");
   await page.locator("#session-results .suggestion:not(.create)").first().click();
   await page.fill("#session-search", "girafe");
   await expect(page.locator("#session-results .suggestion:not(.create)")).toHaveCount(0);
+  await page.click("#session-forward");
   await page.locator("#session-form").getByRole("button", { name: /Créer la mission/ }).click();
   await expect(page.locator(".toast")).toContainText("Mission créée");
 

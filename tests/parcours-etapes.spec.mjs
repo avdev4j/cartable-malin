@@ -42,8 +42,10 @@ test("parcours : un seul formulaire, 2 à 4 étapes", async ({ page }) => {
   await expect(page.locator("#session-steps li")).toHaveCount(4);
   await expect(page.locator("#session-step-add")).toBeDisabled();
   await page.click("[aria-label='Retirer l\\'étape 4']");
+  await page.click("#session-forward");
   await page.fill("#session-search", "le chat");
   await page.press("#session-search", "Enter");
+  await page.click("#session-forward");
   await page.click("#session-create");
   await expect(page.locator(".session-card")).toContainText("👀 → 🧩 → 🔤");
 });

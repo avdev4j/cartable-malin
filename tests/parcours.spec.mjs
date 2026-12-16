@@ -31,11 +31,20 @@ test("après la création d'une mission : la jouer ou créer l'accès de l'enfan
   await page.goto("/#/sessions");
   await page.click("#getting-started >> text=Masquer");
   await page.click("#new-session-btn");
-  await expect(page.locator("#session-child-field")).toBeHidden(); // un seul enfant : pas de choix à faire
-  await expect(page.locator("#session-options")).not.toHaveAttribute("open", "");
-  await expect(page.locator("#session-options-sum")).toContainText("Normal");
+  // Un seul enfant : pas de page « Pour qui ? », l'assistant commence par l'activité.
+  await expect(page.locator("#session-stepper li")).toHaveCount(3);
+  await expect(page.locator("#session-page-kind")).toBeVisible();
+  await page.click("#session-forward");
+  // Sans mot, on ne peut pas aller plus loin.
+  await expect(page.locator("#session-forward")).toBeDisabled();
+  await expect(page.locator("#session-wait")).toContainText("au moins un mot");
   await page.fill("#session-search", "le chat");
   await page.press("#session-search", "Enter");
+  // Entrée dans le champ de recherche ajoute le mot sans changer de page.
+  await expect(page.locator("#session-page-content")).toBeVisible();
+  await page.click("#session-forward");
+  await expect(page.locator("#session-recap")).toContainText("Pour 🦊 Mia");
+  await expect(page.locator('input[name="session-level"][value="normal"]')).toBeChecked();
   await page.click("#session-create");
   const next = page.locator("#session-next");
   await expect(next).toContainText("est prête pour Mia");

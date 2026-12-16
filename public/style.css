@@ -1006,10 +1006,6 @@ body.modal-open { position: fixed; left: 0; right: 0; overflow: hidden; }
 .session-next { border: 3px solid #2e7d32; }
 .session-next-title { margin: 0; font-weight: 700; font-size: 18px; }
 /* Formulaire de mission : réglages repliés, résumés sur une ligne. */
-.session-options { border: 2px dashed #d9d4f7; border-radius: 16px; padding: 10px 14px; }
-.session-options > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
-.session-options-sum { font-weight: 400; color: var(--muted); }
-.session-options[open] > summary { margin-bottom: 8px; }
 
 /* Accès enfant : QR code du lien direct. */
 .access-qr { margin: 8px 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
@@ -1316,3 +1312,47 @@ body.theme-contrast .gph.gph-target.gph-show::after, body.theme-contrast .tile.g
 }
 .gph-link.on { border-style: solid; border-color: #475569; color: #fff; background: #475569; }
 .btn-gph.active { background: #475569; color: #fff; }
+
+/* ===== Assistants (nouvel enfant, nouvelle mission) : une question par page ===== */
+.wizard-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 10px 0 4px; counter-reset: none; }
+.wizard-step { flex: 1 1 0; min-width: 0; }
+.wizard-step-btn {
+  width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-bottom: 4px solid #e6e4f5;
+  background: none; font: inherit; font-size: 14px; color: var(--muted); text-align: left; cursor: pointer;
+}
+.wizard-step-btn:disabled { cursor: default; }
+span.wizard-step-btn { cursor: default; }
+.wizard-step.done .wizard-step-btn { border-bottom-color: #2e7d32; color: var(--ink); }
+.wizard-step.current .wizard-step-btn { border-bottom-color: var(--purple); color: var(--ink); font-weight: 700; }
+.wizard-num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: #ece9fb; color: var(--purple-dark); }
+.wizard-step.current .wizard-num { background: var(--purple); color: #fff; }
+.wizard-step.done .wizard-num { background: #2e7d32; color: #fff; }
+.wizard-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wizard-step.current { flex-grow: 3; }
+@media (max-width: 520px) {
+  .wizard-step:not(.current) .wizard-label { display: none; }
+  .wizard-nav .btn { flex: 1 1 40%; padding-left: 12px; padding-right: 12px; }
+}
+.wizard-page { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.wizard-q { margin: 8px 0 0; font-size: 20px; }
+.wizard-q:focus { outline: none; }
+.wizard-q:focus-visible { outline: 3px solid var(--purple); outline-offset: 4px; border-radius: 6px; }
+.wizard-recap { margin: 0; padding: 10px 14px; border-radius: 14px; background: #f3f0ff; font-weight: 700; }
+.wizard-wait { margin: 8px 0 0; text-align: right; }
+.wizard-wait:empty { display: none; }
+.wizard-nav { flex-wrap: wrap; }
+.child-wizard { border-top: 2px dashed #e6e4f5; margin-top: 14px; padding-top: 4px; }
+.child-wizard h3 { margin: 12px 0 0; }
+.child-wizard .access-box h3 { margin-top: 0; }
+
+/* Enfants en cartes, dans l'assistant de mission */
+.child-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.child-card {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 10px; border-radius: var(--radius);
+  border: 3px solid #e3dffb; background: #fff; font: inherit; color: var(--ink); cursor: pointer; text-align: center; min-width: 0;
+}
+.child-card:hover { border-color: #c9c1f7; }
+.child-card.active { border-color: var(--purple); background: #f3f0ff; }
+.child-card-avatar { font-size: 48px; line-height: 1.1; }
+.child-card-name { font-size: 18px; overflow-wrap: anywhere; }
+.child-card-meta { color: var(--muted); }

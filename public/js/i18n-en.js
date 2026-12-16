@@ -942,6 +942,37 @@ export const EN = {
   "Trop d'applis pour cet enfant": "Too many apps for this child",
   "Cette appli n'est pas installée": "This app isn't installed",
   "Trop de données pour cette appli": "Too much data for this app",
+
+  // --- Assistants : nouvel enfant, nouvelle mission ---------------------------------------
+  "+ Ajouter un enfant": "+ Add a child",
+  "Nouvel enfant": "New child",
+  "Enfant": "Child",
+  "Contenu": "Content",
+  "Réglages": "Settings",
+  "Pour {name}": "For {name}",
+  "Pour qui est cette mission ?": "Who is this mission for?",
+  "Quelle activité ?": "Which activity?",
+  "Quels mots ?": "Which words?",
+  "Quels calculs ?": "Which sums?",
+  "Derniers réglages": "Final settings",
+  "← Retour": "← Back",
+  "Suivant →": "Next →",
+  "Choisis au moins un mot pour continuer.": "Pick at least one word to go on.",
+  "Choisis au moins une table pour continuer.": "Pick at least one table to go on.",
+  "Confort de lecture": "Reading comfort",
+  "Accès": "Access",
+  "C'est fait": "Done",
+  "Comment s'appelle l'enfant ?": "What's the child's name?",
+  "Un prénom ou un surnom suffit. L'avatar l'aide à se repérer.": "A first name or a nickname is enough. The avatar helps them find their way.",
+  "Quel confort de lecture pour {name} ?": "Which reading comfort for {name}?",
+  "Sur quel appareil joue {name} ?": "Which device does {name} play on?",
+  "Si {name} joue sur ton appareil, avec ton compte, passe cette étape. Sinon, crée son accès.":
+    "If {name} plays on your device, with your account, skip this step. Otherwise, create their access.",
+  "Passer cette étape": "Skip this step",
+  "✅ Tout est prêt pour {name}.": "✅ Everything is ready for {name}.",
+  "Tu peux changer ses réglages et son accès quand tu veux, depuis la liste des enfants.": "You can change their settings and access any time, from the list of children.",
+  "Terminer": "Finish",
+  "🎯 Préparer une mission pour {name}": "🎯 Prepare a mission for {name}",
 };
 
 /** Messages du serveur qui contiennent un mot ou un nombre : [motif, remplacement]. */

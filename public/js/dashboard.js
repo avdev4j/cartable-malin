@@ -118,14 +118,13 @@ function avatarPicker(current, onPick) {
 }
 
 // --- Enfants ---------------------------------------------------------------
-let newAvatar = AVATARS[0];
 async function createChild(name, avatar) {
   // L'enfant reçoit la langue de l'adulte qui le crée ; elle se change sur sa fiche.
   return run(() => api.post("/api/children", { name, avatar, settings: { lang: getLang() } }));
 }
 
 function renderChildren() {
-  $("avatar-picker").replaceChildren(avatarPicker(newAvatar, (a) => { newAvatar = a; keepFocus($("panel-children"), renderChildren); }));
+  renderChildWizard();
   const ul = $("children-list");
   ul.replaceChildren(...state.children.flatMap((c) => {
     if (state.editChild && state.editChild.id === c.id) {
@@ -172,13 +171,13 @@ function renderChildren() {
         },
       }),
     );
-    return state.accessChild === c.id ? [row, accessBox(c)] : [row];
+    return state.accessChild === c.id ? [row, el("li", { className: "row row-edit" }, accessBox(c, renderChildren))] : [row];
   }));
-  $("children-empty").classList.toggle("hidden", state.children.length > 0);
+  $("children-empty").classList.toggle("hidden", state.children.length > 0 || !!state.childWiz);
 }
 
 /** Accès enfant : un code (ou un lien) pour ouvrir ses sessions sans le compte du guide. */
-function accessBox(c) {
+function accessBox(c, rerender) {
   // Le lien porte le code de famille puis le code de l'enfant : sans le premier, le second ne sert à rien.
   const link = c.access_code ? `${location.origin}/#/enfant/${c.family_code}/${c.access_code}` : null;
   const family = String(c.family_code || "").replace(/^(.{5})(.+)$/, "$1-$2");
@@ -189,7 +188,7 @@ function accessBox(c) {
     catch (_) { return; } // message déjà affiché
     c.access_code = r.access_code || null;
     if (r.family_code) c.family_code = r.family_code;
-    renderChildren();
+    rerender();
   };
   // Code choisi à la main, plus facile à retenir.
   const custom = el("input", { type: "text", maxlength: "20", placeholder: t("ex. LEOFUSEE"), "aria-label": t("Code choisi"), autocapitalize: "characters", spellcheck: "false" });
@@ -203,8 +202,7 @@ function accessBox(c) {
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); toast(t("Lien copié 👍")); } catch (_) { toast(t("Copie impossible : sélectionne le lien à la main"), "bad"); }
   };
-  return el("li", { className: "row row-edit" },
-    el("div", { className: "access-box" },
+  return el("div", { className: "access-box" },
       el("h3", { textContent: t("🔑 Accès de {name}", { name: c.name }) }),
       c.access_code
         ? el("div", { className: "access-inner" },
@@ -239,7 +237,102 @@ function accessBox(c) {
               el("button", { type: "button", className: "btn btn-small btn-go", textContent: t("🐶 Code en images (conseillé)"), onclick: () => setCode("POST", null, true) }),
               el("button", { type: "button", className: "btn btn-small btn-secondary", textContent: t("Code en lettres au hasard"), onclick: () => setCode("POST") })),
             customHint, customForm),
-    ));
+    );
+}
+
+// --- Assistant d'ajout d'enfant : prénom, confort de lecture, accès -------------------
+const CHILD_PAGES = ["name", "settings", "access", "done"];
+const CHILD_TITLES = { name: "Prénom", settings: "Confort de lecture", access: "Accès", done: "C'est fait" };
+
+function openChildWizard() {
+  state.childWiz = { page: "name", name: "", avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)], child: null };
+  state.editChild = null;
+  state.accessChild = null;
+  renderChildren();
+  $("child-wizard").scrollIntoView({ block: "nearest" });
+  $("child-wizard").querySelector("input")?.focus();
+}
+function closeChildWizard() {
+  const created = !!state.childWiz?.child;
+  state.childWiz = null;
+  if (created) showDashboard("children"); else renderChildren();
+}
+function childPage(page) {
+  state.childWiz.page = page;
+  renderChildren();
+  $("child-wizard").querySelector(".wizard-q")?.focus({ preventScroll: true });
+}
+
+function renderChildWizard() {
+  const box = $("child-wizard");
+  const w = state.childWiz;
+  box.classList.toggle("hidden", !w);
+  $("new-child-btn").classList.toggle("hidden", !!w);
+  if (!w) { box.replaceChildren(); return; }
+  const i = CHILD_PAGES.indexOf(w.page);
+  const c = w.child;
+  const stepper = el("ol", { className: "wizard-steps" }, ...CHILD_PAGES.map((p, k) => el("li", { className: "wizard-step" + (k === i ? " current" : k < i ? " done" : "") },
+    el("span", { className: "wizard-step-btn", "aria-current": k === i ? "step" : null },
+      el("span", { className: "wizard-num", "aria-hidden": "true", textContent: k < i ? "✓" : String(k + 1) }),
+      el("span", { className: "wizard-label", textContent: t(CHILD_TITLES[p]) })))));
+  const q = (text) => el("h4", { className: "wizard-q", tabindex: "-1", textContent: text });
+  const nav = (...buttons) => el("div", { className: "form-actions wizard-nav" }, ...buttons);
+  const btn = (text, cls, onclick, type = "button") => el("button", { type, className: "btn " + cls, textContent: text, onclick });
+  let page;
+
+  if (w.page === "name") {
+    // Étape 1 : le prénom et l'avatar. L'enfant est créé en passant à la suite, rien ne se perd si on s'arrête là.
+    const input = el("input", { type: "text", maxlength: "40", value: w.name, placeholder: t("Prénom"), "aria-label": t("Prénom de l'enfant"), autocomplete: "off" });
+    input.addEventListener("input", () => { w.name = input.value; });
+    page = el("form", { className: "wizard-page", onsubmit: async (e) => {
+      e.preventDefault();
+      if (!w.name.trim()) { input.focus(); return; }
+      if (c) {
+        try { await run(() => api.patch(`/api/children/${c.id}`, { name: w.name, avatar: w.avatar })); } catch (_) { return; }
+        Object.assign(c, { name: w.name.trim(), avatar: w.avatar });
+      } else {
+        try { w.child = await createChild(w.name, w.avatar); } catch (_) { return; }
+        w.child.settings = { ...w.child.settings };
+        state.children.push(w.child);
+      }
+      childPage("settings");
+    } },
+      q(t("Comment s'appelle l'enfant ?")),
+      el("p", { className: "hint", textContent: t("Un prénom ou un surnom suffit. L'avatar l'aide à se repérer.") }),
+      el("div", { className: "add-row" }, input),
+      avatarPicker(w.avatar, (a) => { w.avatar = a; renderChildren(); }),
+      nav(btn(t("Annuler"), "btn-ghost", closeChildWizard), btn(t("Suivant →"), "btn-go", null, "submit")));
+  } else if (w.page === "settings") {
+    // Étape 2 : le confort de lecture. Les réglages de départ conviennent, on peut passer.
+    page = el("div", { className: "wizard-page" },
+      q(t("Quel confort de lecture pour {name} ?", { name: c.name })),
+      settingsEditor(c.settings, () => renderChildren()),
+      nav(btn(t("← Retour"), "btn-secondary", () => { w.name = c.name; childPage("name"); }),
+        btn(t("Suivant →"), "btn-go", async () => {
+          try { await run(() => api.patch(`/api/children/${c.id}`, { settings: c.settings })); } catch (_) { return; }
+          childPage("access");
+        })));
+  } else if (w.page === "access") {
+    // Étape 3 : l'accès de l'enfant sur son appareil. Facultatif : on peut le créer plus tard.
+    page = el("div", { className: "wizard-page" },
+      q(t("Sur quel appareil joue {name} ?", { name: c.name })),
+      el("p", { className: "hint", textContent: t("Si {name} joue sur ton appareil, avec ton compte, passe cette étape. Sinon, crée son accès.", { name: c.name }) }),
+      accessBox(c, renderChildren),
+      nav(btn(t("← Retour"), "btn-secondary", () => childPage("settings")),
+        btn(c.access_code ? t("Suivant →") : t("Passer cette étape"), c.access_code ? "btn-go" : "btn-secondary", () => childPage("done"))));
+  } else {
+    // Fin : proposer la première mission.
+    page = el("div", { className: "wizard-page" },
+      q(t("✅ Tout est prêt pour {name}.", { name: `${c.avatar} ${c.name}` })),
+      el("p", { className: "hint", textContent: t("Tu peux changer ses réglages et son accès quand tu veux, depuis la liste des enfants.") }),
+      nav(btn(t("Terminer"), "btn-secondary", closeChildWizard),
+        btn(t("🎯 Préparer une mission pour {name}", { name: c.name }), "btn-go", () => {
+          state.childWiz = null;
+          state.draft = { ...newDraft(c.id), page: "kind", scroll: true };
+          location.hash = "#/sessions";
+        })));
+  }
+  box.replaceChildren(el("h3", { textContent: t("Nouvel enfant") }), stepper, page);
 }
 
 /** QR code du lien direct : la tablette de l'enfant le scanne avec son appareil photo et reste connectée. */
@@ -694,7 +787,7 @@ function renderGettingStarted() {
   const cpWords = state.words.filter((w) => langOf(w) === lang && (w.tags || []).includes(grade));
   const mission = el("div", { className: "form-actions gs-actions" },
     el("button", { type: "button", className: "btn btn-go", textContent: t("＋ Choisir les mots"), onclick: () => {
-      state.draft = { ...newDraft(child.id), scroll: true };
+      state.draft = { ...newDraft(child.id), page: "content", scroll: true };
       renderSessionForm();
       $("session-search").focus();
     } }),
@@ -756,28 +849,105 @@ function renderSessionNext() {
       el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: t("Fermer"), onclick: () => { state.next = null; renderSessionNext(); } })));
 }
 
-/** Résumé des réglages repliés du formulaire de mission. */
+/** Rappel en tête de la dernière page de l'assistant : pour qui, quelle activité, combien de mots. */
 function renderOptionsSummary() {
   const d = state.draft;
   if (!d) return;
+  const c = state.children.find((x) => x.id === d.child_id);
+  const kind = KINDS[d.kind] || KINDS.spell;
   const parts = [];
-  if (["spell", "missing", "syllables"].includes(d.kind)) parts.push(LEVELS[d.level] || LEVELS.normal);
-  if (d.kind === "path") parts.push(t("{n} étapes", { n: d.config.steps.length }));
-  if (usesSyllables(d)) parts.push(t("🧱 {n} mots par écran", { n: d.config.syl_max || 3 }));
-  if (d.kind === "mult" && d.level === "help" && d.config.mult_steps.includes("choose")) parts.push(t("💡 image d'aide"));
-  parts.push(d.mode === "continuous" ? t("⏩ Continu") : t("🎯 Correction immédiate"));
-  if (d.kind !== "mult" && d.config.show_model) parts.push(d.config.model_time ? t("👀 mot montré {s} s", { s: d.config.model_time }) : t("👀 mot montré avant"));
-  if (["spell", "missing", "syllables", "path"].includes(d.kind) && d.article) parts.push(t("article à recomposer"));
-  $("session-options-sum").textContent = parts.join(" · ");
+  if (c) parts.push(t("Pour {name}", { name: `${c.avatar} ${c.name}` }));
+  parts.push(`${kind.icon} ${kind.label}`);
+  if (d.kind === "mult") parts.push(t("Tables de {tables}", { tables: d.config.tables.join(", ") }));
+  else parts.push(plural(d.word_ids.length, "mot"));
+  $("session-recap").textContent = parts.join(" · ");
+}
+
+// --- Assistant de mission : une question par page -------------------------------
+/** Pages de l'assistant. Avec un seul enfant, il n'y a pas à choisir pour qui. */
+const missionPages = () => [...(state.children.length > 1 ? ["child"] : []), "kind", "content", "settings"];
+const PAGE_TITLES = { child: "Enfant", kind: "Activité", content: "Contenu", settings: "Réglages" };
+/** Le contenu est prêt : des mots, ou au moins une table et une façon de jouer. */
+const contentReady = (d) => (d.kind === "mult" ? d.config.tables.length > 0 && d.config.mult_steps.length > 0 : d.word_ids.length > 0);
+/** On peut aller sur une page si toutes celles d'avant sont prêtes (seul le contenu peut manquer). */
+const canReach = (d, page) => {
+  const pages = missionPages();
+  return pages.indexOf(page) <= pages.indexOf("content") || contentReady(d);
+};
+
+function goToPage(page) {
+  const d = state.draft;
+  if (!d || !canReach(d, page)) return;
+  d.page = page;
+  renderWizard();
+  const form = $("session-form");
+  form.querySelector(`[data-page="${page}"] .wizard-q`)?.focus({ preventScroll: true });
+  if (form.getBoundingClientRect().top < 0) form.scrollIntoView({ block: "start" });
+}
+function stepPage(delta) {
+  const pages = missionPages();
+  const i = pages.indexOf(state.draft.page);
+  const next = pages[Math.max(0, Math.min(pages.length - 1, i + delta))];
+  goToPage(next);
+}
+
+/** Montre la page en cours, le fil des étapes et les boutons Retour, Suivant, Créer. */
+function renderWizard() {
+  const d = state.draft;
+  if (!d) return;
+  const pages = missionPages();
+  if (!pages.includes(d.page)) d.page = pages[0];
+  const i = pages.indexOf(d.page);
+  const last = i === pages.length - 1;
+  document.querySelectorAll("#session-form .wizard-page").forEach((p) => p.classList.toggle("hidden", p.dataset.page !== d.page));
+  $("session-stepper").replaceChildren(...pages.map((p, k) => {
+    const reach = canReach(d, p);
+    return el("li", { className: "wizard-step" + (k === i ? " current" : k < i ? " done" : "") },
+      el("button", {
+        type: "button", className: "wizard-step-btn", disabled: !reach || k === i, "aria-current": k === i ? "step" : null,
+        onclick: () => goToPage(p),
+      }, el("span", { className: "wizard-num", "aria-hidden": "true", textContent: k < i ? "✓" : String(k + 1) }),
+      el("span", { className: "wizard-label", textContent: t(PAGE_TITLES[p]) })));
+  }));
+  $("session-content-q").textContent = d.kind === "mult" ? t("Quels calculs ?") : t("Quels mots ?");
+  $("session-back").classList.toggle("hidden", i === 0);
+  $("session-forward").classList.toggle("hidden", last);
+  const blocked = d.page === "content" && !contentReady(d);
+  $("session-forward").disabled = blocked;
+  $("session-wait").textContent = blocked ? (d.kind === "mult" ? t("Choisis au moins une table pour continuer.") : t("Choisis au moins un mot pour continuer.")) : "";
+  // Une mission qui existe déjà s'enregistre depuis n'importe quelle page.
+  $("session-create").classList.toggle("hidden", !last && !d.id);
+  renderOptionsSummary();
+}
+
+/** Enfants en cartes : on touche la carte de l'enfant pour qui est la mission. */
+function renderChildCards() {
+  const d = state.draft;
+  $("session-children").replaceChildren(...state.children.map((c) => {
+    const on = d.child_id === c.id;
+    const n = state.sessions.filter((s) => s.child_id === c.id).length;
+    return el("button", {
+      type: "button", role: "radio", "aria-checked": String(on), className: "child-card" + (on ? " active" : ""),
+      onclick: () => {
+        d.child_id = c.id;
+        // Pas encore de mot choisi : la mission prend la langue de l'enfant.
+        if (!d.word_ids.length && d.lang !== childLang(c.id)) { d.lang = childLang(c.id); d.tags = []; }
+        renderSessionForm();
+        if (!d.id) stepPage(1);
+      },
+    }, el("span", { className: "child-card-avatar", "aria-hidden": "true", textContent: c.avatar }),
+      el("strong", { className: "child-card-name", textContent: c.name }),
+      el("small", { className: "child-card-meta", textContent: n ? plural(n, "mission") : t("aucune mission") }));
+  }));
 }
 
 function newDraft(childId = state.children[0]?.id) {
-  return { child_id: childId, lang: childLang(childId), kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, syl_max: 3, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups" }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
+  return { page: missionPages()[0], child_id: childId, lang: childLang(childId), kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, syl_max: 3, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups" }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
 }
 /** Ouvre le formulaire pour modifier une session, ou pour la dupliquer (nouvelle session pré-remplie). */
 function openDraft(s, copy, kind = null) {
   state.draft = {
-    id: copy ? undefined : s.id, child_id: s.child_id, mode: s.mode, level: s.level || "normal", article: !!s.article,
+    id: copy ? undefined : s.id, page: copy ? missionPages()[0] : "content", child_id: s.child_id, mode: s.mode, level: s.level || "normal", article: !!s.article,
     kind: s.kind || "spell", config: { tables: [2], count: 5, max: 10, syl_max: 3, ...(s.config || {}), steps: cloneSteps(s.config?.steps || DEFAULT_STEPS) },
     word_ids: s.word_ids.slice(), name: copy ? t("{name} (copie)", { name: s.name }) : s.name, q: "", tags: [],
   };
@@ -799,11 +969,8 @@ function renderSessionForm() {
   $("session-form-title").textContent = d.id ? t("Modifier la mission") : t("Nouvelle mission");
   $("session-create").textContent = d.id ? t("Enregistrer") : t("Créer la mission");
   if (document.activeElement !== $("session-name")) $("session-name").value = d.name || "";
-  const sel = $("session-child");
-  sel.replaceChildren(...state.children.map((c) => el("option", { value: c.id, textContent: `${c.avatar} ${c.name}` })));
   if (!state.children.some((c) => c.id === d.child_id)) d.child_id = state.children[0]?.id;
-  sel.value = d.child_id || "";
-  $("session-child-field").classList.toggle("hidden", state.children.length < 2);
+  renderChildCards();
   document.querySelectorAll('input[name="session-mode"]').forEach((r) => (r.checked = r.value === d.mode));
   document.querySelectorAll('input[name="session-level"]').forEach((r) => (r.checked = r.value === d.level));
   $("session-article").checked = !!d.article;
@@ -812,7 +979,7 @@ function renderSessionForm() {
   $("session-model-time-field").classList.toggle("hidden", !d.config.show_model);
   renderKind();
   renderWordPicker();
-  renderOptionsSummary();
+  renderWizard();
   if (d.scroll && !$("panel-sessions").classList.contains("hidden")) {
     d.scroll = false;
     setTimeout(() => $("session-form").scrollIntoView({ block: "start" }), 0);
@@ -824,7 +991,8 @@ function updateCreateButton() {
   const d = state.draft;
   if (!d) return;
   renderSylField(); // l'exemple de répartition suit le nombre de mots
-  $("session-create").disabled = !d.child_id || (d.kind === "mult" ? !d.config.tables.length || !d.config.mult_steps.length : !d.word_ids.length);
+  $("session-create").disabled = !d.child_id || !contentReady(d);
+  renderWizard();
 }
 
 const cloneSteps = (steps) => steps.map((st) => ({ ...st }));
@@ -1403,14 +1571,7 @@ async function run(fn) {
 export function initDashboard() {
   document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => (location.hash = "#/" + tab.dataset.tab)));
 
-  $("child-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const input = $("child-name");
-    if (!input.value.trim()) return;
-    await createChild(input.value, newAvatar);
-    input.value = "";
-    showDashboard();
-  });
+  $("new-child-btn").addEventListener("click", openChildWizard);
 
   // Banque de mots
   $("bank-form").addEventListener("submit", async (e) => {
@@ -1446,12 +1607,8 @@ export function initDashboard() {
     renderSessionNext();
     renderSessionForm();
   });
-  $("session-child").addEventListener("change", (e) => {
-    const d = state.draft;
-    d.child_id = e.target.value;
-    // Pas encore de mot choisi : la mission prend la langue de l'enfant.
-    if (!d.word_ids.length && d.lang !== childLang(d.child_id)) { d.lang = childLang(d.child_id); d.tags = []; renderWordPicker(); }
-  });
+  $("session-back").addEventListener("click", () => stepPage(-1));
+  $("session-forward").addEventListener("click", () => stepPage(1));
   $("session-name").addEventListener("input", (e) => { state.draft.name = e.target.value; });
   document.querySelectorAll('input[name="session-mode"]').forEach((r) =>
     r.addEventListener("change", () => { state.draft.mode = r.value; renderOptionsSummary(); }));
@@ -1501,6 +1658,9 @@ export function initDashboard() {
   $("session-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const d = state.draft;
+    const pages = missionPages();
+    if (!d.id && d.page !== pages[pages.length - 1]) { if (!$("session-forward").disabled) stepPage(1); return; }
+    if (!contentReady(d)) return;
     const payload = { child_id: d.child_id, mode: d.mode, level: d.level, article: d.article, word_ids: d.word_ids, name: d.name, kind: d.kind, config: d.config };
     if (d.id) {
       await run(() => api.patch(`/api/sessions/${d.id}`, payload));
