@@ -17,13 +17,21 @@ const wordLang = (w) => w.lang || "fr";
 const audioUrl = (w) => (w.has_audio ? `${(play && play.words_base) || "/api/words"}/${w.id}/audio?v=${w.audio_v}` : null);
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
+/** Envoie les résultats ou le ressenti de la partie en cours. */
+function sendPlay(what, body) {
+  const url = `${play.apiBase}/${play.id}/${what}`;
+  return play.send ? play.send(url, body) : api.post(url, body);
+}
+
 /**
  * Lance une session (données de GET /api/sessions/:id ou /api/kid/sessions/:id).
  * apiBase : où envoyer résultats et ressenti ; saveSettings : enregistre police/taille choisies en cours de séance.
  */
-export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSettings = null, loadStep = null, playId = null }) {
+export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSettings = null, loadStep = null, playId = null, send = null, onProgress = null }) {
   // Parcours : toutes les étapes d'une même séance gardent le même identifiant de partie (reprise après une pause comprise).
-  play = { ...data, listIndex: 0, onExit, apiBase, saveSettings, loadStep, playId: playId || (data.path && data.path.play_id) || newId() };
+  // send : envoie résultats et ressenti (l'enfant passe par une file qui attend le retour d'internet) ;
+  // onProgress : une étape ou la mission est finie (notée sur l'appareil pour jouer sans réseau).
+  play = { ...data, listIndex: 0, onExit, apiBase, saveSettings, loadStep, send, onProgress, playId: playId || (data.path && data.path.play_id) || newId() };
   play.settings = { ...((data.child && data.child.settings) || {}) };
   play.kind = data.kind || "spell";
   if (play.kind === "read") startReadSettings(data);
@@ -1849,11 +1857,13 @@ function showListResults() {
   const ratio = total ? good / total : 0;
 
   if (run.firstRun) {
-    api.post(`${play.apiBase}/${play.id}/results`, {
+    sendPlay("results", {
       list_id: run.list.id,
       list_name: run.list.name,
       play_id: play.playId,
       step: play.path ? play.path.step : undefined,
+      // Mission du jour : elle change d'un jour à l'autre. Jouée sans internet, le serveur saura quelle étape c'était.
+      daily_path: play.id === "daily" && play.path ? { total: play.path.total, kind: play.kind } : undefined,
       words: run.results.map((r) => ({
         word_id: r.word.id, success: r.success, attempts: r.attempts || 1, hints: r.hints || 0, answer: r.firstAnswer,
         skipped: !!r.skipped,
@@ -1944,6 +1954,7 @@ function showStepDone() {
   run = null;
   round = null;
   const path = play.path;
+  noteDone();
   const next = path.steps[path.step];
   $("end-avatar").textContent = play.child ? play.child.avatar : "🏆";
   $("end-title").textContent = t("Étape {n} finie !", { n: path.step });
@@ -1965,11 +1976,11 @@ async function continuePath() {
   if (!play || !play.path || !play.loadStep) return;
   const btn = $("path-continue");
   btn.disabled = true;
-  const { onExit, apiBase, saveSettings, loadStep, playId } = play;
+  const { onExit, apiBase, saveSettings, loadStep, playId, send, onProgress } = play;
   try {
     const data = await loadStep(play.path.step + 1);
     $("path-next").classList.add("hidden");
-    startPlay(data, { onExit, apiBase, saveSettings, loadStep, playId });
+    startPlay(data, { onExit, apiBase, saveSettings, loadStep, playId, send, onProgress });
   } catch (_) { /* hors ligne : l'enfant peut réessayer ou faire une pause */ }
   btn.disabled = false;
 }
@@ -1978,6 +1989,7 @@ function showEnd() {
   if (play.path && play.path.step < play.path.total && play.loadStep) return showStepDone();
   run = null;
   round = null;
+  noteDone();
   $("path-next").classList.add("hidden");
   $("end-avatar").textContent = play.child ? play.child.avatar : "🏆";
   $("end-title").textContent = play.child ? t("Bravo {name} !", { name: play.child.name }) : t("Bravo !");
@@ -1997,6 +2009,13 @@ function showEnd() {
   if (play.settings.read_aloud) setTimeout(() => sayText(`${$("end-title").textContent} ${$("end-sub").textContent} ${$("eval-q").textContent}`, play.path ? undefined : "end"), 400);
 }
 
+/** Étape ou mission finie : l'accueil hors connexion le sait. */
+function noteDone() {
+  if (!play.onProgress) return;
+  const p = play.path;
+  play.onProgress(p ? { step: p.step, total: p.total, playId: play.playId } : {}).catch(() => {});
+}
+
 const END_SUB = "Mission terminée, tu as tout fait ! 🌟";
 const CHEERS = ["Bravo !", "Super !", "Génial !", "Bien joué !", "Trop fort !", "Excellent !", "Tu y es arrivé !", "Champion !"];
 const cheer = () => t(CHEERS[Math.floor(Math.random() * CHEERS.length)]) + " " + ["🎉", "🌟", "✨", "💪", "🚀"][Math.floor(Math.random() * 5)];
@@ -2013,7 +2032,7 @@ function chooseFeeling(f, btn) {
   if (!play) return;
   document.querySelectorAll(".eval-choice").forEach((b) => b.classList.toggle("active", b === btn));
   document.querySelectorAll(".eval-choice").forEach((b) => (b.disabled = true));
-  api.post(`${play.apiBase}/${play.id}/eval`, { level: f.level, play_id: play.playId }).catch(() => {});
+  sendPlay("eval", { level: f.level, play_id: play.playId }).catch(() => {});
   if (play.settings.read_aloud) sayText(f.say, "feel_" + f.level);
   sfx.good();
   setTimeout(() => {
@@ -2131,7 +2150,7 @@ function finishReading() {
   $("read-area").classList.add("hidden");
   $("game-area").classList.remove("hidden");
   // Pas de note : on garde seulement que le texte a été lu, et les mots que l'enfant a voulu entendre.
-  api.post(`${play.apiBase}/${play.id}/results`, {
+  sendPlay("results", {
     list_id: "read", list_name: play.name, play_id: play.playId,
     words: [{ word_id: "read", heard: [...r.heard] }],
   }).catch(() => {});

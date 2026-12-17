@@ -72,6 +72,13 @@ The app works in French and in English.
 
 Voice used: the guide's recording, otherwise a server voice if `GOOGLE_TTS_API_KEY` is set, otherwise the browser's speech synthesis, in the word's language.
 
+**📴 Without internet** (on the child's side)
+- Each time the child's screen opens with internet, the device saves their missions (every step of a path), Today's mission, Playtime with 50 words for its games, the guide's recordings and the fonts.
+- Without a network, the child plays these missions and Playtime as usual, with a calm « 📴 No internet » banner. Results, the feeling check, settings and Playtime saves wait on the device and are sent when the internet comes back, dated when the child played (30 days back at most). Each send carries an id, so a send repeated after a cut is counted only once.
+- New or changed missions need the internet. So does the very first sign-in on a device, and the whole HQ.
+- In the guide's history, a game played offline shows « 📴 Offline ». The child's page shows when their device last updated its missions. « Leave » warns the child if games are still waiting to be sent.
+- On iPhone and iPad, add the app to the Home Screen: Safari may otherwise erase a site's data after 7 days without opening it.
+
 ### Technical notes
 
 - `public/`: the interface (HTML, CSS, JS modules with no dependencies).
@@ -80,7 +87,8 @@ Voice used: the guide's recording, otherwise a server voice if `GOOGLE_TTS_API_K
 - The D1 database is created automatically on first deploy (Wrangler automatic provisioning).
 - Passkeys (WebAuthn, `@simplewebauthn/server`): the guide adds one in My account (the password is asked again), then signs in with « 🔑 Sign in with a passkey », with no email or password. User verification is required (fingerprint, face or PIN).
 - Security: sign-in attempts are rate limited (guide, child code, recovery code; 429 beyond the limit). A device already signed in to the account (cookie kept for a year) is not blocked by the per-email limit, only by the per-IP one. Also: security headers (`public/_headers` for the app, strict CSP), and the API accepts JSON only.
-- Installable app (PWA): `manifest.webmanifest`, `sw.js` (network first, local copy when offline), icons in `public/icons/`.
+- Installable app (PWA): `manifest.webmanifest`, `sw.js` (network first, local copy when offline; fonts and voices from the local copy), icons in `public/icons/`.
+- Offline: `public/js/offline.js` keeps the child's pack (`GET /api/kid/offline`) in IndexedDB and queues what the child sends (`send_id` for duplicates, `played_ago` for the date, `kid_sends` table on the server).
 - Photo text recognition: Tesseract.js 7 (Apache-2.0) is served by the app itself from `public/vendor/tesseract-7.0.0/` (engine and French and English language data, see the README there). It is only loaded when the guide scans a page. Only `/vendor/*` may run WebAssembly (`'wasm-unsafe-eval'` in its own CSP), and the service worker does not cache those files.
 - Versioned schema (`meta` table, `schema_version`): each migration runs only once. Structured logs (Workers Logs, free) for errors and migrations.
 - Voice recordings are stored in D1, because R2 would require turning on Cloudflare billing.
@@ -191,6 +199,13 @@ L'app fonctionne en français et en anglais.
 
 Voix utilisée : l'enregistrement du guide, sinon une voix serveur si `GOOGLE_TTS_API_KEY` est configuré, sinon la synthèse vocale du navigateur.
 
+**📴 Sans internet** (côté enfant)
+- Chaque fois que l'écran de l'enfant s'ouvre avec internet, l'appareil garde ses missions (chaque étape d'un parcours), la mission du jour, La Récré avec 50 mots pour ses jeux, les enregistrements du guide et les polices.
+- Sans réseau, l'enfant joue à ces missions et à La Récré comme d'habitude, avec un bandeau calme « 📴 Pas d'internet ». Les résultats, le ressenti, les réglages et les sauvegardes de La Récré attendent sur l'appareil et partent au retour d'internet, datés du moment où l'enfant a joué (30 jours en arrière au plus). Chaque envoi porte un identifiant : renvoyé après une coupure, il n'est compté qu'une fois.
+- Une mission nouvelle ou modifiée demande internet, comme la toute première connexion sur un appareil et tout le QG.
+- Dans l'historique du guide, une partie jouée hors connexion porte « 📴 Sans internet ». La page de l'enfant dit quand son appareil a pris ses missions pour la dernière fois. « Sortir » prévient l'enfant si des parties attendent encore d'être envoyées.
+- Sur iPhone et iPad, ajouter l'app à l'écran d'accueil : sinon Safari peut effacer les données d'un site après 7 jours sans ouverture.
+
 ### Technique
 
 - `public/` : interface (HTML, CSS, modules JS sans dépendance).
@@ -198,7 +213,8 @@ Voix utilisée : l'enregistrement du guide, sinon une voix serveur si `GOOGLE_TT
 - La base D1 est créée automatiquement au premier déploiement (provisionnement automatique de Wrangler).
 - Passkeys (WebAuthn, `@simplewebauthn/server`) : le guide en ajoute dans Mon compte (le mot de passe est redemandé), puis se connecte avec « 🔑 Se connecter avec une passkey », sans e-mail ni mot de passe. La vérification est obligatoire (empreinte, visage ou code PIN).
 - Sécurité : essais de connexion limités (guide, code enfant, code de secours ; 429 au-delà). Un appareil déjà connecté au compte (cookie gardé un an) n'est pas bloqué par la limite par e-mail, seulement par celle par adresse IP. Aussi : en-têtes de sécurité (`public/_headers` pour l'app, CSP stricte), l'API n'accepte que du JSON.
-- Application installable (PWA) : `manifest.webmanifest`, `sw.js` (réseau d'abord, copie locale hors ligne), icônes dans `public/icons/`.
+- Application installable (PWA) : `manifest.webmanifest`, `sw.js` (réseau d'abord, copie locale hors ligne ; polices et voix depuis la copie locale), icônes dans `public/icons/`.
+- Hors connexion : `public/js/offline.js` garde le paquet de l'enfant (`GET /api/kid/offline`) dans IndexedDB et met en file ce que l'enfant envoie (`send_id` contre les doublons, `played_ago` pour la date, table `kid_sends` côté serveur).
 - Lecture de photos : Tesseract.js 7 (Apache-2.0) est servi par l'app elle-même depuis `public/vendor/tesseract-7.0.0/` (moteur et données des langues française et anglaise, voir le README du dossier). Il n'est chargé que lorsque le guide scanne une page. Seul `/vendor/*` a le droit de lancer du WebAssembly (`'wasm-unsafe-eval'` dans sa propre CSP), et le service worker ne garde pas ces fichiers.
 - Schéma versionné (table `meta`, `schema_version`) : les migrations ne tournent qu'une fois. Journaux structurés (Workers Logs, gratuits) pour les erreurs et migrations.
 - Les enregistrements de voix restent dans D1 : R2 demanderait d'activer la facturation Cloudflare.

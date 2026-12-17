@@ -34,6 +34,7 @@
   <link rel="modulepreload" href="/js/admin.js">
   <link rel="modulepreload" href="/js/changelog.js">
   <link rel="modulepreload" href="/js/recre.js">
+  <link rel="modulepreload" href="/js/offline.js">
   <link rel="modulepreload" href="/apps/registry.js">
   <link rel="modulepreload" href="/apps/jardin/app.js">
   <link rel="modulepreload" href="/apps/commun/moteur.js">
@@ -50,6 +51,8 @@
   <link rel="modulepreload" href="/apps/puzzle-calcul/app.js">
 </head>
 <body>
+<!-- Hors connexion : un bandeau calme, seulement sur les écrans de l'enfant. -->
+<p id="offline-banner" class="offline-banner say-row hidden" role="status"><span id="offline-text">📴 Pas d'internet. Tu peux jouer aux missions qui sont déjà là.</span> <button type="button" class="btn-say" data-say="offline-text" aria-label="Écouter">🔈</button></p>
 <main id="app">
   <!-- ===== Connexion ===== -->
   <section id="screen-login" class="screen">

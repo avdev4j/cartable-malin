@@ -1405,3 +1405,8 @@ body.theme-contrast .read-band { background: #e6e6e6; }
 .read-format-row { display: grid; gap: 4px; }
 .read-format-choices { display: flex; flex-wrap: wrap; gap: 6px; }
 .read-preview { max-height: 340px; overflow: auto; padding: 14px 16px; border-radius: 14px; border: 2px dashed #d9d6f0; background: #fffdf7; }
+
+/* Hors connexion : bandeau en haut des écrans de l'enfant, sans alarme. */
+.offline-banner { position: sticky; top: 0; z-index: 50; margin: 0; padding: 8px 14px; background: #fff3d6; color: var(--ink);
+  border-bottom: 2px solid var(--orange); font-size: 17px; line-height: 1.4; justify-content: center; text-align: center; }
+.offline-banner.hidden { display: none; }

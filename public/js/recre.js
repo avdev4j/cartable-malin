@@ -3,12 +3,12 @@
    Le guide peut désinstaller une appli pour un enfant ; par défaut, elles sont toutes installées.
 
    Une appli reçoit un « ctx » (le contrat commun) et ne parle qu'à lui : elle n'appelle ni l'API ni le réseau. */
-import { api } from "./api.js";
 import { speech, sfx, setSfx } from "./audio.js";
 import { $, el, show, shuffle, displayText, isLetter, mirrorClass, articleLength, applyChildSettings } from "./util.js";
 import { t, getLang } from "./i18n.js";
 import { sayButton } from "./say.js";
 import { APPS } from "../apps/registry.js";
+import { kidGet, kidSend } from "./offline.js";
 
 const fill = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? String(vars[k]) : m)) : s);
 /** Nom, description… d'une appli dans la langue de l'interface. */
@@ -19,7 +19,7 @@ let state = null; // { off: [], progress: {} }
 let stopApp = null;
 
 async function loadState() {
-  state = await api.get("/api/kid/apps");
+  state = await kidGet("/api/kid/apps");
   return state;
 }
 
@@ -67,7 +67,7 @@ export async function openApp(kid, id) {
   show("screen-app");
   setSfx(kid.settings.sounds !== false);
   const ctx = makeContext(kid, app, root);
-  api.put(`/api/kid/apps/${id}`, { opened: true }).catch(() => {});
+  kidSend("PUT", `/api/kid/apps/${id}`, { opened: true }).catch(() => {});
   try {
     const stop = await app.start(ctx);
     stopApp = typeof stop === "function" ? stop : null;
@@ -109,7 +109,7 @@ function makeContext(kid, app, root) {
       return t(fr, vars);
     },
     /** Mots pour une partie (10 au plus), dans la langue de l'enfant : { lang, words: [{ id, text, lang, silent, … }] }. */
-    async words() { return api.get("/api/kid/apps/words"); },
+    async words() { return kidGet("/api/kid/apps/words"); },
     /** Lit un mot avec la voix enregistrée par le guide, sinon la voix du navigateur. */
     sayWord(word, onEnd) { speech.say(word.text, { audioUrl: audioUrl(word), lang: word.lang || "fr", onEnd }); },
     /** Lit une consigne dans la langue de l'interface. */
@@ -135,7 +135,8 @@ function makeContext(kid, app, root) {
     async save(data, { items = 0 } = {}) {
       progress = data;
       state.progress[id] = data;
-      try { await api.put(`/api/kid/apps/${id}`, { data, items }); } catch (_) { /* gardé ici, on réessaiera */ }
+      // Sans internet, la sauvegarde reste sur l'appareil et part au retour du réseau.
+      try { await kidSend("PUT", `/api/kid/apps/${id}`, { data, items }); } catch (_) { /* gardé ici, on réessaiera */ }
     },
     /** Revient à La Récré. */
     exit() { location.hash = "#/kid/recre"; },

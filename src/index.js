@@ -62,7 +62,7 @@ const fail = (status, message) => { throw new HttpError(status, message); };
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 16;
+const SCHEMA_VERSION = 17;
 
 async function ensureSchema(env) {
   if (schemaReady) return;
@@ -288,6 +288,15 @@ async function migrate(db, version) {
       PRIMARY KEY (token_hash, parent_id))`);
     await tryRun("CREATE INDEX IF NOT EXISTS known_devices_parent ON known_devices(parent_id)");
   }
+  if (version < 17) {
+    // Hors connexion : une partie jouée sans internet est envoyée plus tard. On le note (offline), on garde
+    // la dernière fois que l'appareil de l'enfant a pris ses missions (synced_at), et chaque envoi porte
+    // un identifiant (kid_sends) : renvoyé après une coupure, il n'est pas compté deux fois.
+    await tryRun("ALTER TABLE word_results ADD COLUMN offline INTEGER NOT NULL DEFAULT 0");
+    await tryRun("ALTER TABLE children ADD COLUMN synced_at INTEGER");
+    await tryRun(`CREATE TABLE IF NOT EXISTS kid_sends (child_id TEXT NOT NULL, send_id TEXT NOT NULL, created_at INTEGER NOT NULL,
+      PRIMARY KEY (child_id, send_id))`);
+  }
 }
 
 /** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js).
@@ -489,7 +498,7 @@ async function route(request, url, env, ctx) {
       }
     }
     if (seg.length === 3 && seg[2] === "stats" && m === "GET") {
-      const child = await db.prepare("SELECT id, name, avatar FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
+      const child = await db.prepare("SELECT id, name, avatar, synced_at FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
       if (!child) fail(404, "Enfant introuvable");
       return json(await childStats(db, child));
     }
@@ -511,6 +520,7 @@ async function route(request, url, env, ctx) {
         ops.push(db.prepare("DELETE FROM evals WHERE child_id = ?").bind(seg[1]));
         ops.push(db.prepare("DELETE FROM kid_sessions WHERE child_id = ?").bind(seg[1]));
         ops.push(db.prepare("DELETE FROM child_apps WHERE child_id = ?").bind(seg[1]));
+        ops.push(db.prepare("DELETE FROM kid_sends WHERE child_id = ?").bind(seg[1]));
         ops.push(db.prepare("DELETE FROM children WHERE id = ?").bind(seg[1]));
         await db.batch(ops);
         return json({ ok: true });
@@ -815,12 +825,18 @@ async function stepPayload(db, s, wordsBase = "/api/words") {
 
 async function saveResults(db, s, b) {
   // Parcours : on garde le numéro d'étape ; seule la dernière (le mot écrit en entier) fait changer les boîtes.
-  const steps = pathSteps(s);
+  let steps = pathSteps(s);
+  // Mission du jour jouée hors connexion : elle a pu changer depuis (de nouveaux mots à revoir). On garde les étapes
+  // telles que l'enfant les a jouées : leur nombre et la façon de jouer de celle-ci.
+  const daily = s.daily && b.daily_path && Number(b.daily_path.total) >= 2 && Number(b.daily_path.total) <= 5
+    && ["choose", "missing", "spell"].includes(b.daily_path.kind) ? b.daily_path : null;
+  if (daily) steps = Array.from({ length: Number(daily.total) }, () => ({ kind: daily.kind, level: s.level }));
   const step = steps ? Math.max(1, Math.min(steps.length, Number(b.step) | 0 || 1)) : null;
-  if (steps) s = stepSession(s, steps, step);
+  if (steps) s = daily ? { ...s, kind: daily.kind } : stepSession(s, steps, step);
   const moveBoxes = !steps || step === steps.length;
   const words = await ownWordIds(db, s.parent_id, Array.isArray(b.words) ? b.words.slice(0, 200) : []);
-  const now = Date.now();
+  const now = playedAt(b);
+  const offline = playedOffline(b) ? 1 : 0;
   const listId = String(b.list_id || "").slice(0, 64);
   const playId = String(b.play_id || "").slice(0, 64) || null;
   const ops = [];
@@ -831,10 +847,10 @@ async function saveResults(db, s, b) {
       const heard = Array.isArray(w.heard) ? [...new Set(w.heard.map((x) => String(x).slice(0, 40)))].slice(0, 60) : [];
       ops.push(db.prepare(
         `INSERT INTO word_results (id, session_id, child_id, list_id, word_id, success, attempts, created_at,
-           play_id, answer, hints, session_name, list_name, mode, level, skipped, item)
-         VALUES (?, ?, ?, ?, 'read', 1, 1, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`)
+           play_id, answer, hints, session_name, list_name, mode, level, skipped, item, offline)
+         VALUES (?, ?, ?, ?, 'read', 1, 1, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`)
         .bind(crypto.randomUUID(), s.id, s.child_id, listId, now + i, playId, heard.join(", ").slice(0, 400) || null,
-          heard.length, s.name, String(b.list_name || "").slice(0, 60), s.mode, s.level, "📖"));
+          heard.length, s.name, String(b.list_name || "").slice(0, 60), s.mode, s.level, "📖", offline));
       return;
     }
     const mult = /^mult:(\d{1,2})x(\d{1,2})$/.exec(String(w.word_id || ""));
@@ -842,23 +858,23 @@ async function saveResults(db, s, b) {
       // Exercice qui n'est pas un mot : l'énoncé est gardé tel quel.
       ops.push(db.prepare(
         `INSERT INTO word_results (id, session_id, child_id, list_id, word_id, success, attempts, created_at,
-           play_id, answer, hints, session_name, list_name, mode, level, skipped, item)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+           play_id, answer, hints, session_name, list_name, mode, level, skipped, item, offline)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .bind(crypto.randomUUID(), s.id, s.child_id, listId, mult[0], w.success ? 1 : 0,
           Math.max(1, Math.min(99, Number(w.attempts) | 0)), now + i, playId,
           typeof w.answer === "string" ? w.answer.slice(0, 20) : null, 0, s.name, String(b.list_name || "").slice(0, 60),
-          s.mode, s.level, w.skipped ? 1 : 0, `${mult[1]} × ${mult[2]}`));
+          s.mode, s.level, w.skipped ? 1 : 0, `${mult[1]} × ${mult[2]}`, offline));
       return;
     }
     ops.push(db.prepare(
       `INSERT INTO word_results (id, session_id, child_id, list_id, word_id, success, attempts, created_at,
-         play_id, answer, hints, session_name, list_name, mode, level, skipped, step)
-       SELECT ?, ?, ?, ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM words WHERE id = ? AND parent_id = ?`)
+         play_id, answer, hints, session_name, list_name, mode, level, skipped, step, offline)
+       SELECT ?, ?, ?, ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM words WHERE id = ? AND parent_id = ?`)
       .bind(crypto.randomUUID(), s.id, s.child_id, listId, w.success ? 1 : 0,
         Math.max(1, Math.min(99, Number(w.attempts) | 0)), now + i, // +i : garde l'ordre des mots
         playId, typeof w.answer === "string" ? w.answer.slice(0, 80) : null,
         Math.max(0, Math.min(99, Number(w.hints) | 0)), s.name, String(b.list_name || "").slice(0, 60), s.mode, s.level,
-        w.skipped ? 1 : 0, step, String(w.word_id || ""), s.parent_id));
+        w.skipped ? 1 : 0, step, offline, String(w.word_id || ""), s.parent_id));
   });
   // « Le bon mot parmi 3 » ou les syllabes seuls : plus facile que d'écrire le mot, il ne monte pas de boîte (un échec le fait redescendre).
   if (moveBoxes) {
@@ -1027,7 +1043,7 @@ async function saveEval(db, s, b) {
   const level = Number(b.level);
   if (!Number.isInteger(level) || level < 1 || level > 5) fail(400, "Niveau invalide");
   await db.prepare("INSERT INTO evals (id, session_id, child_id, level, created_at, play_id) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(crypto.randomUUID(), s.id, s.child_id, level, Date.now(), String(b.play_id || "").slice(0, 64) || null).run();
+    .bind(crypto.randomUUID(), s.id, s.child_id, level, playedAt(b), String(b.play_id || "").slice(0, 64) || null).run();
   return json({ ok: true }, 201);
 }
 
@@ -1035,7 +1051,7 @@ async function saveEval(db, s, b) {
 async function childHistory(db, childId) {
   const { results } = await db.prepare(
     `SELECT r.play_id, r.session_id, r.session_name, r.list_id, r.list_name, r.mode, r.level, r.success, r.attempts,
-       r.answer, r.hints, r.skipped, r.created_at, r.item, r.word_id, w.text, w.silent, s.name AS current_name
+       r.answer, r.hints, r.skipped, r.created_at, r.item, r.word_id, r.offline, w.text, w.silent, s.name AS current_name
      FROM word_results r LEFT JOIN words w ON w.id = r.word_id LEFT JOIN sessions s ON s.id = r.session_id
      WHERE r.child_id = ? ORDER BY r.created_at DESC LIMIT 1000`).bind(childId).all();
   const evals = await db.prepare("SELECT play_id, session_id, level, created_at FROM evals WHERE child_id = ? ORDER BY created_at DESC LIMIT 300").bind(childId).all();
@@ -1046,10 +1062,11 @@ async function childHistory(db, childId) {
     if (!plays.has(key)) {
       plays.set(key, {
         id: key, session_id: r.session_id, session_name: r.current_name || r.session_name || "Mission supprimée",
-        mode: r.mode, level: r.level, started_at: r.created_at, ended_at: r.created_at, groups: new Map(), feeling: null,
+        mode: r.mode, level: r.level, started_at: r.created_at, ended_at: r.created_at, groups: new Map(), feeling: null, offline: false,
       });
     }
     const p = plays.get(key);
+    if (r.offline) p.offline = true;
     p.started_at = Math.min(p.started_at, r.created_at);
     p.ended_at = Math.max(p.ended_at, r.created_at);
     const gk = r.list_id;
@@ -1588,44 +1605,123 @@ async function currentKid(request, env) {
      WHERE k.token_hash = ? AND k.expires_at > ? AND p.disabled_at IS NULL`).bind(await sha256(token), Date.now()).first();
 }
 
+/** Missions de l'enfant, pour son accueil : la mission du jour d'abord s'il a des mots à revoir. */
+async function kidSessions(db, kid) {
+  const { results } = await db.prepare(
+    `SELECT s.id, s.name, s.mode, s.level, s.kind, s.config, s.word_ids, s.created_at,
+       (SELECT COUNT(DISTINCT r.play_id) FROM word_results r WHERE r.session_id = s.id AND ${FINISHED}) AS plays
+     FROM sessions s WHERE s.child_id = ? ORDER BY s.created_at DESC`).bind(kid.id).all();
+  const live = await liveWordIds(db, kid.parent_id, results);
+  const ds = await dailySession(db, kid);
+  const due = JSON.parse(ds.word_ids).length;
+  const daily = due ? [{ id: "daily", daily: true, name: "Mission du jour", mode: "immediate", word_count: due, plays: 0, path: await pathInfo(db, ds) }] : [];
+  const out = [];
+  for (const s of results) {
+    const n = s.kind === "mult" ? JSON.parse(s.config || "{}").count || 10 : s.kind === "read" ? 1 : JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)).length;
+    if (!n) continue;
+    out.push({ id: s.id, name: s.name, mode: s.mode, level: s.level, kind: s.kind, created_at: s.created_at, plays: s.plays, word_count: n,
+      path: await pathInfo(db, { ...s, child_id: kid.id, parent_id: kid.parent_id }) });
+  }
+  return daily.concat(out);
+}
+
+/** Profil de l'enfant tel que son accueil le montre. */
+async function kidMe(db, kid) {
+  return { ...childOut(kid), stickers: await stickers(db, kid.id), known: await knownWords(db, kid), phrases: await phraseVersions(db, kid.parent_id) };
+}
+
+/** Mots gardés sur l'appareil pour La Récré hors connexion : l'appli en tire 10 à chaque partie. */
+const OFFLINE_APP_WORDS = 50;
+
+/**
+ * Tout ce qu'il faut pour jouer sans internet : profil, missions (chaque étape d'un parcours), mission du jour,
+ * La Récré et une réserve de mots. L'appareil le garde et s'en sert quand le réseau ne répond pas.
+ */
+async function offlinePack(db, kid) {
+  const sessions = await kidSessions(db, kid);
+  const payloads = {};
+  for (const item of sessions) {
+    const s = item.daily ? await dailySession(db, kid)
+      : await db.prepare("SELECT * FROM sessions WHERE id = ? AND child_id = ?").bind(item.id, kid.id).first();
+    if (!s) continue;
+    const steps = pathSteps(s);
+    const out = { current: await sessionPayload(db, s, "/api/kid/words") };
+    if (steps) {
+      out.steps = {};
+      for (let n = 1; n <= steps.length; n++) out.steps[n] = await sessionPayload(db, s, "/api/kid/words", n);
+    }
+    payloads[item.id] = out;
+  }
+  const { results } = await db.prepare("SELECT app_id, off, data FROM child_apps WHERE child_id = ?").bind(kid.id).all();
+  const progress = {};
+  for (const r of results) { try { progress[r.app_id] = JSON.parse(r.data || "{}"); } catch (_) { progress[r.app_id] = {}; } }
+  const now = Date.now();
+  await db.prepare("UPDATE children SET synced_at = ? WHERE id = ?").bind(now, kid.id).run();
+  return {
+    at: now, child_id: kid.id, me: await kidMe(db, kid), sessions, payloads,
+    apps: { off: results.filter((r) => r.off).map((r) => r.app_id), progress },
+    app_words: await appWords(db, kid, OFFLINE_APP_WORDS),
+  };
+}
+
+/** Un envoi gardé par l'appareil est rejoué plus tard : il porte depuis combien de temps il attend (played_ago, en ms). */
+const MAX_OFFLINE_AGE = 30 * 86400000;
+function playedAt(b) {
+  const ago = Number(b && b.played_ago);
+  return Number.isFinite(ago) && ago > 0 ? Date.now() - Math.min(ago, MAX_OFFLINE_AGE) : Date.now();
+}
+const playedOffline = (b) => Number(b && b.played_ago) > 0;
+
+/**
+ * Identifiant d'envoi (send_id) : un même envoi reçu deux fois (réseau coupé avant la réponse) n'est compté qu'une fois.
+ * Renvoie vrai si cet envoi est déjà passé.
+ */
+async function alreadySent(db, kid, b) {
+  const id = String((b && b.send_id) || "").slice(0, 64);
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(id)) return false;
+  const now = Date.now();
+  const r = await db.prepare("INSERT OR IGNORE INTO kid_sends (child_id, send_id, created_at) VALUES (?, ?, ?)").bind(kid.id, id, now).run();
+  if (!r.meta.changes) return true;
+  if (Math.random() < 0.05) await db.prepare("DELETE FROM kid_sends WHERE created_at < ?").bind(now - 2 * MAX_OFFLINE_AGE).run();
+  if (playedOffline(b)) await db.prepare("UPDATE children SET synced_at = ? WHERE id = ?").bind(now, kid.id).run();
+  return false;
+}
+
+/** Si l'envoi échoue, son identifiant est rendu : l'appareil pourra le renvoyer. */
+async function forgetSend(db, kid, b) {
+  const id = String((b && b.send_id) || "").slice(0, 64);
+  if (id) await db.prepare("DELETE FROM kid_sends WHERE child_id = ? AND send_id = ?").bind(kid.id, id).run();
+}
+
 /** Routes de l'enfant : ses sessions, le jeu, ses réglages de lecture. Rien d'autre. */
 async function kidRoute(request, seg, m, env) {
   const kid = await currentKid(request, env);
   if (!kid) fail(401, "Non connecté");
   const db = env.DB;
-  if (seg[0] === "me" && m === "GET") return json({ ...childOut(kid), stickers: await stickers(db, kid.id), known: await knownWords(db, kid), phrases: await phraseVersions(db, kid.parent_id) });
+  if (seg[0] === "me" && m === "GET") return json(await kidMe(db, kid));
   if (seg[0] === "settings" && m === "PATCH") {
     const b = await body(request);
+    if (await alreadySent(db, kid, b)) return json(childOut(kid).settings);
+    delete b.send_id; delete b.played_ago;
     const current = childOut(kid).settings;
     const merged = cleanSettings({ ...current, ...(b || {}) });
     await db.prepare("UPDATE children SET settings = ? WHERE id = ?").bind(JSON.stringify(merged), kid.id).run();
     return json(merged);
   }
-  if (seg[0] === "sessions" && seg.length === 1 && m === "GET") {
-    const { results } = await db.prepare(
-      `SELECT s.id, s.name, s.mode, s.level, s.kind, s.config, s.word_ids, s.created_at,
-         (SELECT COUNT(DISTINCT r.play_id) FROM word_results r WHERE r.session_id = s.id AND ${FINISHED}) AS plays
-       FROM sessions s WHERE s.child_id = ? ORDER BY s.created_at DESC`).bind(kid.id).all();
-    const live = await liveWordIds(db, kid.parent_id, results);
-    const ds = await dailySession(db, kid);
-    const due = JSON.parse(ds.word_ids).length;
-    const daily = due ? [{ id: "daily", daily: true, name: "Mission du jour", mode: "immediate", word_count: due, plays: 0, path: await pathInfo(db, ds) }] : [];
-    const out = [];
-    for (const s of results) {
-      const n = s.kind === "mult" ? JSON.parse(s.config || "{}").count || 10 : s.kind === "read" ? 1 : JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)).length;
-      if (!n) continue;
-      out.push({ id: s.id, name: s.name, mode: s.mode, level: s.level, kind: s.kind, created_at: s.created_at, plays: s.plays, word_count: n,
-        path: await pathInfo(db, { ...s, child_id: kid.id, parent_id: kid.parent_id }) });
-    }
-    return json(daily.concat(out));
-  }
+  if (seg[0] === "sessions" && seg.length === 1 && m === "GET") return json(await kidSessions(db, kid));
+  if (seg[0] === "offline" && seg.length === 1 && m === "GET") return json(await offlinePack(db, kid));
   if (seg[0] === "sessions" && seg[1]) {
     const s = seg[1] === "daily" ? await dailySession(db, kid)
       : await db.prepare("SELECT * FROM sessions WHERE id = ? AND child_id = ?").bind(seg[1], kid.id).first();
     if (!s) fail(404, "Mission introuvable");
     if (seg.length === 2 && m === "GET") return json(await sessionPayload(db, s, "/api/kid/words", stepParam(request)));
-    if (seg[2] === "results" && m === "POST") return saveResults(db, s, await body(request));
-    if (seg[2] === "eval" && m === "POST") return saveEval(db, s, await body(request));
+    if ((seg[2] === "results" || seg[2] === "eval") && m === "POST") {
+      const b = await body(request);
+      if (await alreadySent(db, kid, b)) return json({ ok: true, duplicate: true }, 200);
+      try {
+        return seg[2] === "results" ? await saveResults(db, s, b) : await saveEval(db, s, b);
+      } catch (err) { await forgetSend(db, kid, b); throw err; }
+    }
   }
   if (seg[0] === "apps") return kidApps(request, seg.slice(1), m, db, kid);
   if (seg[0] === "phrases" && PHRASE_KEYS.includes(seg[1]) && seg[2] === "audio" && m === "GET") return phraseAudio(request, db, kid.parent_id, seg[1]);
@@ -1671,7 +1767,7 @@ async function childApps(db, childId) {
  * Mots pour une partie : ceux des missions de l'enfant (et de ses révisions), dans sa langue, tirés au hasard.
  * S'il en a trop peu, on complète avec les mots de départ du premier niveau (CP, ou Reception en anglais).
  */
-async function appWords(db, kid) {
+async function appWords(db, kid, count = APP_WORDS) {
   const lang = cleanLang(childOut(kid).settings.lang || "fr");
   const { results: sessions } = await db.prepare("SELECT word_ids FROM sessions WHERE child_id = ? AND (kind IS NULL OR kind <> 'mult')").bind(kid.id).all();
   const ids = new Set();
@@ -1686,12 +1782,12 @@ async function appWords(db, kid) {
     words = results.map(wordOut);
   }
   const pick = (list, n) => list.map((w) => [Math.random(), w]).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]);
-  words = pick(words, APP_WORDS);
-  if (words.length < APP_WORDS) {
+  words = pick(words, count);
+  if (words.length < count) {
     const level = lang === "en" ? "Reception" : "CP";
     const have = new Set(words.map((w) => wordKey(w.text, w.lang)));
     const extra = catalog().list.filter((c) => c.lang === lang && c.tags.includes(level) && !have.has(c.key));
-    words = words.concat(pick(extra, APP_WORDS - words.length).map((c) => ({ id: c.id, text: c.text, lang: c.lang, silent: c.silent, has_audio: false, audio_v: null })));
+    words = words.concat(pick(extra, count - words.length).map((c) => ({ id: c.id, text: c.text, lang: c.lang, silent: c.silent, has_audio: false, audio_v: null })));
   }
   return { lang, words };
 }
@@ -1709,7 +1805,8 @@ async function kidApps(request, seg, m, db, kid) {
     const row = await ensureAppRow(db, kid.id, app);
     if (row.off) fail(403, "Cette appli n'est pas installée");
     const b = await body(request);
-    const sets = ["updated_at = ?"], args = [Date.now()];
+    if (await alreadySent(db, kid, b)) return json({ ok: true, duplicate: true });
+    const sets = ["updated_at = ?"], args = [playedAt(b)];
     if (b.data !== undefined) {
       const data = JSON.stringify(typeof b.data === "object" && b.data && !Array.isArray(b.data) ? b.data : {});
       if (data.length > MAX_APP_DATA) fail(413, "Trop de données pour cette appli");
@@ -1718,7 +1815,9 @@ async function kidApps(request, seg, m, db, kid) {
     if (b.opened) sets.push("opens = opens + 1");
     const items = Math.max(0, Math.min(50, Number(b.items) | 0));
     if (items) { sets.push("items = items + ?"); args.push(items); }
-    await db.prepare(`UPDATE child_apps SET ${sets.join(", ")} WHERE child_id = ? AND app_id = ?`).bind(...args, kid.id, app).run();
+    try {
+      await db.prepare(`UPDATE child_apps SET ${sets.join(", ")} WHERE child_id = ? AND app_id = ?`).bind(...args, kid.id, app).run();
+    } catch (err) { await forgetSend(db, kid, b); throw err; }
     return json({ ok: true });
   }
   fail(404, "Route inconnue");
@@ -1967,6 +2066,7 @@ async function deleteGuide(db, pid) {
       db.prepare(`DELETE FROM kid_sessions WHERE child_id IN (${kids})`).bind(pid),
       db.prepare(`DELETE FROM word_boxes WHERE child_id IN (${kids})`).bind(pid),
       db.prepare(`DELETE FROM child_apps WHERE child_id IN (${kids})`).bind(pid),
+      db.prepare(`DELETE FROM kid_sends WHERE child_id IN (${kids})`).bind(pid),
       db.prepare("DELETE FROM webauthn_challenges WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM sessions WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM words WHERE parent_id = ?").bind(pid),
