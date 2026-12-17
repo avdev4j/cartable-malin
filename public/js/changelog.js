@@ -7,6 +7,23 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-17",
+    title: "Le scan d'une page lit mieux",
+    items: [
+      "Avant de lire la photo, l'app efface les ombres et règle le contraste. Une page prise de travers est remise droite.",
+      "Les taches lues comme des lettres sont retirées, et les apostrophes sont corrigées.",
+      "Les retours à la ligne sont gardés : un poème garde ses vers, aussi pendant la lecture de l'enfant.",
+    ],
+    en: {
+      title: "Page scans read better",
+      items: [
+        "Before reading the photo, the app evens out shadows and contrast. A page taken sideways is turned upright.",
+        "Specks read as letters are removed, and apostrophes are fixed.",
+        "Line breaks are kept: a poem keeps its lines, also while the child reads.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-17",
     title: "Nouvelle mission : lire un texte",
     items: [
       "Dans « Nouvelle mission », l'activité « 📖 Lire un texte » est rangée sous « Lecture ». Colle un texte, ou prends la page en photo : l'app la lit et écrit le texte. La photo reste sur ton appareil. Relis le texte ensuite.",
