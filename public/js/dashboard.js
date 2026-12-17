@@ -217,6 +217,7 @@ function accessBox(c, rerender) {
             qrBox(link, c.name),
             el("span", { className: "access-link", textContent: link }),
             el("p", { className: "hint access-family", textContent: t("Sans le lien ni le QR code, tape d'abord le code de famille {family} sur l'appareil. Il se tape une seule fois.", { family }) }),
+            el("p", { className: "hint access-offline", textContent: t("📴 Sans internet : chaque fois que {name} ouvre l'app avec internet, ses missions et La Récré sont gardées sur l'appareil. {name} peut ensuite y jouer sans réseau. Les résultats arrivent ici au retour d'internet. Sur iPhone ou iPad, ajoute l'app à l'écran d'accueil (bouton Partager, puis « Sur l'écran d'accueil »), sinon Safari peut effacer ces données après 7 jours sans ouverture.", { name: c.name }) }),
             el("div", { className: "form-actions" },
               el("button", { type: "button", className: "btn btn-small btn-go", textContent: t("📋 Copier le lien"), onclick: copy }),
               el("button", {
@@ -1520,7 +1521,11 @@ export async function showChildStats(id) {
   const recre = el("div", { className: "card recre-card" },
     el("h2", { textContent: t("🛝 La Récré") }),
     el("p", { className: "empty", textContent: t("Chargement…") }));
-  $("stats-body").replaceChildren(printBar, tiles, learning[0], history, ...learning.slice(1), hard, evalBars, recre, reset);
+  // Hors connexion : la dernière fois que l'appareil de l'enfant a pris ses missions.
+  const synced = st.child.synced_at
+    ? el("p", { className: "hint synced-at", textContent: t("📱 Dernière mise à jour des missions sur l'appareil de {name} : {date}.", { name: st.child.name, date: fmtDate(st.child.synced_at) }) })
+    : null;
+  $("stats-body").replaceChildren(printBar, tiles, ...(synced ? [synced] : []), learning[0], history, ...learning.slice(1), hard, evalBars, recre, reset);
   renderRecreCard(recre, id, st.child.name);
   try {
     renderHistory(history, await api.get(`/api/children/${id}/history`));
@@ -1629,6 +1634,9 @@ function renderHistory(box, plays) {
   box.replaceChildren(title, el("p", { className: "hint", textContent: t("Touche une mission pour revoir les mots. La réponse montrée est le premier essai, les erreurs sont soulignées.") }), list, more);
 }
 
+/** Partie jouée sans internet, envoyée plus tard : la date reste celle où l'enfant a joué. */
+const offlineBadge = (p) => (p.offline ? el("span", { className: "badge", textContent: `📴 ${t("Sans internet")}`, title: t("Jouée sans internet et envoyée plus tard") }) : null);
+
 /** Une lecture de texte dans l'historique : pas de score, seulement les mots que l'enfant a voulu entendre. */
 function readItem(p, open, words) {
   const feel = p.feeling ? FEELINGS[p.feeling - 1] : null;
@@ -1637,7 +1645,7 @@ function readItem(p, open, words) {
     el("summary", {},
       el("span", { textContent: serverLabel(p.session_name) }),
       el("span", { className: "history-date", textContent: fmtDate(p.started_at) }),
-      el("span", { className: "badges" }, el("span", { className: "badge", textContent: `📖 ${t("Texte lu")}` })),
+      el("span", { className: "badges" }, el("span", { className: "badge", textContent: `📖 ${t("Texte lu")}` }), offlineBadge(p)),
       el("span", { className: "history-score", textContent: tn(words.reduce((n, w) => n + (w.hints || 0), 0), "{n} mot écouté", "{n} mots écoutés") + (feel ? " · " + feel.emoji : "") })),
     el("p", { className: "history-group", textContent: heard ? t("Mots que l'enfant a touchés pour les entendre : {words}", { words: heard }) : t("L'enfant n'a touché aucun mot pour l'entendre.") }));
   det.open = open;
@@ -1655,7 +1663,8 @@ function playItem(p, open) {
       el("span", { className: "history-date", textContent: fmtDate(p.started_at) }),
       el("span", { className: "badges" },
         el("span", { className: "badge", textContent: p.mode === "continuous" ? t("Continu") : t("Correction immédiate") }),
-        p.level ? el("span", { className: "badge", textContent: LEVEL_LABEL[p.level] ? t(LEVEL_LABEL[p.level]) : p.level }) : null),
+        p.level ? el("span", { className: "badge", textContent: LEVEL_LABEL[p.level] ? t(LEVEL_LABEL[p.level]) : p.level }) : null,
+        offlineBadge(p)),
       el("span", { className: "history-score", textContent: t("{good}/{total} du premier coup", { good, total: words.length }) + (feel ? " · " + feel.emoji : "") })),
     ...p.groups.map((g) => el("div", { className: "history-group" },
       el("h3", { textContent: serverLabel(g.name) }),

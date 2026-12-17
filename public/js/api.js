@@ -5,8 +5,15 @@ export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-async function request(method, url, body, headers = {}) {
+async function request(method, url, body, headers = {}, { timeout = 0 } = {}) {
   const init = { method, headers: { ...headers }, credentials: "same-origin" };
+  // Réseau qui ne répond pas (tablette loin de la box) : on n'attend pas sans fin, l'app passe hors connexion.
+  let timer = null;
+  if (timeout && typeof AbortController === "function") {
+    const ctrl = new AbortController();
+    init.signal = ctrl.signal;
+    timer = setTimeout(() => ctrl.abort(), timeout);
+  }
   if (body instanceof Blob) {
     init.body = body;
     init.headers["Content-Type"] = body.type || "audio/mp4";
@@ -19,6 +26,8 @@ async function request(method, url, body, headers = {}) {
     res = await fetch(url, init);
   } catch (_) {
     throw new ApiError(0, t("Pas de connexion internet"));
+  } finally {
+    clearTimeout(timer);
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -30,9 +39,9 @@ async function request(method, url, body, headers = {}) {
 
 export const api = {
   onUnauthorized: null,
-  get: (u) => request("GET", u),
-  post: (u, b) => request("POST", u, b ?? {}),
-  patch: (u, b) => request("PATCH", u, b),
-  put: (u, b) => request("PUT", u, b),
+  get: (u, opts) => request("GET", u, undefined, {}, opts),
+  post: (u, b, opts) => request("POST", u, b ?? {}, {}, opts),
+  patch: (u, b, opts) => request("PATCH", u, b, {}, opts),
+  put: (u, b, opts) => request("PUT", u, b, {}, opts),
   del: (u, b) => request("DELETE", u, b),
 };

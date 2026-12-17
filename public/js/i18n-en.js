@@ -128,6 +128,19 @@ export const EN = {
   "Erreur": "Error",
   "Erreur {n}": "Error {n}",
   "Pas de connexion internet": "No internet connection",
+  // --- Hors connexion -------------------------------------------------------------------------
+  "📴 Pas d'internet. Tu peux jouer aux missions qui sont déjà là.": "📴 No internet. You can play the missions that are already here.",
+  "Pas d'internet. La première fois sur cet appareil, il faut internet.": "No internet. The first time on this device, you need internet.",
+  "Pas d'internet, et aucune mission n'est encore gardée sur cet appareil. Reviens quand internet marche.":
+    "No internet, and no mission is saved on this device yet. Come back when the internet works.",
+  "Certaines parties jouées sans internet ne sont pas encore envoyées. Si tu sors maintenant, elles seront perdues. Attends d'avoir internet pour sortir.":
+    "Some games played without internet haven't been sent yet. If you leave now, they will be lost. Wait until you have internet to leave.",
+  "Sortir quand même": "Leave anyway",
+  "📴 Sans internet : chaque fois que {name} ouvre l'app avec internet, ses missions et La Récré sont gardées sur l'appareil. {name} peut ensuite y jouer sans réseau. Les résultats arrivent ici au retour d'internet. Sur iPhone ou iPad, ajoute l'app à l'écran d'accueil (bouton Partager, puis « Sur l'écran d'accueil »), sinon Safari peut effacer ces données après 7 jours sans ouverture.":
+    "📴 Without internet: each time {name} opens the app with internet, their missions and La Récré are saved on the device. {name} can then play them offline. The results arrive here once the internet is back. On iPhone or iPad, add the app to the Home Screen (Share button, then \"Add to Home Screen\"), or Safari may erase this data after 7 days without opening it.",
+  "📱 Dernière mise à jour des missions sur l'appareil de {name} : {date}.": "📱 Missions last updated on {name}'s device: {date}.",
+  "Sans internet": "Offline",
+  "Jouée sans internet et envoyée plus tard": "Played offline and sent later",
 
   // --- Accès enfant -------------------------------------------------------------------------
   "Coucou !": "Hello!",

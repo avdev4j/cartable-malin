@@ -7,6 +7,25 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-17",
+    title: "Jouer sans internet",
+    items: [
+      "Chaque fois que l'enfant ouvre l'app avec internet, ses missions, la mission du jour et La Récré restent sur l'appareil. Sans réseau (en voiture, chez les grands-parents), l'enfant y joue comme d'habitude.",
+      "Ses résultats et son ressenti partent tout seuls au retour d'internet, datés du jour de la partie. Dans l'historique, ces parties portent « 📴 Sans internet ».",
+      "La page de l'enfant dit quand son appareil a pris ses missions pour la dernière fois. Une nouvelle mission demande toujours internet.",
+      "Sur iPhone ou iPad, ajoute l'app à l'écran d'accueil (Partager, puis « Sur l'écran d'accueil ») : sinon Safari peut effacer les missions gardées après 7 jours sans ouverture.",
+    ],
+    en: {
+      title: "Play without internet",
+      items: [
+        "Each time the child opens the app with internet, their missions, Today's mission and Playtime stay on the device. Without a network (in the car, at the grandparents'), the child plays as usual.",
+        "Their results and feelings are sent by themselves when the internet is back, dated when they played. In the history, these games show « 📴 Offline ».",
+        "The child's page shows when their device last updated its missions. A new mission still needs the internet.",
+        "On iPhone or iPad, add the app to the Home Screen (Share, then « Add to Home Screen »): otherwise Safari may erase the saved missions after 7 days without opening it.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-17",
     title: "Le scan d'une page lit mieux",
     items: [
       "Avant de lire la photo, l'app efface les ombres et règle le contraste. Une page prise de travers est remise droite.",

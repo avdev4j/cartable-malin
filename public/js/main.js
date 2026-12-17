@@ -14,6 +14,7 @@ import { renderNews, markNewsLink } from "./changelog.js";
 import { initSayButtons, sayButton, setPhrases } from "./say.js";
 import { t, tn, setLang, deviceLang, saveDeviceLang, getLang } from "./i18n.js";
 import { showRecre, openApp, closeApp } from "./recre.js";
+import { kidGet, kidSend, setChild, refresh as refreshOffline, noteProgress, pending, flush, clearOffline, isOffline, onOfflineChange } from "./offline.js";
 
 let me = null;
 let kid = null;
@@ -112,22 +113,30 @@ async function kidRoute(page, id, sub) {
     }
     // Ancien lien, sans code de famille : il ne suffit plus pour entrer.
     if (id) return showKidLogin(t("Ce lien ne marche plus. Demande le nouveau lien à ton guide."));
-    if (!kid) kid = await api.get("/api/kid/me").catch(() => null);
+    if (!kid) kid = await kidGet("/api/kid/me").catch(() => null);
     if (kid) { location.replace("#/kid"); return; }
     return showKidLogin();
   }
   if (!kid) {
-    try { kid = await api.get("/api/kid/me"); } catch (_) { return; } // 401 -> écran du code
+    try { kid = await kidGet("/api/kid/me"); } catch (err) {
+      // Sans internet et sans missions gardées sur l'appareil : il faut une première connexion en ligne.
+      if (err.status === 0) showKidLogin(t("Pas d'internet. La première fois sur cet appareil, il faut internet."));
+      return; // 401 -> écran du code
+    }
   }
+  await setChild(kid.id);
   if (id === "recre") return sub ? openApp(kid, sub) : showRecre(kid);
   closeApp();
   if (id === "play" && sub) {
     try {
-      const data = await api.get(`/api/kid/sessions/${sub}`);
+      const data = await kidGet(`/api/kid/sessions/${sub}`);
       return startPlay(data, {
         apiBase: "/api/kid/sessions",
-        loadStep: (n) => api.get(`/api/kid/sessions/${sub}?step=${n}`),
-        saveSettings: async (patch) => { kid.settings = await api.patch("/api/kid/settings", patch); },
+        loadStep: (n) => kidGet(`/api/kid/sessions/${sub}?step=${n}`),
+        saveSettings: async (patch) => { kid.settings = await kidSend("PATCH", "/api/kid/settings", patch, { ...kid.settings, ...patch }); },
+        // Résultats et ressenti : envoyés tout de suite, ou gardés sur l'appareil jusqu'au retour d'internet.
+        send: (url, body) => kidSend("POST", url, body),
+        onProgress: (p) => noteProgress(sub, p),
         onExit: () => (location.hash = "#/kid"),
       });
     } catch (err) {
@@ -223,7 +232,12 @@ async function showKidHome() {
   show("screen-kid");
   renderAlbum();
   let sessions;
-  try { sessions = await api.get("/api/kid/sessions"); } catch (_) { return; }
+  try { sessions = await kidGet("/api/kid/sessions"); } catch (err) {
+    if (err.status === 0) ul.replaceChildren(el("li", { className: "card empty", textContent: t("Pas d'internet, et aucune mission n'est encore gardée sur cet appareil. Reviens quand internet marche.") }));
+    return;
+  }
+  // Avec internet : l'appareil garde une copie des missions pour pouvoir jouer sans réseau.
+  if (!isOffline()) refreshOffline(sessions);
   if (!sessions.length) {
     ul.replaceChildren(el("li", { className: "card empty", textContent: t("Pas encore de mission. Demande à ton guide de t'en préparer une ! 🙂") }));
     return;
@@ -277,7 +291,7 @@ function pathDots(path) {
 /** Album d'autocollants : un par jour joué. */
 async function renderAlbum() {
   const box = $("kid-album");
-  try { kid = { ...kid, ...(await api.get("/api/kid/me")) }; } catch (_) { /* garde l'ancien */ }
+  try { kid = { ...kid, ...(await kidGet("/api/kid/me")) }; } catch (_) { /* garde l'ancien */ }
   setPhrases(kid.phrases, "/api/kid/phrases");
   const st = kid.stickers || { days: 0 };
   box.classList.remove("hidden");
@@ -332,12 +346,24 @@ async function clearSavedVoices() {
 
 $("kid-logout").addEventListener("click", async () => {
   if (!(await askConfirm(t("Sortir ? Il faudra retaper le code pour revenir."), { ok: t("Sortir"), cancel: t("Rester") }))) return;
+  // Des parties jouées sans internet attendent encore : sortir les effacerait.
+  await flush();
+  if (await pending() && !(await askConfirm(t("Certaines parties jouées sans internet ne sont pas encore envoyées. Si tu sors maintenant, elles seront perdues. Attends d'avoir internet pour sortir."), { ok: t("Sortir quand même"), cancel: t("Rester"), danger: true }))) return;
   await api.post("/api/kid/logout").catch(() => {});
+  await clearOffline();
   await clearSavedVoices();
   kid = null;
   applyChildSettings(null);
   location.hash = "#/enfant";
 });
+
+// Hors connexion : un bandeau sur les écrans de l'enfant tant que le réseau ne répond pas.
+function showOfflineBanner() {
+  const kidScreen = /^#\/?(kid|enfant)/.test(location.hash);
+  $("offline-banner").classList.toggle("hidden", !(kidScreen && isOffline()));
+}
+onOfflineChange(showOfflineBanner);
+window.addEventListener("hashchange", showOfflineBanner);
 
 // --- Connexion / création de compte ------------------------------------------
 let authMode = "login";
