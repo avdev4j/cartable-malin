@@ -12,16 +12,23 @@ export const READ_DEFAULTS = {
 /** Mots : lettres et chiffres, avec l'apostrophe et le trait d'union qui les relient (« l'école », « peut-être »). */
 const WORD = /[\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*/gu;
 
-/** Paragraphes d'un texte : séparés par une ligne vide, ou par un retour à la ligne. */
+/**
+ * Paragraphes d'un texte : séparés par une ligne vide. Un simple retour à la ligne est gardé
+ * dans le paragraphe (les vers d'un poème restent l'un sous l'autre).
+ */
 export function paragraphs(text) {
-  return String(text || "").split(/\n+/).map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean);
+  return String(text || "").split(/\n[ \t]*\n/)
+    .map((p) => p.split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n"))
+    .filter(Boolean);
 }
 
 /** Phrases d'un paragraphe : coupées après . ! ? … (et les guillemets ou parenthèses qui suivent). */
 export function sentences(par) {
   const out = [];
-  const re = /[^.!?…]*(?:[.!?…]+(?:\s*[»"”)\]])*|$)/gu;
+  const re = /[^.!?…]*(?:[.!?…]+(?:[ \t]*[»"”)\]])*|$)/gu;
   for (const m of par.matchAll(re)) {
+    // Un retour à la ligne entre deux phrases reste à la fin de la première.
+    if (out.length && /^[ \t]*\n/.test(m[0])) out[out.length - 1] += "\n";
     const s = m[0].trim();
     if (s) out.push(s);
     if (m.index >= par.length) break;
@@ -73,13 +80,15 @@ function wordEl(word, f, lang) {
 /** Une phrase : ses mots (touchables) et ce qu'il y a entre eux (espaces, ponctuation). */
 function sentenceEl(text, f, lang, index) {
   const span = el("span", { className: "rsent", "data-s": String(index) });
+  // Entre deux mots : un retour à la ligne du texte devient un vrai passage à la ligne.
+  const gap = (s) => s.split("\n").flatMap((part, i) => (i ? [el("br"), part] : [part])).filter((x) => x !== "");
   let last = 0;
   for (const m of text.matchAll(WORD)) {
-    if (m.index > last) span.append(text.slice(last, m.index));
+    if (m.index > last) span.append(...gap(text.slice(last, m.index)));
     span.append(wordEl(m[0], f, lang));
     last = m.index + m[0].length;
   }
-  if (last < text.length) span.append(text.slice(last));
+  if (last < text.length) span.append(...gap(text.slice(last)));
   return span;
 }
 
@@ -91,7 +100,7 @@ export function renderPage(box, page, f, lang = "fr") {
   const said = [];
   const bands = el("div", { className: "read-bands", "aria-hidden": "true" });
   const pars = page.map((p) => el("p", { className: "read-par" }, ...p.flatMap((s, k) => {
-    said.push(s);
+    said.push(s.replace(/\n/g, " "));
     const node = sentenceEl(s, f, lang, said.length - 1);
     return k ? [" ", node] : [node];
   })));

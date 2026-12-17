@@ -993,6 +993,8 @@ export const EN = {
   "Colle le texte ici, ou prends la page en photo : l'app lit la photo et écrit le texte pour toi. Relis-le ensuite, la photo peut être mal lue par endroits. Laisse une ligne vide entre deux paragraphes.":
     "Paste the text here, or take a photo of the page: the app reads the photo and types the text for you. Check it afterwards, as some parts of the photo may be misread. Leave an empty line between two paragraphs.",
   "📷 Scanner une page": "📷 Scan a page",
+  "Pour une photo bien lue : la page à plat, prise de face, avec beaucoup de lumière et sans ombre. Sur iPhone, tu peux aussi ouvrir la photo dans Photos, toucher le bouton Texte en direct, copier le texte puis le coller ici.":
+    "For a photo that reads well: the page lying flat, taken from straight above, with plenty of light and no shadow. On iPhone, you can also open the photo in Photos, tap the Live Text button, copy the text and paste it here.",
   "ex. Le petit chat dort sur le tapis. Il rêve d'une souris.": "e.g. The little cat is asleep on the rug. It dreams of a mouse.",
   "Mise en forme du texte": "Text layout",
   "L'enfant voit le texte comme dans l'aperçu. Pendant la lecture, il peut encore changer la police, la taille et les couleurs avec ⚙️.":

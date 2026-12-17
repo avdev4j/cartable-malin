@@ -79,33 +79,95 @@ test("lecture : le guide colle un texte, règle sa mise en forme, l'enfant le li
   expect(errors).toEqual([]);
 });
 
-test("lecture : une photo de page est lue et son texte arrive dans la mission", async ({ page }) => {
-  test.setTimeout(120000);
+/** Une « photo » faite dans la page : un petit poème, avec une ombre qui assombrit un côté et du grain. */
+async function photo(page, { turn = false } = {}) {
+  const b64 = await page.evaluate((turn) => {
+    const lines = ["Le petit chat dort sur le tapis,", "Il rêve d'une souris grise.", "Quand il se réveille enfin,", "Il court vers sa gamelle."];
+    const c = document.createElement("canvas");
+    c.width = 1400; c.height = 620;
+    const x = c.getContext("2d");
+    x.fillStyle = "#f4f1ea"; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = "#111"; x.font = "52px sans-serif";
+    lines.forEach((l, i) => x.fillText(l, 70, 120 + i * 120));
+    // Ombre d'une main sur la gauche, et grain de photo.
+    const g = x.createLinearGradient(0, 0, c.width, 0);
+    g.addColorStop(0, "rgba(0,0,0,.55)"); g.addColorStop(0.5, "rgba(0,0,0,.15)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+    const d = x.getImageData(0, 0, c.width, c.height);
+    let seed = 7;
+    for (let i = 0; i < d.data.length; i += 4) {
+      seed = (seed * 16807) % 2147483647;
+      const n = ((seed / 2147483647) - 0.5) * 30;
+      d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n;
+    }
+    x.putImageData(d, 0, 0);
+    let out = c;
+    if (turn) {
+      out = document.createElement("canvas");
+      out.width = c.height; out.height = c.width;
+      const y = out.getContext("2d");
+      y.translate(out.width / 2, out.height / 2); y.rotate(-Math.PI / 2); y.drawImage(c, -c.width / 2, -c.height / 2);
+    }
+    return out.toDataURL("image/jpeg", 0.7).split(",")[1];
+  }, turn);
+  return { name: "page.jpg", mimeType: "image/jpeg", buffer: Buffer.from(b64, "base64") };
+}
+
+test("lecture : une photo de page est lue, ses lignes sont gardées et son texte arrive dans la mission", async ({ page }) => {
+  test.setTimeout(150000);
   const errors = trackErrors(page);
+  acceptDialogs(page);
   await signup(page);
   await page.request.post("/api/children", { data: { name: "Léo" } });
   await page.goto("/#/sessions");
   await page.click("text=+ Nouvelle mission");
   await page.click('.kind-choice:has-text("Lire un texte")');
   await page.click("#session-forward");
-  // Une « photo » faite dans la page : du texte noir sur fond blanc.
-  const png = await page.evaluate(() => {
-    const c = document.createElement("canvas");
-    c.width = 1200; c.height = 360;
-    const x = c.getContext("2d");
-    x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
-    x.fillStyle = "#000"; x.font = "48px serif";
-    x.fillText("Le petit chat dort sur le tapis.", 50, 110);
-    x.fillText("Il rêve d'une souris grise.", 50, 220);
-    return c.toDataURL("image/png").split(",")[1];
-  });
-  await page.setInputFiles("#session-read-photo", { name: "page.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await page.setInputFiles("#session-read-photo", await photo(page));
   await expect(page.locator("#session-read-ocr")).toContainText("lus sur la photo", { timeout: 100000 });
   const value = await page.inputValue("#session-read-text");
-  expect(value).toContain("chat");
-  expect(value).toContain("souris");
+  // Les vers restent l'un sous l'autre, l'apostrophe est la bonne, sans tache de l'ombre.
+  const lines = value.split("\n");
+  expect(lines.length).toBe(4);
+  expect(lines[0]).toContain("chat");
+  expect(lines[1]).toMatch(/^Il rêve d’une souris/);
+  expect(lines[3]).toContain("gamelle");
+  expect(value).not.toMatch(/[_|"]/);
   await expect(page.locator("#session-forward")).toBeEnabled();
+
+  // Une page prise de travers (en paysage) est remise droite.
+  await page.click("#session-read-clear");
+  await expect(page.locator("#session-read-text")).toHaveValue("");
+  await page.setInputFiles("#session-read-photo", await photo(page, { turn: true }));
+  await expect(page.locator("#session-read-text")).toHaveValue(/souris/, { timeout: 100000 });
+  expect((await page.inputValue("#session-read-text")).split(/\n+/)).toHaveLength(4);
+
+  // Dans l'aperçu, chaque vers est sur sa ligne.
+  await page.click("#session-forward");
+  await page.click('.read-format-row:has-text("Le texte s\'affiche") button:has-text("en entier")');
+  await expect(page.locator("#session-read-preview .read-par")).toContainText("gamelle");
+  expect(await page.locator("#session-read-preview br").count() + await page.locator("#session-read-preview .read-par").count()).toBe(4);
   expect(errors).toEqual([]);
+});
+
+test("lecture : le texte lu sur la photo est remis en forme", async ({ page }) => {
+  await page.goto("/");
+  const out = await page.evaluate(async () => {
+    const { pageText, tidy } = await import("/js/ocr.js");
+    const w = (text, confidence = 95) => ({ text, confidence });
+    const line = (...words) => ({ words });
+    const blocks = [{ paragraphs: [{ lines: [
+      line(w("Noël,"), w("Noël"), w("!"), w("Viens,"), w("je"), w("t\"appelle,", 41)),
+      line(w("û", 30), w("roscg", 12)),
+      line(w("Et"), w("je"), w("t’attends,"), w("le"), w("cœur"), w("battant.")),
+      line(w("Ï", 40), w("_", 60)),
+      line(w("Il"), w("court"), w("vers"), w("sa"), w("ga-")),
+      line(w("melle"), w("et"), w("mange"), w("tout.")),
+    ] }] }];
+    return { text: pageText(blocks), tidy: tidy("Noël,Noël! Viens") };
+  });
+  expect(out.text).toBe("Noël, Noël ! Viens, je t’appelle,\nEt je t’attends, le cœur battant.\nIl court vers sa gamelle et mange tout.");
+  expect(out.tidy).toBe("Noël, Noël ! Viens");
 });
 
 test("lecture : le serveur vérifie le texte, et l'enfant voit la mission dans sa liste", async ({ page }) => {
