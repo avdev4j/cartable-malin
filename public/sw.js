@@ -2,9 +2,9 @@
  * - Fichiers de l'app : réseau d'abord (pour recevoir les mises à jour), copie locale si hors ligne.
  * - Enregistrements de voix (adresse versionnée ?v=), polices et icônes : copie locale d'abord.
  * - Le reste de l'API n'est jamais mis en cache. */
-const CACHE = "cm-v40"; // à changer à chaque mise en ligne : les appareils prennent alors la nouvelle version
+const CACHE = "cm-v41"; // à changer à chaque mise en ligne : les appareils prennent alors la nouvelle version
 const SHELL = ["/", "/style.css", "/js/main.js", "/js/api.js", "/js/util.js", "/js/audio.js", "/js/game.js", "/js/graphemes.js",
-  "/js/dashboard.js", "/js/wordlists.js", "/js/account.js", "/js/recordall.js", "/js/learning.js", "/js/passkey.js", "/js/admin.js", "/js/changelog.js", "/js/say.js", "/js/i18n.js", "/js/i18n-en.js", "/js/recre.js", "/apps/registry.js", "/apps/jardin/app.js", "/apps/commun/moteur.js", "/apps/commun/course.js", "/apps/commun/fusee.js", "/apps/commun/sources.js", "/apps/course-mots/app.js", "/apps/course-calcul/app.js", "/apps/fusee-mots/app.js", "/apps/fusee-calcul/app.js", "/apps/commun/images.js", "/apps/commun/puzzle.js", "/apps/puzzle-mots/app.js", "/apps/puzzle-calcul/app.js", "/manifest.webmanifest", "/icons/icon-192.png"];
+  "/js/dashboard.js", "/js/reading.js", "/js/ocr.js", "/js/wordlists.js", "/js/account.js", "/js/recordall.js", "/js/learning.js", "/js/passkey.js", "/js/admin.js", "/js/changelog.js", "/js/say.js", "/js/i18n.js", "/js/i18n-en.js", "/js/recre.js", "/apps/registry.js", "/apps/jardin/app.js", "/apps/commun/moteur.js", "/apps/commun/course.js", "/apps/commun/fusee.js", "/apps/commun/sources.js", "/apps/course-mots/app.js", "/apps/course-calcul/app.js", "/apps/fusee-mots/app.js", "/apps/fusee-calcul/app.js", "/apps/commun/images.js", "/apps/commun/puzzle.js", "/apps/puzzle-mots/app.js", "/apps/puzzle-calcul/app.js", "/manifest.webmanifest", "/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -20,6 +20,8 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
+  // Lecture de photos : gros fichiers, chargés seulement par le guide quand il scanne une page. Pas de copie locale.
+  if (url.pathname.startsWith("/vendor/")) return;
   if (url.pathname.startsWith("/api/")) {
     if (/\/audio$/.test(url.pathname) && url.searchParams.has("v") && !req.headers.has("range")) {
       e.respondWith(caches.open(CACHE).then(async (c) => {

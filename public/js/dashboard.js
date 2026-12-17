@@ -1,6 +1,8 @@
 /* QG du guide (parent, orthophoniste, enseignant…) : missions, mots tagués, enfants, statistiques. */
 import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
+import { READ_DEFAULTS, readPages, renderPage } from "./reading.js";
+import { readPhoto } from "./ocr.js";
 import { $, el, keepFocus, askConfirm, isLetter, displayText, show, toast, FEELINGS, KINDS, KIND_GROUPS, STEP_KINDS, DEFAULT_STEPS, pictureCode, serverLabel } from "./util.js";
 import { LEVELS_ORDER } from "./wordlists.js";
 import { graphemes, joinsOf } from "./graphemes.js";
@@ -697,21 +699,24 @@ function renderSessions() {
         el("h4", { className: "kind-group-title", textContent: KIND_GROUPS[groupOf(list[0])] }),
         el("ul", { className: "session-list" }, ...list.map((s) => {
         const mult = s.kind === "mult";
+        const read = s.kind === "read";
         const words = s.word_ids.map((id) => byId.get(id)).filter(Boolean);
         const preview = words.slice(0, 8).map((w) => w.text).join(" · ") + (words.length > 8 ? " …" : "");
         const kind = KINDS[s.kind] || KINDS.spell;
-        const playable = mult || words.length;
+        const playable = mult || read || words.length;
         return el("li", { className: "session-card" + (s.plays ? " done" : "") },
           el("div", { className: "session-info" },
             el("strong", { textContent: s.name }),
             el("div", { className: "badges" },
               el("span", { className: "badge", textContent: `${kind.icon} ${kind.label}` }),
-              el("span", { className: "badge", textContent: s.mode === "continuous" ? t("⏩ Continu") : t("🎯 Correction immédiate") }),
+              read ? null : el("span", { className: "badge", textContent: s.mode === "continuous" ? t("⏩ Continu") : t("🎯 Correction immédiate") }),
               ["spell", "missing", "syllables"].includes(s.kind || "spell") ? el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }) : null,
               s.kind === "path" ? el("span", { className: "badge", textContent: stepsText(s.config.steps) }) : null,
               mult ? el("span", { className: "badge", textContent: multStepsText(multStepsOf(s.config)) }) : null,
             ),
-            mult
+            read
+              ? el("span", { className: "row-meta read-excerpt", textContent: `${tn(countWords(s.config.text), "{n} mot", "{n} mots")} : ${excerpt(s.config.text)}` })
+              : mult
               ? el("span", { className: "row-meta", textContent: t("Tables de {tables}", { tables: (s.config.tables || []).join(", ") }) + " · " + plural(s.config.count || 10, "calcul") + (s.config.max && s.config.max !== 10 ? " · " + t("jusqu'à × {max}", { max: s.config.max }) : "") })
               : words.length
               ? el("span", { className: "row-meta", textContent: `${plural(words.length, "mot")} : ${preview}` })
@@ -859,6 +864,7 @@ function renderOptionsSummary() {
   if (c) parts.push(t("Pour {name}", { name: `${c.avatar} ${c.name}` }));
   parts.push(`${kind.icon} ${kind.label}`);
   if (d.kind === "mult") parts.push(t("Tables de {tables}", { tables: d.config.tables.join(", ") }));
+  else if (d.kind === "read") parts.push(tn(countWords(d.config.text), "Texte de {n} mot", "Texte de {n} mots"));
   else parts.push(plural(d.word_ids.length, "mot"));
   $("session-recap").textContent = parts.join(" · ");
 }
@@ -868,7 +874,10 @@ function renderOptionsSummary() {
 const missionPages = () => [...(state.children.length > 1 ? ["child"] : []), "kind", "content", "settings"];
 const PAGE_TITLES = { child: "Enfant", kind: "Activité", content: "Contenu", settings: "Réglages" };
 /** Le contenu est prêt : des mots, ou au moins une table et une façon de jouer. */
-const contentReady = (d) => (d.kind === "mult" ? d.config.tables.length > 0 && d.config.mult_steps.length > 0 : d.word_ids.length > 0);
+const contentReady = (d) => (d.kind === "mult" ? d.config.tables.length > 0 && d.config.mult_steps.length > 0
+  : d.kind === "read" ? countWords(d.config.text) > 0 : d.word_ids.length > 0);
+/** Nombre de mots d'un texte à lire. */
+const countWords = (text) => (String(text || "").match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) || []).length;
 /** On peut aller sur une page si toutes celles d'avant sont prêtes (seul le contenu peut manquer). */
 const canReach = (d, page) => {
   const pages = missionPages();
@@ -909,15 +918,18 @@ function renderWizard() {
       }, el("span", { className: "wizard-num", "aria-hidden": "true", textContent: k < i ? "✓" : String(k + 1) }),
       el("span", { className: "wizard-label", textContent: t(PAGE_TITLES[p]) })));
   }));
-  $("session-content-q").textContent = d.kind === "mult" ? t("Quels calculs ?") : t("Quels mots ?");
+  $("session-content-q").textContent = d.kind === "mult" ? t("Quels calculs ?") : d.kind === "read" ? t("Quel texte ?") : t("Quels mots ?");
   $("session-back").classList.toggle("hidden", i === 0);
   $("session-forward").classList.toggle("hidden", last);
   const blocked = d.page === "content" && !contentReady(d);
   $("session-forward").disabled = blocked;
-  $("session-wait").textContent = blocked ? (d.kind === "mult" ? t("Choisis au moins une table pour continuer.") : t("Choisis au moins un mot pour continuer.")) : "";
+  $("session-wait").textContent = blocked ? (d.kind === "mult" ? t("Choisis au moins une table pour continuer.")
+    : d.kind === "read" ? t("Colle ou scanne un texte pour continuer.") : t("Choisis au moins un mot pour continuer.")) : "";
   // Une mission qui existe déjà s'enregistre depuis n'importe quelle page.
   $("session-create").classList.toggle("hidden", !last && !d.id);
   renderOptionsSummary();
+  // L'aperçu se mesure une fois affiché (lignes sur fond de couleur).
+  if (d.kind === "read" && d.page === "settings") renderReadPreview();
 }
 
 /** Enfants en cartes : on touche la carte de l'enfant pour qui est la mission. */
@@ -942,18 +954,19 @@ function renderChildCards() {
 }
 
 function newDraft(childId = state.children[0]?.id) {
-  return { page: missionPages()[0], child_id: childId, lang: childLang(childId), kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, syl_max: 3, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups" }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
+  return { page: missionPages()[0], child_id: childId, lang: childLang(childId), kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, syl_max: 3, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups", text: "", format: childFormat(childId) }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
 }
 /** Ouvre le formulaire pour modifier une session, ou pour la dupliquer (nouvelle session pré-remplie). */
 function openDraft(s, copy, kind = null) {
   state.draft = {
     id: copy ? undefined : s.id, page: copy ? missionPages()[0] : "content", child_id: s.child_id, mode: s.mode, level: s.level || "normal", article: !!s.article,
-    kind: s.kind || "spell", config: { tables: [2], count: 5, max: 10, syl_max: 3, ...(s.config || {}), steps: cloneSteps(s.config?.steps || DEFAULT_STEPS) },
+    kind: s.kind || "spell", config: { tables: [2], count: 5, max: 10, syl_max: 3, text: "", ...(s.config || {}), steps: cloneSteps(s.config?.steps || DEFAULT_STEPS),
+      format: { ...childFormat(s.child_id), ...(s.config?.format || {}) } },
     word_ids: s.word_ids.slice(), name: copy ? t("{name} (copie)", { name: s.name }) : s.name, q: "", tags: [],
   };
   // Langue de la mission : celle de ses mots.
   const first = state.words.find((w) => s.word_ids.includes(w.id));
-  state.draft.lang = first ? langOf(first) : childLang(s.child_id);
+  state.draft.lang = s.kind === "read" ? (s.config?.lang === "en" ? "en" : "fr") : first ? langOf(first) : childLang(s.child_id);
   state.draft.config.mult_steps = s.kind === "mult" ? multStepsOf(s.config || {}) : MULT_STEPS.slice();
   // « Faire un parcours avec ces mots » : mêmes mots, en étapes.
   if (kind) { state.draft.kind = kind; state.draft.name = t("{name} (parcours)", { name: s.name }); }
@@ -1059,6 +1072,97 @@ function renderSylField() {
     + " " + t("Avec aide : l'ampoule place la syllabe suivante. Avancé : quelques syllabes en trop se glissent parmi les bonnes.");
 }
 
+// --- Lecture d'un texte : le texte (collé ou scanné) et sa mise en forme ---------------
+const MAX_READ_TEXT = 6000;
+/** Mise en forme de départ : celle de l'enfant (police, taille, couleurs), avec des espaces larges. */
+function childFormat(childId) {
+  const st = state.children.find((c) => c.id === childId)?.settings || {};
+  return { ...READ_DEFAULTS, font: st.font || READ_DEFAULTS.font, size: st.size === "xlarge" ? "xlarge" : "large",
+    syllables: st.syllables ?? READ_DEFAULTS.syllables, mirror: !!st.mirror_colors, sounds: !!st.graphemes, letters: !!st.spacing };
+}
+/** Début d'un texte, pour la liste des missions. */
+const excerpt = (text, n = 90) => { const s = String(text || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n).replace(/\s\S*$/, "") + " …" : s; };
+
+function renderRead() {
+  const d = state.draft;
+  $("session-read-lang").replaceChildren(wordLangChoice(d.lang, (lang) => { d.lang = lang; renderRead(); }));
+  $("session-read-lang").firstChild.setAttribute("aria-label", t("Langue du texte"));
+  $("session-read-lang").querySelector(".lang-choice-label").textContent = t("🌍 Texte en");
+  if ($("session-read-text").value !== d.config.text) $("session-read-text").value = d.config.text || "";
+  renderReadCount();
+  renderReadFormat();
+}
+function renderReadCount() {
+  const text = state.draft.config.text || "";
+  const n = countWords(text);
+  $("session-read-count").textContent = n ? tn(n, "{n} mot", "{n} mots") + " · " + t("{n} caractères sur {max}", { n: text.length, max: MAX_READ_TEXT }) : "";
+  $("session-read-clear").classList.toggle("hidden", !text);
+  renderReadPreview();
+}
+
+/** Choix de la mise en forme : des boutons pour les valeurs, des cases pour les aides. */
+const READ_CHOICES = [
+  ["chunk", "Le texte s'affiche", [["all", "en entier"], ["para", "un paragraphe à la fois"], ["sentence", "une phrase à la fois"]]],
+  ["font", "Police", [["andika", "Andika"], ["opendyslexic", "OpenDyslexic"], ["lexend", "Lexend"]]],
+  ["size", "Taille des lettres", [["normal", "A"], ["large", "A+"], ["xlarge", "A++"]]],
+  ["line", "Espace entre les lignes", [["normal", "normal"], ["large", "grand"], ["xlarge", "très grand"]]],
+  ["words", "Espace entre les mots", [["normal", "normal"], ["large", "grand"]]],
+];
+const READ_CHECKS = [
+  ["syllables", "Syllabes en couleur (une sur deux)"],
+  ["mirror", "b d p q en couleur"],
+  ["sounds", "Sons en blocs (« ou », « ch »… reliés par un arc)"],
+  ["letters", "Lettres espacées"],
+  ["alt_lines", "Une ligne sur deux sur fond de couleur"],
+];
+function renderReadFormat() {
+  const f = state.draft.config.format;
+  const set = (k, v) => { f[k] = v; keepFocus($("session-read-options"), renderReadFormat); };
+  $("session-read-options").replaceChildren(
+    ...READ_CHOICES.map(([k, label, opts]) => el("div", { className: "read-format-row", role: "group", "aria-label": t(label) },
+      el("span", { textContent: t(label) }),
+      el("div", { className: "read-format-choices" }, ...opts.map(([v, text]) => el("button", {
+        type: "button", className: "choice" + (f[k] === v ? " active" : ""), "aria-pressed": String(f[k] === v), textContent: t(text),
+        onclick: () => set(k, v),
+      }))))),
+    ...READ_CHECKS.map(([k, label]) => el("label", { className: "check" },
+      el("input", { type: "checkbox", checked: !!f[k], onchange: (e) => set(k, e.target.checked) }), " " + t(label))));
+  renderReadPreview();
+}
+function renderReadPreview() {
+  const d = state.draft;
+  if (!d || d.kind !== "read") return;
+  const pages = readPages(d.config.text, d.config.format.chunk);
+  const box = $("session-read-preview");
+  if (!pages.length) { box.className = ""; box.replaceChildren(el("p", { className: "hint", textContent: t("Le texte apparaîtra ici.") })); return; }
+  renderPage(box, pages[0], d.config.format, d.lang);
+  if (pages.length > 1) box.append(el("p", { className: "hint", textContent: tn(pages.length, "{n} partie", "{n} parties") + " · " + t("l'enfant passe à la suivante quand il veut.") }));
+}
+
+/** Photo d'une page : le texte lu est ajouté à la fin, à relire. */
+async function scanPage(file) {
+  const d = state.draft;
+  const status = $("session-read-ocr");
+  const btn = $("session-read-scan");
+  btn.disabled = true;
+  status.textContent = t("Lecture de la photo…");
+  try {
+    const text = await readPhoto(file, d.lang, (p) => { status.textContent = t("Lecture de la photo… {p} %", { p: Math.round(p * 100) }); });
+    if (state.draft !== d) return;
+    if (!text) { status.textContent = t("Aucun texte trouvé sur la photo. Essaie avec une photo plus nette et bien éclairée."); return; }
+    d.config.text = ((d.config.text || "").trim() ? d.config.text.trim() + "\n\n" : "") + text;
+    if (d.config.text.length > MAX_READ_TEXT) d.config.text = d.config.text.slice(0, MAX_READ_TEXT);
+    status.textContent = tn(countWords(text), "{n} mot lu sur la photo. Relis le texte et corrige-le si besoin.", "{n} mots lus sur la photo. Relis le texte et corrige-le si besoin.");
+    renderRead();
+    updateCreateButton();
+  } catch (err) {
+    console.warn(err);
+    status.textContent = t("La photo n'a pas pu être lue. Tu peux coller le texte à la place.");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 /** Type d'activité : montre seulement les réglages utiles. */
 function renderKind() {
   const d = state.draft;
@@ -1069,14 +1173,19 @@ function renderKind() {
       onclick: () => { d.kind = k; renderKind(); },
     }, el("span", { className: "kind-icon", textContent: v.icon }), el("span", { textContent: v.label })))))));
   const mult = d.kind === "mult";
+  const read = d.kind === "read";
   $("session-mult").classList.toggle("hidden", !mult);
-  $("session-words-field").classList.toggle("hidden", mult);
-  $("session-level-field").classList.toggle("hidden", mult || d.kind === "choose" || d.kind === "path");
-  $("session-article-field").classList.toggle("hidden", mult || d.kind === "choose");
+  $("session-words-field").classList.toggle("hidden", mult || read);
+  $("session-read").classList.toggle("hidden", !read);
+  $("session-read-format").classList.toggle("hidden", !read);
+  $("session-mode-field").classList.toggle("hidden", read);
+  $("session-level-field").classList.toggle("hidden", mult || read || d.kind === "choose" || d.kind === "path");
+  $("session-article-field").classList.toggle("hidden", mult || read || d.kind === "choose");
+  if (read) renderRead();
   $("session-path").classList.toggle("hidden", d.kind !== "path");
   if (d.kind === "path") renderSteps();
   renderSylField();
-  $("session-model-field").classList.toggle("hidden", mult);
+  $("session-model-field").classList.toggle("hidden", mult || read);
   $("session-tables").replaceChildren(...Array.from({ length: 10 }, (_, i) => i + 1).map((tb) => {
     const on = d.config.tables.includes(tb);
     return el("button", {
@@ -1520,8 +1629,24 @@ function renderHistory(box, plays) {
   box.replaceChildren(title, el("p", { className: "hint", textContent: t("Touche une mission pour revoir les mots. La réponse montrée est le premier essai, les erreurs sont soulignées.") }), list, more);
 }
 
+/** Une lecture de texte dans l'historique : pas de score, seulement les mots que l'enfant a voulu entendre. */
+function readItem(p, open, words) {
+  const feel = p.feeling ? FEELINGS[p.feeling - 1] : null;
+  const heard = words.map((w) => w.answer).filter(Boolean).join(", ");
+  const det = el("details", { className: "history-play" },
+    el("summary", {},
+      el("span", { textContent: serverLabel(p.session_name) }),
+      el("span", { className: "history-date", textContent: fmtDate(p.started_at) }),
+      el("span", { className: "badges" }, el("span", { className: "badge", textContent: `📖 ${t("Texte lu")}` })),
+      el("span", { className: "history-score", textContent: tn(words.reduce((n, w) => n + (w.hints || 0), 0), "{n} mot écouté", "{n} mots écoutés") + (feel ? " · " + feel.emoji : "") })),
+    el("p", { className: "history-group", textContent: heard ? t("Mots que l'enfant a touchés pour les entendre : {words}", { words: heard }) : t("L'enfant n'a touché aucun mot pour l'entendre.") }));
+  det.open = open;
+  return det;
+}
+
 function playItem(p, open) {
   const words = p.groups.flatMap((g) => g.words);
+  if (words.length && words.every((w) => w.read)) return readItem(p, open, words);
   const good = words.filter((w) => w.success).length;
   const feel = p.feeling ? FEELINGS[p.feeling - 1] : null;
   const det = el("details", { className: "history-play" },
@@ -1626,6 +1751,15 @@ export function initDashboard() {
   $("session-max").addEventListener("change", (e) => { state.draft.config.max = Number(e.target.value); renderKind(); });
   $("session-mult-help").addEventListener("change", (e) => { state.draft.level = e.target.checked ? "help" : "normal"; renderOptionsSummary(); });
   $("session-cancel").addEventListener("click", () => { state.draft = null; renderSessionForm(); });
+  $("session-read-text").addEventListener("input", (e) => { state.draft.config.text = e.target.value; renderReadCount(); updateCreateButton(); });
+  $("session-read-scan").addEventListener("click", () => $("session-read-photo").click());
+  $("session-read-photo").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) scanPage(f); });
+  $("session-read-clear").addEventListener("click", async () => {
+    if (!(await askConfirm(t("Effacer tout le texte ?"), { ok: t("Effacer"), danger: true }))) return;
+    state.draft.config.text = "";
+    renderRead();
+    updateCreateButton();
+  });
   $("session-step-add").addEventListener("click", () => {
     const steps = state.draft.config.steps;
     if (steps.length < 4) steps.push({ kind: "spell", level: "advanced" });
@@ -1661,7 +1795,8 @@ export function initDashboard() {
     const pages = missionPages();
     if (!d.id && d.page !== pages[pages.length - 1]) { if (!$("session-forward").disabled) stepPage(1); return; }
     if (!contentReady(d)) return;
-    const payload = { child_id: d.child_id, mode: d.mode, level: d.level, article: d.article, word_ids: d.word_ids, name: d.name, kind: d.kind, config: d.config };
+    const payload = { child_id: d.child_id, mode: d.mode, level: d.level, article: d.article, word_ids: d.kind === "read" ? [] : d.word_ids, name: d.name, kind: d.kind,
+      config: d.kind === "read" ? { text: d.config.text, lang: d.lang, format: d.config.format } : d.config };
     if (d.id) {
       await run(() => api.patch(`/api/sessions/${d.id}`, payload));
       toast(t("Mission modifiée"), "good");

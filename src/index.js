@@ -807,6 +807,8 @@ async function stepPayload(db, s, wordsBase = "/api/words") {
     mult_steps: kind === "mult" ? multSteps(config) : null,
     // 4 × 3 : 4 groupes de 3 objets (par défaut), ou 3 groupes de 4 selon ce qu'on fait en classe.
     mult_order: config.mult_order === "items" ? "items" : "groups",
+    // Lecture : le texte et sa mise en forme.
+    read: kind === "read" ? { text: String(config.text || ""), lang: config.lang === "en" ? "en" : "fr", format: readFormat(config.format) } : null,
     child: childRow ? childOut(childRow) : null, lists, words_base: wordsBase,
     phrases: await phraseVersions(db, pid), phrases_base: wordsBase.replace(/words$/, "phrases") };
 }
@@ -824,6 +826,17 @@ async function saveResults(db, s, b) {
   const ops = [];
   const sticker = await stickers(db, s.child_id);
   words.forEach((w, i) => {
+    if (s.kind === "read" && w.word_id === "read") {
+      // Lecture d'un texte : une ligne par lecture, avec les mots que l'enfant a fait lire à voix haute.
+      const heard = Array.isArray(w.heard) ? [...new Set(w.heard.map((x) => String(x).slice(0, 40)))].slice(0, 60) : [];
+      ops.push(db.prepare(
+        `INSERT INTO word_results (id, session_id, child_id, list_id, word_id, success, attempts, created_at,
+           play_id, answer, hints, session_name, list_name, mode, level, skipped, item)
+         VALUES (?, ?, ?, ?, 'read', 1, 1, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`)
+        .bind(crypto.randomUUID(), s.id, s.child_id, listId, now + i, playId, heard.join(", ").slice(0, 400) || null,
+          heard.length, s.name, String(b.list_name || "").slice(0, 60), s.mode, s.level, "📖"));
+      return;
+    }
     const mult = /^mult:(\d{1,2})x(\d{1,2})$/.exec(String(w.word_id || ""));
     if (mult) {
       // Exercice qui n'est pas un mot : l'énoncé est gardé tel quel.
@@ -864,7 +877,38 @@ async function saveResults(db, s, b) {
 // ---------------------------------------------------------------------------
 // Types de mission, tables de multiplication, autocollants
 // ---------------------------------------------------------------------------
-const KINDS = ["spell", "missing", "choose", "syllables", "mult", "path"];
+const KINDS = ["spell", "missing", "choose", "syllables", "mult", "path", "read"];
+
+// ---------------------------------------------------------------------------
+// Lecture d'un texte : le guide colle (ou scanne) un texte, l'app le met en forme pour l'enfant.
+// ---------------------------------------------------------------------------
+const MAX_READ_TEXT = 6000;
+/** Mise en forme du texte, avec des valeurs connues seulement (le texte est affiché tel quel, sans HTML). */
+function readFormat(f) {
+  const o = typeof f === "object" && f ? f : {};
+  const pick = (k, allowed, def) => (allowed.includes(o[k]) ? o[k] : def);
+  const bool = (k, def = false) => (typeof o[k] === "boolean" ? o[k] : def);
+  return {
+    font: pick("font", ["andika", "opendyslexic", "lexend"], "andika"),
+    size: pick("size", ["normal", "large", "xlarge"], "large"),
+    line: pick("line", ["normal", "large", "xlarge"], "large"),
+    words: pick("words", ["normal", "large"], "large"),
+    letters: bool("letters"),
+    syllables: bool("syllables", true),
+    mirror: bool("mirror"),
+    sounds: bool("sounds"),
+    alt_lines: bool("alt_lines"),
+    chunk: pick("chunk", ["all", "para", "sentence"], "para"),
+  };
+}
+/** Texte à lire : retours à la ligne unifiés, caractères de contrôle retirés, pas plus de 2 lignes vides de suite. */
+function readText(v) {
+  const text = String(typeof v === "string" ? v : "").normalize("NFC").replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  if (!text) fail(400, "Colle ou scanne un texte à lire");
+  if (text.length > MAX_READ_TEXT) fail(400, "Le texte est trop long (6 000 caractères au plus)");
+  return text;
+}
 
 /** Façons de jouer un calcul, toujours dans cet ordre : construire les groupes, trouver parmi 3, écrire le résultat. */
 const MULT_STEPS = ["build", "choose", "type"];
@@ -991,7 +1035,7 @@ async function saveEval(db, s, b) {
 async function childHistory(db, childId) {
   const { results } = await db.prepare(
     `SELECT r.play_id, r.session_id, r.session_name, r.list_id, r.list_name, r.mode, r.level, r.success, r.attempts,
-       r.answer, r.hints, r.skipped, r.created_at, r.item, w.text, w.silent, s.name AS current_name
+       r.answer, r.hints, r.skipped, r.created_at, r.item, r.word_id, w.text, w.silent, s.name AS current_name
      FROM word_results r LEFT JOIN words w ON w.id = r.word_id LEFT JOIN sessions s ON s.id = r.session_id
      WHERE r.child_id = ? ORDER BY r.created_at DESC LIMIT 1000`).bind(childId).all();
   const evals = await db.prepare("SELECT play_id, session_id, level, created_at FROM evals WHERE child_id = ? ORDER BY created_at DESC LIMIT 300").bind(childId).all();
@@ -1011,7 +1055,7 @@ async function childHistory(db, childId) {
     const gk = r.list_id;
     if (!p.groups.has(gk)) p.groups.set(gk, { list_id: r.list_id, name: r.list_name || (r.list_id === "review" ? "Mots à revoir" : "Série"), words: [], at: r.created_at });
     p.groups.get(gk).words.push({
-      text: r.text || r.item || "(mot supprimé)", item: !!r.item, silent: JSON.parse(r.silent || "[]"), success: !!r.success,
+      text: r.text || r.item || "(mot supprimé)", item: !!r.item, read: r.word_id === "read", silent: JSON.parse(r.silent || "[]"), success: !!r.success,
       attempts: r.attempts, answer: r.answer, hints: r.hints || 0, skipped: !!r.skipped,
     });
   }
@@ -1294,7 +1338,9 @@ async function validSession(db, parent, b) {
   const kind = KINDS.includes(b.kind) ? b.kind : "spell";
   let ids = [];
   let config = {};
-  if (kind === "mult") {
+  if (kind === "read") {
+    config = { text: readText(b.config?.text), lang: b.config?.lang === "en" ? "en" : "fr", format: readFormat(b.config?.format) };
+  } else if (kind === "mult") {
     // Tables de multiplication : les tables choisies (1 à 10) et le nombre de questions.
     const tables = Array.isArray(b.config?.tables) ? [...new Set(b.config.tables.map(Number))].filter((t) => Number.isInteger(t) && t >= 1 && t <= 10).sort((x, y) => x - y) : [];
     if (!tables.length) fail(400, "Choisis au moins une table");
@@ -1334,7 +1380,7 @@ async function childStats(db, child) {
   const [sessions, played, totals, hardest, evals] = await db.batch([
     db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE child_id = ?").bind(child.id),
     db.prepare("SELECT COUNT(DISTINCT session_id) AS n FROM word_results WHERE child_id = ?").bind(child.id),
-    db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(success), 0) AS ok FROM word_results WHERE child_id = ?").bind(child.id),
+    db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(success), 0) AS ok FROM word_results WHERE child_id = ? AND word_id <> 'read'").bind(child.id),
     db.prepare(
       `SELECT w.id, w.text, w.silent, COUNT(*) AS tries, SUM(1 - r.success) AS fails, AVG(r.attempts) AS avg_attempts
        FROM word_results r JOIN words w ON w.id = r.word_id
@@ -1392,7 +1438,7 @@ function errorKinds(want, got) {
 async function learningStats(db, child) {
   const { results } = await db.prepare(
     `SELECT r.success, r.answer, r.skipped, r.created_at, r.item, w.text, w.tags FROM word_results r LEFT JOIN words w ON w.id = r.word_id
-     WHERE r.child_id = ? ORDER BY r.created_at DESC LIMIT 3000`).bind(child.id).all();
+     WHERE r.child_id = ? AND r.word_id <> 'read' ORDER BY r.created_at DESC LIMIT 3000`).bind(child.id).all();
   // Types d'erreurs (sur la première réponse de chaque mot raté).
   const errors = { order: { n: 0, examples: [] }, mirror: { n: 0, examples: [] }, sound: { n: 0, examples: [] }, other: { n: 0, examples: [] } };
   let analysed = 0;
@@ -1566,7 +1612,7 @@ async function kidRoute(request, seg, m, env) {
     const daily = due ? [{ id: "daily", daily: true, name: "Mission du jour", mode: "immediate", word_count: due, plays: 0, path: await pathInfo(db, ds) }] : [];
     const out = [];
     for (const s of results) {
-      const n = s.kind === "mult" ? JSON.parse(s.config || "{}").count || 10 : JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)).length;
+      const n = s.kind === "mult" ? JSON.parse(s.config || "{}").count || 10 : s.kind === "read" ? 1 : JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)).length;
       if (!n) continue;
       out.push({ id: s.id, name: s.name, mode: s.mode, level: s.level, kind: s.kind, created_at: s.created_at, plays: s.plays, word_count: n,
         path: await pathInfo(db, { ...s, child_id: kid.id, parent_id: kid.parent_id }) });

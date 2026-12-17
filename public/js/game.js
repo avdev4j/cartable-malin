@@ -5,6 +5,7 @@ import { graphemes, targetSounds } from "./graphemes.js";
 import { $, el, show, keepFocus, trapFocus, isLetter, displayText, shuffle, FEELINGS, syllableIndexes, mirrorClass, decoyLetters, applyChildSettings, articleLength, wordDistractors, stickerFor, plainText, serverLabel } from "./util.js";
 import { sayText, setPhrases } from "./say.js";
 import { t, tn, getLang } from "./i18n.js";
+import { READ_DEFAULTS, readPages, renderPage, drawBands } from "./reading.js";
 
 let play = null;  // { id, name, mode, child, lists, listIndex, onExit }
 let run = null;   // groupe en cours : { list, words, index, results, firstRun }
@@ -24,12 +25,13 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   // Parcours : toutes les étapes d'une même séance gardent le même identifiant de partie (reprise après une pause comprise).
   play = { ...data, listIndex: 0, onExit, apiBase, saveSettings, loadStep, playId: playId || (data.path && data.path.play_id) || newId() };
   play.settings = { ...((data.child && data.child.settings) || {}) };
+  play.kind = data.kind || "spell";
+  if (play.kind === "read") startReadSettings(data);
   // Séries courtes (réglage de l'enfant) : 5 mots par série, avec le résumé entre chaque.
   if (play.settings.short_series) play.lists = shortLists(data);
   setPhrases(data.phrases, data.phrases_base);
   applyChildSettings(play.settings);
   setSfx(play.settings.sounds !== false);
-  play.kind = data.kind || "spell";
   // Sons en blocs : le son travaillé dans la mission (d'après les tags des mots) prend une couleur.
   play.target = targetSounds(data.lists.flatMap((l) => l.words));
   $("hint-btn").classList.toggle("hidden", data.level !== "help" || !SLOT_KINDS.includes(play.kind));
@@ -42,6 +44,7 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     choose: () => tn(nWords, "{n} mot : écoute, puis trouve le mot bien écrit parmi {k}.", "{n} mots : écoute, puis trouve le mot bien écrit parmi {k}.", { k: choiceWrong() + 1 }),
     syllables: () => tn(nWords, "{n} mot à reconstruire avec ses syllabes, {k} à la fois.", "{n} mots à reconstruire avec leurs syllabes, {k} à la fois.", { k: Math.min(nWords, play.syl_max || 3) }),
     mult: () => tn(nWords, "{n} calcul de tables de multiplication.", "{n} calculs de tables de multiplication."),
+    read: () => tn(play.read.pages.length, "Un texte à lire.", "Un texte à lire, en {n} parties."),
   }[play.kind]();
   // Tables : chaque calcul passe par les façons de jouer choisies (construire, trouver parmi 3, écrire), puis on passe au suivant.
   play.mult_steps = play.kind === "mult" ? (data.mult_steps && data.mult_steps.length ? data.mult_steps : [data.mult_mode || "choose"]) : null;
@@ -59,6 +62,7 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     choose: [["🔊", "J'écoute le mot"], ["👀", "Je touche le mot bien écrit"]],
     syllables: [["🔊", "J'écoute les mots"], ["🧱", "Je range les syllabes"], ["✔", "Je valide"]],
     mult: [["👀", "Je lis le calcul"], ["👆", "Je touche le résultat"]],
+    read: [["👀", "Je lis le texte"], ["👆", "Je touche un mot pour l'entendre"], ["✔", "Je touche « J'ai fini de lire »"]],
     mult_type: [["👀", "Je lis le calcul"], ["⌨️", "J'écris le résultat"], ["✔", "Je valide"]],
     mult_build: [["🍎", "Je remplis un groupe"], ["✨", "Je le copie"], ["✔", "Je valide"]],
     mult_chain: ms.map((m) => ({ build: ["🧺", "Je fais les groupes"], choose: ["🎯", "Je trouve le résultat parmi 3"], type: ["⌨️", "J'écris le résultat"] }[m])),
@@ -68,11 +72,13 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   $("play-intro-steps").replaceChildren(...steps.map(([icon, text], i) => el("li", { className: "intro-step" },
     el("span", { className: "intro-step-icon", "aria-hidden": "true", textContent: icon }),
     el("span", { className: "intro-step-text", textContent: `${i + 1}. ${t(text)}` }))));
-  $("play-intro-start").disabled = nWords === 0;
+  $("play-intro-start").disabled = play.kind === "read" ? !play.read.pages.length : nWords === 0;
   const sylKind = play.kind === "syllables";
   $("skip-btn").textContent = play.kind === "mult" ? t("⏭ Passer ce calcul") : sylKind ? t("⏭ Passer ces mots") : t("⏭ Passer ce mot");
   $("next-word-btn").textContent = play.kind === "mult" ? t("➡ Calcul suivant") : sylKind ? t("➡ Mots suivants") : t("➡ Mot suivant");
-  $("speak-btn").setAttribute("aria-label", play.kind === "mult" ? t("Écouter le calcul") : sylKind ? t("Écouter tous les mots") : t("Écouter le mot"));
+  $("speak-btn").setAttribute("aria-label", play.kind === "read" ? t("Écouter le texte") : play.kind === "mult" ? t("Écouter le calcul") : sylKind ? t("Écouter tous les mots") : t("Écouter le mot"));
+  $("read-area").classList.add("hidden");
+  $("game-area").classList.remove("hidden");
   play.saidInstr = new Set();
   chain = null;
   $("mult-stages").classList.add("hidden");
@@ -134,6 +140,7 @@ function nextList() {
 }
 
 function exitPlay() {
+  if (play && play.read) play.read.saying = null;
   savePause();
   speech.stop();
   toggleFontPanel(false);
@@ -163,6 +170,7 @@ const INSTRUCTIONS = {
   mult: "Trouve le résultat du calcul.",
   mult_type: "Écris le résultat du calcul avec les chiffres.",
   mult_fill: "Remplis le premier groupe, puis copie-le autant de fois qu'il faut.",
+  read: "Lis le texte. Touche un mot pour l'entendre.",
 };
 
 // --- Pause : la série en cours est gardée sur l'appareil pour la reprendre plus tard ---
@@ -1304,6 +1312,7 @@ function isRight(k) {
 }
 
 function sayWord() {
+  if (play && play.kind === "read") return sayPage();
   if (!round) return;
   if (round.isSyl) return sayWords();
   const btn = $("speak-btn");
@@ -2017,6 +2026,121 @@ function chooseFeeling(f, btn) {
 }
 
 // ---------------------------------------------------------------------------
+// Lecture d'un texte adapté : le texte du guide, mis en forme, page par page
+// ---------------------------------------------------------------------------
+/**
+ * La mise en forme choisie par le guide s'applique à la lecture. L'enfant peut la changer avec ⚙️,
+ * le temps de la mission : ses propres réglages ne changent pas pour les autres missions.
+ */
+function startReadSettings(data) {
+  const r = data.read || {};
+  const f = { ...READ_DEFAULTS, ...(r.format || {}) };
+  play.read = { text: r.text || "", lang: r.lang === "en" ? "en" : "fr", chunk: f.chunk, format: f, pages: readPages(r.text, f.chunk), page: 0, heard: new Set(), shown: false };
+  Object.assign(play.settings, { font: f.font, size: f.size, syllables: f.syllables, mirror_colors: f.mirror, graphemes: f.sounds, spacing: f.letters, read_alt: f.alt_lines });
+  play.saveSettings = null;
+}
+
+/** Mise en forme du moment : celle du guide, avec les changements faits par l'enfant dans ⚙️. */
+function readFormatNow() {
+  const st = play.settings, f = play.read.format;
+  return { ...f, font: st.font || f.font, size: st.size || f.size, syllables: !!st.syllables, mirror: !!st.mirror_colors, sounds: !!st.graphemes, letters: !!st.spacing, alt_lines: !!st.read_alt };
+}
+
+function startReading() {
+  play.read.page = 0;
+  play.read.shown = true;
+  show("screen-game");
+  ["hint-btn", "mult-stages", "model-wrap", "game-area"].forEach((id) => $(id).classList.add("hidden"));
+  $("progress-dots").replaceChildren();
+  $("read-area").classList.remove("hidden");
+  $("list-name").textContent = serverLabel(play.name);
+  drawRead();
+  if (play.settings.read_aloud && !play.saidInstr.has("read")) {
+    play.saidInstr.add("read");
+    setTimeout(() => sayText(INSTRUCTIONS.read), 300);
+  }
+}
+
+function drawRead() {
+  const r = play.read;
+  stopSaying();
+  const n = r.pages.length;
+  r.sentences = renderPage($("read-text"), r.pages[r.page], readFormatNow(), r.lang);
+  for (const w of $("read-text").querySelectorAll(".rw")) if (r.heard.has(w.dataset.word.toLocaleLowerCase(r.lang))) w.classList.add("heard");
+  $("progress-text").textContent = `${r.page + 1}/${n}`;
+  const bar = $("progress-bar");
+  bar.setAttribute("aria-valuemax", String(n));
+  bar.setAttribute("aria-valuenow", String(r.page + 1));
+  bar.setAttribute("aria-valuetext", t("Partie {i} sur {n}", { i: r.page + 1, n }));
+  $("progress-fill").style.width = (n > 1 ? (r.page / (n - 1)) * 100 : 100) + "%";
+  $("read-prev").classList.toggle("hidden", r.page === 0);
+  const last = r.page === n - 1;
+  $("read-next").textContent = last ? t("✔ J'ai fini de lire") : t("➡ Suite");
+}
+
+function turnPage(d) {
+  const r = play && play.read;
+  if (!r) return;
+  if (d > 0 && r.page === r.pages.length - 1) return finishReading();
+  r.page = Math.max(0, Math.min(r.pages.length - 1, r.page + d));
+  drawRead();
+  $("read-text").scrollIntoView({ block: "nearest" });
+}
+
+/** Un mot touché : il est lu à voix haute, et sa ligne est mise en avant. */
+function onReadTap(e) {
+  const w = e.target.closest && e.target.closest(".rw");
+  if (!w || !play || !play.read) return;
+  const r = play.read;
+  stopSaying();
+  document.querySelectorAll("#read-text .rw.saying").forEach((x) => x.classList.remove("saying"));
+  w.classList.add("saying", "heard");
+  r.heard.add(w.dataset.word.toLocaleLowerCase(r.lang));
+  drawBands($("read-text"), w);
+  speech.say(w.dataset.word, { lang: r.lang, slow: true, onEnd: () => w.classList.remove("saying") });
+}
+
+/** 🔊 : lit la page phrase par phrase, la phrase lue est surlignée. Un deuxième appui arrête. */
+function sayPage() {
+  const r = play.read;
+  if (!r.shown) return;
+  if (r.saying) return stopSaying();
+  const token = {};
+  r.saying = token;
+  $("speak-btn").classList.add("speaking");
+  const next = (i) => {
+    if (r.saying !== token) return;
+    document.querySelectorAll("#read-text .rsent.saying").forEach((x) => x.classList.remove("saying"));
+    if (i >= r.sentences.length) return stopSaying();
+    $("read-text").querySelector(`.rsent[data-s="${i}"]`)?.classList.add("saying");
+    speech.say(r.sentences[i], { lang: r.lang, onEnd: () => setTimeout(() => next(i + 1), 250) });
+  };
+  next(0);
+}
+function stopSaying() {
+  const r = play && play.read;
+  if (r && r.saying) { r.saying = null; speech.stop(); }
+  $("speak-btn").classList.remove("speaking");
+  document.querySelectorAll("#read-text .saying").forEach((x) => x.classList.remove("saying"));
+}
+
+function finishReading() {
+  const r = play.read;
+  stopSaying();
+  r.shown = false;
+  $("read-area").classList.add("hidden");
+  $("game-area").classList.remove("hidden");
+  // Pas de note : on garde seulement que le texte a été lu, et les mots que l'enfant a voulu entendre.
+  api.post(`${play.apiBase}/${play.id}/results`, {
+    list_id: "read", list_name: play.name, play_id: play.playId,
+    words: [{ word_id: "read", heard: [...r.heard] }],
+  }).catch(() => {});
+  showEnd();
+}
+
+window.addEventListener("resize", () => { if (play && play.read && play.read.shown) drawBands($("read-text")); });
+
+// ---------------------------------------------------------------------------
 // Police et taille modifiables pendant la séance (« Aa »)
 // ---------------------------------------------------------------------------
 const PLAY_FONTS = [
@@ -2036,6 +2160,8 @@ const READ_TOGGLES = [
   { k: "spacing", label: "Lettres espacées" },
 ];
 const SCREEN_TOGGLES = [{ k: "calm", label: "Mode calme" }];
+/** Lecture d'un texte : une ligne sur deux en couleur. */
+const TEXT_TOGGLES = [{ k: "read_alt", label: "Une ligne sur deux en couleur" }];
 const SOUND_TOGGLES = [
   { k: "read_aloud", label: "Lire les consignes" },
   { k: "sounds", label: "Bruitages" },
@@ -2044,6 +2170,7 @@ const PACE_TOGGLES = [{ k: "pace", label: "Je passe moi-même à la suite", on: 
 
 /** Redessine l'exercice en cours avec la fonction qui correspond à son type (mots, choix, tables). */
 function redrawRound() {
+  if (play && play.kind === "read" && play.read.shown) return drawRead();
   if (!round) return;
   if (round.typed) renderTyped();
   else if (round.build) renderBuild();
@@ -2081,12 +2208,12 @@ function renderFontPanel() {
     type: "button", className: "toggle-choice" + (isOn(tg) ? " on" : ""), role: "switch", "aria-checked": String(isOn(tg)),
     onclick: () => pick(tg.k, tg.on ? (isOn(tg) ? tg.off : tg.on) : !st[tg.k]),
   }, el("span", { className: "toggle-dot", "aria-hidden": "true" }), el("span", { textContent: t(tg.label) })));
-  $("read-toggles").replaceChildren(...toggles(READ_TOGGLES));
+  $("read-toggles").replaceChildren(...toggles(play.kind === "read" ? READ_TOGGLES.concat(TEXT_TOGGLES) : READ_TOGGLES));
   $("screen-toggles").replaceChildren(...toggles(SCREEN_TOGGLES));
   $("sound-toggles").replaceChildren(...toggles(SOUND_TOGGLES));
   $("pace-toggles").replaceChildren(...toggles(PACE_TOGGLES));
   // En calcul, le bouton « Calcul suivant » est toujours là : le réglage ne servirait à rien.
-  const noPace = play.kind === "mult";
+  const noPace = play.kind === "mult" || play.kind === "read";
   $("pace-title").classList.toggle("hidden", noPace);
   $("pace-toggles").classList.toggle("hidden", noPace);
 }
@@ -2140,6 +2267,7 @@ export function initGame() {
   $("play-intro-start").addEventListener("click", () => {
     clearPause();
     play.paused = null;
+    if (play.kind === "read") return startReading();
     const first = play.lists.findIndex((l) => l.words.length);
     if (first >= 0) startList(first, null, true);
   });
@@ -2162,5 +2290,8 @@ export function initGame() {
   $("results-quit-btn").addEventListener("click", exitPlay);
   $("end-back-btn").addEventListener("click", exitPlay);
   $("path-continue").addEventListener("click", continuePath);
+  $("read-prev").addEventListener("click", () => turnPage(-1));
+  $("read-next").addEventListener("click", () => turnPage(1));
+  $("read-text").addEventListener("click", onReadTap);
   $("path-pause").addEventListener("click", () => { $("path-next").classList.add("hidden"); exitPlay(); });
 }
