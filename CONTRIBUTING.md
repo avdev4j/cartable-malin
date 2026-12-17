@@ -4,7 +4,7 @@
 
 ## English
 
-Thanks for your interest. Cartable Malin helps children with dyslexia, dysgraphia or other specific needs, and beginning readers, with their homework. Ideas from parents, teachers, speech therapists and developers are all welcome.
+Thanks for your interest. Cartable Malin helps children with dyslexia, dysgraphia, attention difficulties or other specific needs, and beginning readers, with their homework. Ideas from parents, teachers, speech therapists and developers are all welcome.
 
 ### Ways to help
 
@@ -56,7 +56,7 @@ Everyone taking part agrees to follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Français
 
-Merci de votre intérêt. Cartable Malin aide aux devoirs les enfants dyslexiques, dysgraphiques ou à besoins particuliers, et les lecteurs débutants. Les idées de parents, d'enseignants, d'orthophonistes et de développeurs sont toutes bienvenues.
+Merci de votre intérêt. Cartable Malin aide aux devoirs les enfants dyslexiques, dysgraphiques, avec des troubles de l'attention ou à besoins particuliers, et les lecteurs débutants. Les idées de parents, d'enseignants, d'orthophonistes et de développeurs sont toutes bienvenues.
 
 ### Comment aider
 

@@ -1000,6 +1000,8 @@ export const EN = {
   "L'enfant voit le texte comme dans l'aperçu. Pendant la lecture, il peut encore changer la police, la taille et les couleurs avec ⚙️.":
     "The child sees the text as in the preview. While reading, they can still change the font, size and colours with ⚙️.",
   "Aperçu": "Preview",
+  "Pour un enfant qui a du mal à rester attentif : une phrase ou un paragraphe à la fois, une ligne sur deux en couleur, et l'écoute du texte l'aident à garder le fil.":
+    "For a child who finds it hard to stay focused: one sentence or one paragraph at a time, every other line in colour, and listening to the text help them keep track.",
   "Texte de {n} mot": "Text of {n} word",
   "Texte de {n} mots": "Text of {n} words",
   "Quel texte ?": "Which text?",

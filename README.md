@@ -4,7 +4,7 @@
 
 ## English
 
-Your clever school bag: homework, made fun. A playful homework helper for children with dyslexia and dysgraphia.
+Your clever school bag: homework, made fun. A playful homework helper for children with dyslexia and dysgraphia. Several tools also help children with attention difficulties (such as ADHD): one sentence or one paragraph at a time, the line being read highlighted, short sets, calm mode, listening. They make the work easier; they are not a treatment.
 
 ### Languages
 
@@ -134,7 +134,7 @@ Cartable Malin is free software under the [GNU AGPL v3](LICENSE) license (AGPL-3
 
 ## Français
 
-Application ludique d'aide aux devoirs pour les enfants dys (dyslexie, dysgraphie).
+Application ludique d'aide aux devoirs pour les enfants dys (dyslexie, dysgraphie). Plusieurs outils aident aussi les enfants qui ont des troubles de l'attention (comme le TDAH) : une phrase ou un paragraphe à la fois, la ligne lue surlignée, des séries courtes, le mode calme, l'écoute. Ils facilitent le travail, ce n'est pas un soin.
 
 ### Langues
 
