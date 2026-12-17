@@ -1356,3 +1356,52 @@ span.wizard-step-btn { cursor: default; }
 .child-card-avatar { font-size: 48px; line-height: 1.1; }
 .child-card-name { font-size: 18px; overflow-wrap: anywhere; }
 .child-card-meta { color: var(--muted); }
+
+/* ---------- Lecture d'un texte adapté ---------- */
+.read-text { position: relative; isolation: isolate; text-align: left; color: var(--ink); font-weight: 400; font-family: "Andika", sans-serif; font-size: 26px; line-height: 2; word-spacing: .3em; }
+.read-text.rf-opendyslexic { font-family: "OpenDyslexic", "Andika", sans-serif; }
+.read-text.rf-lexend { font-family: "Lexend", "Andika", sans-serif; }
+.read-text.rs-normal { font-size: 21px; }
+.read-text.rs-large { font-size: 26px; }
+.read-text.rs-xlarge { font-size: 32px; }
+.read-text.rl-normal { line-height: 1.6; }
+.read-text.rl-large { line-height: 2; }
+.read-text.rl-xlarge { line-height: 2.6; }
+.read-text.rw-normal { word-spacing: .05em; }
+.read-text.rw-large { word-spacing: .35em; }
+.read-text.r-letters { letter-spacing: .1em; }
+.read-par { margin: 0 0 1em; }
+.read-par:last-child { margin-bottom: 0; }
+.read-text .rw { white-space: nowrap; border-radius: 6px; cursor: pointer; }
+.read-text .rw.heard { box-shadow: inset 0 -3px 0 #8ab4f8; }
+.read-text .rw.saying { background: #fff1a8; }
+.read-text .rsent.saying { background: #fff7cc; border-radius: 6px; }
+.read-text.r-syl .syl-a { color: #1d4ed8; }
+.read-text.r-syl .syl-b { color: #c2410c; }
+.read-text.r-mir .mir-b { color: #1e6fd9; font-weight: 700; }
+.read-text.r-mir .mir-d { color: #d63031; font-weight: 700; }
+.read-text.r-mir .mir-p { color: #1e9e55; font-weight: 700; }
+.read-text.r-mir .mir-q { color: #e17000; font-weight: 700; }
+.read-text .gph.gph-show { display: inline; }
+.read-text .gph.gph-show::after { bottom: -2px; height: 6px; border-width: 2px; left: 5%; right: 5%; }
+.read-bands { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.read-band { position: absolute; left: -8px; right: -8px; border-radius: 8px; background: #e8f0fe; }
+.read-band.focus { background: #ffe98a; }
+body.theme-contrast .read-text.r-syl .syl-a { color: #0033aa; }
+body.theme-contrast .read-text.r-syl .syl-b { color: #a12a00; }
+body.theme-contrast .read-band { background: #e6e6e6; }
+
+.read-area { display: grid; gap: 14px; }
+.read-card { padding: 18px 20px; border-radius: 18px; background: var(--card, #fff); box-shadow: 0 2px 10px rgba(0, 0, 0, .06); }
+.read-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.read-nav .btn { min-width: 9em; }
+
+/* Adulte : le texte de la mission et son aperçu */
+.read-input { width: 100%; min-height: 220px; font-size: 16px; line-height: 1.5; padding: 10px 12px; border-radius: 12px; border: 2px solid #d9d6f0; resize: vertical; font-family: inherit; }
+.read-input-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.read-input-tools input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.read-ocr-status { margin: 4px 0; }
+.read-format { display: grid; gap: 10px; }
+.read-format-row { display: grid; gap: 4px; }
+.read-format-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.read-preview { max-height: 340px; overflow: auto; padding: 14px 16px; border-radius: 14px; border: 2px dashed #d9d6f0; background: #fffdf7; }

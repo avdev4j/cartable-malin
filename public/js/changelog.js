@@ -6,6 +6,25 @@ import { t, getLang, locale } from "./i18n.js";
 /* Chaque entrée peut avoir sa version anglaise (en : { title, items }). Sans elle, l'entrée reste en français. */
 export const CHANGELOG = [
   {
+    date: "2026-12-17",
+    title: "Nouvelle mission : lire un texte",
+    items: [
+      "Dans « Nouvelle mission », l'activité « 📖 Lire un texte » est rangée sous « Lecture ». Colle un texte, ou prends la page en photo : l'app la lit et écrit le texte. La photo reste sur ton appareil. Relis le texte ensuite.",
+      "Tu choisis la mise en forme : police, taille, espace entre les lignes et entre les mots, syllabes en couleur, b d p q en couleur, sons en blocs, une ligne sur deux en couleur. Le texte peut s'afficher en entier, par paragraphe ou phrase par phrase. Un aperçu montre ce que l'enfant verra.",
+      "L'enfant touche un mot pour l'entendre, ou 🔊 pour écouter la page. Il peut encore changer la police et les couleurs avec ⚙️.",
+      "Pas de score : l'historique garde les mots que l'enfant a voulu entendre.",
+    ],
+    en: {
+      title: "New mission: read a text",
+      items: [
+        "In \"New mission\", the \"📖 Read a text\" activity sits under \"Reading\". Paste a text, or take a photo of the page: the app reads it and types the text. The photo stays on your device. Check the text afterwards.",
+        "You choose the layout: font, size, space between lines and between words, colored syllables, b d p q in color, sound blocks, every other line in color. The text can be shown all at once, one paragraph at a time or one sentence at a time. A preview shows what the child will see.",
+        "The child touches a word to hear it, or 🔊 to listen to the page. They can still change the font and colors with ⚙️.",
+        "No score: the history keeps the words the child asked to hear.",
+      ],
+    },
+  },
+  {
     date: "2026-12-16",
     title: "Ajouter un enfant et créer une mission, pas à pas",
     items: [

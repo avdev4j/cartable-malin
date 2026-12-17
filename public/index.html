@@ -28,7 +28,9 @@
   <link rel="modulepreload" href="/js/learning.js">
   <link rel="modulepreload" href="/js/recordall.js">
   <link rel="modulepreload" href="/js/account.js">
+  <link rel="modulepreload" href="/js/ocr.js">
   <link rel="modulepreload" href="/js/passkey.js">
+  <link rel="modulepreload" href="/js/reading.js">
   <link rel="modulepreload" href="/js/admin.js">
   <link rel="modulepreload" href="/js/changelog.js">
   <link rel="modulepreload" href="/js/recre.js">
@@ -250,6 +252,19 @@
             </div>
             <label id="session-mult-help-field" class="check"><input type="checkbox" id="session-mult-help"> 💡 Avec aide : pour « Trouver le résultat », une image des groupes s'affiche à côté du calcul.</label>
           </div>
+          <div id="session-read" class="field hidden">
+            <div id="session-read-lang"></div>
+            <label for="session-read-text">Le texte à lire</label>
+            <p class="hint">Colle le texte ici, ou prends la page en photo : l'app lit la photo et écrit le texte pour toi. Relis-le ensuite, la photo peut être mal lue par endroits. Laisse une ligne vide entre deux paragraphes.</p>
+            <div class="read-input-tools">
+              <button id="session-read-scan" type="button" class="btn btn-small btn-secondary">📷 Scanner une page</button>
+              <input id="session-read-photo" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
+              <button id="session-read-clear" type="button" class="btn btn-small btn-ghost hidden">Tout effacer</button>
+            </div>
+            <p id="session-read-ocr" class="hint read-ocr-status" role="status"></p>
+            <textarea id="session-read-text" class="read-input" maxlength="6000" placeholder="ex. Le petit chat dort sur le tapis. Il rêve d'une souris."></textarea>
+            <p id="session-read-count" class="hint"></p>
+          </div>
           <div id="session-words-field" class="field word-picker">
             <div id="session-lang"></div>
             <p id="session-chosen-title" class="hint"></p>
@@ -271,6 +286,12 @@
           <label class="field">Nom (facultatif)
             <input id="session-name" type="text" maxlength="60" placeholder="ex. Dictée de jeudi">
           </label>
+          <div id="session-read-format" class="field hidden">Mise en forme du texte
+            <p class="hint">L'enfant voit le texte comme dans l'aperçu. Pendant la lecture, il peut encore changer la police, la taille et les couleurs avec ⚙️.</p>
+            <div id="session-read-options" class="read-format"></div>
+            <p class="hint">Aperçu</p>
+            <div class="read-preview"><div id="session-read-preview" data-no-i18n></div></div>
+          </div>
           <div id="session-syl-field" class="field hidden">
             <label class="field">🧱 Syllabes : mots sur un même écran
               <select id="session-syl-max">
@@ -322,7 +343,7 @@
             </label>
           </div>
           <label id="session-article-field" class="check"><input type="checkbox" id="session-article"> Recomposer aussi l'article (« la », « le », « l' »…), pas seulement le nom</label>
-          <div class="field">Mode
+          <div id="session-mode-field" class="field">Mode
             <div class="modes">
               <label class="mode">
                 <input type="radio" name="session-mode" value="immediate" checked>
@@ -501,6 +522,13 @@
         <button id="clear-btn" type="button" class="btn btn-small btn-ghost">↩ Tout enlever</button>
         <button id="model-again" type="button" class="btn btn-small btn-ghost hidden">👀 Revoir le mot</button>
         <button id="skip-btn" type="button" class="btn btn-small btn-ghost btn-skip">⏭ Passer ce mot</button>
+      </div>
+    </div>
+    <div id="read-area" class="read-area hidden">
+      <div class="card read-card"><div id="read-text" class="read-text" data-no-i18n></div></div>
+      <div class="read-nav">
+        <button id="read-prev" type="button" class="btn btn-big btn-secondary">⬅ Avant</button>
+        <button id="read-next" type="button" class="btn btn-giant btn-go">➡ Suite</button>
       </div>
     </div>
     <p id="sr-status" class="sr-only" aria-live="polite"></p>

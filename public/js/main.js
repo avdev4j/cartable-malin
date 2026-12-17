@@ -235,7 +235,7 @@ async function showKidHome() {
     const name = s.daily ? t("Mission du jour") : s.name;
     const meta = (s.daily
       ? tn(n, "{n} mot à revoir aujourd'hui", "{n} mots à revoir aujourd'hui")
-      : (s.kind === "mult" ? tn(n, "{n} calcul", "{n} calculs") : tn(n, "{n} mot", "{n} mots")) + (s.plays ? " · " + tn(s.plays, "déjà jouée {n} fois", "déjà jouée {n} fois") : ""))
+      : (s.kind === "mult" ? tn(n, "{n} calcul", "{n} calculs") : s.kind === "read" ? t("Un texte à lire") : tn(n, "{n} mot", "{n} mots")) + (s.plays ? " · " + tn(s.plays, "déjà jouée {n} fois", "déjà jouée {n} fois") : ""))
       + (s.path ? " · " + t("étape {step} sur {total}", s.path) : "");
     return el("li", { className: "card kid-session" + (done ? " done" : "") + (s.daily ? " daily" : "") },
       el("div", { className: "kid-session-info" },
