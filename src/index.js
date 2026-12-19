@@ -2631,7 +2631,8 @@ async function oauthRequest(env, origin, q) {
   if (!redirectAllowed(client.redirect_uris, q.redirect_uri)) fail(400, "Adresse de retour refusée pour cet assistant");
   if (q.response_type !== "code") fail(400, "Demande d'autorisation invalide");
   if (q.code_challenge_method !== "S256" || !/^[A-Za-z0-9_-]{43,128}$/.test(String(q.code_challenge || ""))) fail(400, "Demande d'autorisation invalide");
-  if (q.resource && String(q.resource).replace(/\/+$/, "") !== origin + MCP_PATH && String(q.resource).replace(/\/+$/, "") !== origin) fail(400, "Demande d'autorisation invalide");
+  // resource (RFC 8707) : ce serveur MCP, avec ou sans barre finale.
+  if (q.resource && ![origin + MCP_PATH, origin + MCP_PATH + "/", origin, origin + "/"].includes(String(q.resource))) fail(400, "Demande d'autorisation invalide");
   return client;
 }
 
