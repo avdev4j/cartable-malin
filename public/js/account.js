@@ -1,6 +1,6 @@
 /* Mon compte : code de secours, mot de passe, export des données, suppression du compte. */
 import { api } from "./api.js";
-import { $, el, toast, trapFocus, askConfirm } from "./util.js";
+import { $, el, show, toast, trapFocus, askConfirm } from "./util.js";
 import { passkeySupported, addPasskey } from "./passkey.js";
 import { PHRASES, phraseUrl, phraseKey } from "./say.js";
 import { t, tn, locale, getLang, setLang, saveDeviceLang, LANGS } from "./i18n.js";
@@ -85,6 +85,7 @@ export function renderAccount(me) {
       await api.post("/api/account/password", { password: pw, new_password: newPwd.value });
       newPwd.value = "";
       toast(t("Mot de passe changé"), "good");
+      renderAccount(me); // les accès des assistants IA viennent d'être retirés : la liste se remet à jour
     },
   });
   const del = passwordForm({
@@ -115,7 +116,8 @@ export function renderAccount(me) {
     phrasesCard(),
     passkeyCard(),
     assistantCard(),
-    el("div", { className: "card" }, el("h2", { textContent: t("Mot de passe") }), password),
+    el("div", { className: "card" }, el("h2", { textContent: t("Mot de passe") }),
+      el("p", { className: "hint", textContent: t("Changer le mot de passe déconnecte tes autres appareils et retire les accès des assistants IA.") }), password),
     el("div", { className: "card" },
       el("h2", { textContent: t("Mes données") }),
       el("p", { className: "hint", textContent: t("Télécharge tout ce que Cartable Malin garde pour toi : enfants, mots, missions et résultats (fichier JSON).") }),
@@ -199,9 +201,10 @@ function assistantCard() {
       el("h2", { textContent: t("🤖 Assistant IA") }),
       el("p", { className: "hint", textContent: t("Un assistant IA (Claude ou un autre client MCP) peut préparer les missions, gérer les mots et les enfants, et te résumer les progrès. Il n'a pas accès à ton mot de passe, à tes passkeys ni aux voix enregistrées.") }),
       el("p", { className: "hint" }, t("Adresse du serveur MCP : "), el("code", { textContent: url })),
+      el("p", { className: "hint", textContent: t("Dans claude.ai, ajoute un connecteur personnalisé avec cette adresse, puis connecte-toi : l'app te demandera d'autoriser l'accès. Pour Claude Code ou un autre client, crée un accès ci-dessous.") }),
       tokens.length ? el("ul", { className: "rows" }, ...tokens.map((k) => el("li", { className: "row" },
         el("strong", { className: "row-title", textContent: k.name }),
-        el("span", { className: "row-meta", textContent: t("créé le {date}", { date: fmt(k.created_at) }) + (k.last_used_at ? " · " + t("utilisé le {date}", { date: fmt(k.last_used_at) }) : "") }),
+        el("span", { className: "row-meta", textContent: (k.kind === "oauth" ? t("autorisé le {date}", { date: fmt(k.created_at) }) : t("créé le {date}", { date: fmt(k.created_at) })) + (k.last_used_at ? " · " + t("utilisé le {date}", { date: fmt(k.last_used_at) }) : "") }),
         el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: t("Retirer"), onclick: async () => {
           if (!(await askConfirm(t("Retirer l'accès « {name} » ? L'assistant ne pourra plus rien faire sur ton compte.", { name: k.name }), { ok: t("Retirer"), danger: true }))) return;
           try { await api.del(`/api/account/tokens/${encodeURIComponent(k.id)}`); draw(); } catch (err) { toast(err.message, "bad"); }
@@ -236,4 +239,49 @@ function showToken(token, url, onDone) {
       el("button", { type: "button", className: "btn btn-go", textContent: t("C'est noté"), onclick: () => { release(); overlay.remove(); onDone && onDone(); } }))));
   document.body.append(overlay);
   const release = trapFocus(overlay, first);
+}
+
+/** Page /oauth/authorize : un assistant IA demande à gérer le compte. Le guide accepte ou refuse, puis repart vers l'assistant. */
+export async function showAuthorize(me) {
+  const box = $("oauth-body");
+  show("screen-oauth");
+  box.replaceChildren(el("p", { className: "empty", textContent: t("Chargement…") }));
+  const params = Object.fromEntries(new URLSearchParams(location.search));
+  let info;
+  try {
+    info = await api.get("/api/oauth/authorize" + location.search);
+  } catch (err) {
+    if (err.status === 401) return;
+    box.replaceChildren(el("p", { className: "form-error", textContent: err.message }),
+      el("a", { className: "btn btn-secondary", href: "/", textContent: t("Retour à l'app") }));
+    return;
+  }
+  const pwd = el("input", { type: "password", required: true, autocomplete: "current-password" });
+  const ok = el("button", { type: "submit", className: "btn btn-big btn-go", textContent: t("Autoriser") });
+  const no = el("button", { type: "button", className: "btn btn-ghost", textContent: t("Refuser") });
+  // Accepter demande le mot de passe (une session restée ouverte ne suffit pas) ; refuser, non.
+  const answer = async (approve) => {
+    ok.disabled = no.disabled = true;
+    try {
+      const r = await api.post("/api/oauth/authorize", { ...params, approve, ...(approve ? { password: pwd.value } : {}) });
+      location.href = r.redirect;
+    } catch (err) {
+      toast(err.message, "bad");
+      ok.disabled = no.disabled = false;
+    }
+  };
+  no.onclick = () => answer(false);
+  const form = el("form", { autocomplete: "off" },
+    el("label", { className: "field" }, t("Mot de passe actuel"), pwd), ok, no);
+  form.addEventListener("submit", (e) => { e.preventDefault(); answer(true); });
+  // Le nom est choisi par celui qui demande, il ne prouve rien. L'adresse de retour, elle, est vérifiée : elle est mise en avant.
+  box.replaceChildren(
+    el("p", {}, t("Un assistant IA demande à gérer ton compte "), el("strong", { textContent: info.email }), "."),
+    el("p", {}, t("Après ta réponse, tu repars vers "), el("strong", { className: "oauth-host", textContent: info.redirect_host }),
+      info.redirect_local ? t(", une application sur cet appareil.") : "."),
+    el("p", {}, t("Il dit s'appeler « {name} ». Ce nom n'est pas vérifié.", { name: info.client_name })),
+    el("p", { className: "form-error", textContent: t("Si tu n'as pas lancé cette connexion toi-même depuis ton assistant, refuse.") }),
+    el("p", { className: "hint", textContent: t("Il pourra préparer les missions, gérer les mots et les enfants, et lire leurs stats. Il n'aura pas accès à ton mot de passe, à tes passkeys ni aux voix enregistrées. Tu pourras retirer cet accès dans Mon compte.") }),
+    form);
+  pwd.focus();
 }
