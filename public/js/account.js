@@ -1,6 +1,6 @@
 /* Mon compte : code de secours, mot de passe, export des données, suppression du compte. */
 import { api } from "./api.js";
-import { $, el, toast, trapFocus, askConfirm } from "./util.js";
+import { $, el, show, toast, trapFocus, askConfirm } from "./util.js";
 import { passkeySupported, addPasskey } from "./passkey.js";
 import { PHRASES, phraseUrl, phraseKey } from "./say.js";
 import { t, tn, locale, getLang, setLang, saveDeviceLang, LANGS } from "./i18n.js";
@@ -199,9 +199,10 @@ function assistantCard() {
       el("h2", { textContent: t("🤖 Assistant IA") }),
       el("p", { className: "hint", textContent: t("Un assistant IA (Claude ou un autre client MCP) peut préparer les missions, gérer les mots et les enfants, et te résumer les progrès. Il n'a pas accès à ton mot de passe, à tes passkeys ni aux voix enregistrées.") }),
       el("p", { className: "hint" }, t("Adresse du serveur MCP : "), el("code", { textContent: url })),
+      el("p", { className: "hint", textContent: t("Dans claude.ai, ajoute un connecteur personnalisé avec cette adresse, puis connecte-toi : l'app te demandera d'autoriser l'accès. Pour Claude Code ou un autre client, crée un accès ci-dessous.") }),
       tokens.length ? el("ul", { className: "rows" }, ...tokens.map((k) => el("li", { className: "row" },
         el("strong", { className: "row-title", textContent: k.name }),
-        el("span", { className: "row-meta", textContent: t("créé le {date}", { date: fmt(k.created_at) }) + (k.last_used_at ? " · " + t("utilisé le {date}", { date: fmt(k.last_used_at) }) : "") }),
+        el("span", { className: "row-meta", textContent: (k.kind === "oauth" ? t("autorisé le {date}", { date: fmt(k.created_at) }) : t("créé le {date}", { date: fmt(k.created_at) })) + (k.last_used_at ? " · " + t("utilisé le {date}", { date: fmt(k.last_used_at) }) : "") }),
         el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: t("Retirer"), onclick: async () => {
           if (!(await askConfirm(t("Retirer l'accès « {name} » ? L'assistant ne pourra plus rien faire sur ton compte.", { name: k.name }), { ok: t("Retirer"), danger: true }))) return;
           try { await api.del(`/api/account/tokens/${encodeURIComponent(k.id)}`); draw(); } catch (err) { toast(err.message, "bad"); }
@@ -236,4 +237,39 @@ function showToken(token, url, onDone) {
       el("button", { type: "button", className: "btn btn-go", textContent: t("C'est noté"), onclick: () => { release(); overlay.remove(); onDone && onDone(); } }))));
   document.body.append(overlay);
   const release = trapFocus(overlay, first);
+}
+
+/** Page /oauth/authorize : un assistant IA demande à gérer le compte. Le guide accepte ou refuse, puis repart vers l'assistant. */
+export async function showAuthorize(me) {
+  const box = $("oauth-body");
+  show("screen-oauth");
+  box.replaceChildren(el("p", { className: "empty", textContent: t("Chargement…") }));
+  const params = Object.fromEntries(new URLSearchParams(location.search));
+  let info;
+  try {
+    info = await api.get("/api/oauth/authorize" + location.search);
+  } catch (err) {
+    if (err.status === 401) return;
+    box.replaceChildren(el("p", { className: "form-error", textContent: err.message }),
+      el("a", { className: "btn btn-secondary", href: "/", textContent: t("Retour à l'app") }));
+    return;
+  }
+  const answer = async (approve, btn) => {
+    btn.disabled = true;
+    try {
+      const r = await api.post("/api/oauth/authorize", { ...params, approve });
+      location.href = r.redirect;
+    } catch (err) {
+      toast(err.message, "bad");
+      btn.disabled = false;
+    }
+  };
+  const ok = el("button", { type: "button", className: "btn btn-big btn-go", textContent: t("Autoriser"), onclick: () => answer(true, ok) });
+  const no = el("button", { type: "button", className: "btn btn-ghost", textContent: t("Refuser"), onclick: () => answer(false, no) });
+  box.replaceChildren(
+    el("p", {}, el("strong", { textContent: info.client_name }), info.client_host ? ` (${info.client_host})` : "", t(" demande à gérer ton compte "), el("strong", { textContent: info.email }), "."),
+    el("p", { className: "hint", textContent: t("Il pourra préparer les missions, gérer les mots et les enfants, et lire leurs stats. Il n'aura pas accès à ton mot de passe, à tes passkeys ni aux voix enregistrées.") }),
+    el("p", { className: "hint" }, t("Après ta réponse, tu repars vers "), el("strong", { textContent: info.redirect_host }), t(". Tu pourras retirer cet accès dans Mon compte.")),
+    ok, no);
+  ok.focus();
 }

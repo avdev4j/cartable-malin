@@ -8,7 +8,7 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/.well-known/*"]
   },
   // Base D1 créée automatiquement au premier déploiement (sans database_id).
   "d1_databases": [{ "binding": "DB", "database_name": "cartable-malin" }],

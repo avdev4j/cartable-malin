@@ -86,6 +86,7 @@ An AI assistant (Claude, or any MCP client) can work on a guide's account: prepa
 - In My account, « 🤖 AI assistant » creates an access token (the password is asked again). The token is shown once; the list shows when each one was last used, and each can be removed.
 - Server address: `https://<your-site>/api/mcp` (Streamable HTTP transport), with the header `Authorization: Bearer <token>`.
 - Claude Code: `claude mcp add --transport http cartable-malin https://<your-site>/api/mcp --header "Authorization: Bearer <token>"`.
+- claude.ai (custom connector) and other clients that support OAuth: add `https://<your-site>/api/mcp` as the server address and connect. The app opens « Authorize an AI assistant »: the guide signs in, then accepts or declines. The access then shows in My account, where it can be removed.
 - Tools: `get_account`, `list_children`, `create_child`, `update_child`, `delete_child`, `set_child_access`, `get_child_progress`, `get_child_history`, `reset_child_stats`, `list_words`, `list_tags`, `add_words`, `update_word`, `tag_words`, `delete_word`, `list_missions`, `get_mission`, `create_mission`, `update_mission`, `delete_mission`, and for the superadmin `admin_stats`, `admin_list_guides`, `admin_get_guide`, `admin_create_guide`, `admin_set_guide_disabled`, `admin_new_recovery_code`, `admin_delete_guide`.
 - `create_mission` takes words by id, by text (missing words are added to the account) or by tag. A child can be named by their first name.
 - Every tool goes through the app's own API, with the same checks and limits. The token never reaches the account settings (password, recovery code, passkeys, tokens, deletion) or the recorded voices.
@@ -96,6 +97,7 @@ An AI assistant (Claude, or any MCP client) can work on a guide's account: prepa
 - `public/`: the interface (HTML, CSS, JS modules with no dependencies).
 - Translations: texts are written in French in the code, and `public/js/i18n-en.js` holds their English version (key: the French text). A missing translation falls back to French. Starter word lists are in `public/js/wordlists.js`.
 - `src/mcp.js`: MCP server (JSON-RPC, stateless), protocol versions 2025-03-26 to 2026-07-28.
+- OAuth 2.1 for the MCP server, in `src/index.js`: discovery (`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`), client registration (RFC 7591, public clients only), authorization code with PKCE S256, access token for 1 hour and refresh token for 60 days, replaced at each refresh. Codes are single use and expire after 10 minutes.
 - `src/index.js`: Cloudflare Worker, JSON API under `/api/*`, **D1** database (binding `DB`), schema created automatically. Passwords are hashed (PBKDF2); the session is kept in an HttpOnly cookie.
 - The D1 database is created automatically on first deploy (Wrangler automatic provisioning).
 - Passkeys (WebAuthn, `@simplewebauthn/server`): the guide adds one in My account (the password is asked again), then signs in with « 🔑 Sign in with a passkey », with no email or password. User verification is required (fingerprint, face or PIN).
@@ -226,6 +228,7 @@ Un assistant IA (Claude, ou n'importe quel client MCP) peut travailler sur le co
 - Dans Mon compte, « 🤖 Assistant IA » crée un jeton d'accès (le mot de passe est redemandé). Le jeton n'est montré qu'une fois ; la liste dit quand chaque jeton a servi pour la dernière fois, et chacun se retire.
 - Adresse du serveur : `https://<ton-site>/api/mcp` (transport Streamable HTTP), avec l'en-tête `Authorization: Bearer <jeton>`.
 - Claude Code : `claude mcp add --transport http cartable-malin https://<ton-site>/api/mcp --header "Authorization: Bearer <jeton>"`.
+- claude.ai (connecteur personnalisé) et les autres clients qui gèrent OAuth : ajouter `https://<ton-site>/api/mcp` comme adresse du serveur et se connecter. L'app ouvre « Autoriser un assistant IA » : le guide se connecte, puis accepte ou refuse. L'accès apparaît ensuite dans Mon compte, où il se retire.
 - Outils : `get_account`, `list_children`, `create_child`, `update_child`, `delete_child`, `set_child_access`, `get_child_progress`, `get_child_history`, `reset_child_stats`, `list_words`, `list_tags`, `add_words`, `update_word`, `tag_words`, `delete_word`, `list_missions`, `get_mission`, `create_mission`, `update_mission`, `delete_mission`, et pour le superadmin `admin_stats`, `admin_list_guides`, `admin_get_guide`, `admin_create_guide`, `admin_set_guide_disabled`, `admin_new_recovery_code`, `admin_delete_guide`.
 - `create_mission` prend les mots par identifiant, par texte (les mots absents sont ajoutés au compte) ou par tag. Un enfant peut être désigné par son prénom.
 - Chaque outil passe par l'API de l'app, avec les mêmes vérifications et les mêmes limites. Le jeton n'atteint jamais les réglages du compte (mot de passe, code de secours, passkeys, jetons, suppression) ni les voix enregistrées.
@@ -235,6 +238,7 @@ Un assistant IA (Claude, ou n'importe quel client MCP) peut travailler sur le co
 
 - `public/` : interface (HTML, CSS, modules JS sans dépendance).
 - `src/mcp.js` : serveur MCP (JSON-RPC, sans état), versions du protocole 2025-03-26 à 2026-07-28.
+- OAuth 2.1 pour le serveur MCP, dans `src/index.js` : découverte (`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`), inscription des clients (RFC 7591, clients publics seulement), code d'autorisation avec PKCE S256, jeton d'accès d'une heure et jeton de renouvellement de 60 jours, remplacé à chaque renouvellement. Un code ne sert qu'une fois et expire au bout de 10 minutes.
 - `src/index.js` : Worker Cloudflare, API JSON `/api/*`, base **D1** (binding `DB`), schéma créé automatiquement. Mots de passe hachés (PBKDF2), mission par cookie HttpOnly.
 - La base D1 est créée automatiquement au premier déploiement (provisionnement automatique de Wrangler).
 - Passkeys (WebAuthn, `@simplewebauthn/server`) : le guide en ajoute dans Mon compte (le mot de passe est redemandé), puis se connecte avec « 🔑 Se connecter avec une passkey », sans e-mail ni mot de passe. La vérification est obligatoire (empreinte, visage ou code PIN).

@@ -111,6 +111,21 @@ export const EN = {
   "C'est noté": "Got it",
   "Tu as déjà 10 accès : retires-en un pour en créer un autre": "You already have 10 accesses: remove one to create another",
   "Réservé à l'app": "Only from the app",
+  "autorisé le {date}": "authorized on {date}",
+  "Dans claude.ai, ajoute un connecteur personnalisé avec cette adresse, puis connecte-toi : l'app te demandera d'autoriser l'accès. Pour Claude Code ou un autre client, crée un accès ci-dessous.":
+    "In claude.ai, add a custom connector with this address, then connect: the app will ask you to authorize access. For Claude Code or another client, create an access below.",
+  "Autoriser un assistant IA": "Authorize an AI assistant",
+  "Retour à l'app": "Back to the app",
+  "Autoriser": "Authorize",
+  "Refuser": "Decline",
+  " demande à gérer ton compte ": " asks to manage your account ",
+  "Il pourra préparer les missions, gérer les mots et les enfants, et lire leurs stats. Il n'aura pas accès à ton mot de passe, à tes passkeys ni aux voix enregistrées.":
+    "It will be able to prepare missions, manage words and children, and read their stats. It won't have access to your password, your passkeys or the recorded voices.",
+  "Après ta réponse, tu repars vers ": "After you answer, you go back to ",
+  ". Tu pourras retirer cet accès dans Mon compte.": ". You can remove this access in My account.",
+  "Assistant inconnu : relance la connexion depuis ton assistant": "Unknown assistant: start the connection again from your assistant",
+  "Adresse de retour refusée pour cet assistant": "Return address refused for this assistant",
+  "Demande d'autorisation invalide": "Invalid authorization request",
 
   // --- Ma voix pour les consignes -----------------------------------------------------------
   "🎙 Ma voix pour les consignes": "🎙 My voice for instructions",

@@ -7,7 +7,7 @@ import { speech } from "./audio.js";
 import { $, el, show, keepFocus, askConfirm, labelEmojiButtons, toast, applyChildSettings, stickerFor, KINDS, displayText, PICTURES, PICTURE_LETTERS, PICTURE_COUNT } from "./util.js";
 import { initDashboard, showDashboard, showChildStats } from "./dashboard.js";
 import { initGame, startPlay } from "./game.js";
-import { renderAccount, showRecoveryCode } from "./account.js";
+import { renderAccount, showRecoveryCode, showAuthorize } from "./account.js";
 import { passkeySupported, loginWithPasskey } from "./passkey.js";
 import { renderAdmin, renderAdminGuide } from "./admin.js";
 import { renderNews, markNewsLink } from "./changelog.js";
@@ -35,6 +35,8 @@ async function route() {
   }
   // Compte créé par l'administrateur : le guide choisit son mot de passe avant tout le reste.
   if (me.must_reset) return showFirstPassword();
+  // Un assistant IA demande l'accès (OAuth) : le guide, connecté, accepte ou refuse.
+  if (location.pathname === "/oauth/authorize") return showAuthorize(me);
   if (page === "child" && id) return showChildStats(id);
   if (page === "daily" && id) {
     // Mission du jour d'un enfant, jouée depuis l'espace parent.

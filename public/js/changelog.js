@@ -7,6 +7,21 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-19",
+    title: "L'assistant IA se branche aussi dans claude.ai",
+    items: [
+      "Dans claude.ai, ajoute un connecteur personnalisé avec l'adresse du serveur MCP (elle est dans Mon compte, carte « 🤖 Assistant IA »), puis connecte-toi.",
+      "L'app ouvre une page « Autoriser un assistant IA » : tu acceptes ou tu refuses. L'accès apparaît ensuite dans Mon compte, où tu peux le retirer.",
+    ],
+    en: {
+      title: "The AI assistant also connects in claude.ai",
+      items: [
+        "In claude.ai, add a custom connector with the MCP server address (it's in My account, « 🤖 AI assistant » card), then connect.",
+        "The app opens an « Authorize an AI assistant » page: you accept or decline. The access then shows in My account, where you can remove it.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-19",
     title: "Un assistant IA pour préparer les missions",
     items: [
       "Dans Mon compte, « 🤖 Assistant IA » crée un accès pour Claude ou un autre assistant compatible MCP. Il suffit de lui demander, par exemple : « Prépare pour Léo une mission avec les mots de la dictée de vendredi » ou « Comment s'en sort Léo ce mois-ci ? ».",
