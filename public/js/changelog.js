@@ -10,13 +10,15 @@ export const CHANGELOG = [
     title: "L'assistant IA se branche aussi dans claude.ai",
     items: [
       "Dans claude.ai, ajoute un connecteur personnalisé avec l'adresse du serveur MCP (elle est dans Mon compte, carte « 🤖 Assistant IA »), puis connecte-toi.",
-      "L'app ouvre une page « Autoriser un assistant IA » : tu acceptes ou tu refuses. L'accès apparaît ensuite dans Mon compte, où tu peux le retirer.",
+      "L'app ouvre une page « Autoriser un assistant IA » : tu acceptes avec ton mot de passe, ou tu refuses. L'accès apparaît ensuite dans Mon compte, où tu peux le retirer.",
+      "Changer ton mot de passe retire aussi les accès des assistants IA.",
     ],
     en: {
       title: "The AI assistant also connects in claude.ai",
       items: [
         "In claude.ai, add a custom connector with the MCP server address (it's in My account, « 🤖 AI assistant » card), then connect.",
-        "The app opens an « Authorize an AI assistant » page: you accept or decline. The access then shows in My account, where you can remove it.",
+        "The app opens an « Authorize an AI assistant » page: you accept with your password, or decline. The access then shows in My account, where you can remove it.",
+        "Changing your password also removes the AI assistants' access.",
       ],
     },
   },

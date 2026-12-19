@@ -118,11 +118,14 @@ export const EN = {
   "Retour à l'app": "Back to the app",
   "Autoriser": "Authorize",
   "Refuser": "Decline",
-  " demande à gérer ton compte ": " asks to manage your account ",
-  "Il pourra préparer les missions, gérer les mots et les enfants, et lire leurs stats. Il n'aura pas accès à ton mot de passe, à tes passkeys ni aux voix enregistrées.":
-    "It will be able to prepare missions, manage words and children, and read their stats. It won't have access to your password, your passkeys or the recorded voices.",
+  "Un assistant IA demande à gérer ton compte ": "An AI assistant asks to manage your account ",
   "Après ta réponse, tu repars vers ": "After you answer, you go back to ",
-  ". Tu pourras retirer cet accès dans Mon compte.": ". You can remove this access in My account.",
+  ", une application sur cet appareil.": ", an app on this device.",
+  "Il dit s'appeler « {name} ». Ce nom n'est pas vérifié.": "It says its name is « {name} ». This name is not verified.",
+  "Si tu n'as pas lancé cette connexion toi-même depuis ton assistant, refuse.": "If you didn't start this connection yourself from your assistant, decline.",
+  "Il pourra préparer les missions, gérer les mots et les enfants, et lire leurs stats. Il n'aura pas accès à ton mot de passe, à tes passkeys ni aux voix enregistrées. Tu pourras retirer cet accès dans Mon compte.":
+    "It will be able to prepare missions, manage words and children, and read their stats. It won't have access to your password, your passkeys or the recorded voices. You can remove this access in My account.",
+  "Changer le mot de passe déconnecte tes autres appareils et retire les accès des assistants IA.": "Changing the password signs out your other devices and removes the AI assistants' access.",
   "Assistant inconnu : relance la connexion depuis ton assistant": "Unknown assistant: start the connection again from your assistant",
   "Adresse de retour refusée pour cet assistant": "Return address refused for this assistant",
   "Demande d'autorisation invalide": "Invalid authorization request",

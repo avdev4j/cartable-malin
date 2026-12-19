@@ -419,7 +419,8 @@ async function route(request, url, env, ctx, viaToken = null) {
       admin_check: !adminSet ? "absent" : isAdmin(env, parent) ? "toi" : "autre" });
   }
   if (seg[0] === "admin") {
-    if (!isAdmin(env, parent)) fail(403, "Réservé à l'administrateur");
+    // Jamais par OAuth : un assistant autorisé d'un clic n'administre pas les autres comptes.
+    if (!isAdmin(env, parent) || parent.token_kind === "oauth") fail(403, "Réservé à l'administrateur");
     return adminRoute(request, seg.slice(1), m, env, parent);
   }
   if (seg[0] === "account") return accountRoute(request, seg.slice(1), m, env, parent);
@@ -2054,6 +2055,7 @@ async function accountRoute(request, seg, m, env, parent) {
         .bind(await hashPassword(password, salt), salt, await sha256(normCode(recovery)), pid),
       db.prepare("DELETE FROM auth_sessions WHERE parent_id = ? AND token_hash <> ?").bind(pid, keep),
       db.prepare("DELETE FROM known_devices WHERE parent_id = ? AND token_hash <> ?").bind(pid, await deviceHash(request)),
+      db.prepare("DELETE FROM api_tokens WHERE parent_id = ?").bind(pid),
     ]);
     return json({ ok: true, recovery_code: recovery });
   }
@@ -2067,6 +2069,8 @@ async function accountRoute(request, seg, m, env, parent) {
       // Les autres appareils sont déconnectés et oubliés (celui-ci reste connecté et connu).
       db.prepare("DELETE FROM auth_sessions WHERE parent_id = ? AND token_hash <> ?").bind(pid, keep),
       db.prepare("DELETE FROM known_devices WHERE parent_id = ? AND token_hash <> ?").bind(pid, await deviceHash(request)),
+      // Les assistants IA aussi (jetons et accès OAuth) : un accès pris par quelqu'un d'autre ne survit pas au changement.
+      db.prepare("DELETE FROM api_tokens WHERE parent_id = ?").bind(pid),
     ]);
     return json({ ok: true });
   }
@@ -2471,7 +2475,7 @@ async function tokenParent(request, env) {
   const m = (request.headers.get("Authorization") || "").match(/^Bearer\s+(\S+)$/i);
   if (!m || !(m[1].startsWith(API_TOKEN_PREFIX) || m[1].startsWith(OAUTH_ACCESS_PREFIX)) || m[1].length > 100) return null;
   const row = await env.DB.prepare(
-    `SELECT ${PARENT_COLUMNS}, t.id AS token_id, t.last_used_at AS token_used FROM api_tokens t JOIN parents p ON p.id = t.parent_id
+    `SELECT ${PARENT_COLUMNS}, t.id AS token_id, t.last_used_at AS token_used, t.kind AS token_kind FROM api_tokens t JOIN parents p ON p.id = t.parent_id
      WHERE t.token_hash = ? AND (t.expires_at IS NULL OR t.expires_at > ?) AND p.disabled_at IS NULL`).bind(await sha256(m[1]), Date.now()).first();
   if (!row) return null;
   // Dernière utilisation : une écriture par heure au plus.
@@ -2497,7 +2501,8 @@ async function mcp(request, url, env, ctx) {
     const res = await route(req, new URL(req.url), env, ctx, parent);
     return res.json();
   };
-  return handleMcp(request, { isAdmin: isAdmin(env, parent), api }, json);
+  // Outils d'administration : seulement avec un jeton créé dans Mon compte, pas pour un assistant autorisé par OAuth.
+  return handleMcp(request, { isAdmin: isAdmin(env, parent) && parent.token_kind !== "oauth", api }, json);
 }
 
 /** Jetons d'accès du guide pour un assistant IA. Le jeton n'est montré qu'une fois, à sa création. */
@@ -2528,8 +2533,8 @@ async function tokensRoute(request, seg, m, env, parent) {
 
 // ---------------------------------------------------------------------------
 // OAuth 2.1 pour le serveur MCP (connecteurs claude.ai, Claude Desktop…) : code d'autorisation avec PKCE (S256),
-// clients publics inscrits tout seuls (RFC 7591) ou décrits par un document à leur adresse (Client ID Metadata Document).
-// Le guide se connecte dans l'app et accepte sur l'écran « Autoriser cet assistant » (#/oauth, page /oauth/authorize).
+// clients publics inscrits tout seuls (RFC 7591). Le guide se connecte dans l'app et accepte, avec son mot de passe,
+// sur l'écran « Autoriser un assistant IA » (page /oauth/authorize).
 // ---------------------------------------------------------------------------
 const MCP_PATH = "/api/mcp";
 
@@ -2551,7 +2556,7 @@ function oauthMetadata(url, env) {
       token_endpoint_auth_methods_supported: ["none"],
       scopes_supported: ["mcp"],
       // Pas de client_id_metadata_document_supported : les clients passent par l'inscription (registration_endpoint),
-      // qui ne dépend d'aucun site extérieur. Un client_id en https:// reste accepté s'il arrive quand même.
+      // qui ne dépend d'aucun site extérieur.
       authorization_response_iss_parameter_supported: true,
     }, 200, cors);
   }
@@ -2586,25 +2591,21 @@ function redirectAllowed(uris, asked) {
   });
 }
 
-/** Le client et ses adresses de retour : inscrit chez nous, ou décrit par un document à son adresse https. */
+/**
+ * Nom d'un client, tel que l'écran d'autorisation le montre. N'importe qui peut inscrire un client : le nom ne garde que
+ * des lettres, des chiffres, des espaces et des tirets, pour ne pas imiter un domaine (« Claude (claude.ai) »).
+ */
+const OAUTH_CLIENT_DAYS = 30;
+function cleanClientName(v) {
+  return String(v || "").normalize("NFC").replace(/[^\p{L}\p{N} '-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 40) || "Assistant IA";
+}
+
+/** Le client et ses adresses de retour, s'il est inscrit chez nous. */
 async function oauthClient(env, clientId) {
   const id = String(clientId || "");
-  if (!id || id.length > 300) return null;
-  if (id.startsWith("https://")) {
-    let doc;
-    try {
-      const res = await fetch(id, { headers: { Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(5000) });
-      if (!res.ok) return null;
-      const text = await res.text();
-      if (text.length > 20000) return null;
-      doc = JSON.parse(text);
-    } catch (_) { return null; }
-    if (!doc || doc.client_id !== id || !Array.isArray(doc.redirect_uris)) return null;
-    const host = new URL(id).hostname;
-    return { client_id: id, name: String(doc.client_name || host).slice(0, 80), host, redirect_uris: doc.redirect_uris.map(String).slice(0, 10) };
-  }
+  if (!id || id.length > 100) return null;
   const row = await env.DB.prepare("SELECT client_id, name, redirect_uris FROM oauth_clients WHERE client_id = ?").bind(id).first();
-  return row ? { client_id: row.client_id, name: row.name, host: null, redirect_uris: JSON.parse(row.redirect_uris) } : null;
+  return row ? { client_id: row.client_id, name: cleanClientName(row.name), redirect_uris: JSON.parse(row.redirect_uris) } : null;
 }
 
 /** Inscription d'un client (RFC 7591) : clients publics seulement, avec PKCE. */
@@ -2614,10 +2615,15 @@ async function oauthRegister(request, env) {
   const uris = Array.isArray(b.redirect_uris) ? b.redirect_uris.slice(0, 5).map(cleanRedirectUri) : [];
   if (!uris.length || uris.some((u) => !u)) return oauthError("invalid_redirect_uri", "Adresse de retour invalide");
   if (b.token_endpoint_auth_method && b.token_endpoint_auth_method !== "none") return oauthError("invalid_client_metadata", "Seuls les clients publics (PKCE) sont acceptés");
-  const name = String(b.client_name || "Assistant IA").normalize("NFC").replace(/\s+/g, " ").trim().slice(0, 80) || "Assistant IA";
+  const name = cleanClientName(b.client_name);
   const id = "cmc_" + toHex(crypto.getRandomValues(new Uint8Array(16)));
   const now = Date.now();
-  await env.DB.prepare("INSERT INTO oauth_clients (client_id, name, redirect_uris, created_at) VALUES (?, ?, ?, ?)").bind(id, name, JSON.stringify(uris), now).run();
+  await env.DB.batch([
+    // Les clients inscrits depuis plus de 30 jours et qu'aucun guide n'a autorisés sont effacés : la table ne grossit pas sans fin.
+    env.DB.prepare("DELETE FROM oauth_clients WHERE created_at < ? AND client_id NOT IN (SELECT client_id FROM api_tokens WHERE client_id IS NOT NULL)")
+      .bind(now - OAUTH_CLIENT_DAYS * 86400000),
+    env.DB.prepare("INSERT INTO oauth_clients (client_id, name, redirect_uris, created_at) VALUES (?, ?, ?, ?)").bind(id, name, JSON.stringify(uris), now),
+  ]);
   return json({
     client_id: id, client_id_issued_at: Math.floor(now / 1000), client_name: name, redirect_uris: uris,
     token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"],
@@ -2636,13 +2642,14 @@ async function oauthRequest(env, origin, q) {
   return client;
 }
 
-/** Écran d'autorisation : GET dit qui demande, POST donne la réponse du guide (l'adresse où renvoyer le navigateur). */
+/** Écran d'autorisation : GET dit qui demande, POST donne la réponse du guide (l'adresse où renvoyer le navigateur). Accepter demande le mot de passe. */
 async function oauthAuthorize(request, url, env, parent) {
   const q = request.method === "GET" ? Object.fromEntries(url.searchParams) : await body(request);
   const client = await oauthRequest(env, url.origin, q);
   const back = new URL(q.redirect_uri);
   if (request.method === "GET") {
-    return json({ client_name: client.name, client_host: client.host, redirect_host: back.host || back.protocol, email: parent.email });
+    // redirect_host : là où part le navigateur après la réponse. C'est la seule chose vérifiée sur l'assistant.
+    return json({ client_name: client.name, redirect_host: back.host || back.protocol, redirect_local: isLoopback(back), email: parent.email });
   }
   if (q.state !== undefined) back.searchParams.set("state", String(q.state));
   back.searchParams.set("iss", url.origin);
@@ -2650,6 +2657,8 @@ async function oauthAuthorize(request, url, env, parent) {
     back.searchParams.set("error", "access_denied");
     return json({ redirect: back.href });
   }
+  // Le mot de passe est redemandé, comme pour créer un jeton : une session restée ouverte ne suffit pas à donner l'accès.
+  await checkPassword(env, parent.id, q.password);
   const code = toHex(crypto.getRandomValues(new Uint8Array(32)));
   const now = Date.now();
   await env.DB.batch([
