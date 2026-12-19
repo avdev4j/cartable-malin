@@ -6,6 +6,23 @@ import { t, getLang, locale } from "./i18n.js";
 /* Chaque entrée peut avoir sa version anglaise (en : { title, items }). Sans elle, l'entrée reste en français. */
 export const CHANGELOG = [
   {
+    date: "2026-12-19",
+    title: "Un assistant IA pour préparer les missions",
+    items: [
+      "Dans Mon compte, « 🤖 Assistant IA » crée un accès pour Claude ou un autre assistant compatible MCP. Il suffit de lui demander, par exemple : « Prépare pour Léo une mission avec les mots de la dictée de vendredi » ou « Comment s'en sort Léo ce mois-ci ? ».",
+      "L'assistant crée les missions, ajoute et tague les mots, règle les fiches des enfants et lit leurs stats et leur historique.",
+      "Il n'a pas accès à ton mot de passe, à tes passkeys ni aux voix enregistrées. Chaque accès se retire d'un clic.",
+    ],
+    en: {
+      title: "An AI assistant to prepare missions",
+      items: [
+        "In My account, « 🤖 AI assistant » creates an access for Claude or another MCP assistant. Just ask it, for example: « Prepare a mission for Leo with Friday's spelling words » or « How is Leo doing this month? ».",
+        "The assistant creates missions, adds and tags words, adjusts the children's settings and reads their stats and history.",
+        "It has no access to your password, your passkeys or the recorded voices. Each access can be removed in one click.",
+      ],
+    },
+  },
+  {
     date: "2026-12-17",
     title: "Jouer sans internet",
     items: [

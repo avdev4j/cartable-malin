@@ -698,6 +698,9 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
   background: #f3f0ff; border: 2px dashed var(--purple); border-radius: 12px; padding: 14px 8px; user-select: all;
 }
 @keyframes rec-pulse { 50% { box-shadow: 0 0 0 14px rgba(255, 94, 87, .25); } }
+/* Jeton d'un assistant IA : long, il passe à la ligne n'importe où. */
+.recovery-code.token-code { white-space: normal; word-break: break-all; font-size: 15px; letter-spacing: 0; }
+.token-command { text-align: left; white-space: pre-wrap; word-break: break-all; font-size: 13px; background: #f6f6fa; border-radius: 10px; padding: 10px; margin: 0; }
 
 /* ===== Compte ===== */
 #me-email { color: inherit; text-decoration: none; }

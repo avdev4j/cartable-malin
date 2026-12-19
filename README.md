@@ -79,10 +79,23 @@ Voice used: the guide's recording, otherwise a server voice if `GOOGLE_TTS_API_K
 - In the guide's history, a game played offline shows « 📴 Offline ». The child's page shows when their device last updated its missions. « Leave » warns the child if games are still waiting to be sent.
 - On iPhone and iPad, add the app to the Home Screen: Safari may otherwise erase a site's data after 7 days without opening it.
 
+### AI assistant (MCP server)
+
+An AI assistant (Claude, or any MCP client) can work on a guide's account: prepare missions, manage words, tags and children, and read a child's stats and history to sum up their progress. The superadmin also gets the Admin tools.
+
+- In My account, « 🤖 AI assistant » creates an access token (the password is asked again). The token is shown once; the list shows when each one was last used, and each can be removed.
+- Server address: `https://<your-site>/api/mcp` (Streamable HTTP transport), with the header `Authorization: Bearer <token>`.
+- Claude Code: `claude mcp add --transport http cartable-malin https://<your-site>/api/mcp --header "Authorization: Bearer <token>"`.
+- Tools: `get_account`, `list_children`, `create_child`, `update_child`, `delete_child`, `set_child_access`, `get_child_progress`, `get_child_history`, `reset_child_stats`, `list_words`, `list_tags`, `add_words`, `update_word`, `tag_words`, `delete_word`, `list_missions`, `get_mission`, `create_mission`, `update_mission`, `delete_mission`, and for the superadmin `admin_stats`, `admin_list_guides`, `admin_get_guide`, `admin_create_guide`, `admin_set_guide_disabled`, `admin_new_recovery_code`, `admin_delete_guide`.
+- `create_mission` takes words by id, by text (missing words are added to the account) or by tag. A child can be named by their first name.
+- Every tool goes through the app's own API, with the same checks and limits. The token never reaches the account settings (password, recovery code, passkeys, tokens, deletion) or the recorded voices.
+- A disabled account loses its access. Recovering an account with the recovery code removes all its tokens.
+
 ### Technical notes
 
 - `public/`: the interface (HTML, CSS, JS modules with no dependencies).
 - Translations: texts are written in French in the code, and `public/js/i18n-en.js` holds their English version (key: the French text). A missing translation falls back to French. Starter word lists are in `public/js/wordlists.js`.
+- `src/mcp.js`: MCP server (JSON-RPC, stateless), protocol versions 2025-03-26 to 2026-07-28.
 - `src/index.js`: Cloudflare Worker, JSON API under `/api/*`, **D1** database (binding `DB`), schema created automatically. Passwords are hashed (PBKDF2); the session is kept in an HttpOnly cookie.
 - The D1 database is created automatically on first deploy (Wrangler automatic provisioning).
 - Passkeys (WebAuthn, `@simplewebauthn/server`): the guide adds one in My account (the password is asked again), then signs in with « 🔑 Sign in with a passkey », with no email or password. User verification is required (fingerprint, face or PIN).
@@ -206,9 +219,22 @@ Voix utilisée : l'enregistrement du guide, sinon une voix serveur si `GOOGLE_TT
 - Dans l'historique du guide, une partie jouée hors connexion porte « 📴 Sans internet ». La page de l'enfant dit quand son appareil a pris ses missions pour la dernière fois. « Sortir » prévient l'enfant si des parties attendent encore d'être envoyées.
 - Sur iPhone et iPad, ajouter l'app à l'écran d'accueil : sinon Safari peut effacer les données d'un site après 7 jours sans ouverture.
 
+### Assistant IA (serveur MCP)
+
+Un assistant IA (Claude, ou n'importe quel client MCP) peut travailler sur le compte d'un guide : préparer des missions, gérer les mots, les tags et les enfants, et lire les stats et l'historique d'un enfant pour résumer ses progrès. Le superadmin a aussi les outils de l'onglet Admin.
+
+- Dans Mon compte, « 🤖 Assistant IA » crée un jeton d'accès (le mot de passe est redemandé). Le jeton n'est montré qu'une fois ; la liste dit quand chaque jeton a servi pour la dernière fois, et chacun se retire.
+- Adresse du serveur : `https://<ton-site>/api/mcp` (transport Streamable HTTP), avec l'en-tête `Authorization: Bearer <jeton>`.
+- Claude Code : `claude mcp add --transport http cartable-malin https://<ton-site>/api/mcp --header "Authorization: Bearer <jeton>"`.
+- Outils : `get_account`, `list_children`, `create_child`, `update_child`, `delete_child`, `set_child_access`, `get_child_progress`, `get_child_history`, `reset_child_stats`, `list_words`, `list_tags`, `add_words`, `update_word`, `tag_words`, `delete_word`, `list_missions`, `get_mission`, `create_mission`, `update_mission`, `delete_mission`, et pour le superadmin `admin_stats`, `admin_list_guides`, `admin_get_guide`, `admin_create_guide`, `admin_set_guide_disabled`, `admin_new_recovery_code`, `admin_delete_guide`.
+- `create_mission` prend les mots par identifiant, par texte (les mots absents sont ajoutés au compte) ou par tag. Un enfant peut être désigné par son prénom.
+- Chaque outil passe par l'API de l'app, avec les mêmes vérifications et les mêmes limites. Le jeton n'atteint jamais les réglages du compte (mot de passe, code de secours, passkeys, jetons, suppression) ni les voix enregistrées.
+- Un compte désactivé perd son accès. Une récupération par code de secours retire tous les jetons du compte.
+
 ### Technique
 
 - `public/` : interface (HTML, CSS, modules JS sans dépendance).
+- `src/mcp.js` : serveur MCP (JSON-RPC, sans état), versions du protocole 2025-03-26 à 2026-07-28.
 - `src/index.js` : Worker Cloudflare, API JSON `/api/*`, base **D1** (binding `DB`), schéma créé automatiquement. Mots de passe hachés (PBKDF2), mission par cookie HttpOnly.
 - La base D1 est créée automatiquement au premier déploiement (provisionnement automatique de Wrangler).
 - Passkeys (WebAuthn, `@simplewebauthn/server`) : le guide en ajoute dans Mon compte (le mot de passe est redemandé), puis se connecte avec « 🔑 Se connecter avec une passkey », sans e-mail ni mot de passe. La vérification est obligatoire (empreinte, visage ou code PIN).

@@ -91,6 +91,27 @@ export const EN = {
   "Cet appareil a déjà une passkey pour ce compte.": "This device already has a passkey for this account.",
   "La passkey n'a pas fonctionné.": "The passkey didn't work.",
 
+  // --- Assistant IA (serveur MCP) ----------------------------------------------------------
+  "🤖 Assistant IA": "🤖 AI assistant",
+  "Un assistant IA (Claude ou un autre client MCP) peut préparer les missions, gérer les mots et les enfants, et te résumer les progrès. Il n'a pas accès à ton mot de passe, à tes passkeys ni aux voix enregistrées.":
+    "An AI assistant (Claude or another MCP client) can prepare missions, manage words and children, and sum up progress for you. It has no access to your password, your passkeys or the recorded voices.",
+  "Adresse du serveur MCP : ": "MCP server address: ",
+  "Nom (ex. Claude sur l'ordinateur)": "Name (e.g. Claude on the computer)",
+  "Nom de l'accès": "Access name",
+  "Créer un accès": "Create an access",
+  "créé le {date}": "created on {date}",
+  "utilisé le {date}": "used on {date}",
+  "Retirer l'accès « {name} » ? L'assistant ne pourra plus rien faire sur ton compte.": "Remove the access \"{name}\"? The assistant won't be able to do anything on your account any more.",
+  "Nouvel accès pour un assistant IA": "New access for an AI assistant",
+  "📋 Copier le jeton": "📋 Copy the token",
+  "📋 Copier la commande": "📋 Copy the command",
+  "🤖 Ton jeton d'accès": "🤖 Your access token",
+  "Colle-le dans ton assistant. Il ne sera plus affiché : garde-le comme un mot de passe.": "Paste it into your assistant. It won't be shown again: keep it like a password.",
+  "Avec Claude Code, cette commande branche le serveur :": "With Claude Code, this command connects the server:",
+  "C'est noté": "Got it",
+  "Tu as déjà 10 accès : retires-en un pour en créer un autre": "You already have 10 accesses: remove one to create another",
+  "Réservé à l'app": "Only from the app",
+
   // --- Ma voix pour les consignes -----------------------------------------------------------
   "🎙 Ma voix pour les consignes": "🎙 My voice for instructions",
   "Les consignes et les encouragements sont lus à l'enfant si « Lire les consignes » est activé. Sur iPhone en mode silencieux, la voix de l'appareil est coupée : enregistre ces phrases avec ta voix, elles seront entendues même en silencieux, et l'enfant reconnaîtra ta voix.":

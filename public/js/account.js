@@ -114,6 +114,7 @@ export function renderAccount(me) {
     langCard(),
     phrasesCard(),
     passkeyCard(),
+    assistantCard(),
     el("div", { className: "card" }, el("h2", { textContent: t("Mot de passe") }), password),
     el("div", { className: "card" },
       el("h2", { textContent: t("Mes données") }),
@@ -173,4 +174,66 @@ function passkeyCard() {
   };
   draw();
   return card;
+}
+
+/** Accès pour un assistant IA (serveur MCP) : un jeton par assistant, montré une seule fois, retiré d'un clic. */
+function assistantCard() {
+  const card = el("div", { className: "card", id: "assistant-card" }, el("h2", { textContent: t("🤖 Assistant IA") }), el("p", { className: "empty", textContent: t("Chargement…") }));
+  const url = location.origin + "/api/mcp";
+  const draw = async () => {
+    let tokens = [];
+    try { tokens = await api.get("/api/account/tokens"); } catch (_) { /* liste vide */ }
+    const fmt = (d) => new Date(d).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
+    const name = el("input", { type: "text", maxlength: "40", placeholder: t("Nom (ex. Claude sur l'ordinateur)"), "aria-label": t("Nom de l'accès") });
+    const pwd = el("input", { type: "password", required: true, autocomplete: "current-password", placeholder: t("Mot de passe actuel"), "aria-label": t("Mot de passe actuel") });
+    const add = el("form", { className: "add-row", autocomplete: "off" }, name, pwd,
+      el("button", { type: "submit", className: "btn btn-small btn-go", textContent: t("Créer un accès") }));
+    add.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const r = await api.post("/api/account/tokens", { name: name.value, password: pwd.value });
+        showToken(r.token, url, draw);
+      } catch (err) { toast(err.message, "bad"); }
+    });
+    card.replaceChildren(
+      el("h2", { textContent: t("🤖 Assistant IA") }),
+      el("p", { className: "hint", textContent: t("Un assistant IA (Claude ou un autre client MCP) peut préparer les missions, gérer les mots et les enfants, et te résumer les progrès. Il n'a pas accès à ton mot de passe, à tes passkeys ni aux voix enregistrées.") }),
+      el("p", { className: "hint" }, t("Adresse du serveur MCP : "), el("code", { textContent: url })),
+      tokens.length ? el("ul", { className: "rows" }, ...tokens.map((k) => el("li", { className: "row" },
+        el("strong", { className: "row-title", textContent: k.name }),
+        el("span", { className: "row-meta", textContent: t("créé le {date}", { date: fmt(k.created_at) }) + (k.last_used_at ? " · " + t("utilisé le {date}", { date: fmt(k.last_used_at) }) : "") }),
+        el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: t("Retirer"), onclick: async () => {
+          if (!(await askConfirm(t("Retirer l'accès « {name} » ? L'assistant ne pourra plus rien faire sur ton compte.", { name: k.name }), { ok: t("Retirer"), danger: true }))) return;
+          try { await api.del(`/api/account/tokens/${encodeURIComponent(k.id)}`); draw(); } catch (err) { toast(err.message, "bad"); }
+        } })))) : "",
+      add,
+    );
+  };
+  draw();
+  return card;
+}
+
+/** Le jeton d'un nouvel accès, montré une seule fois, avec de quoi le brancher dans Claude Code. */
+function showToken(token, url, onDone) {
+  const overlay = el("div", { className: "overlay", role: "dialog", "aria-modal": "true", "aria-label": t("Nouvel accès pour un assistant IA") });
+  const command = `claude mcp add --transport http cartable-malin ${url} --header "Authorization: Bearer ${token}"`;
+  const copyBtn = (text, label) => {
+    const b = el("button", { type: "button", className: "btn btn-secondary", textContent: label, onclick: async () => {
+      try { await navigator.clipboard.writeText(text); b.textContent = t("✅ Copié"); } catch (_) { toast(t("Copie impossible : recopie-le à la main."), "bad"); }
+    } });
+    return b;
+  };
+  const first = copyBtn(token, t("📋 Copier le jeton"));
+  overlay.append(el("div", { className: "card record-box" },
+    el("h2", { textContent: t("🤖 Ton jeton d'accès") }),
+    el("p", { textContent: t("Colle-le dans ton assistant. Il ne sera plus affiché : garde-le comme un mot de passe.") }),
+    el("p", { className: "recovery-code token-code", textContent: token }),
+    el("p", { className: "hint", textContent: t("Avec Claude Code, cette commande branche le serveur :") }),
+    el("pre", { className: "token-command" }, el("code", { textContent: command })),
+    el("div", { className: "record-nav" },
+      first,
+      copyBtn(command, t("📋 Copier la commande")),
+      el("button", { type: "button", className: "btn btn-go", textContent: t("C'est noté"), onclick: () => { release(); overlay.remove(); onDone && onDone(); } }))));
+  document.body.append(overlay);
+  const release = trapFocus(overlay, first);
 }

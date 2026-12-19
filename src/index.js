@@ -8,6 +8,7 @@ import { catalogWords, CATALOG_VERSION } from "../public/js/wordlists.js";
 import {
   generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse,
 } from "@simplewebauthn/server";
+import { handleMcp } from "./mcp.js";
 
 const SESSION_COOKIE = "cm_session";
 const SESSION_DAYS = 90;
@@ -20,6 +21,9 @@ const MAX_WORDS = 5000; // mots par guide (le catalogue en apporte un peu plus d
 const MAX_CHILDREN = 60;
 const MAX_SESSIONS = 2000;
 const MAX_WORD_LEN = 60;
+/** Jetons d'accès pour un assistant IA (serveur MCP) : 10 par guide au plus. */
+const MAX_API_TOKENS = 10;
+const API_TOKEN_PREFIX = "cm_";
 
 export default {
   async fetch(request, env, ctx) {
@@ -28,6 +32,7 @@ export default {
     try {
       if (crossSite(request, url)) fail(403, "Requête refusée");
       await ensureSchema(env);
+      if (url.pathname === "/api/mcp") return await mcp(request, url, env, ctx);
       return await route(request, url, env, ctx);
     } catch (err) {
       if (err instanceof HttpError) {
@@ -62,7 +67,7 @@ const fail = (status, message) => { throw new HttpError(status, message); };
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 17;
+const SCHEMA_VERSION = 18;
 
 async function ensureSchema(env) {
   if (schemaReady) return;
@@ -297,6 +302,12 @@ async function migrate(db, version) {
     await tryRun(`CREATE TABLE IF NOT EXISTS kid_sends (child_id TEXT NOT NULL, send_id TEXT NOT NULL, created_at INTEGER NOT NULL,
       PRIMARY KEY (child_id, send_id))`);
   }
+  if (version < 18) {
+    // Jetons d'accès pour un assistant IA (serveur MCP, /api/mcp). Seule l'empreinte du jeton est gardée.
+    await tryRun(`CREATE TABLE IF NOT EXISTS api_tokens (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, parent_id TEXT NOT NULL,
+      name TEXT NOT NULL, created_at INTEGER NOT NULL, last_used_at INTEGER)`);
+    await tryRun("CREATE INDEX IF NOT EXISTS api_tokens_parent ON api_tokens(parent_id)");
+  }
 }
 
 /** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js).
@@ -338,7 +349,7 @@ const cleanLang = (v) => (WORD_LANGS.includes(v) ? v : "fr");
 // ---------------------------------------------------------------------------
 // Routage
 // ---------------------------------------------------------------------------
-async function route(request, url, env, ctx) {
+async function route(request, url, env, ctx, viaToken = null) {
   const m = request.method;
   const p = url.pathname.replace(/\/+$/, "");
   const seg = p.split("/").slice(2); // après /api
@@ -356,7 +367,10 @@ async function route(request, url, env, ctx) {
   if (p === "/api/kid/logout" && m === "POST") return kidLogout(request, env);
   if (seg[0] === "kid") return kidRoute(request, seg.slice(1), m, env);
 
-  const parent = await currentParent(request, env);
+  // viaToken : appel du serveur MCP, pour le guide du jeton. Il n'atteint ni le compte (mot de passe, passkeys, jetons…)
+  // ni les voix enregistrées : un assistant ne peut pas prendre la main sur le compte.
+  if (viaToken && (seg[0] === "account" || seg[0] === "phrases" || seg[0] === "kid" || seg[0] === "auth" || seg[0] === "tts" || seg[2] === "audio")) fail(403, "Réservé à l'app");
+  const parent = viaToken || await currentParent(request, env);
   if (!parent) fail(401, "Non connecté");
   const db = env.DB;
   const pid = parent.id;
@@ -1893,6 +1907,8 @@ async function recover(request, env) {
     env.DB.prepare("DELETE FROM known_devices WHERE parent_id = ?").bind(row.id),
     // Les passkeys aussi : une passkey ajoutée par quelqu'un d'autre ne doit pas survivre à la récupération du compte.
     env.DB.prepare("DELETE FROM passkeys WHERE parent_id = ?").bind(row.id),
+    // Les jetons d'assistant IA aussi, pour la même raison.
+    env.DB.prepare("DELETE FROM api_tokens WHERE parent_id = ?").bind(row.id),
   ]);
   return startSession(env, row.id, email, request, { recovery_code: recovery });
 }
@@ -1985,6 +2001,7 @@ async function accountRoute(request, seg, m, env, parent) {
   const db = env.DB;
   const pid = parent.id;
   if (seg[0] === "passkeys") return passkeyRoute(request, seg.slice(1), m, env, parent);
+  if (seg[0] === "tokens") return tokensRoute(request, seg.slice(1), m, env, parent);
   if (seg[0] === "recovery" && m === "POST") {
     const b = await body(request);
     await checkPassword(env, pid, b.password);
@@ -2074,6 +2091,7 @@ async function deleteGuide(db, pid) {
       db.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM known_devices WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM passkeys WHERE parent_id = ?").bind(pid),
+      db.prepare("DELETE FROM api_tokens WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM phrases WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM catalog_hidden WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM parents WHERE id = ?").bind(pid),
@@ -2168,6 +2186,7 @@ async function adminRoute(request, seg, m, env, admin) {
       db.prepare("UPDATE parents SET recovery_hash = ? WHERE id = ?").bind(await sha256(normCode(recovery)), guide.id),
       db.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(guide.id),
       db.prepare("DELETE FROM known_devices WHERE parent_id = ?").bind(guide.id),
+      db.prepare("DELETE FROM api_tokens WHERE parent_id = ?").bind(guide.id),
     ]);
     log("admin_recovery", { guide: guide.id });
     return json({ recovery_code: recovery });
@@ -2410,6 +2429,70 @@ async function isKnownDevice(request, env, parentId) {
   if (!hash) return false;
   return !!(await env.DB.prepare("SELECT 1 FROM known_devices WHERE token_hash = ? AND parent_id = ? AND expires_at > ?")
     .bind(hash, parentId, Date.now()).first());
+}
+
+// ---------------------------------------------------------------------------
+// Serveur MCP : un assistant IA gère le compte d'un guide avec un jeton (Authorization: Bearer cm_…)
+// ---------------------------------------------------------------------------
+const PARENT_COLUMNS = "p.id, p.email, p.catalog_v, p.recovery_hash, p.shared_catalog, p.must_reset, p.last_login_at, p.family_code";
+
+/** Le guide du jeton envoyé, s'il est valide et que le compte n'est pas désactivé. */
+async function tokenParent(request, env) {
+  const m = (request.headers.get("Authorization") || "").match(/^Bearer\s+(\S+)$/i);
+  if (!m || !m[1].startsWith(API_TOKEN_PREFIX) || m[1].length > 100) return null;
+  const row = await env.DB.prepare(
+    `SELECT ${PARENT_COLUMNS}, t.id AS token_id, t.last_used_at AS token_used FROM api_tokens t JOIN parents p ON p.id = t.parent_id
+     WHERE t.token_hash = ? AND p.disabled_at IS NULL`).bind(await sha256(m[1])).first();
+  if (!row) return null;
+  // Dernière utilisation : une écriture par heure au plus.
+  if (!row.token_used || Date.now() - row.token_used > 3600000) {
+    await env.DB.prepare("UPDATE api_tokens SET last_used_at = ? WHERE id = ?").bind(Date.now(), row.token_id).run();
+  }
+  const { token_id, token_used, ...parent } = row;
+  return parent;
+}
+
+async function mcp(request, url, env, ctx) {
+  const parent = await tokenParent(request, env);
+  if (!parent) {
+    return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Jeton manquant ou invalide : crée-en un dans Mon compte" } }, 401,
+      { "WWW-Authenticate": 'Bearer realm="cartable-malin"' });
+  }
+  // Chaque outil passe par les routes de l'app, avec les mêmes vérifications qu'à l'écran.
+  const api = async (method, path, data) => {
+    const init = { method, headers: {} };
+    if (data !== undefined) { init.body = JSON.stringify(data); init.headers["Content-Type"] = "application/json"; }
+    const req = new Request(new URL(path, url.origin), init);
+    const res = await route(req, new URL(req.url), env, ctx, parent);
+    return res.json();
+  };
+  return handleMcp(request, { isAdmin: isAdmin(env, parent), api }, json);
+}
+
+/** Jetons d'accès du guide pour un assistant IA. Le jeton n'est montré qu'une fois, à sa création. */
+async function tokensRoute(request, seg, m, env, parent) {
+  const db = env.DB;
+  if (seg.length === 0 && m === "GET") {
+    const { results } = await db.prepare("SELECT id, name, created_at, last_used_at FROM api_tokens WHERE parent_id = ? ORDER BY created_at DESC").bind(parent.id).all();
+    return json(results);
+  }
+  if (seg.length === 0 && m === "POST") {
+    const b = await body(request);
+    await checkPassword(env, parent.id, b.password);
+    await underQuota(db, "SELECT COUNT(*) AS n FROM api_tokens WHERE parent_id = ?", parent.id, MAX_API_TOKENS, "Tu as déjà 10 accès : retires-en un pour en créer un autre");
+    const name = typeof b.name === "string" && b.name.trim() ? cleanName(b.name, "Le nom").slice(0, 40) : "Assistant IA";
+    const token = API_TOKEN_PREFIX + toHex(crypto.getRandomValues(new Uint8Array(32)));
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    await db.prepare("INSERT INTO api_tokens (id, token_hash, parent_id, name, created_at) VALUES (?, ?, ?, ?, ?)").bind(id, await sha256(token), parent.id, name, now).run();
+    log("api_token_created", { guide: parent.id });
+    return json({ id, name, created_at: now, last_used_at: null, token }, 201);
+  }
+  if (seg.length === 1 && m === "DELETE") {
+    await db.prepare("DELETE FROM api_tokens WHERE id = ? AND parent_id = ?").bind(seg[0], parent.id).run();
+    return json({ ok: true });
+  }
+  fail(404, "Route inconnue");
 }
 
 async function currentParent(request, env) {
