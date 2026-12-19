@@ -51,7 +51,7 @@ test("mcp : un assistant crée un enfant et une mission, puis suit ses progrès"
   const { body } = await rpc(request, token, "tools/list");
   const names = body.result.tools.map((t) => t.name);
   expect(names).toContain("create_mission");
-  expect(names).not.toContain("admin_stats"); // réservé au superadmin
+  expect(names).not.toContain("admin_stats"); // aucun outil d'administration par un assistant
 
   const child = (await tool(request, token, "create_child", { name: "Léo" })).data;
   expect(child.name).toBe("Léo");
@@ -110,14 +110,16 @@ test("mcp : le jeton n'atteint pas les réglages du compte, et se retire", async
   expect((await rpc(request, token, "tools/list")).status).toBe(401);
 });
 
-test("mcp : le superadmin a les outils d'administration", async ({ page, request }) => {
+test("mcp : pas d'outils d'administration, même pour le superadmin", async ({ page, request }) => {
   const res = await page.request.post("/api/auth/signup", { data: { email: "admin-test@example.com", password: PASSWORD } });
   if (res.status() === 409) await page.request.post("/api/auth/login", { data: { email: "admin-test@example.com", password: PASSWORD } });
   const token = await newToken(page);
   const names = (await rpc(request, token, "tools/list")).body.result.tools.map((t) => t.name);
-  expect(names).toContain("admin_list_guides");
-  const guides = (await tool(request, token, "admin_list_guides", { query: "admin-test" })).data;
-  expect(guides.guides.some((g) => g.email === "admin-test@example.com")).toBe(true);
+  expect(names).toContain("list_children");
+  expect(names.filter((n) => n.startsWith("admin_"))).toEqual([]);
+  expect((await rpc(request, token, "tools/call", { name: "admin_list_guides", arguments: {} })).body.error).toBeTruthy();
+  // Dans l'app, le superadmin garde son onglet Admin.
+  expect((await page.request.get("/api/admin/stats")).status()).toBe(200);
 });
 
 test("mcp : la carte Assistant IA de Mon compte crée et retire un accès", async ({ page }) => {

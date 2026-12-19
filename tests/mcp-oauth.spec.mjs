@@ -81,7 +81,6 @@ test("oauth : le guide autorise, l'assistant reçoit ses jetons et les renouvell
   expect(fresh.access_token).not.toBe(tokens.access_token);
   expect((await mcpList(request, tokens.access_token)).status()).toBe(401);
   expect((await mcpList(request, fresh.access_token)).status()).toBe(200);
-  expect((await tokenCall(request, { grant_type: "refresh_token", refresh_token: tokens.refresh_token })).status()).toBe(400);
 
   // L'accès figure dans Mon compte, et se retire.
   const list = await (await page.request.get("/api/account/tokens")).json();
@@ -129,7 +128,7 @@ test("oauth : accepter demande le mot de passe, et le nom du client ne peut pas 
   expect(new URL((await ok.json()).redirect).searchParams.get("code")).toBeTruthy();
 });
 
-test("oauth : changer le mot de passe retire les assistants, et le superadmin n'a pas ses outils par OAuth", async ({ page, request }) => {
+test("oauth : changer le mot de passe retire les assistants, et le superadmin n'a pas d'outils d'administration", async ({ page, request }) => {
   const signupRes = await page.request.post("/api/auth/signup", { data: { email: "admin-test@example.com", password: PASSWORD } });
   if (signupRes.status() === 409) await page.request.post("/api/auth/login", { data: { email: "admin-test@example.com", password: PASSWORD } });
   const clientId = await register(request, CALLBACK);
@@ -150,4 +149,23 @@ test("oauth : changer le mot de passe retire les assistants, et le superadmin n'
   expect((await mcpList(request, tokens.access_token)).status()).toBe(401);
   expect((await tokenCall(request, { grant_type: "refresh_token", refresh_token: tokens.refresh_token })).status()).toBe(400);
   expect((await page.request.post("/api/account/password", { data: { password: PASSWORD + "2", new_password: PASSWORD } })).status()).toBe(200);
+});
+
+test("oauth : un jeton de renouvellement déjà remplacé qui revient coupe l'accès", async ({ page, request }) => {
+  await signup(page);
+  const clientId = await register(request, CALLBACK);
+  const { verifier, challenge } = pkce();
+  const q = { response_type: "code", client_id: clientId, redirect_uri: CALLBACK, code_challenge: challenge, code_challenge_method: "S256" };
+  const back = new URL((await (await page.request.post("/api/oauth/authorize", { data: { ...q, approve: true, password: PASSWORD } })).json()).redirect);
+  const first = await (await tokenCall(request, { grant_type: "authorization_code", code: back.searchParams.get("code"), client_id: clientId, redirect_uri: CALLBACK, code_verifier: verifier })).json();
+  // Sans client_id, ou avec celui d'un autre client : refusé, et l'accès reste.
+  expect((await tokenCall(request, { grant_type: "refresh_token", refresh_token: first.refresh_token })).status()).toBe(400);
+  expect((await tokenCall(request, { grant_type: "refresh_token", refresh_token: first.refresh_token, client_id: await register(request) })).status()).toBe(400);
+  const second = await (await tokenCall(request, { grant_type: "refresh_token", refresh_token: first.refresh_token, client_id: clientId })).json();
+  expect((await mcpList(request, second.access_token)).status()).toBe(200);
+  // L'ancien jeton revient (il a été copié) : tout l'accès est retiré, les nouveaux jetons aussi.
+  expect((await tokenCall(request, { grant_type: "refresh_token", refresh_token: first.refresh_token, client_id: clientId })).status()).toBe(400);
+  expect((await mcpList(request, second.access_token)).status()).toBe(401);
+  expect((await tokenCall(request, { grant_type: "refresh_token", refresh_token: second.refresh_token, client_id: clientId })).status()).toBe(400);
+  expect((await (await page.request.get("/api/account/tokens")).json()).filter((k) => k.kind === "oauth")).toEqual([]);
 });

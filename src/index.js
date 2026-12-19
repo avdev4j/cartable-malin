@@ -327,6 +327,8 @@ async function migrate(db, version) {
       "ALTER TABLE api_tokens ADD COLUMN expires_at INTEGER",
       "ALTER TABLE api_tokens ADD COLUMN refresh_hash TEXT",
       "ALTER TABLE api_tokens ADD COLUMN refresh_expires_at INTEGER",
+      // Le jeton de renouvellement d'avant : s'il revient, c'est qu'il a été copié, et l'accès est coupé.
+      "ALTER TABLE api_tokens ADD COLUMN prev_refresh_hash TEXT",
       "CREATE UNIQUE INDEX IF NOT EXISTS api_tokens_refresh ON api_tokens(refresh_hash)",
       `CREATE TABLE IF NOT EXISTS oauth_clients (client_id TEXT PRIMARY KEY, name TEXT NOT NULL, redirect_uris TEXT NOT NULL, created_at INTEGER NOT NULL)`,
       `CREATE TABLE IF NOT EXISTS oauth_codes (code_hash TEXT PRIMARY KEY, client_id TEXT NOT NULL, client_name TEXT NOT NULL, parent_id TEXT NOT NULL,
@@ -419,8 +421,9 @@ async function route(request, url, env, ctx, viaToken = null) {
       admin_check: !adminSet ? "absent" : isAdmin(env, parent) ? "toi" : "autre" });
   }
   if (seg[0] === "admin") {
-    // Jamais par OAuth : un assistant autorisé d'un clic n'administre pas les autres comptes.
-    if (!isAdmin(env, parent) || parent.token_kind === "oauth") fail(403, "Réservé à l'administrateur");
+    // Jamais pour un assistant IA (jeton ou OAuth) : il lit des textes écrits par d'autres (e-mails, prénoms) et ne doit
+    // pas pouvoir toucher aux autres comptes. L'administration ne se fait que dans l'app.
+    if (!isAdmin(env, parent) || viaToken) fail(403, "Réservé à l'administrateur");
     return adminRoute(request, seg.slice(1), m, env, parent);
   }
   if (seg[0] === "account") return accountRoute(request, seg.slice(1), m, env, parent);
@@ -2475,7 +2478,7 @@ async function tokenParent(request, env) {
   const m = (request.headers.get("Authorization") || "").match(/^Bearer\s+(\S+)$/i);
   if (!m || !(m[1].startsWith(API_TOKEN_PREFIX) || m[1].startsWith(OAUTH_ACCESS_PREFIX)) || m[1].length > 100) return null;
   const row = await env.DB.prepare(
-    `SELECT ${PARENT_COLUMNS}, t.id AS token_id, t.last_used_at AS token_used, t.kind AS token_kind FROM api_tokens t JOIN parents p ON p.id = t.parent_id
+    `SELECT ${PARENT_COLUMNS}, t.id AS token_id, t.last_used_at AS token_used FROM api_tokens t JOIN parents p ON p.id = t.parent_id
      WHERE t.token_hash = ? AND (t.expires_at IS NULL OR t.expires_at > ?) AND p.disabled_at IS NULL`).bind(await sha256(m[1]), Date.now()).first();
   if (!row) return null;
   // Dernière utilisation : une écriture par heure au plus.
@@ -2501,8 +2504,7 @@ async function mcp(request, url, env, ctx) {
     const res = await route(req, new URL(req.url), env, ctx, parent);
     return res.json();
   };
-  // Outils d'administration : seulement avec un jeton créé dans Mon compte, pas pour un assistant autorisé par OAuth.
-  return handleMcp(request, { isAdmin: isAdmin(env, parent) && parent.token_kind !== "oauth", api }, json);
+  return handleMcp(request, { api }, json);
 }
 
 /** Jetons d'accès du guide pour un assistant IA. Le jeton n'est montré qu'une fois, à sa création. */
@@ -2686,7 +2688,7 @@ function oauthTokens() {
 }
 const tokenReply = (t) => json({ access_token: t.access, token_type: "Bearer", expires_in: OAUTH_ACCESS_SECONDS, refresh_token: t.refresh, scope: "mcp" });
 
-/** Échange d'un code contre des jetons, ou renouvellement (le jeton de renouvellement change à chaque fois). */
+/** Échange d'un code contre des jetons, ou renouvellement (le jeton de renouvellement change à chaque fois ; un ancien qui revient coupe l'accès). */
 async function oauthToken(request, env) {
   const type = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
   let b;
@@ -2715,13 +2717,23 @@ async function oauthToken(request, env) {
     return tokenReply(t);
   }
   if (b.grant_type === "refresh_token") {
+    const given = await sha256(String(b.refresh_token || ""));
     const row = await db.prepare(
       `SELECT t.id, t.client_id, t.refresh_expires_at FROM api_tokens t JOIN parents p ON p.id = t.parent_id
-       WHERE t.refresh_hash = ? AND t.kind = 'oauth' AND p.disabled_at IS NULL`).bind(await sha256(String(b.refresh_token || ""))).first();
-    if (!row || row.refresh_expires_at < now || (b.client_id && b.client_id !== row.client_id)) return oauthError("invalid_grant", "Jeton de renouvellement invalide ou expiré");
+       WHERE t.refresh_hash = ? AND t.kind = 'oauth' AND p.disabled_at IS NULL`).bind(given).first();
+    if (!row) {
+      // Un jeton déjà remplacé qui revient : il a été copié (par quelqu'un d'autre, ou c'est l'assistant qui s'est fait
+      // doubler). On ne sait pas lequel des deux est le bon : l'accès est retiré, le guide autorisera de nouveau.
+      const reused = await db.prepare("DELETE FROM api_tokens WHERE prev_refresh_hash = ? AND kind = 'oauth' RETURNING parent_id").bind(given).first();
+      if (reused) log("oauth_refresh_reused", { guide: reused.parent_id });
+      return oauthError("invalid_grant", "Jeton de renouvellement invalide ou expiré");
+    }
+    if (row.refresh_expires_at < now || String(b.client_id || "") !== row.client_id) return oauthError("invalid_grant", "Jeton de renouvellement invalide ou expiré");
     const t = oauthTokens();
-    await db.prepare("UPDATE api_tokens SET token_hash = ?, expires_at = ?, refresh_hash = ?, refresh_expires_at = ? WHERE id = ?")
-      .bind(await sha256(t.access), now + OAUTH_ACCESS_SECONDS * 1000, await sha256(t.refresh), now + OAUTH_REFRESH_DAYS * 86400000, row.id).run();
+    // « AND refresh_hash = ? » : deux renouvellements envoyés en même temps avec le même jeton ne passent pas tous les deux.
+    const done = await db.prepare("UPDATE api_tokens SET token_hash = ?, expires_at = ?, refresh_hash = ?, refresh_expires_at = ?, prev_refresh_hash = ? WHERE id = ? AND refresh_hash = ?")
+      .bind(await sha256(t.access), now + OAUTH_ACCESS_SECONDS * 1000, await sha256(t.refresh), now + OAUTH_REFRESH_DAYS * 86400000, given, row.id, given).run();
+    if (!done.meta.changes) return oauthError("invalid_grant", "Jeton de renouvellement invalide ou expiré");
     return tokenReply(t);
   }
   return oauthError("unsupported_grant_type", "Type de demande non pris en charge");

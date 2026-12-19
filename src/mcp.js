@@ -1,7 +1,7 @@
 /**
  * Serveur MCP de Cartable Malin (Model Context Protocol, transport « Streamable HTTP », sans état).
  * Un assistant IA (Claude, ou un autre client MCP) gère le compte d'un guide : enfants, mots, missions, suivi.
- * Pour le superadmin, il a aussi les outils d'administration.
+ * Aucun outil d'administration : le superadmin gère les autres comptes dans l'app, jamais par un assistant.
  *
  * Chaque outil passe par l'API de l'app (callApi) : mêmes règles, mêmes vérifications, mêmes limites qu'à l'écran.
  * L'accès se fait avec un jeton personnel (Authorization: Bearer …) créé dans « Mon compte ».
@@ -88,7 +88,7 @@ const MISSION_FIELDS = {
 
 /** Outils de tout guide. */
 const TOOLS = [
-  { name: "get_account", title: "My account", description: "The account the assistant acts for: email, and whether it is the superadmin.", inputSchema: obj({}), annotations: READ },
+  { name: "get_account", title: "My account", description: "The account the assistant acts for: its email.", inputSchema: obj({}), annotations: READ },
 
   { name: "list_children", title: "Children", description: "Children of the account, with their reading settings and access code.", inputSchema: obj({}), annotations: READ },
   { name: "create_child", title: "Add a child", description: "Add a child.", annotations: WRITE,
@@ -131,23 +131,6 @@ const TOOLS = [
     inputSchema: obj({ mission_id: str("The mission's id"), ...MISSION_FIELDS }, ["mission_id"]) },
   { name: "delete_mission", title: "Delete a mission", description: "Delete a mission. The child's results are kept in the stats.", annotations: DESTRUCTIVE,
     inputSchema: obj({ mission_id: str("The mission's id") }, ["mission_id"]) },
-];
-
-/** Outils du superadmin seulement. */
-const ADMIN_TOOLS = [
-  { name: "admin_stats", title: "App stats", description: "Superadmin: stats of the whole app (counts only, never words or answers).", inputSchema: obj({}), annotations: READ },
-  { name: "admin_list_guides", title: "Accounts", description: "Superadmin: adult accounts, 50 per page, with a search by email.", annotations: READ,
-    inputSchema: obj({ query: str("Part of the email"), page: int("Page (from 1)", { minimum: 1 }) }) },
-  { name: "admin_get_guide", title: "One account", description: "Superadmin: one account, its children and stats.", annotations: READ,
-    inputSchema: obj({ guide_id: str("The account's id") }, ["guide_id"]) },
-  { name: "admin_create_guide", title: "Create an account", description: "Superadmin: create an account with a temporary password, changed at first sign-in.", annotations: WRITE,
-    inputSchema: obj({ email: str("Email"), password: str("Temporary password (8 characters at least)") }, ["email", "password"]) },
-  { name: "admin_set_guide_disabled", title: "Disable an account", description: "Superadmin: disable an account (nothing is erased, the adult and their children can no longer sign in) or enable it again.", annotations: EDIT,
-    inputSchema: obj({ guide_id: str("The account's id"), disabled: bool("true to disable, false to enable") }, ["guide_id", "disabled"]) },
-  { name: "admin_new_recovery_code", title: "New recovery code", description: "Superadmin: a new recovery code for a locked-out adult; their devices are signed out.", annotations: WRITE,
-    inputSchema: obj({ guide_id: str("The account's id") }, ["guide_id"]) },
-  { name: "admin_delete_guide", title: "Delete an account", description: "Superadmin: delete an account and everything in it. Cannot be undone: ask the user first.", annotations: DESTRUCTIVE,
-    inputSchema: obj({ guide_id: str("The account's id") }, ["guide_id"]) },
 ];
 
 // ---------------------------------------------------------------------------
@@ -208,7 +191,7 @@ const historyOut = (plays, limit) => plays.slice(0, limit).map((p) => ({
 }));
 
 const HANDLERS = {
-  get_account: async (api) => { const me = await api("GET", "/api/me"); return { email: me.email, is_admin: me.is_admin }; },
+  get_account: async (api) => { const me = await api("GET", "/api/me"); return { email: me.email }; },
 
   list_children: (api) => api("GET", "/api/children"),
   create_child: (api, a) => api("POST", "/api/children", pick(a, ["name", "avatar", "settings"])),
@@ -295,14 +278,6 @@ const HANDLERS = {
     return (await api("GET", "/api/sessions")).find((s) => s.id === old.id);
   },
   delete_mission: (api, a) => api("DELETE", `/api/sessions/${enc(a.mission_id)}`),
-
-  admin_stats: (api) => api("GET", "/api/admin/stats"),
-  admin_list_guides: (api, a) => api("GET", `/api/admin/guides?q=${enc(a.query || "")}&page=${a.page || 1}`),
-  admin_get_guide: (api, a) => api("GET", `/api/admin/guides/${enc(a.guide_id)}`),
-  admin_create_guide: (api, a) => api("POST", "/api/admin/guides", pick(a, ["email", "password"])),
-  admin_set_guide_disabled: (api, a) => api("POST", `/api/admin/guides/${enc(a.guide_id)}/${a.disabled ? "disable" : "enable"}`),
-  admin_new_recovery_code: (api, a) => api("POST", `/api/admin/guides/${enc(a.guide_id)}/recovery`),
-  admin_delete_guide: (api, a) => api("DELETE", `/api/admin/guides/${enc(a.guide_id)}`),
 };
 
 // ---------------------------------------------------------------------------
@@ -314,10 +289,10 @@ const rpcError = (id, code, message, data) => ({ jsonrpc: "2.0", id: id ?? null,
 /**
  * Répond à une requête MCP déjà authentifiée.
  * @param {Request} request
- * @param {{ isAdmin: boolean, api: (method: string, path: string, body?: object) => Promise<any> }} ctx
+ * @param {{ api: (method: string, path: string, body?: object) => Promise<any> }} ctx
  * @param {(data: any, status?: number, headers?: object) => Response} json
  */
-export async function handleMcp(request, { isAdmin, api }, json) {
+export async function handleMcp(request, { api }, json) {
   if (request.method !== "POST") return json(rpcError(null, -32000, "Use POST"), 405, { Allow: "POST" });
   const type = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
   if (type !== "application/json") return json(rpcError(null, -32700, "Content-Type must be application/json"), 415);
@@ -339,7 +314,7 @@ export async function handleMcp(request, { isAdmin, api }, json) {
   const done = (result) => json(rpcResult(msg.id, stateless
     ? { resultType: "complete", ...result, _meta: { ...(result._meta || {}), [META + "serverInfo"]: SERVER_INFO } }
     : result));
-  const tools = isAdmin ? [...TOOLS, ...ADMIN_TOOLS] : TOOLS;
+  const tools = TOOLS;
   const capabilities = { tools: { listChanged: false } };
 
   switch (msg.method) {
