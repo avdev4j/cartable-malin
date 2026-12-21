@@ -141,6 +141,8 @@ test("La Récré : en vrai, la voiture passe sous un portique et la fusée tire 
   await kid.goto("/#/kid/recre/course-calcul");
   await kid.getByRole("button", { name: "Additions" }).click();
   await kid.click('.action-speed[data-speed="fast"]');
+  // La route est dessinée en 3D, dans un canvas WebGL glissé sous celui du jeu.
+  await expect(kid.locator(".action-screen canvas.action-gl")).toHaveCount(1);
   await expect(kid.locator(".action-msg")).not.toBeEmpty({ timeout: 20000 });
   // La fusée : on tire droit devant, sur le rocher du milieu.
   await kid.goto("/#/kid/recre");

@@ -6,6 +6,23 @@ import { t, getLang, locale } from "./i18n.js";
 /* Chaque entrée peut avoir sa version anglaise (en : { title, items }). Sans elle, l'entrée reste en français. */
 export const CHANGELOG = [
   {
+    date: "2026-12-21",
+    title: "La Route passe en 3D",
+    items: [
+      "🏎️ La Route des calculs et 🚗 La Route des lettres sont maintenant en 3D : la voiture, les arbres et les portiques ont du volume, avec des ombres et de la brume au loin.",
+      "Les règles sont les mêmes : l'enfant passe sous le bon portique, et il n'y a toujours ni score ni chrono. Le jeu garde sa police, ses couleurs b/d/p/q et son mode calme.",
+      "Si l'appareil ne sait pas afficher la 3D, la route est dessinée comme avant.",
+    ],
+    en: {
+      title: "The Road goes 3D",
+      items: [
+        "🏎️ The Sum Road and 🚗 The Letter Road are now in 3D: the car, the trees and the gates have volume, with shadows and haze in the distance.",
+        "The rules are the same: the child drives under the right gate, and there is still no score and no timer. The game keeps the child's font, b/d/p/q colours and calm mode.",
+        "If the device can't display 3D, the road is drawn as before.",
+      ],
+    },
+  },
+  {
     date: "2026-12-19",
     title: "L'assistant IA se branche aussi dans claude.ai",
     items: [
