@@ -100,11 +100,11 @@ const TOOLS = [
   { name: "set_child_access", title: "Child access code", description: "Give the child a new code to open the app (the old one stops working), choose it, or remove it.", annotations: WRITE,
     inputSchema: obj({ child_id: str("The child's id"), code: str("A chosen code (letters and digits)"), pictures: bool("A code made of 5 pictures, easier for a dys child"), remove: bool("Remove the code") }, ["child_id"]) },
 
-  { name: "get_child_progress", title: "Child's progress", description: "Stats for one child: words played, success rate, hardest words, kinds of mistakes (letter order, mirror letters, close sounds), success by tag and over time, review boxes, and how the child felt after missions (1 to 5).", annotations: READ,
+  { name: "get_child_progress", title: "Child's progress", description: "Stats for one child. Words and times table sums are counted separately: played, success rate (right first time without the light-bulb hint; words_helped counts words right with it), week by week, review boxes. Also hardest words, kinds of mistakes (letter order, mirror letters, close sounds, missing or extra letter), success by tag and by table, and how the child felt after missions (1 to 5).", annotations: READ,
     inputSchema: obj({ child_id: str("The child's id") }, ["child_id"]) },
   { name: "get_child_history", title: "Child's history", description: "The child's last games (up to 100), most recent first: mission, date, each word with the answer given, tries, hints, and the child's feeling.", annotations: READ,
     inputSchema: obj({ child_id: str("The child's id"), limit: int("Games to return (default 20)", { minimum: 1, maximum: 100 }) }, ["child_id"]) },
-  { name: "reset_child_stats", title: "Reset a child's stats", description: "Erase a child's results, history, feelings and review boxes. Missions, words and settings stay. Cannot be undone: ask the user first.", annotations: DESTRUCTIVE,
+  { name: "reset_child_stats", title: "Reset a child's stats", description: "Erase a child's results, history, feelings and review boxes. Missions, words, settings and the sticker album stay. Cannot be undone: ask the user first.", annotations: DESTRUCTIVE,
     inputSchema: obj({ child_id: str("The child's id") }, ["child_id"]) },
 
   { name: "list_words", title: "Words", description: "Words of the account (starter base and own words), filtered. Each word has its id, language, tags, silent letters and how many missions use it.", annotations: READ,

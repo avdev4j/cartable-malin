@@ -1416,3 +1416,16 @@ body.theme-contrast .read-band { background: #e6e6e6; }
 .offline-banner { position: sticky; top: 0; z-index: 50; margin: 0; padding: 8px 14px; background: #fff3d6; color: var(--ink);
   border-bottom: 2px solid var(--orange); font-size: 17px; line-height: 1.4; justify-content: center; text-align: center; }
 .offline-banner.hidden { display: none; }
+
+/* Pendant une mission sur téléphone : 🔊 et consigne plus petits, espaces serrés, pour que Valider se voie sans défiler. */
+@media (max-width: 600px) {
+  #screen-game { gap: 10px; padding-top: 10px; }
+  #screen-game .game-area { gap: 10px; }
+  #screen-game .listen-row { margin-top: 0; }
+  #screen-game .btn-listen:not(.btn-listen-small) { width: 76px; height: 76px; font-size: 38px; box-shadow: 0 5px 0 #0890b3; }
+  #screen-game .instruction { font-size: 18px; margin: 0; flex-wrap: nowrap; }
+  #screen-game .slots { margin-top: 0; min-height: var(--tile-size); }
+  #screen-game .tray { margin-top: 0; padding: 10px; gap: 10px; min-height: calc(var(--tile-size) + 24px); }
+  #screen-game .feedback-row { margin: 0; }
+  #screen-game .btn-validate { padding: 14px 24px; }
+}

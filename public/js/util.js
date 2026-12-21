@@ -389,14 +389,14 @@ export const STICKERS = ["🦊", "🐼", "🦁", "🐸", "🐯", "🐨", "🦄",
 export const stickerFor = (k) => STICKERS[k % STICKERS.length];
 
 /**
- * Noms composés par le serveur, en français : « Mission du jour », « Dictée · série 1/2 », « Dictée · étape 2/3 »,
+ * Noms composés par le serveur, en français : « Mission du jour », « Calculs du jour », « Dictée · série 1/2 », « Dictée · étape 2/3 »,
  * « Mots à revoir », « Mission supprimée ». Le nom choisi par l'adulte reste tel quel, le reste est traduit.
  */
 export function serverLabel(name) {
   const s = String(name || "");
-  if (["Mission du jour", "Mots à revoir", "Série", "Mission supprimée"].includes(s)) return t(s);
+  if (["Mission du jour", "Calculs du jour", "Mots à revoir", "Série", "Mission supprimée"].includes(s)) return t(s);
   return s
-    .replace(/^Mission du jour(?= · |$)/, () => t("Mission du jour"))
+    .replace(/^(?:Mission|Calculs) du jour(?= · |$)/, (m) => t(m))
     .replace(/ · série (\d+)\/(\d+)/g, (m, k, n) => " · " + t("série {k}/{n}", { k, n }))
     .replace(/ · étape (\d+)\/(\d+)/g, (m, k, n) => " · " + t("étape {k}/{n}", { k, n }));
 }

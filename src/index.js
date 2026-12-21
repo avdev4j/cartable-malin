@@ -77,7 +77,7 @@ const fail = (status, message) => { throw new HttpError(status, message); };
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 19;
+const SCHEMA_VERSION = 20;
 
 async function ensureSchema(env) {
   if (schemaReady) return;
@@ -335,6 +335,10 @@ async function migrate(db, version) {
         redirect_uri TEXT NOT NULL, challenge TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
     ]) await tryRun(sql);
   }
+  if (version < 20) {
+    // Jours joués gardés quand le guide remet les stats à zéro : l'album d'autocollants de l'enfant ne se vide pas.
+    await tryRun("CREATE TABLE IF NOT EXISTS play_days (child_id TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (child_id, day))");
+  }
 }
 
 /** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js).
@@ -502,10 +506,11 @@ async function route(request, url, env, ctx, viaToken = null) {
       return json({ access_code: code, family_code: parent.family_code });
     }
     if (seg.length === 3 && seg[2] === "stats" && m === "DELETE") {
-      // Remise à zéro : résultats, historique et ressentis. Les sessions, mots et réglages restent.
+      // Remise à zéro : résultats, historique et ressentis. Les sessions, mots, réglages et autocollants restent.
       const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
       if (!child) fail(404, "Enfant introuvable");
       await db.batch([
+        db.prepare(`INSERT OR IGNORE INTO play_days (child_id, day) SELECT DISTINCT child_id, ${PLAY_DAY} FROM word_results WHERE child_id = ?`).bind(child.id),
         db.prepare("DELETE FROM word_results WHERE child_id = ?").bind(child.id),
         db.prepare("DELETE FROM evals WHERE child_id = ?").bind(child.id),
         db.prepare("DELETE FROM word_boxes WHERE child_id = ?").bind(child.id),
@@ -523,11 +528,11 @@ async function route(request, url, env, ctx, viaToken = null) {
       await db.prepare("UPDATE word_boxes SET due_at = due_at - ? WHERE child_id = ?").bind(days * 86400000, child.id).run();
       return json({ ok: true, days });
     }
-    if (seg[2] === "daily") {
-      // Mission du jour jouée depuis l'espace parent.
+    if (DAILY[seg[2]]) {
+      // Mission du jour (mots ou calculs) jouée depuis l'espace du guide.
       const child = await db.prepare("SELECT id, parent_id FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
       if (!child) fail(404, "Enfant introuvable");
-      const s = await dailySession(db, child);
+      const s = await DAILY[seg[2]](db, child);
       if (seg.length === 3 && m === "GET") return json(await sessionPayload(db, s, "/api/words", stepParam(request)));
       if (seg[3] === "results" && m === "POST") return saveResults(db, s, await body(request));
       if (seg[3] === "eval" && m === "POST") return saveEval(db, s, await body(request));
@@ -566,6 +571,7 @@ async function route(request, url, env, ctx, viaToken = null) {
         ops.push(db.prepare("DELETE FROM sessions WHERE child_id = ?").bind(seg[1]));
         ops.push(db.prepare("DELETE FROM word_results WHERE child_id = ?").bind(seg[1]));
         ops.push(db.prepare("DELETE FROM evals WHERE child_id = ?").bind(seg[1]));
+        ops.push(db.prepare("DELETE FROM play_days WHERE child_id = ?").bind(seg[1]));
         ops.push(db.prepare("DELETE FROM kid_sessions WHERE child_id = ?").bind(seg[1]));
         ops.push(db.prepare("DELETE FROM child_apps WHERE child_id = ?").bind(seg[1]));
         ops.push(db.prepare("DELETE FROM kid_sends WHERE child_id = ?").bind(seg[1]));
@@ -932,6 +938,7 @@ async function saveResults(db, s, b) {
       .bind(s.parent_id, JSON.stringify(sent)).all() : { results: [] };
     const owned = new Set(mine.map((r) => r.id));
     ops.push(...(await boxUpdates(db, s.child_id, words.filter((w) => owned.has(String(w.word_id || ""))), now, { promote: !["choose", "syllables"].includes(s.kind) })));
+    ops.push(...(await boxUpdates(db, s.child_id, worstByMult(words), now)));
   }
   if (ops.length) await db.batch(ops);
   // Un autocollant par jour où l'enfant joue (la régularité, pas la note).
@@ -987,6 +994,7 @@ function multSteps(config) {
 
 /** Questions de tables de multiplication, tirées au hasard dans les tables choisies (sans doublon tant que possible). */
 function multQuestions(config) {
+  if (Array.isArray(config.items)) return config.items.map(multQuestion); // calculs du jour : liste fixe
   const tables = Array.isArray(config.tables) && config.tables.length ? config.tables : [2];
   const count = config.count || 10;
   const max = MULT_MAX.includes(config.max) ? config.max : 10;
@@ -998,13 +1006,22 @@ function multQuestions(config) {
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     out.push(...pool.slice(0, count - out.length));
   }
-  return out.map(([a, b]) => ({ id: `mult:${a}x${b}`, text: String(a * b), prompt: `${a} × ${b}`, say: `${a} fois ${b}`, a, b, silent: [], has_audio: false, audio_v: 0 }));
+  return out.map(multQuestion);
+}
+const multQuestion = ([a, b]) => ({ id: `mult:${a}x${b}`, text: String(a * b), prompt: `${a} × ${b}`, say: `${a} fois ${b}`, a, b, silent: [], has_audio: false, audio_v: 0 });
+
+/** Un identifiant de calcul (« mult:7x8 ») : [7, 8], ou null s'il ne vient pas des tables de l'app. */
+function multPair(id) {
+  const m = /^mult:([1-9]\d?)x([1-9]\d?)$/.exec(String(id || ""));
+  return m && +m[1] <= 12 && +m[2] <= 12 ? [+m[1], +m[2]] : null;
 }
 
-/** Jours où l'enfant a joué (heure de Paris, à peu près) : un autocollant par jour. */
+/** Le jour d'une réponse (heure de Paris, à peu près), en SQL. */
+const PLAY_DAY = "date((created_at + 3600000) / 1000, 'unixepoch')";
+/** Jours où l'enfant a joué, y compris avant une remise à zéro (play_days) : un autocollant par jour. */
 async function stickers(db, childId) {
   const { results } = await db.prepare(
-    `SELECT DISTINCT date((created_at + 3600000) / 1000, 'unixepoch') AS d FROM word_results WHERE child_id = ? ORDER BY d DESC LIMIT 1000`)
+    `SELECT ${PLAY_DAY} AS d FROM word_results WHERE child_id = ?1 UNION SELECT day FROM play_days WHERE child_id = ?1 ORDER BY d DESC LIMIT 1000`)
     .bind(childId).all();
   const today = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
   return { days: results.length, today: results.length > 0 && results[0].d === today };
@@ -1036,6 +1053,21 @@ async function boxUpdates(db, childId, words, now, { promote = true } = {}) {
       .bind(childId, id, box, startOfDay(now) + BOX_DAYS[box] * 86400000, now);
   });
 }
+
+/** Une mission de tables peut poser deux fois le même calcul : pour sa boîte, on garde la moins bonne des réponses. */
+function worstByMult(words) {
+  const rank = (w) => (!w.success || w.skipped ? 0 : (Number(w.attempts) | 0) > 1 ? 1 : 2);
+  const worst = new Map();
+  for (const w of words) {
+    if (!multPair(w.word_id)) continue;
+    const seen = worst.get(w.word_id);
+    if (!seen || rank(w) < rank(seen)) worst.set(w.word_id, w);
+  }
+  return [...worst.values()];
+}
+
+/** Dans word_boxes, un calcul est rangé sous son identifiant (« mult:7x8 »), un mot sous le sien. */
+const MULT_BOXES = "word_id >= 'mult:' AND word_id < 'mult;'";
 
 /** Mots à revoir aujourd'hui pour un enfant (les plus fragiles d'abord). */
 async function dueWords(db, child, limit = DAILY_MAX) {
@@ -1086,6 +1118,28 @@ async function dailySession(db, child) {
     ] : [],
   };
 }
+
+/**
+ * Les calculs du jour : une mission virtuelle à part de celle des mots (une mission ne mélange pas mots et calcul).
+ * Les façons de jouer sont celles de la dernière mission de tables de l'enfant.
+ */
+async function dailyMultSession(db, child) {
+  const { results } = await db.prepare(
+    `SELECT word_id FROM word_boxes WHERE child_id = ? AND ${MULT_BOXES} AND due_at <= ? ORDER BY box, due_at LIMIT ?`)
+    .bind(child.id, Date.now(), DAILY_MAX).all();
+  const items = results.map((r) => multPair(r.word_id)).filter(Boolean);
+  const last = items.length
+    ? await db.prepare("SELECT config FROM sessions WHERE child_id = ? AND kind = 'mult' ORDER BY created_at DESC LIMIT 1").bind(child.id).first() : null;
+  const { mult_mode, mult_steps, mult_order } = JSON.parse((last && last.config) || "{}");
+  return {
+    id: "daily-mult", daily: true, parent_id: child.parent_id, child_id: child.id, name: "Calculs du jour", mode: "immediate",
+    kind: "mult", level: "normal", review: 0, article: 0, word_ids: "[]", steps: [],
+    config: JSON.stringify({ items, mult_mode, mult_steps, mult_order }),
+  };
+}
+
+/** Missions virtuelles, par identifiant : les mots à revoir et les calculs à revoir. */
+const DAILY = Object.assign(Object.create(null), { daily: dailySession, "daily-mult": dailyMultSession });
 
 async function saveEval(db, s, b) {
   const level = Number(b.level);
@@ -1445,7 +1499,8 @@ async function childStats(db, child) {
   const [sessions, played, totals, hardest, evals] = await db.batch([
     db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE child_id = ?").bind(child.id),
     db.prepare("SELECT COUNT(DISTINCT session_id) AS n FROM word_results WHERE child_id = ?").bind(child.id),
-    db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(success), 0) AS ok FROM word_results WHERE child_id = ? AND word_id <> 'read'").bind(child.id),
+    db.prepare(`SELECT word_id LIKE 'mult:%' AS mult, COUNT(*) AS n, SUM(success) AS ok, SUM(success = 1 AND hints > 0) AS helped
+      FROM word_results WHERE child_id = ? AND word_id <> 'read' GROUP BY 1`).bind(child.id),
     db.prepare(
       `SELECT w.id, w.text, w.silent, COUNT(*) AS tries, SUM(1 - r.success) AS fails, AVG(r.attempts) AS avg_attempts
        FROM word_results r JOIN words w ON w.id = r.word_id
@@ -1453,7 +1508,12 @@ async function childStats(db, child) {
        ORDER BY (CAST(fails AS REAL) / tries) DESC, fails DESC, avg_attempts DESC LIMIT 8`).bind(child.id),
     db.prepare("SELECT level, COUNT(*) AS n FROM evals WHERE child_id = ? GROUP BY level").bind(child.id),
   ]);
-  const t = totals.results[0];
+  // Mots et calculs comptés à part. « Seul » : juste du premier coup, sans ampoule. « Avec aide » : juste, avec l'ampoule.
+  const total = (mult) => {
+    const { n, ok, helped } = totals.results.find((x) => x.mult === mult) || { n: 0, ok: 0, helped: 0 };
+    return { n, alone: ok - helped, helped };
+  };
+  const words = total(0), mults = total(1);
   const evalCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   for (const e of evals.results) evalCounts[e.level] = e.n;
   const nEvals = Object.values(evalCounts).reduce((a, b) => a + b, 0);
@@ -1461,8 +1521,12 @@ async function childStats(db, child) {
     child,
     sessions_count: sessions.results[0].n,
     sessions_played: played.results[0].n,
-    words_played: t.n,
-    success_rate: t.n ? t.ok / t.n : null,
+    words_played: words.n,
+    words_alone: words.alone,
+    words_helped: words.helped,
+    success_rate: words.n ? words.alone / words.n : null,
+    mults_played: mults.n,
+    mults_success_rate: mults.n ? mults.alone / mults.n : null,
     hardest: hardest.results.map((h) => ({
       id: h.id, text: h.text, silent: JSON.parse(h.silent || "[]"), tries: h.tries, fails: h.fails,
       avg_attempts: Math.round(h.avg_attempts * 10) / 10,
@@ -1480,10 +1544,16 @@ const MIRROR_PAIRS = ["bd", "bp", "bq", "dp", "dq", "pq", "un", "mn", "mw", "nu"
 const SOUND_PAIRS = ["fv", "td", "pb", "kg", "cg", "sz", "ch", "cs", "jg", "ei", "eé", "eè", "éè", "aà", "ou", "ao", "ie", "iy", "lr", "mn"];
 const pairIn = (list, a, b) => list.includes(a + b) || list.includes(b + a);
 
-/** Classe une réponse fausse : ordre des lettres, lettres miroir, sons proches, autres lettres. */
+/** Classe une réponse fausse : ordre des lettres, lettres miroir, sons proches, lettre en moins ou en trop, autres lettres. */
 function errorKinds(want, got) {
   const a = Array.from(want.toLocaleLowerCase("fr-FR")), b = Array.from(got.toLocaleLowerCase("fr-FR"));
-  if (a.length !== b.length) return [];
+  if (a.length !== b.length) {
+    if (b.includes("?")) return []; // réponse laissée en route
+    const [short, long] = a.length < b.length ? [a, b] : [b, a];
+    let k = 0;
+    for (const c of long) if (c === short[k]) k++;
+    return [k === short.length ? "length" : "other"];
+  }
   const diff = a.map((_, i) => i).filter((i) => a[i] !== b[i]);
   if (!diff.length) return [];
   const kinds = new Set();
@@ -1502,14 +1572,14 @@ function errorKinds(want, got) {
 
 async function learningStats(db, child) {
   const { results } = await db.prepare(
-    `SELECT r.success, r.answer, r.skipped, r.created_at, r.item, w.text, w.tags FROM word_results r LEFT JOIN words w ON w.id = r.word_id
+    `SELECT r.success, r.hints, r.answer, r.skipped, r.created_at, r.item, w.text, w.tags FROM word_results r LEFT JOIN words w ON w.id = r.word_id
      WHERE r.child_id = ? AND r.word_id <> 'read' ORDER BY r.created_at DESC LIMIT 3000`).bind(child.id).all();
   // Types d'erreurs (sur la première réponse de chaque mot raté).
-  const errors = { order: { n: 0, examples: [] }, mirror: { n: 0, examples: [] }, sound: { n: 0, examples: [] }, other: { n: 0, examples: [] } };
+  const errors = Object.fromEntries(["order", "mirror", "sound", "length", "other"].map((k) => [k, { n: 0, examples: [] }]));
   let analysed = 0;
   // Réussite par tag, et semaine par semaine (8 dernières semaines).
   const tags = new Map();
-  const weeks = new Map();
+  const weeks = new Map(), multWeeks = new Map();
   const weekStart = (t) => { const d = new Date(t); const day = (d.getUTCDay() + 6) % 7; d.setUTCHours(0, 0, 0, 0); return d.getTime() - day * 86400000; };
   const oldest = weekStart(Date.now()) - 7 * 7 * 86400000;
   const tables = new Map();
@@ -1531,29 +1601,37 @@ async function learningStats(db, child) {
     }
     for (const t of JSON.parse(r.tags || "[]")) {
       const x = tags.get(t) || { tag: t, n: 0, ok: 0 };
-      x.n++; x.ok += r.success ? 1 : 0;
+      x.n++; x.ok += r.success && !r.hints ? 1 : 0;
       tags.set(t, x);
     }
     if (r.created_at >= oldest) {
-      const w = weekStart(r.created_at);
-      const x = weeks.get(w) || { week: w, n: 0, ok: 0 };
-      x.n++; x.ok += r.success ? 1 : 0;
-      weeks.set(w, x);
+      // Mots et calculs dans deux suites séparées ; ok : juste du premier coup et sans ampoule.
+      const w = weekStart(r.created_at), list = mt ? multWeeks : weeks;
+      const x = list.get(w) || { week: w, n: 0, ok: 0, helped: 0 };
+      x.n++;
+      if (r.success) x[r.hints ? "helped" : "ok"]++;
+      list.set(w, x);
     }
   }
-  const timeline = [];
-  for (let k = 7; k >= 0; k--) {
-    const w = weekStart(Date.now()) - k * 7 * 86400000;
-    timeline.push(weeks.get(w) || { week: w, n: 0, ok: 0 });
-  }
-  const { results: boxRows } = await db.prepare(
-    `SELECT b.box, COUNT(*) AS n, SUM(CASE WHEN b.due_at <= ?2 THEN 1 ELSE 0 END) AS due
-     FROM word_boxes b JOIN words w ON w.id = b.word_id WHERE b.child_id = ?1 GROUP BY b.box`).bind(child.id, Date.now()).all();
-  const boxes = [1, 2, 3, 4, 5].map((box) => { const r = boxRows.find((x) => x.box === box); return { box, n: r ? r.n : 0, due: r ? r.due : 0 }; });
+  const lastWeeks = (list) => Array.from({ length: 8 }, (_, i) => {
+    const w = weekStart(Date.now()) - (7 - i) * 7 * 86400000;
+    return list.get(w) || { week: w, n: 0, ok: 0, helped: 0 };
+  });
+  const [wordBoxes, multBoxes] = await db.batch([
+    db.prepare(`SELECT b.box, COUNT(*) AS n, SUM(b.due_at <= ?2) AS due
+      FROM word_boxes b JOIN words w ON w.id = b.word_id WHERE b.child_id = ?1 GROUP BY b.box`).bind(child.id, Date.now()),
+    db.prepare(`SELECT box, COUNT(*) AS n, SUM(due_at <= ?2) AS due
+      FROM word_boxes WHERE child_id = ?1 AND ${MULT_BOXES} GROUP BY box`).bind(child.id, Date.now()),
+  ]);
+  const boxList = ({ results: rows }) => [1, 2, 3, 4, 5].map((box) => { const r = rows.find((x) => x.box === box); return { box, n: r ? r.n : 0, due: r ? r.due : 0 }; });
+  const boxes = boxList(wordBoxes), multBoxList = boxList(multBoxes);
+  const due = (list) => list.reduce((a, b) => a + b.due, 0);
   return {
     errors, errors_analysed: analysed,
     by_tag: [...tags.values()].filter((t) => t.n >= 3).sort((a, b) => a.ok / a.n - b.ok / b.n || b.n - a.n).slice(0, 12),
-    timeline, boxes, due_today: Math.min(boxes.some((b) => b.box <= FRAGILE_BOX && b.due) ? DAILY_PATH_MAX : DAILY_MAX, boxes.reduce((a, b) => a + b.due, 0)),
+    timeline: lastWeeks(weeks), mult_timeline: lastWeeks(multWeeks),
+    boxes, due_today: Math.min(boxes.some((b) => b.box <= FRAGILE_BOX && b.due) ? DAILY_PATH_MAX : DAILY_MAX, due(boxes)),
+    mult_boxes: multBoxList, mult_due_today: Math.min(DAILY_MAX, due(multBoxList)),
     by_table: [...tables.values()].sort((a, b) => a.table - b.table),
     stickers: await stickers(db, child.id),
   };
@@ -1653,7 +1731,7 @@ async function currentKid(request, env) {
      WHERE k.token_hash = ? AND k.expires_at > ? AND p.disabled_at IS NULL`).bind(await sha256(token), Date.now()).first();
 }
 
-/** Missions de l'enfant, pour son accueil : la mission du jour d'abord s'il a des mots à revoir. */
+/** Missions de l'enfant, pour son accueil : les missions du jour d'abord s'il a des mots ou des calculs à revoir. */
 async function kidSessions(db, kid) {
   const { results } = await db.prepare(
     `SELECT s.id, s.name, s.mode, s.level, s.kind, s.config, s.word_ids, s.created_at,
@@ -1663,6 +1741,8 @@ async function kidSessions(db, kid) {
   const ds = await dailySession(db, kid);
   const due = JSON.parse(ds.word_ids).length;
   const daily = due ? [{ id: "daily", daily: true, name: "Mission du jour", mode: "immediate", word_count: due, plays: 0, path: await pathInfo(db, ds) }] : [];
+  const mults = JSON.parse((await dailyMultSession(db, kid)).config).items.length;
+  if (mults) daily.push({ id: "daily-mult", daily: true, kind: "mult", name: "Calculs du jour", mode: "immediate", word_count: mults, plays: 0, path: null });
   const out = [];
   for (const s of results) {
     const n = s.kind === "mult" ? JSON.parse(s.config || "{}").count || 10 : s.kind === "read" ? 1 : JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)).length;
@@ -1689,7 +1769,7 @@ async function offlinePack(db, kid) {
   const sessions = await kidSessions(db, kid);
   const payloads = {};
   for (const item of sessions) {
-    const s = item.daily ? await dailySession(db, kid)
+    const s = item.daily ? await DAILY[item.id](db, kid)
       : await db.prepare("SELECT * FROM sessions WHERE id = ? AND child_id = ?").bind(item.id, kid.id).first();
     if (!s) continue;
     const steps = pathSteps(s);
@@ -1759,7 +1839,7 @@ async function kidRoute(request, seg, m, env) {
   if (seg[0] === "sessions" && seg.length === 1 && m === "GET") return json(await kidSessions(db, kid));
   if (seg[0] === "offline" && seg.length === 1 && m === "GET") return json(await offlinePack(db, kid));
   if (seg[0] === "sessions" && seg[1]) {
-    const s = seg[1] === "daily" ? await dailySession(db, kid)
+    const s = DAILY[seg[1]] ? await DAILY[seg[1]](db, kid)
       : await db.prepare("SELECT * FROM sessions WHERE id = ? AND child_id = ?").bind(seg[1], kid.id).first();
     if (!s) fail(404, "Mission introuvable");
     if (seg.length === 2 && m === "GET") return json(await sessionPayload(db, s, "/api/kid/words", stepParam(request)));
@@ -1820,7 +1900,7 @@ async function appWords(db, kid, count = APP_WORDS) {
   const { results: sessions } = await db.prepare("SELECT word_ids FROM sessions WHERE child_id = ? AND (kind IS NULL OR kind <> 'mult')").bind(kid.id).all();
   const ids = new Set();
   for (const s of sessions) for (const id of JSON.parse(s.word_ids || "[]")) ids.add(id);
-  const { results: boxes } = await db.prepare("SELECT word_id FROM word_boxes WHERE child_id = ?").bind(kid.id).all();
+  const { results: boxes } = await db.prepare(`SELECT word_id FROM word_boxes WHERE child_id = ? AND NOT (${MULT_BOXES})`).bind(kid.id).all();
   for (const b of boxes) ids.add(b.word_id);
   let words = [];
   if (ids.size) {
@@ -2077,8 +2157,10 @@ async function accountRoute(request, seg, m, env, parent) {
     ]);
     return json({ ok: true });
   }
+  if (seg[0] === "voices" && m === "GET") return json(await exportVoices(db, pid));
   if (seg[0] === "export" && m === "GET") {
     const all = async (sql) => (await db.prepare(sql).bind(pid).all()).results;
+    const parse = (text) => { try { return JSON.parse(text || "{}"); } catch (_) { return {}; } };
     const children = await all("SELECT id, name, avatar, settings, created_at FROM children WHERE parent_id = ?");
     const data = {
       exported_at: new Date().toISOString(),
@@ -2087,11 +2169,20 @@ async function accountRoute(request, seg, m, env, parent) {
       words: (await all("SELECT id, text, lang, silent, tags, graphemes, (audio IS NOT NULL) AS has_audio FROM words WHERE parent_id = ? ORDER BY text"))
         .map((w) => ({ ...w, silent: JSON.parse(w.silent || "[]"), tags: JSON.parse(w.tags || "[]"), graphemes: w.graphemes ? JSON.parse(w.graphemes) : null, has_audio: !!w.has_audio }))
         .concat(await exportCatalog(db, parent)),
-      missions: (await all("SELECT id, child_id, name, mode, level, review, word_ids, created_at FROM sessions WHERE parent_id = ?"))
-        .map((s) => ({ ...s, word_ids: JSON.parse(s.word_ids || "[]") })),
-      results: await all(`SELECT r.child_id, r.session_name AS mission, r.word_id, r.success, r.attempts, r.hints, r.skipped, r.answer, r.created_at
+      missions: (await all("SELECT id, child_id, name, kind, mode, level, article, review, word_ids, config, created_at FROM sessions WHERE parent_id = ?"))
+        .map((s) => ({ ...s, article: !!s.article, word_ids: JSON.parse(s.word_ids || "[]"), config: parse(s.config) })),
+      results: await all(`SELECT r.child_id, r.session_id AS mission_id, r.session_name AS mission, r.play_id, r.step, r.mode, r.level, r.word_id, r.item,
+          r.success, r.attempts, r.hints, r.skipped, r.answer, r.offline, r.created_at
         FROM word_results r JOIN children c ON c.id = r.child_id WHERE c.parent_id = ? ORDER BY r.created_at`),
       feelings: await all(`SELECT e.child_id, e.level, e.created_at FROM evals e JOIN children c ON c.id = e.child_id WHERE c.parent_id = ? ORDER BY e.created_at`),
+      // word_id : un mot, ou un calcul (« mult:7x8 »).
+      review_boxes: await all(`SELECT b.child_id, b.word_id, b.box, b.due_at, b.updated_at FROM word_boxes b JOIN children c ON c.id = b.child_id WHERE c.parent_id = ?`),
+      playtime: (await all(`SELECT a.child_id, a.app_id, a.off, a.opens, a.items, a.data, a.updated_at FROM child_apps a JOIN children c ON c.id = a.child_id WHERE c.parent_id = ?`))
+        .map((a) => ({ ...a, off: !!a.off, data: parse(a.data) })),
+      // Jours joués avant une remise à zéro des stats (ceux d'après se lisent dans results).
+      earlier_play_days: await all(`SELECT d.child_id, d.day FROM play_days d JOIN children c ON c.id = d.child_id WHERE c.parent_id = ? ORDER BY d.day`),
+      // Les enregistrements eux-mêmes se téléchargent à part (Mon compte), sous ces noms de fichiers.
+      voices: (await exportVoices(db, pid)).map(({ url, ...v }) => v),
     };
     return json(data, 200, { "Content-Disposition": `attachment; filename="cartable-malin-${new Date().toISOString().slice(0, 10)}.json"` });
   }
@@ -2102,6 +2193,19 @@ async function accountRoute(request, seg, m, env, parent) {
     return json({ ok: true }, 200, { "Set-Cookie": `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
   }
   fail(404, "Route inconnue");
+}
+
+/** Les voix enregistrées par le guide (mots et phrases de l'app) : nom de fichier et adresse, sans le son. */
+async function exportVoices(db, pid) {
+  const ext = (type) => ({ "audio/mp4": "m4a", "audio/webm": "webm", "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/wav": "wav" }[type] || "audio");
+  const [words, phrases] = await db.batch([
+    db.prepare("SELECT id, text, audio_type, audio_v FROM words WHERE parent_id = ? AND audio IS NOT NULL ORDER BY text").bind(pid),
+    db.prepare("SELECT key, audio_type, v FROM phrases WHERE parent_id = ? ORDER BY key").bind(pid),
+  ]);
+  return [
+    ...words.results.map((w) => ({ word_id: w.id, text: w.text, file: `mots/${w.text.replace(/[^\p{L}\p{N}' -]/gu, "_")}-${w.id.slice(0, 8)}.${ext(w.audio_type)}`, url: `/api/words/${w.id}/audio?v=${w.audio_v}` })),
+    ...phrases.results.map((p) => ({ phrase: p.key, file: `phrases/${p.key}.${ext(p.audio_type)}`, url: `/api/phrases/${p.key}/audio?v=${p.v}` })),
+  ];
 }
 
 /** Mots de départ que le guide voit sans les avoir modifiés : exportés comme les autres (identifiant « c-… »). */
@@ -2117,6 +2221,7 @@ async function deleteGuide(db, pid) {
     await db.batch([
       db.prepare(`DELETE FROM word_results WHERE child_id IN (${kids})`).bind(pid),
       db.prepare(`DELETE FROM evals WHERE child_id IN (${kids})`).bind(pid),
+      db.prepare(`DELETE FROM play_days WHERE child_id IN (${kids})`).bind(pid),
       db.prepare(`DELETE FROM kid_sessions WHERE child_id IN (${kids})`).bind(pid),
       db.prepare(`DELETE FROM word_boxes WHERE child_id IN (${kids})`).bind(pid),
       db.prepare(`DELETE FROM child_apps WHERE child_id IN (${kids})`).bind(pid),

@@ -5,6 +5,7 @@ import { passkeySupported, addPasskey } from "./passkey.js";
 import { PHRASES, phraseUrl, phraseKey } from "./say.js";
 import { t, tn, locale, getLang, setLang, saveDeviceLang, LANGS } from "./i18n.js";
 import { recordWords } from "./recordall.js";
+import { zip } from "./zip.js";
 
 /** Ma voix pour les consignes : les phrases fixes lues à l'enfant, enregistrées par le guide. */
 function phrasesCard() {
@@ -120,15 +121,44 @@ export function renderAccount(me) {
       el("p", { className: "hint", textContent: t("Changer le mot de passe déconnecte tes autres appareils et retire les accès des assistants IA.") }), password),
     el("div", { className: "card" },
       el("h2", { textContent: t("Mes données") }),
-      el("p", { className: "hint", textContent: t("Télécharge tout ce que Cartable Malin garde pour toi : enfants, mots, missions et résultats (fichier JSON).") }),
+      el("p", { className: "hint", textContent: t("Télécharge tout ce que Cartable Malin garde pour toi : enfants, mots, missions, résultats, révisions et Récré (fichier JSON). Tes enregistrements de voix sont dans un deuxième fichier (ZIP).") }),
       el("div", { className: "record-nav" },
         el("a", { className: "btn btn-secondary", href: "/api/account/export", download: "", textContent: t("⬇ Télécharger mes données") }),
+        el("button", { type: "button", className: "btn btn-secondary", id: "voices-zip", textContent: t("🎙 Télécharger mes voix"), onclick: downloadVoices }),
         el("a", { className: "btn btn-ghost", href: "/confidentialite.html", target: "_blank", rel: "noopener", textContent: t("🔒 Confidentialité") }))),
     el("div", { className: "card danger-zone" },
       el("h2", { textContent: t("Supprimer mon compte") }),
       el("p", { className: "hint", textContent: t("Tout est effacé tout de suite, sans retour possible. Les codes des enfants ne marcheront plus.") }),
       del),
   );
+}
+
+/** Tous les enregistrements du guide dans un fichier ZIP, préparé dans le navigateur (un par un, pour ménager le serveur). */
+async function downloadVoices(e) {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    const voices = await api.get("/api/account/voices");
+    if (!voices.length) { toast(t("Tu n'as pas encore enregistré de voix.")); return; }
+    const files = [];
+    for (const v of voices) {
+      btn.textContent = t("Préparation… {n}/{total}", { n: files.length + 1, total: voices.length });
+      const res = await fetch(v.url);
+      if (!res.ok) throw new Error(t("Le téléchargement s'est arrêté. Réessaie."));
+      files.push({ name: v.file, data: new Uint8Array(await res.arrayBuffer()) });
+    }
+    const url = URL.createObjectURL(zip(files));
+    const a = el("a", { href: url, download: `cartable-malin-voix-${new Date().toISOString().slice(0, 10)}.zip` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (err) {
+    if (err.status !== 401) toast(err instanceof TypeError ? t("Pas de connexion internet") : err.message, "bad");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = t("🎙 Télécharger mes voix");
+  }
 }
 
 /** Langue de l'interface sur cet appareil (celle des enfants se règle sur leur fiche). */

@@ -65,8 +65,12 @@ export const EN = {
     "🔑 Remember to create your recovery code, so you don't lose your account if you forget your password.",
   "Le créer": "Create it",
   "Mes données": "My data",
-  "Télécharge tout ce que Cartable Malin garde pour toi : enfants, mots, missions et résultats (fichier JSON).":
-    "Download everything Cartable Malin keeps for you: children, words, missions and results (JSON file).",
+  "Télécharge tout ce que Cartable Malin garde pour toi : enfants, mots, missions, résultats, révisions et Récré (fichier JSON). Tes enregistrements de voix sont dans un deuxième fichier (ZIP).":
+    "Download everything Cartable Malin keeps for you: children, words, missions, results, reviews and Playtime (JSON file). Your voice recordings are in a second file (ZIP).",
+  "🎙 Télécharger mes voix": "🎙 Download my recordings",
+  "Tu n'as pas encore enregistré de voix.": "You haven't recorded anything yet.",
+  "Préparation… {n}/{total}": "Getting ready… {n}/{total}",
+  "Le téléchargement s'est arrêté. Réessaie.": "The download stopped. Try again.",
   "⬇ Télécharger mes données": "⬇ Download my data",
   "🔒 Confidentialité": "🔒 Privacy",
   "Tout est effacé tout de suite, sans retour possible. Les codes des enfants ne marcheront plus.":
@@ -207,6 +211,10 @@ export const EN = {
   "Mission du jour": "Today's mission",
   "{n} mot à revoir aujourd'hui": "{n} word to review today",
   "{n} mots à revoir aujourd'hui": "{n} words to review today",
+  "Calculs du jour": "Today's sums",
+  "Calculs": "Sums",
+  "{n} calcul à revoir aujourd'hui": "{n} sum to review today",
+  "{n} calculs à revoir aujourd'hui": "{n} sums to review today",
   "déjà jouée {n} fois": "played {n} times already",
   "étape {step} sur {total}": "step {step} of {total}",
   "Écouter le nom de la mission": "Listen to the mission's name",
@@ -557,7 +565,12 @@ export const EN = {
   // --- Statistiques -------------------------------------------------------------------------
   "← Enfants": "← Children",
   "Statistiques": "Stats",
-  "Réussite moyenne": "Average success",
+  "Mots réussis sans aide": "Words right with no help",
+  "{n} réussi avec aide": "{n} right with help",
+  "{n} réussis avec aide": "{n} right with help",
+  "Calculs réussis": "Sums right",
+  "sur {n} calcul joué": "over {n} sum played",
+  "sur {n} calculs joués": "over {n} sums played",
   "{n} jouée": "{n} played",
   "{n} jouées": "{n} played",
   "sur {n} mot joué": "over {n} word played",
@@ -574,8 +587,8 @@ export const EN = {
   "Aucun mot raté pour l'instant. 🎉": "No missed words so far. 🎉",
   "Historique des missions": "Mission history",
   "Remettre à zéro": "Reset",
-  "Efface les statistiques, l'historique et les ressentis de {name}. Les missions, les mots et les réglages sont gardés, et les missions repartent de 0.":
-    "Erases {name}'s stats, history and feelings. Missions, words and settings are kept, and missions start again from 0.",
+  "Efface les statistiques, l'historique et les ressentis de {name}. Les missions, les mots, les réglages et l'album d'autocollants sont gardés, et les missions repartent de 0.":
+    "Erases {name}'s stats, history and feelings. Missions, words, settings and the sticker album are kept, and missions start again from 0.",
   "🗑 Remettre les stats à zéro": "🗑 Reset the stats",
   "Effacer toutes les statistiques et l'historique de {name} ? C'est définitif.": "Erase all of {name}'s stats and history? This can't be undone.",
   "Tout effacer": "Erase everything",
@@ -612,18 +625,22 @@ export const EN = {
   "C'était super facile": "It was super easy",
   // Révisions, progrès
   "🌟 Révisions": "🌟 Review",
-  "Chaque mot joué va dans une boîte. Réussi du premier coup sans aide, il monte d'une boîte et revient plus tard (1, 2, 4, 8 puis 16 jours). Raté, il retourne dans la boîte 1 et revient dès le lendemain. Chaque jour où des mots sont à revoir, l'enfant a une « Mission du jour » de 10 mots au plus, les plus fragiles d'abord.":
-    "Every word played goes into a box. Right first time without help, it moves up a box and comes back later (1, 2, 4, 8, then 16 days). Missed, it goes back to box 1 and comes back the next day. On each day with words to review, the child gets a \"Today's mission\" of up to 10 words, the shakiest ones first.",
+  "Chaque mot ou calcul joué va dans une boîte. Réussi du premier coup sans aide, il monte d'une boîte et revient plus tard (1, 2, 4, 8 puis 16 jours). Raté, il retourne dans la boîte 1 et revient dès le lendemain. Les mots à revoir forment la « Mission du jour » de l'enfant, et les calculs une mission à part, « Calculs du jour » : 10 au plus dans chacune, les plus fragiles d'abord.":
+    "Every word or sum played goes into a box. Right first time with no help, it moves up a box and comes back later (after 1, 2, 4, 8 then 16 days). Missed, it goes back to box 1 and returns the next day. Words due for review make up the child's \"Today's mission\", and sums have a mission of their own, \"Today's sums\": 10 at most in each, weakest first.",
   "Boîte {n}": "Box {n}",
   "{n} à revoir": "{n} to review",
   "▶ Jouer la mission du jour ({words})": "▶ Play today's mission ({words})",
+  "▶ Jouer les calculs du jour ({sums})": "▶ Play today's sums ({sums})",
   "Rien à revoir aujourd'hui. 🎉": "Nothing to review today. 🎉",
-  "Pour essayer : fais comme si un jour avait passé. Les mots prévus pour demain passent dans la mission du jour.":
-    "To try it out: pretend a day has gone by. Words due tomorrow move into today's mission.",
+  "Pour essayer : fais comme si un jour avait passé. Ce qui est prévu pour demain est à revoir tout de suite.":
+    "To try it out: pretend a day has gone by. Whatever is due tomorrow can be reviewed right away.",
   "⏩ Passer au lendemain": "⏩ Skip to the next day",
   "Les boîtes se rempliront dès les premières missions jouées.": "The boxes will fill up as soon as the first missions are played.",
-  "📈 Semaine par semaine": "📈 Week by week",
-  "Hauteur : nombre de mots joués. Chiffre : part de mots réussis du premier coup.": "Height: number of words played. Number: share of words right first time.",
+  "📈 Mots, semaine par semaine": "📈 Words, week by week",
+  "📈 Calculs, semaine par semaine": "📈 Sums, week by week",
+  "Hauteur : nombre de mots joués. Chiffre : part de mots réussis du premier coup, sans l'ampoule.": "Height: number of words played. Number: share of words right first time, without the light bulb.",
+  "Hauteur : nombre de calculs joués. Chiffre : part de calculs réussis du premier coup.": "Height: number of sums played. Number: share of sums right first time.",
+  "semaine du {week} : {n} calculs, {pct} % réussis": "week of {week}: {n} sums, {pct}% right",
   "semaine du {week} : {n} mots, {pct} % réussis": "week of {week}: {n} words, {pct}% right",
   "🔎 Types d'erreurs": "🔎 Types of mistakes",
   "D'après la première réponse de {words}.": "Based on the first answer for {words}.",
@@ -636,6 +653,8 @@ export const EN = {
   "b / d / p / q, m / n, u / n : des lettres qui se ressemblent.": "b / d / p / q, m / n, u / n: letters that look alike.",
   "Sons proches": "Similar sounds",
   "f / v, t / d, p / b, s / z, é / è… : des sons qui se ressemblent.": "f / v, t / d, p / b, s / z, é / è…: sounds that are alike.",
+  "Lettre en moins ou en trop": "Missing or extra letter",
+  "Souvent une lettre muette ou une lettre double (ex. « le cha » pour « le chat », « balon » pour « ballon »).": "Often a silent letter or a double letter (e.g. \"le cha\" for \"le chat\", \"balon\" for \"ballon\").",
   "Autres lettres": "Other letters",
   "Une autre lettre à la place de la bonne.": "A different letter instead of the right one.",
   "✖️ Tables de multiplication": "✖️ Times tables",
@@ -646,7 +665,7 @@ export const EN = {
   "{n} jour": "{n} day",
   "{n} jours": "{n} days",
   "🏷 Réussite par famille de mots": "🏷 Success by word group",
-  "Les familles les plus difficiles en premier (au moins 3 mots joués).": "The hardest groups first (at least 3 words played).",
+  "Les familles les plus difficiles en premier (au moins 3 mots joués). Un mot trouvé avec l'ampoule ne compte pas comme réussi.": "The hardest groups first (at least 3 words played). A word found with the light bulb doesn't count as right.",
 
   // --- Mission (enfant) ---------------------------------------------------------------------
   "C'est parti !": "Let's go!",
@@ -673,6 +692,7 @@ export const EN = {
   "Tu écris toi-même le résultat.": "You write the answer yourself.",
   "Étape {step} sur {total}.": "Step {step} of {total}.",
   "Tu avais fait une pause.": "You took a break.",
+  "Tu étais à la partie {i} sur {n}.": "You were on part {i} of {n}.",
   "{n} calcul déjà fait.": "{n} sum already done.",
   "{n} calculs déjà faits.": "{n} sums already done.",
   "{n} mot déjà fait.": "{n} word already done.",
