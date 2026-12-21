@@ -125,6 +125,8 @@ export function createCourse(api) {
       let best = gate.lanes[0];
       for (const l of gate.lanes) if (Math.abs(playerX - l.x) < Math.abs(playerX - best.x)) best = l;
       gate.result = api.hit(best.idx);
+      // Repasser sous un panneau déjà grisé ne prévient pas onWrong : sans ça, plus aucun portique ne reviendrait.
+      if (gate.result === "wrong" && respawn <= 0) respawn = 0.9;
     }
     if (respawn > 0) { respawn -= dt; if (respawn <= 0) api.missed(); }
     if (gate && gate.done && gate.z < pos - 4 * SEG && gate.qid !== api.questionId) gate = null;
