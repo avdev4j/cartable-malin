@@ -74,7 +74,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
  * Lance un jeu d'action.
  * theme : « course » ou « fusee ». prepare(box) : renvoie les objets d'une partie (voir sources.js) ; elle peut
  * d'abord dessiner un choix dans box (les calculs). needsStart : afficher « C'est parti ! » avant (les mots).
- * createGame(api) : le jeu lui-même, qui renvoie { update(dt), draw(g, w, h), onQuestion(), onRight(i), onWrong(i) }.
+ * createGame(api) : le jeu lui-même, qui renvoie { update(dt), draw(g, w, h), onQuestion(), onRight(i), onWrong(i) },
+ * et s'il le faut destroy(). api.canvas est le canvas du jeu : La Route glisse dessous son canvas 3D.
  */
 export async function runAction(ctx, { theme, prepare, needsStart, createGame, instr, levelSize, levelName }) {
   const { el, t, root } = ctx;
@@ -252,6 +253,7 @@ export async function runAction(ctx, { theme, prepare, needsStart, createGame, i
       }
     },
     shake(n) { if (!calm) shake = Math.max(shake, n); },
+    get amount() { return shake; },
   };
   const updateParts = (dt) => {
     for (let i = parts.length - 1; i >= 0; i--) {
@@ -333,7 +335,7 @@ export async function runAction(ctx, { theme, prepare, needsStart, createGame, i
   };
 
   const api = {
-    t, ctx, calm, fx, input, drawChoice, textWidth, sizeFactor,
+    t, ctx, calm, fx, input, drawChoice, textWidth, sizeFactor, canvas,
     get speed() { return SPEEDS[settings.speed] * (calm ? 0.8 : 1); },
     get questionId() { return questionId; },
     get waiting() { return waiting || solved; },
@@ -559,6 +561,7 @@ export async function runAction(ctx, { theme, prepare, needsStart, createGame, i
     document.removeEventListener("keyup", onKey);
     document.removeEventListener("visibilitychange", onHide);
     window.removeEventListener("deviceorientation", onTilt);
+    if (game.destroy) game.destroy();
     delete root.__action;
   };
 }

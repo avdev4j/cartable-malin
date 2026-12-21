@@ -1,4 +1,6 @@
-/* La Route : une course vue de derrière la voiture, sur une route en fausse 3D (virages, côtes, décor qui défile).
+/* La Route : une course vue de derrière la voiture, sur une route avec des virages, des côtes et un décor qui défile.
+   Ce fichier tient les règles du jeu et la piste. L'image est en 3D (course3d.js, WebGL), chargée à part ;
+   tant qu'elle n'est pas là, ou si l'appareil ne sait pas faire de 3D, la route est dessinée ici en 2D.
    Des portiques portent les réponses : on passe sous le bon. La voiture ralentit toute seule avant chaque portique
    pour laisser le temps de lire. Plots et flaques ralentissent la voiture, sans jamais l'abîmer.
    Un niveau = un paysage (forêt, plage, montagne, nuit), qui change tous les 3 mots ou calculs. */
@@ -49,6 +51,22 @@ export function createCourse(api) {
   let obstacles = [];
   let nextObstacle = 40 * SEG;
   const land = () => LANDS[api.level % LANDS.length];
+  // La vue 3D arrive un instant après le début (gros fichier, chargé seulement ici). Sans elle, on dessine en 2D.
+  let view = null, closed = false;
+  if (api.canvas) {
+    import("./course3d.js").then((m) => {
+      if (closed) return;
+      view = m.createView3D({ canvas2d: api.canvas, api, lands: LANDS, track: { SEG, ROAD, PLAYER_Z, MAX, N, seg, hash }, onLost: () => { if (view) { view.destroy(); view = null; } } });
+    }).catch(() => { /* pas de 3D : la 2D reste */ });
+  }
+  const state = {
+    get pos() { return pos; }, get speed() { return speed; }, get playerX() { return playerX; }, get sky() { return sky; },
+    get boost() { return boost; }, get wobble() { return wobble; }, get time() { return time; },
+    get gate() { return gate; }, get obstacles() { return obstacles; }, get level() { return api.level; },
+  };
+  // Où partent les étincelles : sur la voiture, là où elle est à l'écran.
+  const carAt = (dy) => (view ? view.carScreen : { x: W / 2, y: H - dy });
+  let lastDt = 0;
   const shuffle = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
 
   function onQuestion() {
@@ -62,12 +80,12 @@ export function createCourse(api) {
   function onRight() {
     if (gate) gate.result = "right";
     boost = api.calm ? 0.6 : 1.4;
-    api.fx.burst(W / 2, H - 60, ["#ffd32a", "#ff9f43", "#2ecc71", "#ffffff"], 30, 320);
+    api.fx.burst(carAt(60).x, carAt(60).y, ["#ffd32a", "#ff9f43", "#2ecc71", "#ffffff"], 30, 320);
     api.fx.shake(5);
   }
   function onWrong() {
     if (gate) gate.result = "wrong";
-    api.fx.burst(W / 2, H - 50, ["#b8bccc", "#8fd3ff", "#ffffff"], 16, 160);
+    api.fx.burst(carAt(50).x, carAt(50).y, ["#b8bccc", "#8fd3ff", "#ffffff"], 16, 160);
     wobble = 0.5;
     respawn = 0.9;
   }
@@ -75,7 +93,7 @@ export function createCourse(api) {
 
   let W = 360, H = 400;
   function update(dt, w, h) {
-    W = w; H = h; time += dt;
+    W = w; H = h; time += dt; lastDt = dt;
     const top = MAX * api.speed;
     let target = top;
     if (gate && !gate.done) {
@@ -126,7 +144,7 @@ export function createCourse(api) {
         if (Math.abs(playerX - o.x) < 0.3) {
           slow = 0.8; wobble = 0.6;
           api.ctx.sfx.drop();
-          api.fx.burst(W / 2, H - 50, o.type === "puddle" ? ["#8fd3ff", "#4aa3df", "#ffffff"] : ["#ff9f43", "#ffd32a", "#8a5a2b"], 14, 180);
+          api.fx.burst(carAt(50).x, carAt(50).y, o.type === "puddle" ? ["#8fd3ff", "#4aa3df", "#ffffff"] : ["#ff9f43", "#ffd32a", "#8a5a2b"], 14, 180);
           api.fx.shake(7);
         }
       }
@@ -265,8 +283,27 @@ export function createCourse(api) {
     g.restore();
   }
 
+  function speedLines(g, w, h) {
+    if (boost > 0 && !api.calm) {
+      g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 2;
+      for (let i = 0; i < 10; i++) {
+        const a = hash(i + Math.floor(time * 20)) * Math.PI * 2;
+        const r0 = 60 + hash(i * 3 + Math.floor(time * 20)) * 80;
+        g.beginPath(); g.moveTo(w / 2 + Math.cos(a) * r0, h * 0.5 + Math.sin(a) * r0 * 0.6); g.lineTo(w / 2 + Math.cos(a) * (r0 + 70), h * 0.5 + Math.sin(a) * (r0 + 70) * 0.6); g.stroke();
+      }
+    }
+  }
+
   function draw(g, w, h) {
     W = w; H = h;
+    if (view) {
+      // La 3D est dessinée dessous, dans son propre canvas. Celui-ci ne garde que les étincelles et les traits de vitesse.
+      g.clearRect(-30, -30, w + 60, h + 60);
+      view.render(state, w, h, lastDt);
+      lastDt = 0; // en pause, update() ne tourne plus : la voiture ne doit plus bouger
+      speedLines(g, w, h);
+      return;
+    }
     background(g, w, h);
     const L = land();
     const night = api.level % LANDS.length === 3;
@@ -319,17 +356,12 @@ export function createCourse(api) {
       if (gate && Math.floor(gate.z / SEG) === d.i) drawGate(g, d.X1, d.Y1, d.k, w);
       g.restore();
     }
-    if (boost > 0 && !api.calm) {
-      g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 2;
-      for (let i = 0; i < 10; i++) {
-        const a = hash(i + Math.floor(time * 20)) * Math.PI * 2;
-        const r0 = 60 + hash(i * 3 + Math.floor(time * 20)) * 80;
-        g.beginPath(); g.moveTo(w / 2 + Math.cos(a) * r0, h * 0.5 + Math.sin(a) * r0 * 0.6); g.lineTo(w / 2 + Math.cos(a) * (r0 + 70), h * 0.5 + Math.sin(a) * (r0 + 70) * 0.6); g.stroke();
-      }
-    }
+    speedLines(g, w, h);
     if (night) { g.fillStyle = "rgba(255, 240, 180, .12)"; g.beginPath(); g.moveTo(w / 2 - 40, h - 40); g.lineTo(w / 2 - 160, h * 0.55); g.lineTo(w / 2 + 160, h * 0.55); g.lineTo(w / 2 + 40, h - 40); g.fill(); }
     car(g, w, h);
   }
 
-  return { update, draw, onQuestion, onRight, onWrong, onSkip };
+  function destroy() { closed = true; if (view) { view.destroy(); view = null; } }
+
+  return { update, draw, onQuestion, onRight, onWrong, onSkip, destroy };
 }
