@@ -7,6 +7,7 @@ import { gphOn } from "./letters.js";
 import { renderRound } from "./spell.js";
 import { play, round, SLOT_KINDS } from "./state.js";
 import { sylLayoutSize } from "./syllables.js";
+import { clearWrite, hintWrite } from "./write.js";
 
 /** Première fois qu'un enfant joue avec des tuiles : une main montre le geste (toucher ou glisser une lettre dans une case).
  *  Une seule fois par enfant et par appareil ; jamais en mode calme ; sans mouvement si l'appareil demande moins d'animations. */
@@ -55,17 +56,18 @@ export function setHintReady(ready) {
   round.hintReady = ready;
   const b = $("hint-btn");
   b.classList.toggle("waiting", !ready);
-  b.setAttribute("aria-label", ready ? (round.isSyl ? t("Indice : placer la syllabe suivante") : t("Indice : placer la lettre suivante")) : t("Indice : essaie d'abord, puis valide"));
+  b.setAttribute("aria-label", ready ? (round.write ? t("Indice : écrire la lettre suivante") : round.isSyl ? t("Indice : placer la syllabe suivante") : t("Indice : placer la lettre suivante")) : t("Indice : essaie d'abord, puis valide"));
 }
 
 export function giveHint() {
   if (!round || round.done) return;
   if (!round.hintReady) {
-    const msg = round.isSyl ? t("Pose d'abord une syllabe toi-même. Ensuite, l'ampoule pourra t'aider 💡") : t("Pose d'abord une lettre toi-même. Ensuite, l'ampoule pourra t'aider 💡");
+    const msg = round.write ? t("Écris d'abord une lettre toi-même. Ensuite, l'ampoule pourra t'aider 💡") : round.isSyl ? t("Pose d'abord une syllabe toi-même. Ensuite, l'ampoule pourra t'aider 💡") : t("Pose d'abord une lettre toi-même. Ensuite, l'ampoule pourra t'aider 💡");
     setFeedback(msg, "");
-    readFeedback(msg, round.isSyl ? null : "hint_wait");
+    readFeedback(msg, round.isSyl || round.write ? null : "hint_wait");
     return;
   }
+  if (round.write) return hintWrite();
   const i = round.slots.findIndex((s, k) => !round.locked[k] && !isRight(k));
   if (i < 0) return;
   const s = round.slots[i];
@@ -293,7 +295,9 @@ function onPointerCancel() { endDrag(); }
 
 /** Remet toutes les lettres posées (non verrouillées) sur le plateau. */
 export function clearAll() {
-  if (!round || round.done || round.choice) return;
+  if (!round || round.done) return;
+  if (round.write) return clearWrite();
+  if (round.choice) return;
   let moved = false;
   round.placement.forEach((tid, i) => { if (tid != null && !round.locked[i]) { round.placement[i] = null; moved = true; } });
   if (!moved) return;

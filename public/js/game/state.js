@@ -29,12 +29,15 @@ export const choiceWrong = () => (play.path ? CHOICE_WRONG[play.level] ?? 2 : 2)
 
 /** Types de mission qui utilisent les cases et les tuiles ; les autres proposent 3 réponses. */
 export const SLOT_KINDS = ["spell", "missing", "syllables"];
+/** Types de mission avec l'ampoule au niveau « avec aide ». */
+export const HINT_KINDS = [...SLOT_KINDS, "write"];
 
 export const INSTRUCTIONS = {
   spell: "Écoute le mot, puis range les lettres dans les cases.",
   missing: "Écoute le mot, puis mets les lettres qui manquent.",
   choose: "Écoute le mot, puis touche celui qui est bien écrit.",
   syllables: "Écoute les mots, puis range les syllabes dans les cases.",
+  write: "Écoute le mot, puis écris-le avec le clavier.",
   mult: "Trouve le résultat du calcul.",
   mult_type: "Écris le résultat du calcul avec les chiffres.",
   mult_fill: "Remplis le premier groupe, puis copie-le autant de fois qu'il faut.",
@@ -52,5 +55,5 @@ export const manualPace = () => play && play.settings.pace === "manual";
 export const waitForNext = () => manualPace() || (play && play.kind === "mult");
 export const calm = () => play && play.settings.calm;
 
-export const KIND_ICONS = { spell: "🔤", missing: "🧩", choose: "👀", syllables: "🧱" };
-export const STEP_NAMES = { spell: "Recomposer le mot", missing: "Lettres manquantes", choose: "Le bon mot parmi 3", syllables: "Assembler les syllabes" };
+export const KIND_ICONS = { spell: "🔤", missing: "🧩", choose: "👀", syllables: "🧱", write: "✍️" };
+export const STEP_NAMES = { spell: "Recomposer le mot", missing: "Lettres manquantes", choose: "Le bon mot parmi 3", syllables: "Assembler les syllabes", write: "Écrire le mot" };

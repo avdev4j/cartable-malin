@@ -17,7 +17,7 @@ const META = "io.modelcontextprotocol/";
 const INSTRUCTIONS = `Cartable Malin helps children with dyslexia, dysgraphia, attention or other special needs, and beginning readers, with their homework.
 You act for one adult account (a "guide": parent, speech therapist or teacher; never call them "parent").
 - A mission is for one child and uses one kind of exercise. Never mix words and calculation, and never mix French and English words in one mission.
-- Word kinds: spell (rebuild the word with letter tiles), missing (missing letters), choose (pick the right word), syllables (put syllables together), path (2 to 4 word steps in a row).
+- Word kinds: spell (rebuild the word with letter tiles), missing (missing letters), choose (pick the right word), syllables (put syllables together), write (hear the word, then type it alone on a keyboard; levels help or normal, never shows the word first), path (2 to 4 word steps in a row).
 - Other kinds: mult (multiplication tables), read (a text to read).
 - Levels: help (letters of the word + hint bulb), normal, advanced (extra letters). Modes: immediate (correction after each word) or continuous.
 - There is no scoring for the child: no stars, points or penalties. Stats are for the adult only.
@@ -57,7 +57,7 @@ const SETTINGS_SCHEMA = obj({
 const MISSION_FIELDS = {
   child_id: str("The child's id (or their first name)"),
   name: str("Mission name (default: « Mission du <date> »)"),
-  kind: str("Kind of exercise", { enum: ["spell", "missing", "choose", "syllables", "path", "mult", "read"] }),
+  kind: str("Kind of exercise", { enum: ["spell", "missing", "choose", "syllables", "write", "path", "mult", "read"] }),
   mode: str("immediate: correction after each word; continuous: at the end", { enum: ["immediate", "continuous"] }),
   level: str("help, normal or advanced", { enum: ["help", "normal", "advanced"] }),
   article: bool("Also show the article (le, la, un…) with the word"),
@@ -68,7 +68,7 @@ const MISSION_FIELDS = {
   show_model: bool("Word kinds: show the word before the exercise"),
   model_time: int("Seconds the word stays on screen (0: until the child taps)", { enum: [0, 3, 5, 10] }),
   syl_max: int("syllables: words on one screen at most", { enum: [2, 3, 4, 5] }),
-  steps: arr(obj({ kind: str("Step kind", { enum: ["choose", "syllables", "missing", "spell"] }), level: str("Step level", { enum: ["help", "normal", "advanced"] }) }, ["kind"]),
+  steps: arr(obj({ kind: str("Step kind", { enum: ["choose", "syllables", "missing", "spell", "write"] }), level: str("Step level", { enum: ["help", "normal", "advanced"] }) }, ["kind"]),
     "path: 2 to 4 steps", { minItems: 2, maxItems: 4 }),
   tables: arr({ type: "integer", minimum: 1, maximum: 10 }, "mult: tables (1 to 10)"),
   count: int("mult: number of questions", { enum: [3, 5, 10, 15, 20, 30] }),

@@ -58,7 +58,7 @@ export function renderSessions() {
             el("div", { className: "badges" },
               el("span", { className: "badge", textContent: `${kind.icon} ${kind.label}` }),
               read ? null : el("span", { className: "badge", textContent: s.mode === "continuous" ? t("⏩ Continu") : t("🎯 Correction immédiate") }),
-              ["spell", "missing", "syllables"].includes(s.kind || "spell") ? el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }) : null,
+              ["spell", "missing", "syllables", "write"].includes(s.kind || "spell") ? el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }) : null,
               s.kind === "path" ? el("span", { className: "badge", textContent: stepsText(s.config.steps) }) : null,
               mult ? el("span", { className: "badge", textContent: multStepsText(multStepsOf(s.config)) }) : null,
             ),

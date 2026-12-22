@@ -36,6 +36,7 @@
   <link rel="modulepreload" href="/js/game/state.js">
   <link rel="modulepreload" href="/js/game/syllables.js">
   <link rel="modulepreload" href="/js/game/tiles.js">
+  <link rel="modulepreload" href="/js/game/write.js">
   <link rel="modulepreload" href="/js/graphemes.js">
   <link rel="modulepreload" href="/js/dashboard.js">
   <link rel="modulepreload" href="/js/dashboard/children.js">
@@ -346,7 +347,7 @@
                 <span class="mode-box">
                   <span class="mode-icon">💡</span>
                   <strong>Avec aide</strong>
-                  <small>Seulement les lettres du mot, et une ampoule qui place la lettre suivante.</small>
+                  <small id="session-level-help-text">Seulement les lettres du mot, et une ampoule qui place la lettre suivante.</small>
                 </span>
               </label>
               <label class="mode">
@@ -354,10 +355,10 @@
                 <span class="mode-box">
                   <span class="mode-icon">✏️</span>
                   <strong>Normal</strong>
-                  <small>Seulement les lettres du mot, sans ampoule.</small>
+                  <small id="session-level-normal-text">Seulement les lettres du mot, sans ampoule.</small>
                 </span>
               </label>
-              <label class="mode">
+              <label id="session-level-advanced" class="mode">
                 <input type="radio" name="session-level" value="advanced">
                 <span class="mode-box">
                   <span class="mode-icon">🚀</span>
@@ -378,7 +379,7 @@
               </select>
             </label>
           </div>
-          <label id="session-article-field" class="check"><input type="checkbox" id="session-article"> Recomposer aussi l'article (« la », « le », « l' »…), pas seulement le nom</label>
+          <label id="session-article-field" class="check"><input type="checkbox" id="session-article"> <span id="session-article-text">Recomposer aussi l'article (« la », « le », « l' »…), pas seulement le nom</span></label>
           <div id="session-mode-field" class="field">Mode
             <div class="modes">
               <label class="mode">

@@ -61,7 +61,7 @@ const SERIES = 10;
 // Parcours : plusieurs étapes sur la même liste de mots, enchaînées dans la même séance
 // ---------------------------------------------------------------------------
 /** Activités possibles pour une étape de parcours (jamais les tables : on ne mélange pas mots et calcul). */
-const STEP_KINDS = ["choose", "syllables", "missing", "spell"];
+const STEP_KINDS = ["choose", "syllables", "missing", "spell", "write"];
 const MAX_STEPS = 4;
 /** Une partie de parcours est finie quand elle a des résultats à la dernière étape. */
 export const FINISHED = "(s.kind != 'path' OR r.step = json_array_length(json_extract(s.config, '$.steps')))";
@@ -178,7 +178,7 @@ async function stepPayload(db, s, wordsBase = "/api/words") {
 // ---------------------------------------------------------------------------
 // Types de mission, tables de multiplication, autocollants
 // ---------------------------------------------------------------------------
-const KINDS = ["spell", "missing", "choose", "syllables", "mult", "path", "read"];
+const KINDS = ["spell", "missing", "choose", "syllables", "write", "mult", "path", "read"];
 
 // ---------------------------------------------------------------------------
 // Lecture d'un texte : le guide colle (ou scanne) un texte, l'app le met en forme pour l'enfant.
@@ -246,6 +246,9 @@ export function multPair(id) {
   return m && +m[1] <= 12 && +m[2] <= 12 ? [+m[1], +m[2]] : null;
 }
 
+/** Niveau connu, ou « normal ». Écrire le mot n'a pas de niveau avancé : il n'y a pas de lettres à ajouter. */
+const levelOf = (kind, level) => ((kind === "write" ? ["help", "normal"] : ["help", "normal", "advanced"]).includes(level) ? level : "normal");
+
 async function validSession(db, parent, b) {
   const pid = parent.id;
   const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(String(b.child_id || ""), pid).first();
@@ -281,13 +284,13 @@ async function validSession(db, parent, b) {
       const raw = (Array.isArray(b.config?.steps) ? b.config.steps : []).slice(0, MAX_STEPS);
       if (raw.some((st) => !st || !STEP_KINDS.includes(st.kind))) fail(400, "Chaque étape est une activité de mots");
       // Chaque étape a son niveau ; pour le bon mot parmi 3, il fixe le nombre de mots proposés (2, 3 ou 4).
-      const steps = raw.map((st) => ({ kind: st.kind, level: ["help", "normal", "advanced"].includes(st.level) ? st.level : "normal" }));
+      const steps = raw.map((st) => ({ kind: st.kind, level: levelOf(st.kind, st.level) }));
       if (steps.length < 2) fail(400, "Un parcours a au moins 2 étapes");
       config.steps = steps;
     }
   }
   const name = (typeof b.name === "string" && b.name.trim()) ? cleanName(b.name, "Le nom") : "Mission du " + new Date().toLocaleDateString("fr-FR");
-  const level = ["help", "normal", "advanced"].includes(b.level) ? b.level : "normal";
+  const level = levelOf(kind, b.level);
   const article = b.article === true || b.article === 1 ? 1 : 0;
   return { child_id: child.id, mode, word_ids: ids, name, level, review: 0, article, kind, config };
 }
