@@ -33,7 +33,9 @@ export async function body(request) {
 }
 export function cleanEmail(v) {
   const e = String(v || "").trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) || e.length > 200) fail(400, "Adresse e-mail invalide");
+  // Longueur vérifiée d'abord, puis « nom@domaine.fin » sans expression régulière lente sur un texte piégé.
+  const [name, domain, ...more] = e.length > 200 || /\s/.test(e) ? [] : e.split("@");
+  if (!name || !domain || more.length || !domain.slice(1, -1).includes(".")) fail(400, "Adresse e-mail invalide");
   return e;
 }
 export function cleanName(v, label) {

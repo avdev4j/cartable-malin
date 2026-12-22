@@ -16,6 +16,7 @@ export function readFeedback(text, key) {
 }
 /** Premier mot : la consigne est lue avant le mot (si « lire à voix haute »). */
 export function sayFirst() {
+  if (!play) return; // l'enfant a quitté la mission entre-temps
   if (play.settings.read_aloud && !play.saidInstr.has(play.instrKey)) {
     play.saidInstr.add(play.instrKey);
     sayText(INSTRUCTIONS[play.instrKey.replace("instr_", "")], play.instrKey, () => setTimeout(sayWord, 200));
