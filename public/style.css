@@ -583,6 +583,9 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 .kid-session-info { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .kid-session-name { font-size: 24px; font-weight: 700; }
 .kid-session-meta { color: var(--muted); }
+.kid-due { font-weight: 700; color: #7a3a00; }
+.badge.due { background: #fff3e0; color: #7a3a00; }
+.due-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .kid-session .btn-play { width: 84px; height: 84px; border-radius: 50%; font-size: 36px; padding: 0; flex: none; }
 .kid-session.done .kid-session-name::after { content: " ✅"; }
 

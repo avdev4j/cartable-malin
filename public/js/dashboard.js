@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { openChildWizard, renderChildren } from "./dashboard/children.js";
 import {
-  contentReady, missionPages, newDraft, renderKind, renderOptionsSummary, renderSessionForm, renderSessionNext, renderSteps, renderSylField,
+  contentReady, missionPages, newDraft, renderDue, renderKind, renderOptionsSummary, renderSessionForm, renderSessionNext, renderSteps, renderSylField,
   renderWordPicker, stepPage, updateCreateButton,
 } from "./dashboard/mission-form.js";
 import { renderRead, renderReadCount, scanPage } from "./dashboard/mission-read.js";
@@ -94,6 +94,8 @@ export function initDashboard() {
   $("session-back").addEventListener("click", () => stepPage(-1));
   $("session-forward").addEventListener("click", () => stepPage(1));
   $("session-name").addEventListener("input", (e) => { state.draft.name = e.target.value; });
+  $("session-due").addEventListener("input", (e) => { state.draft.due_on = e.target.value; renderDue(); renderOptionsSummary(); });
+  $("session-due-clear").addEventListener("click", () => { state.draft.due_on = ""; renderDue(); renderOptionsSummary(); $("session-due").focus(); });
   document.querySelectorAll('input[name="session-mode"]').forEach((r) =>
     r.addEventListener("change", () => { state.draft.mode = r.value; renderOptionsSummary(); }));
   document.querySelectorAll('input[name="session-level"]').forEach((r) =>
@@ -154,7 +156,7 @@ export function initDashboard() {
     const pages = missionPages();
     if (!d.id && d.page !== pages[pages.length - 1]) { if (!$("session-forward").disabled) stepPage(1); return; }
     if (!contentReady(d)) return;
-    const payload = { child_id: d.child_id, mode: d.mode, level: d.level, article: d.article, word_ids: d.kind === "read" ? [] : d.word_ids, name: d.name, kind: d.kind,
+    const payload = { child_id: d.child_id, mode: d.mode, level: d.level, article: d.article, word_ids: d.kind === "read" ? [] : d.word_ids, name: d.name, due_on: d.due_on || null, kind: d.kind,
       config: d.kind === "read" ? { text: d.config.text, lang: d.lang, format: d.config.format } : d.config };
     if (d.id) {
       await run(() => api.patch(`/api/sessions/${d.id}`, payload));

@@ -7,6 +7,23 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-23",
+    title: "Une date « à faire pour »",
+    items: [
+      "📅 Tu peux donner une date à une mission, dans les derniers réglages. Elle est facultative.",
+      "👉 L'enfant voit « Pour demain » ou « Pour jeudi » sur la mission. La plus urgente passe en premier.",
+      "Si la date est passée, l'enfant lit « Dès que tu peux », sans autre rappel.",
+    ],
+    en: {
+      title: "A due date for missions",
+      items: [
+        "📅 You can give a mission a date, in the last settings. It's optional.",
+        "👉 The child sees « For tomorrow » or « For Thursday » on the mission. The most urgent one comes first.",
+        "If the date has passed, the child reads « As soon as you can », with no other reminder.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-23",
     title: "Écrire le mot au clavier",
     items: [
       "✍️ Nouvelle activité : « Écrire le mot ». L'enfant écoute le mot, puis l'écrit seul, sans tuiles et sans modèle.",

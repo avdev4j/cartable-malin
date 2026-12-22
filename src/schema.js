@@ -9,7 +9,7 @@ import { wordKey } from "./words.js";
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 20;
+const SCHEMA_VERSION = 21;
 
 export async function ensureSchema(env) {
   if (schemaReady) return;
@@ -270,5 +270,9 @@ async function migrate(db, version) {
   if (version < 20) {
     // Jours joués gardés quand le guide remet les stats à zéro : l'album d'autocollants de l'enfant ne se vide pas.
     await tryRun("CREATE TABLE IF NOT EXISTS play_days (child_id TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (child_id, day))");
+  }
+  if (version < 21) {
+    // « À faire pour » : la date d'une mission (AAAA-MM-JJ), ou rien.
+    await tryRun("ALTER TABLE sessions ADD COLUMN due_on TEXT");
   }
 }

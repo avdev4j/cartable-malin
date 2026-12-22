@@ -2,6 +2,7 @@
 import { api } from "../api.js";
 import { showDashboard } from "../dashboard.js";
 import { t, tn } from "../i18n.js";
+import { dueText } from "../due.js";
 import { $, askConfirm, el, KIND_GROUPS, KINDS } from "../util.js";
 import { AVATARS, createChild, openAccess } from "./children.js";
 import { countWords, multStepsOf, multStepsText, newDraft, openDraft, renderSessionForm, renderSessionNext, stepsText } from "./mission-form.js";
@@ -56,6 +57,7 @@ export function renderSessions() {
           el("div", { className: "session-info" },
             el("strong", { textContent: s.name }),
             el("div", { className: "badges" },
+              s.due_on ? el("span", { className: "badge due", textContent: "📅 " + dueText(s.due_on) }) : null,
               el("span", { className: "badge", textContent: `${kind.icon} ${kind.label}` }),
               read ? null : el("span", { className: "badge", textContent: s.mode === "continuous" ? t("⏩ Continu") : t("🎯 Correction immédiate") }),
               ["spell", "missing", "syllables", "write"].includes(s.kind || "spell") ? el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }) : null,
