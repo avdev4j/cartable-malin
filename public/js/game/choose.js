@@ -1,0 +1,82 @@
+/* Activité « le bon mot parmi 3 » (et le résultat d'un calcul parmi 3). */
+import { sfx, speech } from "../audio.js";
+import { t } from "../i18n.js";
+import { $, displayText, el, shuffle, wordDistractors } from "../util.js";
+import { celebrate, cheer, readFeedback, sayFirst, setFeedback } from "./feedback.js";
+import { choiceLetters } from "./letters.js";
+import { showModel } from "./model.js";
+import { multSay } from "./mult.js";
+import { nextWord, renderProgress } from "./round.js";
+import { calm, choiceWrong, listName, play, round, run, setRound, wordLang } from "./state.js";
+
+// --- Bon mot parmi 3, tables de multiplication -------------------------------
+export function startChoiceRound(word) {
+  // Le bon mot parmi 3 : « Avec aide » n'en propose que 2, « Avancé » en propose 4 (étape de parcours).
+  const options = play.kind === "mult" ? multOptions(word) : [word.text, ...wordDistractors(word.text, choiceWrong(), wordLang(word))];
+  setRound({ word, choice: true, options: shuffle(options.map((text) => ({ text, wrong: false }))), attempts: 0, hints: 0, firstAnswer: null, done: false, chars: displayText(word.text), fixedUpTo: 0, slots: [] });
+  renderProgress();
+  $("list-name").textContent = listName(run.list);
+  $("prompt").textContent = play.kind === "mult" ? `${word.prompt} = ?` : "";
+  setFeedback("");
+  $("skip-btn").disabled = false;
+  $("next-word-btn").classList.add("hidden");
+  $("clear-btn").classList.add("hidden");
+  const model = play.kind === "choose" && play.show_model;
+  $("model-again").classList.toggle("hidden", !model);
+  renderChoices();
+  if (model) showModel();
+  else setTimeout(sayFirst, 350);
+}
+
+export function renderChoices() {
+  const right = round.word.text;
+  $("choices").replaceChildren(...round.options.map((o) => el("button", {
+    type: "button",
+    className: "choice-answer" + (play.kind === "mult" ? " number" : "") + (o.wrong ? " wrong" : "") + (round.done && o.text === right ? " right" : ""),
+    disabled: round.done || o.wrong,
+    "aria-label": (o.wrong ? t("Faux : ") : "") + o.text,
+    onclick: () => pickChoice(o),
+  }, ...(play.kind === "mult" ? [o.text] : choiceLetters(o.text, wordLang(round.word))))));
+}
+
+function pickChoice(o) {
+  if (!round || round.done || o.wrong) return;
+  round.attempts++;
+  if (round.firstAnswer == null) round.firstAnswer = o.text;
+  const good = o.text === round.word.text;
+  if (play.mode === "continuous") {
+    round.done = true;
+    run.results.push({ word: round.word, success: good, attempts: 1, hints: 0, firstAnswer: round.firstAnswer, chosen: o.text });
+    sfx.drop();
+    renderChoices();
+    nextWord(400);
+    return;
+  }
+  if (good) {
+    round.done = true;
+    run.results.push({ word: round.word, success: round.attempts === 1, attempts: round.attempts, hints: 0, firstAnswer: round.firstAnswer });
+    renderChoices();
+    const c = cheer();
+    setFeedback(c, "good");
+    sfx.good();
+    celebrate(24);
+    if (play.kind === "mult") speech.say(`${multSay(round.word)}, ${round.word.text}`);
+    else readFeedback(c, "bravo");
+    nextWord(1600);
+  } else {
+    o.wrong = true;
+    renderChoices();
+    const msg = t("Pas tout à fait ! Essaie une autre réponse.");
+    setFeedback(msg, "bad");
+    if (!calm()) sfx.bad();
+    readFeedback(msg, "try_other");
+  }
+}
+
+/** Réponses proches pour une multiplication : la table d'à côté, le nombre d'à côté. */
+function multOptions(w) {
+  const right = w.a * w.b;
+  const near = [w.a * (w.b + 1), w.a * (w.b - 1), (w.a + 1) * w.b, (w.a - 1) * w.b, right + 1, right - 1, right + 10, right - 10]
+    .filter((n) => n > 0 && n !== right);
+  return [String(right), ...shuffle([...new Set(near)]).slice(0, 2).map(String)];
+}

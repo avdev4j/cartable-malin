@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { signup, uniqueEmail, PASSWORD, trackErrors, acceptDialogs } from "./helpers.mjs";
 
-const BASE = "http://localhost:8788";
+const BASE = `http://localhost:${process.env.PW_PORT || 8788}`;
 
 test("en-têtes de sécurité sur l'app et l'API", async ({ request }) => {
   const page = await request.get("/");
