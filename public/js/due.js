@@ -1,12 +1,12 @@
 /* « À faire pour » : la date d'une mission, dite avec des mots simples, et l'ordre des missions de l'enfant. */
-import { locale, t } from "./i18n.js";
+import { getLang, locale, t } from "./i18n.js";
 
 /** Nombre de jours entre aujourd'hui (à l'heure de l'appareil) et une date AAAA-MM-JJ : 0 aujourd'hui, 1 demain, -1 hier. */
 export function daysLeft(due, now = new Date()) {
   const [y, m, d] = due.split("-").map(Number);
   return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
 }
-const dated = (due, options) => { const [y, m, d] = due.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(locale(), options); };
+const dated = (due, options) => { const [y, m, d] = due.split("-").map(Number); const text = new Date(y, m - 1, d).toLocaleDateString(locale(), options); return d === 1 && getLang() === "fr" ? text.replace(/\b1 /, "1er ") : text; };
 
 /** Pour l'adulte : « Pour demain », « Pour jeudi 24 décembre ». */
 export function dueText(due) {

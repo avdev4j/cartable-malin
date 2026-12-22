@@ -57,7 +57,7 @@ export function renderSessions() {
           el("div", { className: "session-info" },
             el("strong", { textContent: s.name }),
             el("div", { className: "badges" },
-              s.due_on ? el("span", { className: "badge due", textContent: "📅 " + dueText(s.due_on) }) : null,
+              s.due_on && !s.plays ? el("span", { className: "badge due", textContent: "📅 " + dueText(s.due_on) }) : null,
               el("span", { className: "badge", textContent: `${kind.icon} ${kind.label}` }),
               read ? null : el("span", { className: "badge", textContent: s.mode === "continuous" ? t("⏩ Continu") : t("🎯 Correction immédiate") }),
               ["spell", "missing", "syllables", "write"].includes(s.kind || "spell") ? el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }) : null,

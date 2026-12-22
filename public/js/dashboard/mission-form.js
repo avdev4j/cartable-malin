@@ -34,8 +34,9 @@ export function renderSessionNext() {
 /** « À faire pour » : la date choisie, dite en toutes lettres pour la vérifier d'un coup d'œil. */
 export function renderDue() {
   const v = state.draft.due_on || "";
-  if ($("session-due").value !== v) $("session-due").value = v;
-  $("session-due-clear").classList.toggle("hidden", !v);
+  const input = $("session-due");
+  if (input.value !== v) input.value = v;
+  $("session-due-clear").classList.toggle("hidden", !v && !input.validity.badInput);
 }
 
 /** Rappel en tête de la dernière page de l'assistant : pour qui, quelle activité, combien de mots. */

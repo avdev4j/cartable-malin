@@ -95,7 +95,7 @@ export function initDashboard() {
   $("session-forward").addEventListener("click", () => stepPage(1));
   $("session-name").addEventListener("input", (e) => { state.draft.name = e.target.value; });
   $("session-due").addEventListener("input", (e) => { state.draft.due_on = e.target.value; renderDue(); renderOptionsSummary(); });
-  $("session-due-clear").addEventListener("click", () => { state.draft.due_on = ""; renderDue(); renderOptionsSummary(); $("session-due").focus(); });
+  $("session-due-clear").addEventListener("click", () => { state.draft.due_on = ""; $("session-due").value = ""; renderDue(); renderOptionsSummary(); $("session-due").focus(); });
   document.querySelectorAll('input[name="session-mode"]').forEach((r) =>
     r.addEventListener("change", () => { state.draft.mode = r.value; renderOptionsSummary(); }));
   document.querySelectorAll('input[name="session-level"]').forEach((r) =>
@@ -156,6 +156,13 @@ export function initDashboard() {
     const pages = missionPages();
     if (!d.id && d.page !== pages[pages.length - 1]) { if (!$("session-forward").disabled) stepPage(1); return; }
     if (!contentReady(d)) return;
+    if ($("session-due").validity.badInput) { // date commencée : le champ renvoie du vide, elle serait perdue sans le dire
+      toast(t("La date « à faire pour » n'est pas complète."), "bad");
+      d.page = pages[pages.length - 1];
+      renderSessionForm();
+      $("session-due").focus();
+      return;
+    }
     const payload = { child_id: d.child_id, mode: d.mode, level: d.level, article: d.article, word_ids: d.kind === "read" ? [] : d.word_ids, name: d.name, due_on: d.due_on || null, kind: d.kind,
       config: d.kind === "read" ? { text: d.config.text, lang: d.lang, format: d.config.format } : d.config };
     if (d.id) {

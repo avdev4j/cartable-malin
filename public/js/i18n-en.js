@@ -839,6 +839,7 @@ export const EN = {
   "Pour demain": "For tomorrow",
   "Pour {day}": "For {day}",
   "Dès que tu peux": "As soon as you can",
+  "La date « à faire pour » n'est pas complète.": "The due date isn't complete.",
   "Date invalide": "Invalid date",
 
   // --- Écrire le mot au clavier --------------------------------------------------------------

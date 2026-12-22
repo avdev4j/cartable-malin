@@ -41,6 +41,7 @@ test("à faire pour : mission du jour après ce qui est pour demain, avant le re
     return byUrgency([{ id: "daily", daily: true }, { id: "a" }, { id: "later", due_on: later }, { id: "tomorrow", due_on: tomorrow }]).map((s) => s.id);
   }, [day(1), day(4)]);
   expect(order).toEqual(["tomorrow", "daily", "later", "a"]);
+  expect(await page.evaluate(async () => (await import("/js/due.js")).dueText("2098-02-01"))).toBe("Pour samedi 1er février 2098");
 });
 
 test("à faire pour : choisir, garder et enlever la date dans le formulaire", async ({ page }) => {
@@ -59,6 +60,14 @@ test("à faire pour : choisir, garder et enlever la date dans le formulaire", as
   await page.click("#session-forward");
   await expect(page.locator("#session-due")).toHaveValue(day(1));
   await expect(page.locator("#session-recap")).toContainText("Pour demain");
+  // Une date incomplète n'est pas enregistrée comme « sans date » (WebKit n'a pas de champ à compléter au clavier).
+  if (test.info().project.name === "chromium") {
+    await page.focus("#session-due");
+    await page.keyboard.press("Backspace");
+    await page.click("#session-create");
+    await expect(page.getByText("n'est pas complète")).toBeVisible();
+    expect((await get()).due_on).toBe(day(1));
+  }
   await page.fill("#session-due", day(0));
   await page.click("#session-create");
   await expect(page.locator(".badge.due")).toHaveText("📅 Pour aujourd'hui");
