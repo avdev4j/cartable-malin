@@ -110,6 +110,8 @@ export function tidy(text, lang = "fr") {
     .replace(/[|¦_]/g, "")
     .replace(/,(?=\p{L})/gu, ", ")
     .replace(/[ \t]{2,}/g, " ");
+  // « Il » est parfois lu « I ! » : un « I » seul suivi d'un mot en minuscules n'existe pas en français.
+  if (lang === "fr") s = s.replace(/(^|\s)I ?!(?= \p{Ll})/gu, "$1Il");
   if (lang === "fr") s = s.replace(/(\p{L})([!?;:»])/gu, "$1 $2").replace(/(«)(\p{L})/gu, "$1 $2");
   return s.replace(/ +\n/g, "\n").replace(/\n +/g, "\n").trim();
 }

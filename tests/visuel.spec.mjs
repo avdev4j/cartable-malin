@@ -111,7 +111,9 @@ async function check(page, testInfo, label) {
   await expect(page.locator(".empty", { hasText: "Chargement" })).toHaveCount(0, { timeout: 10000 });
   await page.waitForTimeout(500);
   const file = testInfo.outputPath(`${label}.png`);
-  await page.screenshot({ path: file, fullPage: true, animations: "disabled" });
+  // Une image ne dépasse pas 32 767 pixels de haut (WebKit) : une page très longue est coupée en bas. La mise en page, elle, est vérifiée en entier.
+  const { width, height } = await page.evaluate(() => ({ width: innerWidth, height: Math.min(document.documentElement.scrollHeight, Math.floor(32000 / devicePixelRatio)) }));
+  await page.screenshot({ path: file, fullPage: true, clip: { x: 0, y: 0, width, height }, animations: "disabled" });
   await testInfo.attach(label, { path: file, contentType: "image/png" });
   // Copie dans captures/ : ce dossier est gardé par la CI, qu'il y ait une erreur ou non.
   fs.mkdirSync("captures", { recursive: true });

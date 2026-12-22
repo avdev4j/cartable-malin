@@ -164,10 +164,11 @@ test("lecture : le texte lu sur la photo est remis en forme", async ({ page }) =
       line(w("Il"), w("court"), w("vers"), w("sa"), w("ga-")),
       line(w("melle"), w("et"), w("mange"), w("tout.")),
     ] }] }];
-    return { text: pageText(blocks), tidy: tidy("Noël,Noël! Viens") };
+    return { text: pageText(blocks), tidy: tidy("Noël,Noël! Viens"), il: tidy("I ! rêve d'une souris.\nI! court. Ah ! oui") };
   });
   expect(out.text).toBe("Noël, Noël ! Viens, je t’appelle,\nEt je t’attends, le cœur battant.\nIl court vers sa gamelle et mange tout.");
   expect(out.tidy).toBe("Noël, Noël ! Viens");
+  expect(out.il).toBe("Il rêve d’une souris.\nIl court. Ah ! oui");
 });
 
 test("lecture : le serveur vérifie le texte, et l'enfant voit la mission dans sa liste", async ({ page }) => {
