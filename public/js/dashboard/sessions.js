@@ -5,7 +5,7 @@ import { t, tn } from "../i18n.js";
 import { dueText } from "../due.js";
 import { $, askConfirm, el, KIND_GROUPS, KINDS } from "../util.js";
 import { AVATARS, createChild, openAccess } from "./children.js";
-import { countWords, multStepsOf, multStepsText, newDraft, openDraft, renderSessionForm, renderSessionNext, stepsText } from "./mission-form.js";
+import { countWords, multStepsOf, multStepsText, sumsText, newDraft, openDraft, renderSessionForm, renderSessionNext, stepsText } from "./mission-form.js";
 import { excerpt } from "./mission-read.js";
 import { childLang, fold, langOf, LEVELS, plural, run, shuffleCopy, state, withFocus } from "./state.js";
 
@@ -47,7 +47,7 @@ export function renderSessions() {
       ...order.map((g) => mine.filter((s) => groupOf(s) === g)).filter((list) => list.length).map((list) => el("div", { className: "session-group" },
         el("h4", { className: "kind-group-title", textContent: KIND_GROUPS[groupOf(list[0])] }),
         el("ul", { className: "session-list" }, ...list.map((s) => {
-        const mult = s.kind === "mult";
+        const mult = s.kind === "mult" || s.kind === "calc";
         const read = s.kind === "read";
         const words = s.word_ids.map((id) => byId.get(id)).filter(Boolean);
         const preview = words.slice(0, 8).map((w) => w.text).join(" · ") + (words.length > 8 ? " …" : "");
@@ -67,7 +67,7 @@ export function renderSessions() {
             read
               ? el("span", { className: "row-meta read-excerpt", textContent: `${tn(countWords(s.config.text), "{n} mot", "{n} mots")} : ${excerpt(s.config.text)}` })
               : mult
-              ? el("span", { className: "row-meta", textContent: t("Tables de {tables}", { tables: (s.config.tables || []).join(", ") }) + " · " + plural(s.config.count || 10, "calcul") + (s.config.max && s.config.max !== 10 ? " · " + t("jusqu'à × {max}", { max: s.config.max }) : "") })
+              ? el("span", { className: "row-meta", textContent: sumsText(s.kind, s.config) + " · " + plural(s.config.count || 10, "calcul") + (s.kind === "mult" && s.config.max && s.config.max !== 10 ? " · " + t("jusqu'à × {max}", { max: s.config.max }) : "") })
               : words.length
               ? el("span", { className: "row-meta", textContent: `${plural(words.length, "mot")} : ${preview}` })
               : el("span", { className: "row-meta warn", textContent: t("⚠️ Aucun mot : modifie la mission pour en ajouter.") }),

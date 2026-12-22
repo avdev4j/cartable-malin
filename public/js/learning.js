@@ -97,6 +97,20 @@ export function learningCards(st, { onPlayDaily, onPlayDailyMult, onAdvance }) {
     ));
   }
 
+  // Additions et soustractions
+  const byOp = st.by_op || {};
+  const ops = [["add", "Additions"], ["sub", "Soustractions"]].filter(([k]) => byOp[k] && byOp[k].n);
+  if (ops.length) {
+    cards.push(el("div", { className: "card" },
+      el("h2", { textContent: t("➕ Additions et soustractions") }),
+      el("p", { className: "hint", textContent: t("Part de calculs réussis du premier coup.") }),
+      el("ul", { className: "feel-bars tag-bars" }, ...ops.map(([k, label]) => el("li", {},
+        el("span", { className: "feel-label", textContent: t(label) }),
+        el("span", { className: "bar" }, el("span", { className: "bar-fill", style: `width:${pct(byOp[k].ok, byOp[k].n)}%` })),
+        el("span", { className: "feel-n", textContent: `${pct(byOp[k].ok, byOp[k].n)} %` })))),
+    ));
+  }
+
   // Autocollants : la régularité
   if (st.stickers && st.stickers.days) {
     cards.push(el("div", { className: "card" },

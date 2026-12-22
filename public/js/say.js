@@ -15,6 +15,8 @@ export const PHRASES = [
   { key: "instr_write", text: "Écoute le mot, puis écris-le avec le clavier." },
   { key: "instr_mult", text: "Trouve le résultat du calcul." },
   { key: "instr_mult_type", text: "Écris le résultat du calcul avec les chiffres." },
+  { key: "instr_hole", text: "Trouve le nombre qui manque." },
+  { key: "instr_hole_type", text: "Écris le nombre qui manque avec les chiffres." },
   { key: "instr_mult_fill", text: "Remplis le premier groupe, puis copie-le autant de fois qu'il faut." },
   { key: "bravo", text: "Bravo !" },
   { key: "almost", text: "Presque ! Change les lettres marquées." },

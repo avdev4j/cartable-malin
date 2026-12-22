@@ -5,7 +5,7 @@ import { $, displayText, el, shuffle, wordDistractors } from "../util.js";
 import { celebrate, cheer, readFeedback, sayFirst, setFeedback } from "./feedback.js";
 import { choiceLetters } from "./letters.js";
 import { showModel } from "./model.js";
-import { multSay } from "./mult.js";
+import { multDone } from "./mult.js";
 import { nextWord, renderProgress } from "./round.js";
 import { calm, choiceWrong, listName, play, round, run, setRound, wordLang } from "./state.js";
 
@@ -16,7 +16,7 @@ export function startChoiceRound(word) {
   setRound({ word, choice: true, options: shuffle(options.map((text) => ({ text, wrong: false }))), attempts: 0, hints: 0, firstAnswer: null, done: false, chars: displayText(word.text), fixedUpTo: 0, slots: [] });
   renderProgress();
   $("list-name").textContent = listName(run.list);
-  $("prompt").textContent = play.kind === "mult" ? `${word.prompt} = ?` : "";
+  $("prompt").textContent = play.kind === "mult" ? word.asked : "";
   setFeedback("");
   $("skip-btn").disabled = false;
   $("next-word-btn").classList.add("hidden");
@@ -60,7 +60,7 @@ function pickChoice(o) {
     setFeedback(c, "good");
     sfx.good();
     celebrate(24);
-    if (play.kind === "mult") speech.say(`${multSay(round.word)}, ${round.word.text}`);
+    if (play.kind === "mult") speech.say(multDone(round.word));
     else readFeedback(c, "bravo");
     nextWord(1600);
   } else {
@@ -73,10 +73,11 @@ function pickChoice(o) {
   }
 }
 
-/** Réponses proches pour une multiplication : la table d'à côté, le nombre d'à côté. */
+/** Réponses proches : la table d'à côté, le nombre d'à côté, la dizaine oubliée. */
 function multOptions(w) {
+  if (w.hole) return near3(w.b, [w.b + 1, w.b - 1, w.b + 2, w.b - 2]);
+  if (w.op !== "x") return near3(w.total, [w.total + 1, w.total - 1, w.total + 2, ...(w.total >= 10 ? [w.total - 10] : []), ...(w.total > 5 ? [w.total + 10] : []), w.op === "-" ? w.a + w.b : Math.abs(w.a - w.b)]);
   const right = w.a * w.b;
-  const near = [w.a * (w.b + 1), w.a * (w.b - 1), (w.a + 1) * w.b, (w.a - 1) * w.b, right + 1, right - 1, right + 10, right - 10]
-    .filter((n) => n > 0 && n !== right);
-  return [String(right), ...shuffle([...new Set(near)]).slice(0, 2).map(String)];
+  return near3(right, [w.a * (w.b + 1), w.a * (w.b - 1), (w.a + 1) * w.b, (w.a - 1) * w.b, right + 1, right - 1, right + 10, right - 10]);
 }
+const near3 = (right, near) => [right, ...shuffle([...new Set(near)].filter((n) => n > 0 && n !== right)).slice(0, 2)].map(String);

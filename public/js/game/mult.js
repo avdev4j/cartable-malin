@@ -11,7 +11,7 @@ function beginMultRound(word, extra) {
   setRound({ word, choice: true, multPlay: true, attempts: 0, hints: 0, firstAnswer: null, done: false, chars: displayText(word.text), fixedUpTo: 0, slots: [], ...extra });
   renderProgress();
   $("list-name").textContent = listName(run.list);
-  $("prompt").textContent = `${word.prompt} = ?`;
+  $("prompt").textContent = word.asked;
   setFeedback("");
   $("skip-btn").disabled = false;
   $("next-word-btn").classList.add("hidden");
@@ -78,12 +78,12 @@ export function checkTyped() {
   if (good) {
     finishMultRound(round.attempts === 1);
     round.success = true;
-    $("prompt").textContent = `${round.word.prompt} = ${round.word.text}`;
+    $("prompt").textContent = round.word.solved;
     renderTyped();
     setFeedback(cheer(), "good");
     sfx.good();
     celebrate(24);
-    speech.say(`${multSay(round.word)}, ${round.word.text}`);
+    speech.say(multDone(round.word));
     nextWord(1600);
   } else {
     round.wrong = true;
@@ -165,8 +165,23 @@ const GROUP_TEXT = {
   },
 };
 const gt = () => GROUP_TEXT[getLang()] || GROUP_TEXT.fr;
-/** « 4 fois 3 », « 4 times 3 » : le calcul lu à voix haute. */
-export const multSay = (w) => t("{a} fois {b}", { a: w.a, b: w.b });
+/** « 4 fois 3 », « 12 moins 5 » : le calcul lu à voix haute, en entier. */
+const sumSay = (w) => (w.op === "+" ? t("{a} plus {b}", { a: w.a, b: w.b }) : w.op === "-" ? t("{a} moins {b}", { a: w.a, b: w.b }) : t("{a} fois {b}", { a: w.a, b: w.b }));
+/** La question lue à voix haute ; pour une table à trou, sans donner le nombre qui manque. */
+export const multSay = (w) => (w.hole ? t("{a} fois combien, ça fait {n} ?", { a: w.a, n: w.total }) : sumSay(w));
+/** Le calcul lu avec son résultat : « 7 fois 8, 56 ». */
+export const multDone = (w) => `${sumSay(w)}, ${w.total}`;
+
+/** Additions et soustractions « Avec aide » : chaque nombre en dizaines (barres) et unités (points). Une petite soustraction barre ce qu'on enlève. */
+export function numbersPicture(w) {
+  const units = (n, cls = "", crossed = 0) => Array.from({ length: n }, (_, i) => el("span", { className: "nb-dot " + cls + (i >= n - crossed ? " off" : "") }));
+  const number = (n, cls) => el("span", { className: "nb-num" },
+    ...Array.from({ length: Math.floor(n / 10) }, () => el("span", { className: "nb-bar " + cls })), el("span", { className: "nb-units" }, ...units(n % 10, cls)));
+  const cross = w.op === "-" && w.a <= 20;
+  return el("div", { className: "nb-picture", role: "img", "aria-label": cross ? t("{a} points, {b} barrés", { a: w.a, b: w.b }) : w.prompt },
+    ...(cross ? [el("span", { className: "nb-units wide" }, ...units(w.a, "", w.b))]
+      : [number(w.a, ""), el("span", { className: "nb-sign", "aria-hidden": "true", textContent: w.op === "+" ? "+" : "−" }), number(w.b, "second")]));
+}
 const MAX_ITEMS = 15;
 
 export function startBuildRound(word) {
@@ -398,7 +413,7 @@ function validateCopies() {
     return;
   }
   r.summary = gt().summary(want, r.per, th);
-  $("prompt").textContent = `${r.word.prompt} = ${r.word.text}`;
+  $("prompt").textContent = r.word.solved;
   renderBuild();
   setFeedback(`${cheer()} ${gt().allDone(th)}`, "good");
   sfx.good();
@@ -411,7 +426,7 @@ export function skipMultRound() {
   const r = round;
   run.results.push({ word: r.word, success: false, skipped: true, attempts: Math.max(1, r.attempts), hints: 0, firstAnswer: r.firstAnswer });
   $("skip-btn").disabled = true;
-  $("prompt").textContent = `${r.word.prompt} = ${r.word.text}`;
+  $("prompt").textContent = r.word.solved;
   if (r.build) {
     // On montre les groupes complets pour que l'enfant voie à quoi ça ressemble.
     r.phase = "copy";
@@ -426,6 +441,6 @@ export function skipMultRound() {
     renderTyped();
   }
   setFeedback(t("Pas grave ! Voici la bonne réponse. 👀"), "good");
-  speech.say(`${multSay(r.word)}, ${r.word.text}`);
+  speech.say(multDone(r.word));
   nextWord(r.build ? 4200 : 2600);
 }

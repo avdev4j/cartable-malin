@@ -3,6 +3,7 @@ import { phraseVersions } from "./audio.js";
 import { childOut } from "./children.js";
 import { body, cleanName, fail, json, underQuota } from "./http.js";
 import { saveEval, saveResults } from "./results.js";
+import { isSums, multSteps, sumConfig, sumQuestions } from "./sums.js";
 import { liveWordIds, materialize, wordOut } from "./words.js";
 
 const MAX_SESSIONS = 2000;
@@ -138,8 +139,8 @@ async function stepPayload(db, s, wordsBase = "/api/words") {
   const pid = s.parent_id;
   const childRow = await db.prepare("SELECT id, name, avatar, settings FROM children WHERE id = ?").bind(s.child_id).first();
   const kind = s.kind || "spell";
-  const ids = kind === "mult" ? [] : JSON.parse(s.word_ids || "[]");
-  const words = kind === "mult" ? multQuestions(JSON.parse(s.config || "{}")) : [];
+  const ids = isSums(kind) ? [] : JSON.parse(s.word_ids || "[]");
+  const words = isSums(kind) ? sumQuestions(kind, JSON.parse(s.config || "{}")) : [];
   if (ids.length) {
     const { results } = await db.prepare(
       `SELECT id, text, lang, silent, tags, graphemes, audio_v, (audio IS NOT NULL) AS has_audio FROM words
@@ -164,9 +165,9 @@ async function stepPayload(db, s, wordsBase = "/api/words") {
     model_time: modelTime(config.model_time),
     // Syllabes : nombre de mots au plus sur un même écran.
     syl_max: sylMax(config.syl_max),
-    mult_mode: kind === "mult" && ["type", "build"].includes(config.mult_mode) ? config.mult_mode : "choose",
+    mult_mode: isSums(kind) && ["type", "build"].includes(config.mult_mode) ? config.mult_mode : "choose",
     // Chaque calcul passe par ces façons de jouer, l'une après l'autre : construire, trouver parmi 3, écrire.
-    mult_steps: kind === "mult" ? multSteps(config) : null,
+    mult_steps: isSums(kind) ? multSteps(config) : null,
     // 4 × 3 : 4 groupes de 3 objets (par défaut), ou 3 groupes de 4 selon ce qu'on fait en classe.
     mult_order: config.mult_order === "items" ? "items" : "groups",
     // Lecture : le texte et sa mise en forme.
@@ -178,7 +179,7 @@ async function stepPayload(db, s, wordsBase = "/api/words") {
 // ---------------------------------------------------------------------------
 // Types de mission, tables de multiplication, autocollants
 // ---------------------------------------------------------------------------
-const KINDS = ["spell", "missing", "choose", "syllables", "write", "mult", "path", "read"];
+const KINDS = ["spell", "missing", "choose", "syllables", "write", "mult", "calc", "path", "read"];
 
 // ---------------------------------------------------------------------------
 // Lecture d'un texte : le guide colle (ou scanne) un texte, l'app le met en forme pour l'enfant.
@@ -211,41 +212,6 @@ function readText(v) {
   return text;
 }
 
-/** Façons de jouer un calcul, toujours dans cet ordre : construire les groupes, trouver parmi 3, écrire le résultat. */
-const MULT_STEPS = ["build", "choose", "type"];
-/** Nombres de calculs proposés, et jusqu'où va le second nombre (10 : pas plus haut que 4 × 10). */
-const MULT_COUNTS = [3, 5, 10, 15, 20, 30];
-const MULT_MAX = [5, 10, 12];
-function multSteps(config) {
-  const raw = Array.isArray(config.mult_steps) ? config.mult_steps : [config.mult_mode];
-  const steps = MULT_STEPS.filter((m) => raw.includes(m));
-  return steps.length ? steps : ["choose"];
-}
-
-/** Questions de tables de multiplication, tirées au hasard dans les tables choisies (sans doublon tant que possible). */
-function multQuestions(config) {
-  if (Array.isArray(config.items)) return config.items.map(multQuestion); // calculs du jour : liste fixe
-  const tables = Array.isArray(config.tables) && config.tables.length ? config.tables : [2];
-  const count = config.count || 10;
-  const max = MULT_MAX.includes(config.max) ? config.max : 10;
-  const all = [];
-  for (const a of tables) for (let b = 1; b <= max; b++) all.push([a, b]);
-  const out = [];
-  while (out.length < count) {
-    const pool = all.slice();
-    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-    out.push(...pool.slice(0, count - out.length));
-  }
-  return out.map(multQuestion);
-}
-const multQuestion = ([a, b]) => ({ id: `mult:${a}x${b}`, text: String(a * b), prompt: `${a} × ${b}`, say: `${a} fois ${b}`, a, b, silent: [], has_audio: false, audio_v: 0 });
-
-/** Un identifiant de calcul (« mult:7x8 ») : [7, 8], ou null s'il ne vient pas des tables de l'app. */
-export function multPair(id) {
-  const m = /^mult:([1-9]\d?)x([1-9]\d?)$/.exec(String(id || ""));
-  return m && +m[1] <= 12 && +m[2] <= 12 ? [+m[1], +m[2]] : null;
-}
-
 /** « À faire pour » : une date AAAA-MM-JJ qui existe, null pour l'enlever, undefined si la demande n'en parle pas. */
 function dueDate(v) {
   if (v === undefined) return undefined;
@@ -268,17 +234,8 @@ async function validSession(db, parent, b) {
   let config = {};
   if (kind === "read") {
     config = { text: readText(b.config?.text), lang: b.config?.lang === "en" ? "en" : "fr", format: readFormat(b.config?.format) };
-  } else if (kind === "mult") {
-    // Tables de multiplication : les tables choisies (1 à 10) et le nombre de questions.
-    const tables = Array.isArray(b.config?.tables) ? [...new Set(b.config.tables.map(Number))].filter((t) => Number.isInteger(t) && t >= 1 && t <= 10).sort((x, y) => x - y) : [];
-    if (!tables.length) fail(400, "Choisis au moins une table");
-    const count = MULT_COUNTS.includes(Number(b.config?.count)) ? Number(b.config.count) : 10;
-    const max = MULT_MAX.includes(Number(b.config?.max)) ? Number(b.config.max) : 10;
-    // Façons de jouer chaque calcul (au moins une), enchaînées avant de passer au calcul suivant.
-    const raw = Array.isArray(b.config?.mult_steps) ? b.config.mult_steps : [b.config?.mult_mode || "choose"];
-    const steps = MULT_STEPS.filter((m) => raw.includes(m));
-    if (!steps.length) fail(400, "Choisis au moins une façon de jouer");
-    config = { tables, count, max, mult_mode: steps[0], mult_steps: steps, mult_order: b.config?.mult_order === "items" ? "items" : "groups" };
+  } else if (isSums(kind)) {
+    config = sumConfig(kind, b.config || {}, (message) => fail(400, message));
   } else {
     ids = Array.isArray(b.word_ids) ? [...new Set(b.word_ids.map(String))].slice(0, 200) : [];
     if (!ids.length) fail(400, "Choisis au moins un mot");

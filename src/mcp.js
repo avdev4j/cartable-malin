@@ -18,7 +18,7 @@ const INSTRUCTIONS = `Cartable Malin helps children with dyslexia, dysgraphia, a
 You act for one adult account (a "guide": parent, speech therapist or teacher; never call them "parent").
 - A mission is for one child and uses one kind of exercise. Never mix words and calculation, and never mix French and English words in one mission.
 - Word kinds: spell (rebuild the word with letter tiles), missing (missing letters), choose (pick the right word), syllables (put syllables together), write (hear the word, then type it alone on a keyboard; levels help or normal, never shows the word first), path (2 to 4 word steps in a row).
-- Other kinds: mult (multiplication tables), read (a text to read).
+- Other kinds: mult (multiplication tables; hole for « 7 × ? = 56 »), calc (additions, subtractions), read (a text to read).
 - Levels: help (letters of the word + hint bulb), normal, advanced (extra letters). Modes: immediate (correction after each word) or continuous.
 - There is no scoring for the child: no stars, points or penalties. Stats are for the adult only.
 - Start with list_children and list_words (or list_tags). Words come from a starter base and the guide's own words; create_mission can add missing words by text.
@@ -57,7 +57,7 @@ const SETTINGS_SCHEMA = obj({
 const MISSION_FIELDS = {
   child_id: str("The child's id (or their first name)"),
   name: str("Mission name (default: « Mission du <date> »)"),
-  kind: str("Kind of exercise", { enum: ["spell", "missing", "choose", "syllables", "write", "path", "mult", "read"] }),
+  kind: str("Kind of exercise", { enum: ["spell", "missing", "choose", "syllables", "write", "path", "mult", "calc", "read"] }),
   mode: str("immediate: correction after each word; continuous: at the end", { enum: ["immediate", "continuous"] }),
   level: str("help, normal or advanced", { enum: ["help", "normal", "advanced"] }),
   article: bool("Also show the article (le, la, un…) with the word"),
@@ -72,9 +72,13 @@ const MISSION_FIELDS = {
   steps: arr(obj({ kind: str("Step kind", { enum: ["choose", "syllables", "missing", "spell", "write"] }), level: str("Step level", { enum: ["help", "normal", "advanced"] }) }, ["kind"]),
     "path: 2 to 4 steps", { minItems: 2, maxItems: 4 }),
   tables: arr({ type: "integer", minimum: 1, maximum: 10 }, "mult: tables (1 to 10)"),
-  count: int("mult: number of questions", { enum: [3, 5, 10, 15, 20, 30] }),
+  count: int("mult, calc: number of questions", { enum: [3, 5, 10, 15, 20, 30] }),
   max: int("mult: highest second number", { enum: [5, 10, 12] }),
-  mult_steps: arr({ type: "string", enum: ["build", "choose", "type"] }, "mult: ways to play each calculation, in this order (build groups, pick among 3, type the answer)"),
+  hole: bool("mult: the child finds the missing number (7 × ? = 56) instead of the result"),
+  ops: arr({ type: "string", enum: ["add", "sub"] }, "calc: additions, subtractions, or both"),
+  sum_max: int("calc: largest number in the sum (default 20)", { enum: [10, 20, 50, 100] }),
+  carry: bool("calc: with carrying or borrowing (default true)"),
+  mult_steps: arr({ type: "string", enum: ["build", "choose", "type"] }, "mult, calc: ways to play each calculation, in this order (build groups, tables only; pick among 3; type the answer)"),
   mult_order: str("mult: 4 × 3 is 4 groups of 3 (groups) or 3 groups of 4 (items)", { enum: ["groups", "items"] }),
   text: str("read: the text to read (6,000 characters at most)"),
   format: obj({
@@ -126,7 +130,7 @@ const TOOLS = [
     inputSchema: obj({ child_id: str("Only this child's missions") }) },
   { name: "get_mission", title: "Mission content", description: "What the child will see in a mission: series of words (or calculations, or the text).", annotations: READ,
     inputSchema: obj({ mission_id: str("The mission's id") }, ["mission_id"]) },
-  { name: "create_mission", title: "Create a mission", description: "Create a mission for one child. Word kinds take words by id, by text or by tag (combined, without duplicates). mult takes tables; read takes a text.", annotations: WRITE,
+  { name: "create_mission", title: "Create a mission", description: "Create a mission for one child. Word kinds take words by id, by text or by tag (combined, without duplicates). mult takes tables; calc takes ops; read takes a text.", annotations: WRITE,
     inputSchema: obj(MISSION_FIELDS, ["child_id"]) },
   { name: "update_mission", title: "Edit a mission", description: "Change a mission. Only the fields given change; words given (word_ids, words or tag) replace the mission's words.", annotations: EDIT,
     inputSchema: obj({ mission_id: str("The mission's id"), ...MISSION_FIELDS }, ["mission_id"]) },
@@ -176,7 +180,7 @@ async function missionWords(api, a) {
 /** Réglages d'une mission (config) à partir des champs de l'outil, en partant de ceux qu'elle a déjà. */
 function missionConfig(a, kind, old = {}) {
   const c = { ...old };
-  for (const k of ["show_model", "model_time", "syl_max", "tables", "count", "max", "mult_steps", "mult_order", "text", "lang", "format"]) {
+  for (const k of ["show_model", "model_time", "syl_max", "tables", "count", "max", "mult_steps", "mult_order", "hole", "ops", "sum_max", "carry", "text", "lang", "format"]) {
     if (a[k] !== undefined) c[k] = a[k];
   }
   if (a.steps !== undefined) c.steps = a.steps;

@@ -7,6 +7,25 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-23",
+    title: "Additions, soustractions et tables à trou",
+    items: [
+      "➕ Nouvelle activité : « Additions et soustractions ». Tu choisis les opérations, jusqu'où vont les nombres (10, 20, 50 ou 100), et avec ou sans retenue.",
+      "✖️ Dans les tables, l'enfant peut chercher le nombre qui manque : « 7 × ? = 56 ».",
+      "💡 Avec aide, les nombres sont dessinés en barres de 10 et en points.",
+      "🌟 Une addition ou une soustraction ratée revient dans « Calculs du jour », comme les tables.",
+    ],
+    en: {
+      title: "Additions, subtractions and missing numbers",
+      items: [
+        "➕ New activity: « Additions and subtractions ». You choose the operations, how far the numbers go (10, 20, 50 or 100), and with or without carrying.",
+        "✖️ In times tables, the child can look for the missing number: « 7 × ? = 56 ».",
+        "💡 With help, the numbers are drawn as bars of 10 and dots.",
+        "🌟 A missed addition or subtraction comes back in « Today's sums », like the tables.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-23",
     title: "Une date « à faire pour »",
     items: [
       "📅 Tu peux donner une date à une mission, dans les derniers réglages. Elle est facultative.",
