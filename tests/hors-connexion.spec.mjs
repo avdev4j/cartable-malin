@@ -78,7 +78,8 @@ test("hors connexion : l'enfant joue une mission et La Récré sans réseau, pui
   await expect(kid.locator("#offline-banner")).toBeVisible();
   await kid.click("#play-intro-start");
   await kid.click("#skip-btn");
-  await expect(kid.locator("#screen-results")).toBeVisible({ timeout: 8000 });
+  await expect.poll(async () => ({ screen: await kid.locator(".screen.active").getAttribute("id"), errors, message: await kid.locator("#feedback").textContent() }), { timeout: 8000 })
+    .toMatchObject({ screen: "screen-results", errors: [] });
   await kid.click("#next-btn");
   await expect(kid.locator("#eval-box")).toBeVisible();
   await kid.locator(".eval-choice").nth(3).click();
