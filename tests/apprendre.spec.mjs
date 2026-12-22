@@ -60,7 +60,7 @@ test("boîtes de révision, mission du jour et stats détaillées", async ({ pag
   await page.goto(`/#/child/${child.id}`);
   await expect(page.locator("#stats-body")).toContainText("Types d'erreurs");
   await expect(page.locator("#stats-body")).toContainText("Lettres miroir");
-  await expect(page.locator("#stats-body")).toContainText("Semaine par semaine");
+  await expect(page.locator("#stats-body")).toContainText("semaine par semaine");
   await expect(page.locator("#stats-body")).toContainText("Boîte 1");
 });
 

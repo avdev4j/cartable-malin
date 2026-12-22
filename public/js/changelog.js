@@ -7,6 +7,31 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-21",
+    title: "Les calculs ratés reviennent aussi",
+    items: [
+      "🌟 Un calcul raté dans une mission de tables revient le lendemain, dans une mission à part : « Calculs du jour ». Les mots gardent leur « Mission du jour ».",
+      "📊 Dans la fiche de l'enfant, les mots et les calculs sont comptés séparément. Les mots trouvés avec l'ampoule sont aussi comptés à part.",
+      "🔎 Une lettre oubliée ou en trop (« le cha », « balon ») apparaît maintenant dans les types d'erreurs.",
+      "📖 Un enfant qui quitte une lecture en route peut reprendre à la même page.",
+      "📒 L'album d'autocollants reste quand tu remets les stats à zéro.",
+      "⬇ Dans Mon compte, « Télécharger mes données » contient aussi les textes à lire, les réglages des missions, les révisions et La Récré. Tes voix se téléchargent avec un deuxième bouton.",
+      "📱 Sur téléphone, le bouton Valider se voit sans faire défiler l'écran pour la plupart des mots. La Route en 3D marche aussi sans internet.",
+    ],
+    en: {
+      title: "Missed sums come back too",
+      items: [
+        "🌟 A sum missed in a times table mission comes back the next day, in a mission of its own: « Today's sums ». Words keep « Today's mission ».",
+        "📊 In the child's page, words and sums are counted separately. Words found with the light bulb are counted on their own too.",
+        "🔎 A missing or extra letter (« le cha », « balon ») now shows in the types of mistakes.",
+        "📖 A child who leaves a text partway can carry on from the same page.",
+        "📒 The sticker album stays when you reset the stats.",
+        "⬇ In My account, « Download my data » now also has the texts to read, mission settings, reviews and Playtime. A second button downloads your recordings.",
+        "📱 On a phone, the Check button shows without scrolling for most words. The 3D Road also works offline.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-21",
     title: "La Route passe en 3D",
     items: [
       "🏎️ La Route des calculs et 🚗 La Route des lettres sont maintenant en 3D : la voiture, les arbres et les portiques ont du volume, avec des ombres et de la brume au loin.",

@@ -96,9 +96,11 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   const p = play.paused;
   $("play-intro-resume").classList.toggle("hidden", !p);
   $("play-intro-paused").classList.toggle("hidden", !p);
-  if (p) $("play-intro-paused").textContent = t("Tu avais fait une pause.") + " " + (play.kind === "mult"
-    ? tn(p.results.length, "{n} calcul déjà fait.", "{n} calculs déjà faits.")
-    : tn(p.results.length, "{n} mot déjà fait.", "{n} mots déjà faits."));
+  if (p) $("play-intro-paused").textContent = t("Tu avais fait une pause.") + " " + (play.kind === "read"
+    ? t("Tu étais à la partie {i} sur {n}.", { i: p.page + 1, n: play.read.pages.length })
+    : play.kind === "mult"
+      ? tn(p.results.length, "{n} calcul déjà fait.", "{n} calculs déjà faits.")
+      : tn(p.results.length, "{n} mot déjà fait.", "{n} mots déjà faits."));
   $("play-intro-start").textContent = p ? t("▶ Tout recommencer") : t("▶ Commencer");
   $("play-intro-start").classList.toggle("btn-giant", !p);
   $("play-intro-start").classList.toggle("btn-big", !!p);
@@ -184,6 +186,7 @@ const INSTRUCTIONS = {
 // --- Pause : la série en cours est gardée sur l'appareil pour la reprendre plus tard ---
 const pauseKey = () => `cm-pause-${play.id}` + (play.path ? `-e${play.path.step}` : "");
 function savePause() {
+  if (play && play.kind === "read") return saveReadPause();
   if (!play || !run || !run.firstRun || !run.results.length || run.index >= run.words.length) {
     if (play && run && run.index >= run.words.length) localStorage.removeItem(pauseKey());
     return;
@@ -193,10 +196,24 @@ function savePause() {
     localStorage.setItem(pauseKey(), JSON.stringify({ at: Date.now(), listIndex: play.listIndex, playId: play.playId, results }));
   } catch (_) { /* stockage plein : tant pis */ }
 }
+/** Lecture : la page quittée et les mots écoutés. Enregistré à chaque page, pour le cas où l'app est fermée d'un coup. */
+function saveReadPause() {
+  const r = play.read;
+  if (!r.shown) return;
+  if (!r.page) return clearPause();
+  try {
+    localStorage.setItem(pauseKey(), JSON.stringify({ at: Date.now(), playId: play.playId, page: r.page, pages: r.pages.length, chars: r.text.length, heard: [...r.heard] }));
+  } catch (_) { /* stockage plein : tant pis */ }
+}
 function loadPause() {
   try {
     const p = JSON.parse(localStorage.getItem(pauseKey()) || "null");
     if (!p || Date.now() - p.at > 7 * 86400000) return null;
+    if (play.kind === "read") {
+      // Si le guide a changé le texte ou son découpage, la page gardée ne veut plus rien dire.
+      const r = play.read;
+      return p.page > 0 && p.page < r.pages.length && p.pages === r.pages.length && p.chars === r.text.length ? p : null;
+    }
     const list = play.lists[p.listIndex];
     if (!list) return null;
     const byId = new Map(list.words.map((w) => [w.id, w]));
@@ -2065,8 +2082,9 @@ function readFormatNow() {
   return { ...f, font: st.font || f.font, size: st.size || f.size, syllables: !!st.syllables, mirror: !!st.mirror_colors, sounds: !!st.graphemes, letters: !!st.spacing, alt_lines: !!st.read_alt };
 }
 
-function startReading() {
-  play.read.page = 0;
+function startReading(resume = null) {
+  play.read.page = resume ? resume.page : 0;
+  play.read.heard = new Set(resume ? resume.heard : []);
   play.read.shown = true;
   show("screen-game");
   ["hint-btn", "mult-stages", "model-wrap", "game-area"].forEach((id) => $(id).classList.add("hidden"));
@@ -2103,6 +2121,7 @@ function turnPage(d) {
   if (d > 0 && r.page === r.pages.length - 1) return finishReading();
   r.page = Math.max(0, Math.min(r.pages.length - 1, r.page + d));
   drawRead();
+  saveReadPause();
   $("read-text").scrollIntoView({ block: "nearest" });
 }
 
@@ -2146,6 +2165,7 @@ function stopSaying() {
 function finishReading() {
   const r = play.read;
   stopSaying();
+  clearPause();
   r.shown = false;
   $("read-area").classList.add("hidden");
   $("game-area").classList.remove("hidden");
@@ -2294,6 +2314,7 @@ export function initGame() {
     const p = play.paused;
     if (!p) return;
     play.playId = p.playId || play.playId;
+    if (play.kind === "read") return startReading(p);
     startList(p.listIndex, null, true, p);
   });
   $("clear-btn").addEventListener("click", clearAll);

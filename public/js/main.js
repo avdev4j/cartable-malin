@@ -38,14 +38,14 @@ async function route() {
   // Un assistant IA demande l'accès (OAuth) : le guide, connecté, accepte ou refuse.
   if (location.pathname === "/oauth/authorize") return showAuthorize(me);
   if (page === "child" && id) return showChildStats(id);
-  if (page === "daily" && id) {
-    // Mission du jour d'un enfant, jouée depuis l'espace parent.
+  if ((page === "daily" || page === "daily-mult") && id) {
+    // Mission du jour d'un enfant (mots ou calculs), jouée depuis l'espace du guide.
     try {
-      const data = await api.get(`/api/children/${id}/daily`);
+      const data = await api.get(`/api/children/${id}/${page}`);
       if (!data.lists.length) { toast(t("Rien à revoir aujourd'hui 🎉"), "good"); location.hash = "#/child/" + id; return; }
       return startPlay(data, {
         apiBase: `/api/children/${id}`,
-        loadStep: (n) => api.get(`/api/children/${id}/daily?step=${n}`),
+        loadStep: (n) => api.get(`/api/children/${id}/${page}?step=${n}`),
         saveSettings: (settings) => api.patch(`/api/children/${id}`, { settings }),
         onExit: () => (location.hash = "#/child/" + id),
       });
@@ -244,13 +244,13 @@ async function showKidHome() {
     ul.replaceChildren(el("li", { className: "card empty", textContent: t("Pas encore de mission. Demande à ton guide de t'en préparer une ! 🙂") }));
     return;
   }
-  // Moins de choix à l'écran : la mission du jour et celles à jouer ; les missions déjà faites sont repliées.
+  // Moins de choix à l'écran : les missions du jour et celles à jouer ; les missions déjà faites sont repliées.
   const card = (s) => {
     const n = s.word_count;
     const done = s.plays > 0;
-    const name = s.daily ? t("Mission du jour") : s.name;
+    const name = s.daily ? t(s.name) : s.name;
     const meta = (s.daily
-      ? tn(n, "{n} mot à revoir aujourd'hui", "{n} mots à revoir aujourd'hui")
+      ? s.kind === "mult" ? tn(n, "{n} calcul à revoir aujourd'hui", "{n} calculs à revoir aujourd'hui") : tn(n, "{n} mot à revoir aujourd'hui", "{n} mots à revoir aujourd'hui")
       : (s.kind === "mult" ? tn(n, "{n} calcul", "{n} calculs") : s.kind === "read" ? t("Un texte à lire") : tn(n, "{n} mot", "{n} mots")) + (s.plays ? " · " + tn(s.plays, "déjà jouée {n} fois", "déjà jouée {n} fois") : ""))
       + (s.path ? " · " + t("étape {step} sur {total}", s.path) : "");
     return el("li", { className: "card kid-session" + (done ? " done" : "") + (s.daily ? " daily" : "") },

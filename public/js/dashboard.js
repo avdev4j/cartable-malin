@@ -1453,13 +1453,17 @@ export async function showChildStats(id) {
   }
   $("stats-avatar").textContent = st.child.avatar;
   $("stats-title").textContent = st.child.name;
-  const pct = st.success_rate == null ? "–" : Math.round(st.success_rate * 100) + " %";
+  const pct = (rate) => (rate == null ? "–" : Math.round(rate * 100) + " %");
   const nEvals = Object.values(st.evals).reduce((a, b) => a + b, 0);
   const feel = st.eval_avg == null ? null : FEELINGS[Math.min(4, Math.max(0, Math.round(st.eval_avg) - 1))];
 
   const tiles = el("div", { className: "stat-tiles" },
     statTile(t("Missions"), String(st.sessions_count), tn(st.sessions_played, "{n} jouée", "{n} jouées")),
-    statTile(t("Réussite moyenne"), pct, st.words_played ? tn(st.words_played, "sur {n} mot joué", "sur {n} mots joués") : t("pas encore de mot joué")),
+    // Mots et calculs séparés, et les mots trouvés avec l'ampoule comptés à part.
+    statTile(t("Mots réussis sans aide"), pct(st.success_rate), st.words_played
+      ? tn(st.words_played, "sur {n} mot joué", "sur {n} mots joués") + (st.words_helped ? " · " + tn(st.words_helped, "{n} réussi avec aide", "{n} réussis avec aide") : "")
+      : t("pas encore de mot joué")),
+    ...(st.mults_played ? [statTile(t("Calculs réussis"), pct(st.mults_success_rate), tn(st.mults_played, "sur {n} calcul joué", "sur {n} calculs joués"))] : []),
     statTile(t("Ressenti moyen"), feel ? feel.emoji : "–", feel ? `${feel.label} (${plural(nEvals, "avis", "avis")})` : t("pas encore d'avis")),
   );
 
@@ -1489,7 +1493,7 @@ export async function showChildStats(id) {
     el("p", { className: "empty", textContent: t("Chargement…") }));
   const reset = el("div", { className: "card reset-card" },
     el("h2", { textContent: t("Remettre à zéro") }),
-    el("p", { className: "hint", textContent: t("Efface les statistiques, l'historique et les ressentis de {name}. Les missions, les mots et les réglages sont gardés, et les missions repartent de 0.", { name: st.child.name }) }),
+    el("p", { className: "hint", textContent: t("Efface les statistiques, l'historique et les ressentis de {name}. Les missions, les mots, les réglages et l'album d'autocollants sont gardés, et les missions repartent de 0.", { name: st.child.name }) }),
     el("button", {
       type: "button", className: "btn btn-small btn-del-text", textContent: t("🗑 Remettre les stats à zéro"),
       onclick: async () => {
@@ -1501,6 +1505,7 @@ export async function showChildStats(id) {
     }));
   const learning = learningCards(st, {
     onPlayDaily: () => (location.hash = `#/daily/${id}`),
+    onPlayDailyMult: () => (location.hash = `#/daily-mult/${id}`),
     onAdvance: async () => {
       try { await run(() => api.post(`/api/children/${id}/advance`, { days: 1 })); } catch (_) { return; }
       toast(t("Un jour a passé pour les révisions ⏩"), "good");
