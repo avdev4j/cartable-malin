@@ -181,6 +181,8 @@ export function initGame() {
     startList(p.listIndex, null, true, p);
   });
   $("clear-btn").addEventListener("click", clearAll);
+  // « Écrire le mot » avec un clavier d'ordinateur : après un clic, le bouton rend le focus, sinon Espace et Entrée l'appuieraient encore.
+  $("screen-game").addEventListener("click", (e) => { if (e.detail && round && round.write) e.target.closest("button")?.blur(); });
   $("model-again").addEventListener("click", () => { if (round && !round.done) showModel(); });
   $("play-intro-back").addEventListener("click", exitPlay);
   $("quit-btn").addEventListener("click", exitPlay);

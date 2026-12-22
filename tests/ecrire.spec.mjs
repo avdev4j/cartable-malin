@@ -136,3 +136,40 @@ test("écrire le mot : clavier anglais, touches assez grandes, Valider visible s
   expect(check.y + check.height).toBeLessThanOrEqual(664);
   expect(await page.evaluate(() => window.__i18nMissing ? [...window.__i18nMissing] : [])).toEqual([]);
 });
+
+test("écrire le mot : ponctuation toute faite, chiffres, lettres inversées, « oe » et apostrophe", async ({ page }) => {
+  const errors = trackErrors(page);
+  const { id } = await mission(page, { texts: ["Où es-tu ?", "10 euros", "le chat", "le cœur", "aujourd'hui"] });
+  await start(page, id);
+  const feedback = page.locator("#feedback");
+  const next = async (n) => { await page.click("#write-ok"); await expect(feedback).toHaveClass(/good/); if (n) await expect(page.locator("#progress-text")).toHaveText(`${n}/5`); };
+  await expect(page.locator(".write-article")).toHaveText(" ?");
+  await page.click("#speak-btn", { force: true }); // après un clic, Espace écrit une espace
+  await page.keyboard.type("ou");
+  await page.keyboard.press("Backspace");
+  await key(page, "ù");
+  await page.keyboard.type(" es-tu");
+  expect((await line(page)).replace("\u00a0", " ")).toBe("Où es-tu");
+  await next(2);
+  await type(page, "10 euros");
+  await next(3);
+  await type(page, "caht");
+  await page.click("#write-ok");
+  await expect(feedback).toHaveText("2 lettres justes. Deux lettres sont inversées : celles marquées ✗.");
+  await page.click("#clear-btn");
+  await page.keyboard.type("chat");
+  await next(4);
+  await type(page, "coeurr");
+  await page.click("#write-ok");
+  expect(await line(page)).toBe("cœurr");
+  await expect(page.locator(".write-ch.wrong")).toHaveCount(1);
+  await expect(feedback).toContainText("Enlève la lettre marquée ✗.");
+  await key(page, "Effacer la lettre");
+  await next(5);
+  await type(page, "aujourdhui");
+  await page.click("#write-ok");
+  await expect(feedback).toContainText("Il manque une apostrophe.");
+  await key(page, "Apostrophe");
+  await next();
+  expect(errors).toEqual([]);
+});

@@ -971,8 +971,10 @@ body.calm .write-caret { animation: none; }
 .writing .write-line, .writing .feedback-row { order: 1; }
 .writing .write-keys { order: 2; }
 .writing #next-word-btn, .writing .game-small-actions { order: 3; }
-.writing .feedback-row { min-height: 48px; margin: 0; }
+.writing .feedback-row { min-height: 48px; margin: 0; flex-wrap: nowrap; }
 .writing .feedback { font-size: 18px; line-height: 1.25; }
+body.font-opendyslexic .write-key { font-size: 20px; letter-spacing: 0; }
+body.spacing-on .write-key { letter-spacing: 0; }
 body.spacing-on .write-ch { margin: 0 4px; }
 body.mirror-on :is(.write-ch, .write-key).mir-b { color: #1e6fd9; }
 body.mirror-on :is(.write-ch, .write-key).mir-d { color: #d63031; }

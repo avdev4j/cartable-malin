@@ -850,6 +850,8 @@ export const EN = {
   "{n} lettres justes.": "{n} letters are right.",
   "Il manque une lettre.": "One letter is missing.",
   "Il manque {n} lettres.": "{n} letters are missing.",
+  "Il manque une apostrophe.": "An apostrophe is missing.",
+  "Deux lettres sont inversées : celles marquées ✗.": "Two letters are swapped: the ones marked ✗.",
   "Il manque un espace ou un tiret.": "A space or a hyphen is missing.",
   "Il manque aussi une lettre.": "One letter is missing too.",
   "Il manque aussi {n} lettres.": "{n} letters are missing too.",
