@@ -201,7 +201,7 @@ export function validateWrite() {
   while (r.entry[r.entry.length - 1] === " ") r.entry.pop(); // espace de trop à la fin
   r.caret = Math.min(r.caret, r.entry.length);
   r.attempts++;
-  if (r.firstAnswer == null) r.firstAnswer = written();
+  if (r.firstAnswer == null) r.firstAnswer = written() + r.suffix;
   const good = same(r.entry.join("")) === same(r.target.join(""));
   if (play.mode === "continuous") {
     r.done = true;
