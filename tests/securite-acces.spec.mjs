@@ -3,7 +3,7 @@
 import { test, expect, request as pwRequest } from "@playwright/test";
 import { uniqueEmail, PASSWORD } from "./helpers.mjs";
 
-const BASE = "http://localhost:8788";
+const BASE = `http://localhost:${process.env.PW_PORT || 8788}`;
 
 async function guide() {
   const ctx = await pwRequest.newContext({ baseURL: BASE });

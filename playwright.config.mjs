@@ -1,7 +1,7 @@
 // Tests de bout en bout : un Worker local (wrangler dev, base D1 vide à chaque lancement) et Chromium.
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 8788;
+const PORT = Number(process.env.PW_PORT) || 8788; // PW_PORT : lancer plusieurs parties des tests en même temps (--shard)
 export default defineConfig({
   testDir: "tests",
   timeout: 60000,
@@ -15,7 +15,7 @@ export default defineConfig({
     launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
   },
   webServer: {
-    command: `rm -rf .wrangler/e2e && npx wrangler dev --port ${PORT} --persist-to .wrangler/e2e --var SIGNUP_LIMIT:200 --var WORD_LIMIT:40 --var SUPERADMIN_EMAIL:admin-test@example.com --var ALLOW_ADMIN_SIGNUP:1`,
+    command: `rm -rf .wrangler/e2e-${PORT} && npx wrangler dev --port ${PORT} --persist-to .wrangler/e2e-${PORT} --inspector-port ${PORT + 1000} --var SIGNUP_LIMIT:200 --var WORD_LIMIT:40 --var SUPERADMIN_EMAIL:admin-test@example.com --var ALLOW_ADMIN_SIGNUP:1`,
     url: `http://localhost:${PORT}/`,
     reuseExistingServer: false,
     timeout: 60000,

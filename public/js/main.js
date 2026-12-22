@@ -5,7 +5,8 @@
 import { api } from "./api.js";
 import { speech } from "./audio.js";
 import { $, el, show, keepFocus, askConfirm, labelEmojiButtons, toast, applyChildSettings, stickerFor, KINDS, displayText, PICTURES, PICTURE_LETTERS, PICTURE_COUNT } from "./util.js";
-import { initDashboard, showDashboard, showChildStats } from "./dashboard.js";
+import { initDashboard, showDashboard } from "./dashboard.js";
+import { showChildStats } from "./dashboard/stats.js";
 import { initGame, startPlay } from "./game.js";
 import { renderAccount, showRecoveryCode, showAuthorize } from "./account.js";
 import { passkeySupported, loginWithPasskey } from "./passkey.js";

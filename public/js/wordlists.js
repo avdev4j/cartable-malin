@@ -1,6 +1,6 @@
 /* Mots intégrés : listes par son, par thème et mots outils, rangées par niveau.
    Ils sont ajoutés aux mots de chaque guide, avec leurs tags (niveau + son ou thème).
-   Ce fichier est partagé par le Worker (src/index.js) et la page. Entre parenthèses : les lettres muettes, déjà marquées (ex. « cha(t) »).
+   Ce fichier est partagé par le Worker (src/words.js) et la page. Entre parenthèses : les lettres muettes, déjà marquées (ex. « cha(t) »).
    Le « e » final n'est pas marqué : le parent peut toucher une lettre pour la griser ou non.
    Les noms ont leur article (« la girafe ») : dans le jeu, l'article est affiché tout fait. */
 

@@ -5,9 +5,12 @@ import { signup } from "./helpers.mjs";
 test("chaque module JS est préchargé par la page d'accueil", async ({ page }) => {
   const res = await page.request.get("/");
   const html = await res.text();
-  const preloaded = [...html.matchAll(/<link rel="modulepreload" href="\/js\/([\w-]+\.js)">/g)].map((m) => m[1]).sort();
-  const files = readdirSync(new URL("../public/js/", import.meta.url)).filter((f) => f.endsWith(".js")).sort();
+  const preloaded = [...html.matchAll(/<link rel="modulepreload" href="\/js\/([\w/-]+\.js)">/g)].map((m) => m[1]).sort();
+  const files = readdirSync(new URL("../public/js/", import.meta.url), { recursive: true }).filter((f) => f.endsWith(".js") && !f.startsWith("vendor/")).sort();
   expect(preloaded).toEqual(files);
+  // Hors connexion : le service worker garde les mêmes fichiers.
+  const sw = await (await page.request.get("/sw.js")).text();
+  expect(files.filter((f) => !sw.includes(`"/js/${f}"`))).toEqual([]);
 });
 
 test("missions par mot : comptées sans parcourir toute la base", async ({ page }) => {

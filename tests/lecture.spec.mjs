@@ -191,7 +191,7 @@ test("lecture : le serveur vérifie le texte, et l'enfant voit la mission dans s
 
   // Côté enfant : la mission est dans sa liste.
   const access = await (await page.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
-  const kid = await page.context().browser().newContext({ baseURL: "http://localhost:8788" });
+  const kid = await page.context().browser().newContext({ baseURL: `http://localhost:${process.env.PW_PORT || 8788}` });
   expect((await kid.request.post("/api/kid/login", { data: { family: access.family_code, code: access.access_code } })).ok()).toBeTruthy();
   const list = await (await kid.request.get("/api/kid/sessions")).json();
   expect(list.some((x) => x.id === id && x.kind === "read" && x.word_count === 1)).toBeTruthy();

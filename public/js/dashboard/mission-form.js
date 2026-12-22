@@ -1,0 +1,380 @@
+/* Assistant de mission : une question par page (enfant, activité, contenu, réglages). */
+import { api } from "../api.js";
+import { recorder } from "../audio.js";
+import { t, tn } from "../i18n.js";
+import { $, askConfirm, DEFAULT_STEPS, displayText, el, isLetter, KIND_GROUPS, KINDS, STEP_KINDS, toast } from "../util.js";
+import { openAccess } from "./children.js";
+import { childFormat, renderRead, renderReadPreview } from "./mission-read.js";
+import {
+  childLang, CHOICE_LEVELS, draftWords, filterWords, langOf, LEVELS, plural, run, sameWord, state, wordExample, wordKey, wordLangChoice,
+} from "./state.js";
+import { renderWordBank, tagBar, upsertWord } from "./words.js";
+
+/** Juste après la création d'une mission : la jouer tout de suite, ou la donner à l'enfant. */
+export function renderSessionNext() {
+  const box = $("session-next");
+  const n = state.next;
+  const s = n && state.sessions.find((x) => x.id === n.id);
+  const c = s && state.children.find((x) => x.id === s.child_id);
+  const gsShown = !$("getting-started").classList.contains("hidden");
+  box.classList.toggle("hidden", !c || gsShown);
+  if (!c || gsShown) return;
+  box.replaceChildren(
+    el("p", { className: "session-next-title", textContent: t("✅ La mission « {mission} » est prête pour {name}.", { mission: s.name, name: c.name }) }),
+    el("p", { className: "hint", textContent: c.access_code
+      ? t("{name} la verra en ouvrant son espace enfant.", { name: c.name })
+      : t("Pour que {name} la retrouve sur son appareil, crée son accès (un code en images).", { name: c.name }) }),
+    el("div", { className: "form-actions gs-actions" },
+      el("button", { type: "button", className: "btn btn-go", textContent: t("▶ La jouer maintenant"), onclick: () => { state.next = null; location.hash = "#/play/" + s.id; } }),
+      c.access_code ? null : el("button", { type: "button", className: "btn btn-secondary", textContent: t("🔑 Créer l'accès de {name}", { name: c.name }), onclick: () => { state.next = null; openAccess(c.id); } }),
+      el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: t("Fermer"), onclick: () => { state.next = null; renderSessionNext(); } })));
+}
+
+/** Rappel en tête de la dernière page de l'assistant : pour qui, quelle activité, combien de mots. */
+export function renderOptionsSummary() {
+  const d = state.draft;
+  if (!d) return;
+  const c = state.children.find((x) => x.id === d.child_id);
+  const kind = KINDS[d.kind] || KINDS.spell;
+  const parts = [];
+  if (c) parts.push(t("Pour {name}", { name: `${c.avatar} ${c.name}` }));
+  parts.push(`${kind.icon} ${kind.label}`);
+  if (d.kind === "mult") parts.push(t("Tables de {tables}", { tables: d.config.tables.join(", ") }));
+  else if (d.kind === "read") parts.push(tn(countWords(d.config.text), "Texte de {n} mot", "Texte de {n} mots"));
+  else parts.push(plural(d.word_ids.length, "mot"));
+  $("session-recap").textContent = parts.join(" · ");
+}
+
+// --- Assistant de mission : une question par page -------------------------------
+/** Pages de l'assistant. Avec un seul enfant, il n'y a pas à choisir pour qui. */
+export const missionPages = () => [...(state.children.length > 1 ? ["child"] : []), "kind", "content", "settings"];
+const PAGE_TITLES = { child: "Enfant", kind: "Activité", content: "Contenu", settings: "Réglages" };
+/** Le contenu est prêt : des mots, ou au moins une table et une façon de jouer. */
+export const contentReady = (d) => (d.kind === "mult" ? d.config.tables.length > 0 && d.config.mult_steps.length > 0
+  : d.kind === "read" ? countWords(d.config.text) > 0 : d.word_ids.length > 0);
+/** Nombre de mots d'un texte à lire. */
+export const countWords = (text) => (String(text || "").match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) || []).length;
+/** On peut aller sur une page si toutes celles d'avant sont prêtes (seul le contenu peut manquer). */
+const canReach = (d, page) => {
+  const pages = missionPages();
+  return pages.indexOf(page) <= pages.indexOf("content") || contentReady(d);
+};
+
+function goToPage(page) {
+  const d = state.draft;
+  if (!d || !canReach(d, page)) return;
+  d.page = page;
+  renderWizard();
+  const form = $("session-form");
+  form.querySelector(`[data-page="${page}"] .wizard-q`)?.focus({ preventScroll: true });
+  if (form.getBoundingClientRect().top < 0) form.scrollIntoView({ block: "start" });
+}
+export function stepPage(delta) {
+  const pages = missionPages();
+  const i = pages.indexOf(state.draft.page);
+  const next = pages[Math.max(0, Math.min(pages.length - 1, i + delta))];
+  goToPage(next);
+}
+
+/** Montre la page en cours, le fil des étapes et les boutons Retour, Suivant, Créer. */
+function renderWizard() {
+  const d = state.draft;
+  if (!d) return;
+  const pages = missionPages();
+  if (!pages.includes(d.page)) d.page = pages[0];
+  const i = pages.indexOf(d.page);
+  const last = i === pages.length - 1;
+  document.querySelectorAll("#session-form .wizard-page").forEach((p) => p.classList.toggle("hidden", p.dataset.page !== d.page));
+  $("session-stepper").replaceChildren(...pages.map((p, k) => {
+    const reach = canReach(d, p);
+    return el("li", { className: "wizard-step" + (k === i ? " current" : k < i ? " done" : "") },
+      el("button", {
+        type: "button", className: "wizard-step-btn", disabled: !reach || k === i, "aria-current": k === i ? "step" : null,
+        onclick: () => goToPage(p),
+      }, el("span", { className: "wizard-num", "aria-hidden": "true", textContent: k < i ? "✓" : String(k + 1) }),
+      el("span", { className: "wizard-label", textContent: t(PAGE_TITLES[p]) })));
+  }));
+  $("session-content-q").textContent = d.kind === "mult" ? t("Quels calculs ?") : d.kind === "read" ? t("Quel texte ?") : t("Quels mots ?");
+  $("session-back").classList.toggle("hidden", i === 0);
+  $("session-forward").classList.toggle("hidden", last);
+  const blocked = d.page === "content" && !contentReady(d);
+  $("session-forward").disabled = blocked;
+  $("session-wait").textContent = blocked ? (d.kind === "mult" ? t("Choisis au moins une table pour continuer.")
+    : d.kind === "read" ? t("Colle ou scanne un texte pour continuer.") : t("Choisis au moins un mot pour continuer.")) : "";
+  // Une mission qui existe déjà s'enregistre depuis n'importe quelle page.
+  $("session-create").classList.toggle("hidden", !last && !d.id);
+  renderOptionsSummary();
+  // L'aperçu se mesure une fois affiché (lignes sur fond de couleur).
+  if (d.kind === "read" && d.page === "settings") renderReadPreview();
+}
+
+/** Enfants en cartes : on touche la carte de l'enfant pour qui est la mission. */
+function renderChildCards() {
+  const d = state.draft;
+  $("session-children").replaceChildren(...state.children.map((c) => {
+    const on = d.child_id === c.id;
+    const n = state.sessions.filter((s) => s.child_id === c.id).length;
+    return el("button", {
+      type: "button", role: "radio", "aria-checked": String(on), className: "child-card" + (on ? " active" : ""),
+      onclick: () => {
+        d.child_id = c.id;
+        // Pas encore de mot choisi : la mission prend la langue de l'enfant.
+        if (!d.word_ids.length && d.lang !== childLang(c.id)) { d.lang = childLang(c.id); d.tags = []; }
+        renderSessionForm();
+        if (!d.id) stepPage(1);
+      },
+    }, el("span", { className: "child-card-avatar", "aria-hidden": "true", textContent: c.avatar }),
+      el("strong", { className: "child-card-name", textContent: c.name }),
+      el("small", { className: "child-card-meta", textContent: n ? plural(n, "mission") : t("aucune mission") }));
+  }));
+}
+
+export function newDraft(childId = state.children[0]?.id) {
+  return { page: missionPages()[0], child_id: childId, lang: childLang(childId), kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, syl_max: 3, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups", text: "", format: childFormat(childId) }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
+}
+/** Ouvre le formulaire pour modifier une session, ou pour la dupliquer (nouvelle session pré-remplie). */
+export function openDraft(s, copy, kind = null) {
+  state.draft = {
+    id: copy ? undefined : s.id, page: copy ? missionPages()[0] : "content", child_id: s.child_id, mode: s.mode, level: s.level || "normal", article: !!s.article,
+    kind: s.kind || "spell", config: { tables: [2], count: 5, max: 10, syl_max: 3, text: "", ...(s.config || {}), steps: cloneSteps(s.config?.steps || DEFAULT_STEPS),
+      format: { ...childFormat(s.child_id), ...(s.config?.format || {}) } },
+    word_ids: s.word_ids.slice(), name: copy ? t("{name} (copie)", { name: s.name }) : s.name, q: "", tags: [],
+  };
+  // Langue de la mission : celle de ses mots.
+  const first = state.words.find((w) => s.word_ids.includes(w.id));
+  state.draft.lang = s.kind === "read" ? (s.config?.lang === "en" ? "en" : "fr") : first ? langOf(first) : childLang(s.child_id);
+  state.draft.config.mult_steps = s.kind === "mult" ? multStepsOf(s.config || {}) : MULT_STEPS.slice();
+  // « Faire un parcours avec ces mots » : mêmes mots, en étapes.
+  if (kind) { state.draft.kind = kind; state.draft.name = t("{name} (parcours)", { name: s.name }); }
+  renderSessionForm();
+  $("session-form").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+export function renderSessionForm() {
+  const form = $("session-form");
+  form.classList.toggle("hidden", !state.draft);
+  if (!state.draft) return;
+  const d = state.draft;
+  $("session-form-title").textContent = d.id ? t("Modifier la mission") : t("Nouvelle mission");
+  $("session-create").textContent = d.id ? t("Enregistrer") : t("Créer la mission");
+  if (document.activeElement !== $("session-name")) $("session-name").value = d.name || "";
+  if (!state.children.some((c) => c.id === d.child_id)) d.child_id = state.children[0]?.id;
+  renderChildCards();
+  document.querySelectorAll('input[name="session-mode"]').forEach((r) => (r.checked = r.value === d.mode));
+  document.querySelectorAll('input[name="session-level"]').forEach((r) => (r.checked = r.value === d.level));
+  $("session-article").checked = !!d.article;
+  $("session-model").checked = !!d.config.show_model;
+  $("session-model-time").value = String(d.config.model_time || 0);
+  $("session-model-time-field").classList.toggle("hidden", !d.config.show_model);
+  renderKind();
+  renderWordPicker();
+  renderWizard();
+  if (d.scroll && !$("panel-sessions").classList.contains("hidden")) {
+    d.scroll = false;
+    setTimeout(() => $("session-form").scrollIntoView({ block: "start" }), 0);
+  }
+}
+
+/** Le bouton de création attend un enfant, et des mots (ou au moins une table pour les multiplications). */
+export function updateCreateButton() {
+  const d = state.draft;
+  if (!d) return;
+  renderSylField(); // l'exemple de répartition suit le nombre de mots
+  $("session-create").disabled = !d.child_id || !contentReady(d);
+  renderWizard();
+}
+
+const cloneSteps = (steps) => steps.map((st) => ({ ...st }));
+
+/** Tables : les façons de jouer chaque calcul, toujours dans cet ordre (construire, trouver parmi 3, écrire). */
+const MULT_STEPS = ["build", "choose", "type"];
+const MULT_STEP_INFO = {
+  build: ["🧺", "Construire les groupes", "L'enfant remplit un groupe en y glissant des objets, puis le copie autant de fois qu'il faut. Sous chaque groupe, le total monte : 3, 6, 9…"],
+  choose: ["🎯", "Trouver le résultat", "L'enfant voit le calcul et touche le bon résultat parmi 3."],
+  type: ["⌨️", "Écrire le résultat", "L'enfant tape le résultat sur un pavé de chiffres, sans propositions."],
+};
+export const multStepsOf = (config) => {
+  const raw = Array.isArray(config.mult_steps) ? config.mult_steps : [config.mult_mode || "choose"];
+  return MULT_STEPS.filter((m) => raw.includes(m));
+};
+/** « 🧺 → 🎯 → ⌨️ · 3 étapes », ou le nom de la seule étape. */
+export function multStepsText(steps) {
+  if (steps.length === 1) return `${MULT_STEP_INFO[steps[0]][0]} ${t(MULT_STEP_INFO[steps[0]][1])}`;
+  return steps.map((m) => MULT_STEP_INFO[m][0]).join(" → ") + " " + t("pour chaque calcul");
+}
+/** « 👀 → 🧩 → 🔤 » : les étapes d'un parcours en un coup d'œil. */
+export function stepsText(steps = []) {
+  return steps.map((st) => (KINDS[st.kind] || KINDS.spell).icon).join(" → ") + " · " + t("{n} étapes", { n: steps.length });
+}
+
+/** Étapes d'un parcours : une activité et un niveau chacune, de 2 à 4 étapes. */
+export function renderSteps() {
+  const d = state.draft;
+  const steps = d.config.steps;
+  $("session-steps").replaceChildren(...steps.map((st, i) => el("li", { className: "path-step" },
+    el("span", { className: "path-step-n", textContent: t("Étape {n}", { n: i + 1 }) }),
+    el("select", {
+      "aria-label": t("Activité de l'étape {n}", { n: i + 1 }),
+      onchange: (e) => { st.kind = e.target.value; st.level = st.level || "normal"; renderSteps(); renderSylField(); renderOptionsSummary(); },
+    }, ...STEP_KINDS.map((k) => el("option", { value: k, selected: st.kind === k, textContent: `${KINDS[k].icon} ${KINDS[k].label}` }))),
+    el("select", {
+      "aria-label": t("Niveau de l'étape {n}", { n: i + 1 }),
+      onchange: (e) => { st.level = e.target.value; },
+    }, ...Object.entries(st.kind === "choose" ? CHOICE_LEVELS : LEVELS).map(([v, label]) => el("option", { value: v, selected: (st.level || "normal") === v, textContent: label }))),
+    el("button", {
+      type: "button", className: "btn btn-icon btn-del", textContent: "✕", "aria-label": t("Retirer l'étape {n}", { n: i + 1 }),
+      disabled: steps.length <= 2, onclick: () => { steps.splice(i, 1); renderSteps(); renderSylField(); renderOptionsSummary(); },
+    }))));
+  $("session-step-add").disabled = steps.length >= 4;
+}
+
+/** La mission fait-elle assembler des syllabes (seule ou comme étape d'un parcours) ? */
+const usesSyllables = (d) => d.kind === "syllables" || (d.kind === "path" && d.config.steps.some((st) => st.kind === "syllables"));
+
+/** Syllabes : combien de mots au plus sur un écran. Les mots sont répartis au plus juste entre les écrans. */
+export function renderSylField() {
+  const d = state.draft;
+  const on = usesSyllables(d);
+  $("session-syl-field").classList.toggle("hidden", !on);
+  if (!on) return;
+  const max = d.config.syl_max || 3;
+  $("session-syl-max").value = String(max);
+  const n = d.word_ids.length;
+  const k = Math.ceil(Math.min(n, 10) / max);
+  const sizes = Array.from({ length: k }, (_, i) => Math.round(((i + 1) * Math.min(n, 10)) / k) - Math.round((i * Math.min(n, 10)) / k));
+  const example = n > max && n <= 10 ? " " + t("Avec ces {n} mots : {sizes} mots.", { n, sizes: sizes.join(t(" puis ")) }) : "";
+  $("session-syl-hint").textContent = t("Les syllabes de plusieurs mots sont mélangées, et l'enfant reforme chaque mot.") + " "
+    + t("Les mots sont répartis au plus juste entre les écrans : 5 mots avec 3 au plus, ça fait 3 puis 2.") + example
+    + " " + t("Avec aide : l'ampoule place la syllabe suivante. Avancé : quelques syllabes en trop se glissent parmi les bonnes.");
+}
+
+/** Type d'activité : montre seulement les réglages utiles. */
+export function renderKind() {
+  const d = state.draft;
+  $("session-kinds").replaceChildren(...Object.entries(KIND_GROUPS).map(([g, title]) => el("div", { className: "kind-group", role: "group", "aria-label": title },
+    el("p", { className: "kind-group-title", "aria-hidden": "true", textContent: title }),
+    el("div", { className: "kind-choices" }, ...Object.entries(KINDS).filter(([, v]) => v.group === g).map(([k, v]) => el("button", {
+      type: "button", role: "radio", "aria-checked": String(d.kind === k), className: "kind-choice" + (d.kind === k ? " active" : ""),
+      onclick: () => { d.kind = k; renderKind(); },
+    }, el("span", { className: "kind-icon", textContent: v.icon }), el("span", { textContent: v.label })))))));
+  const mult = d.kind === "mult";
+  const read = d.kind === "read";
+  $("session-mult").classList.toggle("hidden", !mult);
+  $("session-words-field").classList.toggle("hidden", mult || read);
+  $("session-read").classList.toggle("hidden", !read);
+  $("session-read-format").classList.toggle("hidden", !read);
+  $("session-mode-field").classList.toggle("hidden", read);
+  $("session-level-field").classList.toggle("hidden", mult || read || d.kind === "choose" || d.kind === "path");
+  $("session-article-field").classList.toggle("hidden", mult || read || d.kind === "choose");
+  if (read) renderRead();
+  $("session-path").classList.toggle("hidden", d.kind !== "path");
+  if (d.kind === "path") renderSteps();
+  renderSylField();
+  $("session-model-field").classList.toggle("hidden", mult || read);
+  $("session-tables").replaceChildren(...Array.from({ length: 10 }, (_, i) => i + 1).map((tb) => {
+    const on = d.config.tables.includes(tb);
+    return el("button", {
+      type: "button", className: "table-choice" + (on ? " active" : ""), "aria-pressed": String(on), textContent: `× ${tb}`,
+      onclick: () => { d.config.tables = on ? d.config.tables.filter((x) => x !== tb) : [...d.config.tables, tb].sort((a, b) => a - b); renderKind(); },
+    });
+  }));
+  $("session-count").value = String(d.config.count || 10);
+  $("session-max").value = String(d.config.max || 10);
+  // Façons de jouer : l'adulte peut en retirer (par exemple la construction, pour un enfant qui a compris).
+  const ms = d.config.mult_steps;
+  $("session-mult-mode").replaceChildren(...MULT_STEPS.map((v, i) => {
+    const [icon, title, help] = MULT_STEP_INFO[v];
+    const on = ms.includes(v);
+    return el("label", { className: "mode" },
+      el("input", { type: "checkbox", value: v, checked: on, disabled: on && ms.length === 1,
+        onchange: (e) => { d.config.mult_steps = MULT_STEPS.filter((m) => (m === v ? e.target.checked : ms.includes(m))); renderKind(); } }),
+      el("span", { className: "mode-box" }, el("span", { className: "mode-icon", textContent: icon }), el("strong", { textContent: `${i + 1}. ${t(title)}` }), el("small", { textContent: t(help) })));
+  }));
+  $("session-mult-hint").textContent = ms.length > 1
+    ? t("Chaque calcul passe par ces façons de jouer, l'une après l'autre. Ensuite, on passe au calcul suivant.")
+    : t("Une seule façon de jouer pour tous les calculs.");
+  const order = d.config.mult_order === "items" ? "items" : "groups";
+  $("session-mult-order").replaceChildren(...[
+    ["groups", "4 groupes de 3", "4 × 3, c'est 4 fois 3 : 4 paniers de 3 pommes."],
+    ["items", "3 groupes de 4", "4 × 3, c'est 3 fois 4 : 3 paniers de 4 pommes."],
+  ].map(([v, title, help]) => el("label", { className: "mode" },
+    el("input", { type: "radio", name: "session-mult-order", value: v, checked: order === v, onchange: () => { d.config.mult_order = v; } }),
+    el("span", { className: "mode-box" }, el("strong", { textContent: t(title) }), el("small", { textContent: t(help) })))));
+  $("session-mult-order-field").classList.toggle("hidden", !ms.includes("build") && !ms.includes("choose"));
+  $("session-mult-help-field").classList.toggle("hidden", !ms.includes("choose"));
+  const tb = d.config.tables[0] || 4, max = d.config.max || 10;
+  $("session-max-hint").textContent = t("Avec {max}, on ne va pas plus loin que {tb} × {max}.", { max, tb });
+  $("session-mult-help").checked = d.level === "help";
+  updateCreateButton();
+  renderOptionsSummary();
+}
+
+/** Choix des mots d'une session : recherche (auto-complétion), tags, création directe. */
+export function renderWordPicker() {
+  const d = state.draft;
+  if (!d.lang) d.lang = childLang(d.child_id);
+  const byId = new Map(draftWords().map((w) => [w.id, w]));
+  d.word_ids = d.word_ids.filter((id) => byId.has(id));
+  const chosen = new Set(d.word_ids);
+  $("session-lang").replaceChildren(wordLangChoice(d.lang, async (lang) => {
+    if (d.word_ids.length && !(await askConfirm(t("Une mission garde une seule langue. Changer de langue retire les mots déjà choisis ?"), { ok: t("Changer de langue") }))) return;
+    Object.assign(d, { lang, word_ids: [], tags: [], q: "" });
+    renderWordPicker();
+  }));
+  $("session-search").placeholder = t("🔍 Chercher ou créer un mot (ex. {example})", { example: wordExample(d.lang) });
+
+  // Mots choisis, dans l'ordre.
+  $("session-chosen-title").textContent = d.word_ids.length ? t("Mots de la mission ({n})", { n: d.word_ids.length }) : t("Aucun mot choisi pour l'instant");
+  $("session-chosen").replaceChildren(...d.word_ids.map((id, i) => el("span", { className: "picked-word" },
+    el("small", { textContent: i + 1 }), " ", displayText(byId.get(id).text).join(""),
+    el("button", { type: "button", className: "tag-x", textContent: "×", "aria-label": t("Retirer {word}", { word: byId.get(id).text }),
+      onclick: () => { d.word_ids = d.word_ids.filter((x) => x !== id); renderWordPicker(); } }))));
+  $("session-clear").classList.toggle("hidden", d.word_ids.length < 2);
+  // Mots sans voix enregistrée : la voix de l'appareil sera utilisée (moins naturelle).
+  const novoice = d.word_ids.map((id) => byId.get(id)).filter((w) => !w.has_audio);
+  $("session-novoice").classList.toggle("hidden", !novoice.length || !recorder.supported);
+  $("session-novoice-text").textContent = novoice.length === d.word_ids.length
+    ? (novoice.length > 1 ? t("🔈 Aucun de ces mots n'a ta voix : la voix de l'appareil sera utilisée.") : t("🔈 Ce mot n'a pas ta voix : la voix de l'appareil sera utilisée."))
+    : t("🔈 {words} sans ta voix : la voix de l'appareil sera utilisée.", { words: plural(novoice.length, "mot") });
+
+  if (document.activeElement !== $("session-search")) $("session-search").value = d.q;
+  $("session-tags").replaceChildren(tagBar(draftWords(), d.tags, (tags) => { d.tags = tags; renderWordPicker(); }, "session"));
+
+  const q = d.q.normalize("NFC").replace(/\s+/g, " ").trim();
+  const searching = !!(q || d.tags.length);
+  const matches = searching ? filterWords(draftWords(), q, d.tags).filter((w) => !chosen.has(w.id)) : [];
+  const exact = q && draftWords().find((w) => wordKey(w.text) === wordKey(q));
+  const results = [];
+  if (q && !exact && Array.from(q).some(isLetter)) {
+    results.push(el("button", { type: "button", className: "suggestion create", onclick: () => createAndPick(q) },
+      el("span", { textContent: t("＋ Créer ") }), el("strong", { textContent: t("« {q} »", { q }) }),
+      d.tags.length ? el("small", { textContent: ` (🏷 ${d.tags.join(", ")})` }) : null));
+  }
+  results.push(...matches.slice(0, 40).map((w) => el("button", {
+    type: "button", className: "suggestion", onclick: () => { d.word_ids.push(w.id); renderWordPicker(); },
+  }, el("span", { textContent: "＋" }), " ", displayText(w.text).join(""), w.has_audio ? el("span", { textContent: " 🎙" }) : null)));
+  $("session-results").replaceChildren(...results);
+  $("session-results-hint").textContent = !searching
+    ? t("Tape un mot ou touche une famille pour trouver des mots.")
+    : matches.length > 40 ? t("40 mots affichés sur {n}.", { n: matches.length }) : matches.length || results.length ? "" : t("Aucun mot trouvé.");
+  const addAll = $("session-add-all");
+  addAll.classList.toggle("hidden", matches.length < 2);
+  addAll.textContent = t("＋ Ajouter les {n} mots trouvés", { n: matches.length });
+  updateCreateButton();
+}
+
+async function createAndPick(text) {
+  const d = state.draft;
+  let w;
+  try { w = await run(() => api.post("/api/words", { text, tags: d.tags, lang: d.lang })); } catch (_) { return; }
+  const before = state.words.find((x) => x.id !== w.id && sameWord(x, w));
+  if (before) d.word_ids = d.word_ids.filter((id) => id !== before.id); // mot de départ : il vient de changer d'identifiant
+  upsertWord(w);
+  if (!d.word_ids.includes(w.id)) d.word_ids.push(w.id);
+  d.q = "";
+  $("session-search").value = "";
+  toast(w.created ? t("« {word} » ajouté à tes mots 👍", { word: w.text }) : t("« {word} » ajouté à la mission", { word: w.text }));
+  renderWordPicker();
+  renderWordBank();
+  $("session-search").focus();
+}
