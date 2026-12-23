@@ -286,3 +286,49 @@ test("première démonstration : le bouton touché pendant qu'elle s'affiche ré
   await page.click("#skip-btn");
   await expect(page.locator("#feedback")).toContainText("Voici le mot");
 });
+
+test("petit téléphone : le calcul et toutes les réponses tiennent à l'écran", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const inside = async (sel) => {
+    const all = await page.locator(sel).evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }));
+    expect(all.length).toBeGreaterThan(0);
+    for (const [left, top, right, bottom] of all) {
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(right).toBeLessThanOrEqual(360);
+      expect(bottom).toBeLessThanOrEqual(640);
+    }
+  };
+  const { id, child } = await mission(page, { kind: "mult", level: "help", config: { tables: [6], count: 3, max: 10, mult_steps: ["build", "choose", "type"] } });
+  await page.goto(`/#/play/${id}`);
+  await page.click("#play-intro-start");
+  const [, a, b] = /(\d+) × (\d+)/.exec(await page.locator("#prompt").textContent());
+  for (let k = 0; k < Number(b); k++) await page.locator(".item-pool .drag-item").first().click();
+  await page.locator(".group-ready").click();
+  for (let g = 2; g <= Number(a); g++) await page.locator(".group-copy").click();
+  await page.locator(".group-done").click();
+  await page.click("#next-word-btn");
+  // Après les groupes, tout en bas de la page, la question suivante est à l'écran.
+  await expect(page.locator(".choice-answer")).toHaveCount(3);
+  await inside("#prompt");
+  await inside(".choice-answer");
+  await page.locator(".choice-answer", { hasText: new RegExp(`^${a * b}$`) }).click();
+  await expect(page.locator("#next-word-btn")).toBeVisible();
+  await inside("#next-word-btn");
+  await page.click("#next-word-btn");
+  await expect(page.locator(".num-key")).toHaveCount(12);
+  await inside("#prompt");
+  await inside(".num-key");
+  for (const d of String(a * b)) await page.locator(".num-key", { hasText: d }).click();
+  await page.locator(".num-ok").click();
+  await expect(page.locator("#next-word-btn")).toBeVisible();
+  await inside("#next-word-btn");
+
+  // Soustraction avec aide : les nombres dessinés et les 3 réponses.
+  const sub = await (await page.request.post("/api/sessions", { data: { child_id: child.id, name: "Moins", kind: "calc", level: "help", config: { ops: ["sub"], sum_max: 100, count: 3, mult_steps: ["choose"] } } })).json();
+  await page.goto(`/#/play/${sub.id}`);
+  await page.click("#play-intro-start");
+  await inside("#prompt");
+  await inside(".nb-picture");
+  await inside(".choice-answer");
+});

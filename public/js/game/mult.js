@@ -37,11 +37,12 @@ export function renderTyped() {
   $("mult-play").replaceChildren(
     el("div", { className: "num-entry" + (r.wrong ? " wrong" : "") + (r.done && r.success ? " right" : ""), role: "status", "aria-label": r.entry ? t("Ta réponse : {r}", { r: r.entry }) : t("Pas encore de réponse") },
       r.entry || el("span", { className: "num-placeholder", "aria-hidden": "true", textContent: "?" })),
-    el("div", { className: "num-pad" },
+    // Calcul fini : le pavé s'en va, pour que « Calcul suivant » soit à l'écran.
+    ...(r.done ? [] : [el("div", { className: "num-pad" },
       ...["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => key(d, d, () => typeDigit(d))),
       key("⌫", t("Effacer le dernier chiffre"), typeBack, "num-back"),
       key("0", "0", () => typeDigit("0")),
-      key("✔", t("Valider"), checkTyped, "num-ok")),
+      key("✔", t("Valider"), checkTyped, "num-ok"))]),
   );
 }
 export function typeDigit(d) {

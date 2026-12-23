@@ -7,6 +7,21 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-23",
+    title: "Les calculs tiennent sur un petit téléphone",
+    items: [
+      "📱 Tables, additions et soustractions : les 3 réponses sont côte à côte, sous le calcul. Le pavé de chiffres tient aussi à l'écran.",
+      "⬆️ Quand un calcul change de façon de jouer, l'écran remonte sur la question.",
+    ],
+    en: {
+      title: "Sums fit on a small phone",
+      items: [
+        "📱 Times tables, additions and subtractions: the 3 answers sit side by side under the sum. The number pad fits on the screen too.",
+        "⬆️ When a sum moves on to another way of playing, the screen goes back up to the question.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-23",
     title: "Entrer ses mots plus vite",
     items: [
       "📋 Colle une liste de mots, un par ligne ou avec des virgules : ils vont tous dans la mission, dans la famille ou dans tes mots.",

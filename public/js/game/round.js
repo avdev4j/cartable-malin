@@ -53,6 +53,8 @@ export function renderProgress() {
 
 export function startRound() {
   const word = run.words[run.index];
+  // L'étape d'avant pouvait être longue (groupes à construire) : on revient voir la nouvelle question.
+  if ($("prompt").getBoundingClientRect().top < 0) window.scrollTo(0, 0);
   if (play.kind === "mult") {
     if (!chain || chain.word !== word) setChain({ word, stages: stagesOf(word), stage: 0, done: [] });
     setMultStage(chain.stages[chain.stage]);
@@ -67,11 +69,13 @@ export function startRound() {
   const multPlay = play.kind === "mult" && play.mult_mode !== "choose";
   const write = play.kind === "write";
   $("screen-game").classList.toggle("writing", write);
+  $("screen-game").classList.toggle("sums", play.kind === "mult");
   $("choices").classList.toggle("hidden", !choiceKind || multPlay || write);
   // Tables « Avec aide » : une image des groupes à côté du calcul, pour pouvoir compter si besoin.
   const picture = play.kind === "mult" && play.mult_mode === "choose" && play.level === "help";
   $("mult-play").classList.toggle("hidden", !multPlay && !picture && !write);
   $("game-area").classList.toggle("numbers-first", picture && word.op !== "x");
+  $("game-area").classList.toggle("groups-last", picture && word.op === "x");
   if (picture) $("mult-play").replaceChildren(word.op === "x" ? groupsPicture(word) : numbersPicture(word));
   const gap = play.kind === "homophones";
   $("prompt").classList.toggle("hidden", play.kind !== "mult" && !gap);
