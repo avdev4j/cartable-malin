@@ -14,6 +14,7 @@ export const PHRASES = [
   { key: "instr_syllables", text: "Écoute les mots, puis range les syllabes dans les cases." },
   { key: "instr_write", text: "Écoute le mot, puis écris-le avec le clavier." },
   { key: "instr_order", text: "Range les mots pour faire une phrase." },
+  { key: "instr_homophones", text: "Lis la phrase, puis touche le mot qui manque." },
   { key: "instr_mult", text: "Trouve le résultat du calcul." },
   { key: "instr_mult_type", text: "Écris le résultat du calcul avec les chiffres." },
   { key: "instr_hole", text: "Trouve le nombre qui manque." },

@@ -254,7 +254,7 @@ async function showKidHome() {
     const due = kidDueText(s);
     const meta = (s.daily
       ? s.kind === "mult" ? tn(n, "{n} calcul à revoir aujourd'hui", "{n} calculs à revoir aujourd'hui") : tn(n, "{n} mot à revoir aujourd'hui", "{n} mots à revoir aujourd'hui")
-      : (s.kind === "mult" || s.kind === "calc" ? tn(n, "{n} calcul", "{n} calculs") : s.kind === "read" ? t("Un texte à lire") : s.kind === "order" ? tn(n, "{n} phrase", "{n} phrases") : tn(n, "{n} mot", "{n} mots")) + (s.plays ? " · " + tn(s.plays, "déjà jouée {n} fois", "déjà jouée {n} fois") : ""))
+      : (s.kind === "mult" || s.kind === "calc" ? tn(n, "{n} calcul", "{n} calculs") : s.kind === "read" ? t("Un texte à lire") : s.kind === "order" || s.kind === "homophones" ? tn(n, "{n} phrase", "{n} phrases") : tn(n, "{n} mot", "{n} mots")) + (s.plays ? " · " + tn(s.plays, "déjà jouée {n} fois", "déjà jouée {n} fois") : ""))
       + (s.path ? " · " + t("étape {step} sur {total}", s.path) : "");
     return el("li", { className: "card kid-session" + (done ? " done" : "") + (s.daily ? " daily" : "") },
       el("div", { className: "kid-session-info" },

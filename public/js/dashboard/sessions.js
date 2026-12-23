@@ -5,6 +5,7 @@ import { t, tn } from "../i18n.js";
 import { dueText } from "../due.js";
 import { $, askConfirm, el, KIND_GROUPS, KINDS } from "../util.js";
 import { AVATARS, createChild, openAccess } from "./children.js";
+import { homoText } from "./mission-homophones.js";
 import { countWords, multStepsOf, multStepsText, sumsText, newDraft, openDraft, renderSessionForm, renderSessionNext, stepsText } from "./mission-form.js";
 import { excerpt, recordPages } from "./mission-read.js";
 import { childLang, fold, langOf, LEVELS, plural, run, shuffleCopy, state, withFocus } from "./state.js";
@@ -53,7 +54,8 @@ export function renderSessions() {
         const words = s.word_ids.map((id) => byId.get(id)).filter(Boolean);
         const preview = words.slice(0, 8).map((w) => w.text).join(" · ") + (words.length > 8 ? " …" : "");
         const kind = KINDS[s.kind] || KINDS.spell;
-        const playable = mult || read || phrases.length || words.length;
+        const homo = s.kind === "homophones";
+        const playable = mult || read || homo || phrases.length || words.length;
         return el("li", { className: "session-card" + (s.plays ? " done" : "") },
           el("div", { className: "session-info" },
             el("strong", { textContent: s.name }),
@@ -61,7 +63,7 @@ export function renderSessions() {
               s.due_on && !s.plays ? el("span", { className: "badge due", textContent: "📅 " + dueText(s.due_on) }) : null,
               el("span", { className: "badge", textContent: `${kind.icon} ${kind.label}` }),
               read ? null : el("span", { className: "badge", textContent: s.mode === "continuous" ? t("⏩ Continu") : t("🎯 Correction immédiate") }),
-              ["spell", "missing", "syllables", "write", "order"].includes(s.kind || "spell") ? el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }) : null,
+              ["spell", "missing", "syllables", "write", "order", "homophones"].includes(s.kind || "spell") ? el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }) : null,
               s.kind === "path" ? el("span", { className: "badge", textContent: stepsText(s.config.steps) }) : null,
               mult ? el("span", { className: "badge", textContent: multStepsText(multStepsOf(s.config)) }) : null,
             ),
@@ -69,6 +71,8 @@ export function renderSessions() {
               ? el("span", { className: "row-meta read-excerpt", textContent: `${tn(countWords(s.config.text), "{n} mot", "{n} mots")} : ${excerpt(s.config.text)}` })
               : mult
               ? el("span", { className: "row-meta", textContent: sumsText(s.kind, s.config) + " · " + plural(s.config.count || 10, "calcul") + (s.kind === "mult" && s.config.max && s.config.max !== 10 ? " · " + t("jusqu'à × {max}", { max: s.config.max }) : "") })
+              : homo
+              ? el("span", { className: "row-meta", textContent: homoText(s.config.sets || [], s.config.lang || "fr", s.config.count || 10) })
               : phrases.length
               ? el("span", { className: "row-meta read-excerpt", textContent: `${plural(phrases.length, "phrase")} : ${excerpt(phrases.join(" "))}` })
               : words.length

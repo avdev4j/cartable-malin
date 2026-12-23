@@ -767,6 +767,15 @@ body.spacing-on .fixed-char, body.spacing-on .record-word, body.spacing-on .kid-
 /* ===== Lettres manquantes, bon mot parmi 3, tables ===== */
 .slot.given .tile { box-shadow: none; opacity: .9; cursor: default; }
 .prompt { font-family: var(--font-letters); font-size: clamp(44px, 12vw, 72px); font-weight: 700; text-align: center; margin: 18px 0 6px; }
+/* Phrase avec un mot à trouver */
+.prompt.sentence { font-size: calc(clamp(26px, 7vw, 38px) * var(--tile-scale, 1)); line-height: 1.6; }
+.gap-word { display: inline-block; }
+.gap { display: inline-block; min-width: 2.6em; height: 1.1em; line-height: 1.1em; vertical-align: -.15em; border-bottom: 4px solid var(--purple); border-radius: 4px; background: #f1efff; }
+.gap.filled { min-width: 0; padding: 0 .2em; border-color: var(--green); background: #dcfce7; }
+.gap-tip { max-width: 520px; margin: 0 auto 10px; padding: 10px 14px; border-radius: 16px; background: #fff8e1; line-height: 1.5; font-family: var(--font-letters); font-size: 18px; }
+.homo-all > summary { cursor: pointer; padding: 10px 0; font-weight: 700; }
+.homo-all ul { margin: 4px 0 14px; padding-left: 22px; line-height: 1.7; }
+.homo-all strong { text-decoration: underline; }
 .choices-game { display: flex; flex-direction: column; gap: 14px; align-items: stretch; width: min(520px, 100%); margin: 18px auto; }
 .choice-answer {
   position: relative; font-family: var(--font-letters); font-size: clamp(30px, 8vw, 44px); padding: 16px 20px;
@@ -776,15 +785,15 @@ body.spacing-on .fixed-char, body.spacing-on .record-word, body.spacing-on .kid-
 body.spacing-on .choice-answer { letter-spacing: .12em; }
 .choice-answer { font-size: calc(clamp(30px, 8vw, 44px) * var(--tile-scale, 1)); }
 /* Mots proposés : mêmes couleurs de lettres et de syllabes que les tuiles */
-body.mirror-on :is(.choice-answer:not(.wrong), .word-tile) .ch.mir-b { color: #1e6fd9; }
-body.mirror-on :is(.choice-answer:not(.wrong), .word-tile) .ch.mir-d { color: #d63031; }
-body.mirror-on :is(.choice-answer:not(.wrong), .word-tile) .ch.mir-p { color: #1e9e55; }
-body.mirror-on :is(.choice-answer:not(.wrong), .word-tile) .ch.mir-q { color: #e17000; }
-body.mirror-on :is(.choice-answer:not(.wrong), .word-tile) .ch.mir-m { color: #8e44ad; }
-body.mirror-on :is(.choice-answer:not(.wrong), .word-tile) .ch.mir-n { color: #00897b; }
-body.syll-on :is(.choice-answer, .word-tile) .ch.syl-a { background: #dbeafe; }
-body.syll-on :is(.choice-answer, .word-tile) .ch.syl-b { background: #ffe4ec; }
-body.syll-on :is(.choice-answer, .word-tile) .ch { padding: 2px 0; }
+body.mirror-on :is(.choice-answer:not(.wrong), .word-tile, .gap-word) .ch.mir-b { color: #1e6fd9; }
+body.mirror-on :is(.choice-answer:not(.wrong), .word-tile, .gap-word) .ch.mir-d { color: #d63031; }
+body.mirror-on :is(.choice-answer:not(.wrong), .word-tile, .gap-word) .ch.mir-p { color: #1e9e55; }
+body.mirror-on :is(.choice-answer:not(.wrong), .word-tile, .gap-word) .ch.mir-q { color: #e17000; }
+body.mirror-on :is(.choice-answer:not(.wrong), .word-tile, .gap-word) .ch.mir-m { color: #8e44ad; }
+body.mirror-on :is(.choice-answer:not(.wrong), .word-tile, .gap-word) .ch.mir-n { color: #00897b; }
+body.syll-on :is(.choice-answer, .word-tile, .gap-word) .ch.syl-a { background: #dbeafe; }
+body.syll-on :is(.choice-answer, .word-tile, .gap-word) .ch.syl-b { background: #ffe4ec; }
+body.syll-on :is(.choice-answer, .word-tile, .gap-word) .ch { padding: 2px 0; }
 .choice-answer:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--purple-dark); }
 .choice-answer.number { font-size: clamp(40px, 11vw, 60px); }
 .choice-answer.wrong { border-style: dashed; border-color: var(--red); background: #ffe0de; color: #c0392b; text-decoration: line-through; box-shadow: none; }
@@ -1382,7 +1391,7 @@ body.spacing-on .arcade-heard { letter-spacing: .12em; }
 
 /* ---------- Sons en blocs : un arc sous les lettres qui font un seul son ---------- */
 .gph { position: relative; display: inline-flex; align-items: center; gap: inherit; }
-.choice-answer .gph, .word-tile .gph { gap: 0; }
+.choice-answer .gph, .word-tile .gph, .gap-word .gph { gap: 0; }
 .gph.gph-show::after, .tile.gph-tile::after {
   content: ""; position: absolute; left: 10%; right: 10%; bottom: -10px; height: 8px;
   border: 3px solid #475569; border-top: 0; border-radius: 0 0 999px 999px; pointer-events: none;

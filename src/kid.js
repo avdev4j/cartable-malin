@@ -5,6 +5,7 @@ import { childOut, cleanSettings, FAMILY_LEN, normCode } from "./children.js";
 import { sha256, toHex } from "./crypto.js";
 import { body, fail, getCookie, json, underQuota } from "./http.js";
 import { pageAudio } from "./voices.js";
+import { homoCount } from "./homophones.js";
 import { orderCount } from "./order.js";
 import { isSums } from "./sums.js";
 import { FINISHED, pathInfo, pathSteps, sessionPayload, stepParam } from "./missions.js";
@@ -79,7 +80,7 @@ async function kidSessions(db, kid) {
   if (mults) daily.push({ id: "daily-mult", daily: true, kind: "mult", name: "Calculs du jour", mode: "immediate", word_count: mults, plays: 0, path: null });
   const out = [];
   for (const s of results) {
-    const n = isSums(s.kind) ? JSON.parse(s.config || "{}").count || 10 : s.kind === "read" ? 1 : s.kind === "order" ? orderCount(JSON.parse(s.config || "{}")) : JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)).length;
+    const n = isSums(s.kind) ? JSON.parse(s.config || "{}").count || 10 : s.kind === "read" ? 1 : s.kind === "order" ? orderCount(JSON.parse(s.config || "{}")) : s.kind === "homophones" ? homoCount(JSON.parse(s.config || "{}")) : JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)).length;
     if (!n) continue;
     out.push({ id: s.id, name: s.name, mode: s.mode, level: s.level, kind: s.kind, created_at: s.created_at, due_on: s.due_on || null, plays: s.plays, word_count: n,
       path: await pathInfo(db, { ...s, child_id: kid.id, parent_id: kid.parent_id }) });

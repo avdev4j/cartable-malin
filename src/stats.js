@@ -131,7 +131,9 @@ async function recentStats(db, child, rows) {
   const PERIOD = 28 * 86400000, now = Date.now();
   const [other, feelings] = await db.batch([
     db.prepare(`SELECT MAX(created_at) AS last_at,
-        SUM(word_id LIKE 'phrase:%' AND created_at > ?2) AS n, SUM(word_id LIKE 'phrase:%' AND created_at > ?2 AND success = 1 AND hints = 0) AS ok
+        SUM(word_id LIKE 'phrase:%' AND word_id NOT LIKE 'phrase:h-%' AND created_at > ?2) AS n,
+        SUM(word_id LIKE 'phrase:%' AND word_id NOT LIKE 'phrase:h-%' AND created_at > ?2 AND success = 1 AND hints = 0) AS ok,
+        SUM(word_id LIKE 'phrase:h-%' AND created_at > ?2) AS homo_n, SUM(word_id LIKE 'phrase:h-%' AND created_at > ?2 AND success = 1) AS homo_ok
       FROM word_results WHERE child_id = ?1`).bind(child.id, now - PERIOD),
     db.prepare("SELECT AVG(level) AS avg, COUNT(*) AS n FROM evals WHERE child_id = ? AND created_at > ?").bind(child.id, now - PERIOD),
   ]);
@@ -173,7 +175,7 @@ async function recentStats(db, child, rows) {
   }
   return {
     last_at: o.last_at || null, words, sums, errors, ops,
-    phrases: { n: o.n || 0, ok: o.ok || 0 },
+    phrases: { n: o.n || 0, ok: o.ok || 0 }, homophones: { n: o.homo_n || 0, ok: o.homo_ok || 0 },
     tables: [...tables.values()].sort((a, b) => a.table - b.table)
       .map(({ table, n, ok, solo, days }) => ({ table, n, ok, sure: solo.n >= 8 && days.size >= 2 && solo.ok / solo.n >= 0.9 })),
     tags: [...tags.values()],
