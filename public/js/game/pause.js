@@ -11,7 +11,9 @@ export function savePause() {
   }
   const results = run.results.map((r) => ({ ...r, word: r.word.id }));
   try {
-    localStorage.setItem(pauseKey(), JSON.stringify({ at: Date.now(), listIndex: play.listIndex, playId: play.playId, results }));
+    localStorage.setItem(pauseKey(), JSON.stringify({ at: Date.now(), listIndex: play.listIndex, playId: play.playId, results,
+      // Les calculs sont tirés au hasard à chaque ouverture : on garde ceux de cette partie.
+      drawn: play.kind === "mult" ? run.list.words : undefined, ways: play.kind === "mult" ? play.mult_steps.join() : undefined }));
   } catch (_) { /* stockage plein : tant pis */ }
 }
 /** Lecture : la page quittée et les mots écoutés. Enregistré à chaque page, pour le cas où l'app est fermée d'un coup. */
@@ -34,7 +36,9 @@ export function loadPause() {
     }
     const list = play.lists[p.listIndex];
     if (!list) return null;
-    const byId = new Map(list.words.map((w) => [w.id, w]));
+    // Le guide a changé la mission depuis (nombre de calculs, façons de jouer, trou) : la partie gardée ne lui correspond plus.
+    if (p.drawn && (p.drawn.length !== list.words.length || p.ways !== play.mult_steps.join() || p.drawn.some((w) => !!w.hole) !== list.words.some((w) => !!w.hole))) return null;
+    const byId = new Map((p.drawn || list.words).map((w) => [w.id, w]));
     const results = p.results.map((r) => ({ ...r, word: byId.get(r.word) }));
     if (!results.length || results.some((r) => !r.word) || results.length >= list.words.length) return null;
     return { ...p, results };

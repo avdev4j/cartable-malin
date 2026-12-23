@@ -205,7 +205,7 @@ export function startBuildRound(word) {
 export function groupsPicture(word) {
   const th = GROUP_THEMES[Math.floor(Math.random() * GROUP_THEMES.length)];
   const [groups, per] = play.mult_order === "items" ? [word.b, word.a] : [word.a, word.b];
-  return el("div", { className: "groups-done groups-picture", role: "img", "aria-label": gt().picture(groups, per, th) },
+  return el("div", { className: "groups-done groups-picture", role: "img", "aria-label": word.hole ? word.asked : gt().picture(groups, per, th) },
     ...Array.from({ length: groups }, () => el("div", { className: "group-card" },
       el("div", { className: "group-icon", "aria-hidden": "true", textContent: th.boxIcon }), itemsGrid(per, th.itemIcon))));
 }

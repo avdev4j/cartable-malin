@@ -70,6 +70,7 @@ export function startRound() {
   // Tables « Avec aide » : une image des groupes à côté du calcul, pour pouvoir compter si besoin.
   const picture = play.kind === "mult" && play.mult_mode === "choose" && play.level === "help";
   $("mult-play").classList.toggle("hidden", !multPlay && !picture && !write);
+  $("game-area").classList.toggle("numbers-first", picture && word.op !== "x");
   if (picture) $("mult-play").replaceChildren(word.op === "x" ? groupsPicture(word) : numbersPicture(word));
   $("prompt").classList.toggle("hidden", play.kind !== "mult");
   if (multPlay) return play.mult_mode === "build" ? startBuildRound(word) : startTypeRound(word);
@@ -188,7 +189,7 @@ export function nextWord(delay) {
       // Un seul résultat par calcul : juste du premier coup si chaque façon de jouer l'a été.
       const all = [...chain.done, last];
       last.success = !last.skipped && all.every((r) => r.success);
-      last.attempts = all.reduce((n, r) => n + (r.attempts || 1), 0);
+      last.attempts = all.reduce((n, r) => n + (r.attempts || 1) - 1, 1); // 1 : aucun essai de trop, il monte d'une boîte
       chain.done = [];
     }
     run.index += current.count || 1; // syllabes : plusieurs mots sur le même écran

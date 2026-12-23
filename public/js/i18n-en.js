@@ -848,6 +848,7 @@ export const EN = {
   "Avec des retenues (8 + 5, 32 − 7…)": "With carrying and borrowing (8 + 5, 32 − 7…)",
   "Choisis au moins une opération pour continuer.": "Choose at least one operation to continue.",
   "Choisis les additions, les soustractions, ou les deux": "Choose additions, subtractions, or both",
+  "💡 Avec aide : pour « Trouver le nombre », une image des groupes s'affiche à côté du calcul.": "💡 With help: for « Find the number », a picture of the groups shows next to the sum.",
   "Trouver le nombre": "Find the number",
   "Écrire le nombre": "Write the number",
   "L'enfant voit « 7 × ? = 56 » et touche le nombre qui manque parmi 3.": "The child sees « 7 × ? = 56 » and taps the missing number out of 3.",

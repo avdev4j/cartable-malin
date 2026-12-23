@@ -110,3 +110,41 @@ test("calculs : créer une mission d'additions dans le formulaire", async ({ pag
   await expect(page.locator(".session-card", { hasText: "nombre qui manque" })).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test("calculs : une pause garde les mêmes calculs, et un sans-faute monte d'une boîte", async ({ page }) => {
+  const errors = trackErrors(page);
+  const { child, id } = await mission(page, "calc", { ops: ["add"], sum_max: 100, count: 3, mult_steps: ["choose", "type"] });
+  await page.goto(`/#/play/${id}`);
+  await page.click("#play-intro-start");
+  const solve = async () => {
+    const [, a, b] = /(\d+) \+ (\d+)/.exec(await page.locator("#prompt").textContent());
+    await page.locator(".choice-answer", { hasText: new RegExp(`^${+a + +b}$`) }).click();
+    await page.click("#next-word-btn");
+    await typeNumber(page, +a + +b);
+    await page.click("#next-word-btn");
+  };
+  await solve();
+  await solve();
+  const third = await page.locator("#prompt").textContent();
+  await page.click("#quit-btn");
+  await page.goto(`/#/play/${id}`);
+  await expect(page.locator("#play-intro-paused")).toContainText("2 calculs déjà faits.");
+  await page.click("#play-intro-resume");
+  await expect(page.locator("#prompt")).toHaveText(third);
+  await solve();
+  await expect(page.locator("#screen-results")).toBeVisible();
+  const stats = await (await page.request.get(`/api/children/${child.id}/stats`)).json();
+  expect(stats.mult_boxes.find((b) => b.box === 2).n).toBe(3);
+  expect(errors).toEqual([]);
+});
+
+test("calculs du jour : une addition ratée est annoncée comme un calcul, pas comme une table", async ({ page }) => {
+  const { child, id } = await mission(page, "mult", { tables: [3], count: 3, mult_steps: ["build", "choose", "type"] });
+  await page.request.post(`/api/sessions/${id}/results`, { data: { list_id: "p", play_id: "x1", words: [{ word_id: "calc:7+5", success: false, attempts: 2 }] } });
+  await page.request.post(`/api/children/${child.id}/advance`, { data: {} });
+  const daily = await (await page.request.get(`/api/children/${child.id}/daily-mult`)).json();
+  expect(daily.lists.length).toBe(1);
+  await page.goto(`/#/daily-mult/${child.id}`);
+  await expect(page.locator("#play-intro-text")).toContainText("1 calcul à faire.");
+  await expect(page.locator("#play-intro-steps")).not.toContainText("groupes");
+});

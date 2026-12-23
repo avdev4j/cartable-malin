@@ -7,7 +7,7 @@ import { onReadTap, startReading, startReadSettings, turnPage } from "./game/rea
 import { continuePath, renderPathDots, showEnd } from "./game/results.js";
 import { onKey, sayWord, setMultStage, skipWord, startRound } from "./game/round.js";
 import { validate } from "./game/spell.js";
-import { audioUrl, choiceWrong, listName, newId, play, round, run, setChain, setPlay, setRound, setRun, HINT_KINDS } from "./game/state.js";
+import { audioUrl, choiceWrong, listName, newId, play, round, run, setChain, setPlay, setRound, setRun, stagesOf, HINT_KINDS } from "./game/state.js";
 import { clearAll, giveHint, layoutSize } from "./game/tiles.js";
 import { targetSounds } from "./graphemes.js";
 import { t, tn } from "./i18n.js";
@@ -27,7 +27,6 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   play.settings = { ...((data.child && data.child.settings) || {}) };
   // Additions et soustractions : le même jeu que les tables, sans les groupes à construire.
   play.kind = data.kind === "calc" ? "mult" : data.kind || "spell";
-  play.sums = data.kind === "calc";
   if (play.kind === "read") startReadSettings(data);
   // Séries courtes (réglage de l'enfant) : 5 mots par série, avec le résumé entre chaque.
   if (play.settings.short_series) play.lists = shortLists(data);
@@ -46,12 +45,16 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     choose: () => tn(nWords, "{n} mot : écoute, puis trouve le mot bien écrit parmi {k}.", "{n} mots : écoute, puis trouve le mot bien écrit parmi {k}.", { k: choiceWrong() + 1 }),
     syllables: () => tn(nWords, "{n} mot à reconstruire avec ses syllabes, {k} à la fois.", "{n} mots à reconstruire avec leurs syllabes, {k} à la fois.", { k: Math.min(nWords, play.syl_max || 3) }),
     write: () => tn(nWords, "{n} mot à écrire.", "{n} mots à écrire."),
-    mult: () => play.sums ? tn(nWords, "{n} calcul à faire.", "{n} calculs à faire.") : tn(nWords, "{n} calcul de tables de multiplication.", "{n} calculs de tables de multiplication."),
+    mult: () => data.lists.some((l) => l.words.some((w) => w.op && w.op !== "x")) ? tn(nWords, "{n} calcul à faire.", "{n} calculs à faire.") : tn(nWords, "{n} calcul de tables de multiplication.", "{n} calculs de tables de multiplication."),
     read: () => tn(play.read.pages.length, "Un texte à lire.", "Un texte à lire, en {n} parties."),
   }[play.kind]();
   // Tables : chaque calcul passe par les façons de jouer choisies (construire, trouver parmi 3, écrire), puis on passe au suivant.
   play.mult_steps = play.kind === "mult" ? (data.mult_steps && data.mult_steps.length ? data.mult_steps : [data.mult_mode || "choose"]) : null;
-  const ms = play.mult_steps || [];
+  const sums = play.kind === "mult" ? data.lists.flatMap((l) => l.words) : [];
+  sums.forEach(completeSum);
+  // Les calculs du jour mêlent tables et additions : on annonce seulement les façons de jouer qui serviront.
+  const ms = (play.mult_steps || []).filter((m) => sums.some((w) => stagesOf(w).includes(m)));
+  if (sums.length && !ms.length) ms.push(...stagesOf(sums[0]));
   // Tables à trou (« 7 × ? = 56 ») : l'enfant cherche le nombre qui manque.
   const hole = nWords > 0 && data.lists.every((l) => l.words.every((w) => w.hole));
   if (ms.length > 1) {
@@ -108,6 +111,11 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   show("screen-play-intro");
   if (play.settings.read_aloud) setTimeout(() => sayText(`${$("play-intro-title").textContent} ${$("play-intro-text").textContent}`), 300);
   speech.prefetch(data.lists.flatMap((l) => l.words.map(audioUrl).filter(Boolean)));
+}
+
+/** Copie hors connexion d'avant les additions : ses calculs sont tous des tables, sans les champs ajoutés depuis. */
+function completeSum(w) {
+  if (!w.op) Object.assign(w, { op: "x", total: w.a * w.b, hole: false, asked: `${w.prompt} = ?`, solved: `${w.prompt} = ${w.text}` });
 }
 
 function shortLists(data) {
@@ -182,6 +190,7 @@ export function initGame() {
     const p = play.paused;
     if (!p) return;
     play.playId = p.playId || play.playId;
+    if (p.drawn) play.lists[p.listIndex].words = p.drawn;
     if (play.kind === "read") return startReading(p);
     startList(p.listIndex, null, true, p);
   });

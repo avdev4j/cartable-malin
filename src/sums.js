@@ -20,7 +20,7 @@ export function parseSum(id) {
   const m = /^(mult|calc):([1-9]\d{0,2})([x+-])([1-9]\d{0,2})$/.exec(String(id || ""));
   if (!m || (m[1] === "mult") !== (m[3] === "x")) return null;
   const op = m[3], a = +m[2], b = +m[4];
-  if (op === "x" ? a > 12 || b > 12 : op === "+" ? a + b > 100 : a > 100 || b > a) return null;
+  if (op === "x" ? a > 12 || b > 12 : op === "+" ? a + b > 100 : a > 100 || b >= a) return null;
   return { op, a, b };
 }
 export const sumId = ({ op, a, b }) => (op === "x" ? `mult:${a}x${b}` : `calc:${a}${op}${b}`);
@@ -46,11 +46,11 @@ function allSums(kind, config) {
   }
   const ops = SUM_OPS.filter((o) => (config.ops || []).includes(o));
   const max = SUM_MAX.includes(config.sum_max) ? config.sum_max : 20;
-  // Sans retenue : les unités s'ajoutent sans dépasser 9, ou se retirent sans emprunter une dizaine. Jusqu'à 10, la question ne se pose pas.
+  // Sans retenue : les unités s'ajoutent sans dépasser 9, ou se retirent sans emprunter une dizaine ; pareil pour les dizaines, donc jamais 100. Jusqu'à 10, la question ne se pose pas.
   const plain = config.carry === false && max > 10;
   for (let a = 1; a <= max; a++) {
-    if (!ops.length || ops.includes("add")) for (let b = 1; a + b <= max; b++) if (!plain || (a % 10) + (b % 10) < 10) all.push({ op: "+", a, b });
-    if (ops.includes("sub")) for (let b = 1; b < a; b++) if (!plain || a % 10 >= b % 10) all.push({ op: "-", a, b });
+    if (!ops.length || ops.includes("add")) for (let b = 1; a + b <= max; b++) if (!plain || ((a % 10) + (b % 10) < 10 && a + b < 100)) all.push({ op: "+", a, b });
+    if (ops.includes("sub")) for (let b = 1; b < a; b++) if (!plain || (a % 10 >= b % 10 && a < 100)) all.push({ op: "-", a, b });
   }
   return all;
 }

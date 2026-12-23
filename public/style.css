@@ -988,6 +988,8 @@ body.mirror-on :is(.write-ch, .write-key).mir-n { color: #00897b; }
 .num-key.num-ok { background: var(--green-dark); border-color: var(--green-dark); color: #fff; box-shadow: 0 4px 0 #126b39; }
 /* Additions et soustractions « avec aide » : barres de 10 et points. */
 .nb-picture { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; padding: 10px 14px; border-radius: 16px; background: #fff; border: 3px solid #e0ddff; }
+.game-area.numbers-first .prompt { order: -2; }
+.game-area.numbers-first .mult-play { order: -1; margin: 0 auto; }
 .nb-num { display: inline-flex; align-items: flex-end; gap: 5px; }
 .nb-bar { width: 12px; height: 62px; border-radius: 5px; background: repeating-linear-gradient(#6c5ce7 0 5px, #4834d4 5px 6.2px); }
 .nb-bar.second { background: repeating-linear-gradient(#e17000 0 5px, #a04a00 5px 6.2px); }

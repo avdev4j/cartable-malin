@@ -145,7 +145,7 @@ const NEW_SUMS = { ops: ["add"], sum_max: 20, carry: true, hole: false };
 /** « Tables de 7, 8 · nombre qui manque », « ➕ et ➖ jusqu'à 20 » : ce que l'enfant va calculer. */
 export function sumsText(kind, c) {
   if (kind === "mult") return t("Tables de {tables}", { tables: (c.tables || []).join(", ") }) + (c.hole ? " · " + t("nombre qui manque") : "");
-  const ops = (c.ops || []).map((o) => t(OPS[o])).join(t(" et "));
+  const ops = (c.ops || []).map((o, i) => (i ? t(OPS[o]).toLocaleLowerCase() : t(OPS[o]))).join(t(" et "));
   return t("{ops} jusqu'à {max}", { ops, max: c.sum_max || 20 }) + (c.carry === false && c.sum_max > 10 ? " · " + t("sans retenue") : "");
 }
 const OPS = { add: "Additions", sub: "Soustractions" };
@@ -373,6 +373,7 @@ export function renderKind() {
   $("session-max-hint").textContent = t("Avec {max}, on ne va pas plus loin que {tb} × {max}.", { max, tb });
   $("session-mult-help-text").textContent = calc
     ? t("💡 Avec aide : pour « Trouver le résultat », les nombres sont dessinés en barres de 10 et en points.")
+    : d.config.hole ? t("💡 Avec aide : pour « Trouver le nombre », une image des groupes s'affiche à côté du calcul.")
     : t("💡 Avec aide : pour « Trouver le résultat », une image des groupes s'affiche à côté du calcul.");
   $("session-mult-help").checked = d.level === "help";
   updateCreateButton();
