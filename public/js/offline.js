@@ -209,7 +209,13 @@ async function sendQueue() {
       else responses.set(item.id, res);
     } catch (err) {
       // Limite du jour : les parties attendent demain, mais les réglages et La Récré passent quand même.
-      if (err.status === 429 && item.url.startsWith("/api/kid/sessions/")) { setDown(false); held++; continue; }
+      if (err.status === 429 && item.url.startsWith("/api/kid/sessions/")) {
+        setDown(false);
+        item.late = true; // noté tout de suite : la page peut être fermée avant la fin de la file
+        await write("queue", queue);
+        held++;
+        continue;
+      }
       // Pas de réponse, serveur en panne ou plus connecté : on garde l'envoi pour plus tard.
       if (err.status === 0 || err.status >= 500 || err.status === 401 || err.status === 429) {
         setDown(err.status === 0); // une erreur du serveur n'est pas une coupure d'internet
