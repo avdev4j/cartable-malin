@@ -206,7 +206,7 @@ export function initDashboard() {
       toast(t("Mission créée 🎉"), "good");
       state.next = { id: s.id, child_id: d.child_id };
     }
-    forgetDraft(d);
+    forgetDraft(d, true);
     state.draft = null;
     showDashboard("sessions");
   });

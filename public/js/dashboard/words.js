@@ -124,6 +124,8 @@ function tagEditor(w, rerender) {
  */
 export function upsertWord(w) {
   const old = state.words.find((x) => x.id === w.id) || state.words.find((x) => sameWord(x, w));
+  // Mot de départ modifié : il change d'identifiant, et la mission en cours le garde.
+  if (old && old.id !== w.id && state.draft) state.draft.word_ids = state.draft.word_ids.map((id) => (id === old.id ? w.id : id));
   if (old) Object.assign(old, w);
   else state.words.push(w);
   state.words.sort((a, b) => a.text.localeCompare(b.text, locale()));

@@ -5,6 +5,7 @@ import { passkeySupported, addPasskey } from "./passkey.js";
 import { PHRASES, phraseUrl, phraseKey } from "./say.js";
 import { t, tn, locale, getLang, setLang, saveDeviceLang, LANGS } from "./i18n.js";
 import { recordWords } from "./recordall.js";
+import { clearDrafts } from "./dashboard/draft-store.js";
 import { zip } from "./zip.js";
 
 /** La place que prennent les enregistrements du guide, avec un avertissement avant que ce soit plein. */
@@ -58,7 +59,7 @@ export function renderRecoveryNudge(me) {
   }
   box.replaceChildren(
     el("span", { textContent: t("🔑 As-tu noté ton code de secours ? Sans lui, un mot de passe oublié ne peut pas être retrouvé.") }),
-    el("button", { type: "button", className: "btn btn-small btn-go", textContent: t("Oui, c'est noté"), onclick: () => noteRecovery(me) }),
+    el("button", { type: "button", className: "btn btn-small btn-go", textContent: t("Oui, c'est noté"), onclick: () => { noteRecovery(me); document.querySelector(".tab.active, .tab")?.focus(); } }),
     el("a", { href: "#/account", textContent: t("Non, en créer un autre") }));
 }
 async function noteRecovery(me) {
@@ -133,6 +134,7 @@ export function renderAccount(me) {
     onSubmit: async (pw) => {
       if (!(await askConfirm(t("Supprimer définitivement ton compte, tes enfants, tes mots, tes enregistrements et tous les résultats ?"), { ok: t("Supprimer mon compte"), danger: true }))) return;
       await api.del("/api/account", { password: pw });
+      clearDrafts();
       location.hash = "";
       location.reload();
     },

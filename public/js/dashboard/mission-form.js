@@ -187,6 +187,7 @@ function resumeDraft(d) {
   state.next = null;
   renderSessionNext();
   renderSessionForm();
+  $("session-form").querySelector(`[data-page="${state.draft.page}"] .wizard-q`)?.focus({ preventScroll: true });
 }
 
 export function renderSessionForm() {
