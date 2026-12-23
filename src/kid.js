@@ -3,7 +3,7 @@ import { audioHeaders, PHRASE_KEYS, phraseAudio, phraseVersions, withRange } fro
 import { clientIp, giveBackAttempt, limitKey, takeAttempt } from "./auth.js";
 import { childOut, cleanSettings, FAMILY_LEN, normCode } from "./children.js";
 import { batched } from "./batched.js";
-import { sha256, toHex } from "./crypto.js";
+import { ownerKey, sha256, toHex } from "./crypto.js";
 import { body, fail, getCookie, json, underQuota } from "./http.js";
 import { pageAudio } from "./voices.js";
 import { homoCount } from "./homophones.js";
@@ -90,7 +90,7 @@ async function kidSessions(db, kid) {
 
 /** Profil de l'enfant tel que son accueil le montre. */
 async function kidMe(db, kid) {
-  return { ...childOut(kid), stickers: await stickers(db, kid.id), known: await knownWords(db, kid), phrases: await phraseVersions(db, kid.parent_id) };
+  return { ...childOut(kid), owner: await ownerKey(kid.parent_id), stickers: await stickers(db, kid.id), known: await knownWords(db, kid), phrases: await phraseVersions(db, kid.parent_id) };
 }
 
 /** Mots gardés sur l'appareil pour La Récré hors connexion : l'appli en tire 10 à chaque partie. */

@@ -251,7 +251,7 @@ export function refresh(sessions = null) {
   return flush().then(() => locked(async () => {
     const pack = await read("pack");
     const same = pack && sessions && pack.sessions.map((s) => s.id).join() === sessions.map((s) => s.id).join();
-    if (pack && (!sessions || same) && Math.abs(Date.now() - (pack.saved_at || 0)) < FRESH_FOR) return;
+    if (pack && (!sessions || same) && Math.abs(Date.now() - (pack.saved_at || 0)) < FRESH_FOR) return prefetchVoices(pack);
     await refreshNow();
   }));
 }
@@ -274,8 +274,7 @@ async function refreshNow() {
 }
 
 /** Les voix enregistrées par l'adulte (mots et phrases) : chargées une fois, gardées par le service worker. */
-const prefetched = new Set();
-function prefetchVoices(pack) {
+async function prefetchVoices(pack) {
   if (!("serviceWorker" in navigator) || !navigator.serviceWorker.controller) return;
   const urls = new Set();
   const addWords = (words, base) => (words || []).forEach((w) => { if (w.has_audio && w.id && w.audio_v) urls.add(`${base}/${w.id}/audio?v=${w.audio_v}`); });
@@ -288,9 +287,10 @@ function prefetchVoices(pack) {
   }
   addWords(pack.app_words && pack.app_words.words, "/api/kid/words");
   for (const [key, v] of Object.entries((pack.me && pack.me.phrases) || {})) urls.add(`/api/kid/phrases/${key}/audio?v=${v}`);
-  const todo = [...urls].filter((u) => !prefetched.has(u));
-  todo.forEach((u) => prefetched.add(u));
-  speech.prefetch(todo);
+  // Seulement celles qui manquent : le cache des voix a pu être vidé, ou mis à jour par une autre page.
+  let kept = new Set();
+  try { kept = new Set((await (await caches.open("cm-voices")).keys()).map((r) => new URL(r.url).pathname + new URL(r.url).search)); } catch (_) { /* pas de cache */ }
+  speech.prefetch([...urls].filter((u) => !kept.has(u)));
 }
 
 /** Demande au navigateur de ne pas effacer la copie quand il manque de place. */
@@ -322,6 +322,10 @@ async function clearAll() {
   await write("local", undefined);
   await write("queue", undefined);
 }
+/** Le compte dont l'appareil garde les missions d'un enfant, ou rien. */
+export const copyOwner = async () => { const pack = await read("pack"); return (pack && pack.me && pack.me.owner) || null; };
+/** L'accès de l'enfant a été retiré : ses missions s'effacent, ce qu'il a joué attend qu'il revienne. */
+export function dropCopy() { return locked(async () => { await write("pack", undefined); await write("local", undefined); }); }
 /** Efface la copie et la file (l'enfant sort : rien ne reste pour le suivant). */
 export function clearOffline() { return locked(clearAll); }
 

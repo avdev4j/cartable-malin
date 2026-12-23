@@ -31,6 +31,9 @@ export async function sha256(text) {
   return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
 }
 
+/** Repère d'un compte pour l'appareil (à qui sont les voix gardées), sans donner son identifiant. */
+export const ownerKey = async (parentId) => (await sha256("owner|" + parentId)).slice(0, 16);
+
 export function timingSafeEqual(a, b) {
   if (a.length !== b.length) return false;
   let diff = 0;

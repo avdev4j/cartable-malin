@@ -96,10 +96,13 @@ export function renderAccount(me) {
     id: "acc-pwd", button: t("Changer le mot de passe"),
     extra: [el("label", { className: "field" }, t("Nouveau mot de passe (8 caractères minimum)"), newPwd)],
     onSubmit: async (pw) => {
-      await api.post("/api/account/password", { password: pw, new_password: newPwd.value });
+      const r = await api.post("/api/account/password", { password: pw, new_password: newPwd.value });
       newPwd.value = "";
       toast(t("Mot de passe changé"), "good");
-      renderAccount(me); // les accès des assistants IA viennent d'être retirés : la liste se remet à jour
+      me.has_recovery = true;
+      $("recovery-nudge")?.classList.add("hidden");
+      renderAccount(me); // les passkeys et les assistants IA viennent d'être retirés : les listes se remettent à jour
+      showRecoveryCode(r.recovery_code);
     },
   });
   const del = passwordForm({
@@ -132,7 +135,7 @@ export function renderAccount(me) {
     passkeyCard(),
     assistantCard(),
     el("div", { className: "card" }, el("h2", { textContent: t("Mot de passe") }),
-      el("p", { className: "hint", textContent: t("Changer le mot de passe déconnecte tes autres appareils et retire les accès des assistants IA.") }), password),
+      el("p", { className: "hint", textContent: t("Changer le mot de passe déconnecte tes autres appareils. Tes passkeys et les accès des assistants IA sont retirés, et tu reçois un nouveau code de secours.") }), password),
     el("div", { className: "card" },
       el("h2", { textContent: t("Mes données") }),
       el("p", { className: "hint", textContent: t("Télécharge tout ce que Cartable Malin garde pour toi : enfants, mots, missions, résultats, révisions et Récré (fichier JSON). Tes enregistrements de voix sont dans un deuxième fichier (ZIP).") }),

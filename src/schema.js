@@ -9,7 +9,7 @@ import { wordKey } from "./words.js";
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 22;
+const SCHEMA_VERSION = 23;
 
 export async function ensureSchema(env) {
   if (schemaReady) return;
@@ -280,5 +280,9 @@ async function migrate(db, version) {
     await tryRun(`CREATE TABLE IF NOT EXISTS read_voices (
       parent_id TEXT NOT NULL, key TEXT NOT NULL, audio BLOB NOT NULL, audio_type TEXT NOT NULL, v INTEGER NOT NULL,
       PRIMARY KEY (parent_id, key))`);
+  }
+  if (version < 23) {
+    // Le nettoyage des essais passés ne parcourt plus toute la table.
+    await tryRun("CREATE INDEX IF NOT EXISTS attempts_reset ON attempts(reset_at)");
   }
 }

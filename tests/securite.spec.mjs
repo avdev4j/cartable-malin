@@ -171,3 +171,55 @@ test("limite de réponses par compte et par jour : l'appareil de l'enfant garde 
   expect(left).toEqual({ res: { queued: true }, settings: true, pending: 1 });
   await context.close();
 });
+
+test("changer le mot de passe : l'ancien code de secours et les passkeys ne marchent plus", async ({ page }) => {
+  await page.goto("/");
+  await page.click(".auth-tab[data-mode=signup]");
+  const email = uniqueEmail();
+  await page.fill("#auth-email", email);
+  await page.fill("#auth-password", PASSWORD);
+  await page.click("#auth-submit");
+  const before = await page.locator(".recovery-code").textContent();
+  await page.click("text=J'ai noté mon code");
+  await page.goto("/#/account");
+  await page.fill("#acc-pwd-pwd", PASSWORD);
+  await page.locator("form", { has: page.locator("#acc-pwd-pwd") }).locator("input[autocomplete=new-password]").fill("nouveau-mdp-1");
+  await page.click("text=Changer le mot de passe >> nth=-1");
+  const after = await page.locator(".recovery-code").textContent();
+  expect(after).not.toBe(before);
+  await page.click("text=J'ai noté mon code");
+  const recover = (code) => page.request.post("/api/auth/recover", { data: { email, code, password: "nouveau-mdp-2" }, headers: { "CF-Connecting-IP": "192.0.2.77" } });
+  expect((await recover(before)).status()).toBe(401);
+  expect((await recover(after)).status()).toBe(200);
+});
+
+test("voix enregistrée : gardée pour jouer sans internet, effacée quand un autre compte arrive", async ({ page, context }) => {
+  await signup(page);
+  const sound = Buffer.from("0123456789");
+  await page.request.put("/api/phrases/bravo/audio", { headers: { "Content-Type": "audio/mp4" }, data: sound });
+  const url = "/api/phrases/bravo/audio?v=1";
+  expect((await page.request.get(url)).headers()["cache-control"]).toBe("private, no-store");
+  await page.goto("/");
+  await page.evaluate(async () => { await navigator.serviceWorker.register("/sw.js"); await navigator.serviceWorker.ready; });
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  const read = (range) => page.evaluate(async ([u, r]) => {
+    const res = await fetch(u, r ? { headers: { Range: r } } : {}).catch(() => null);
+    return res ? [res.status, await res.text(), res.headers.get("Content-Range")] : null;
+  }, [url, range]);
+  expect((await read())[1]).toBe("0123456789");
+  // Cache vidé : la voix revient du serveur, puis reste.
+  await page.evaluate(() => caches.delete("cm-voices"));
+  expect((await read())[1]).toBe("0123456789");
+  await context.setOffline(true);
+  // Safari demande des morceaux : ils viennent de la copie.
+  expect(await read("bytes=0-1")).toEqual([206, "01", "bytes 0-1/10"]);
+  expect(await read("bytes=4-")).toEqual([206, "456789", "bytes 4-9/10"]);
+  await context.setOffline(false);
+  // Le compte se ferme sans « Se déconnecter », puis un autre se connecte sur le même appareil.
+  await context.clearCookies();
+  await signup(page);
+  await page.reload();
+  await expect.poll(() => page.evaluate(async () => (await (await caches.open("cm-voices")).keys()).length)).toBe(0);
+  expect((await read())[0]).not.toBe(200);
+});
