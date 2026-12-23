@@ -31,7 +31,7 @@ async function keep(cache, url, res) {
 /** Les voix gardées par une version d'avant, dans le cache de l'app, passent dans leur cache. */
 async function moveOldVoices() {
   for (const name of await caches.keys()) {
-    if (name === VOICES) continue;
+    if (name === VOICES || name === CACHE) continue; // le cache tout neuf n'a pas de voix
     const from = await caches.open(name);
     for (const req of await from.keys()) {
       if (!/^\/api\/.*\/audio$/.test(new URL(req.url).pathname)) continue;
