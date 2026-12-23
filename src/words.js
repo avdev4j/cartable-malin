@@ -57,13 +57,15 @@ export async function wordsRoute(request, seg, m, env, parent) {
     const { results } = await db.prepare("SELECT id, tags FROM words WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))")
       .bind(pid, JSON.stringify(ids)).all();
     const ops = results.map((w) => {
-      let tags = JSON.parse(w.tags || "[]");
+      const before = JSON.parse(w.tags || "[]");
+      let tags = before;
       if (remove) tags = tags.filter((t) => tagKey(t) !== tagKey(remove));
       if (add) tags = cleanTags([...tags, add]);
+      if (tags.join("\n") === before.join("\n")) return null; // déjà fait : rien à écrire
       return db.prepare("UPDATE words SET tags = ? WHERE id = ?").bind(JSON.stringify(tags), w.id);
-    });
+    }).filter(Boolean);
     if (ops.length) await db.batch(ops);
-    return json({ ok: true, count: ops.length });
+    return json({ ok: true, count: results.length });
   }
   if (seg[1]) {
     let wordId = seg[1];

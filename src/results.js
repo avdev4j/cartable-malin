@@ -10,9 +10,9 @@ import { ownWordIds } from "./words.js";
 /**
  * Réponses gardées par compte et par jour. L'offre gratuite permet 100 000 lignes écrites par jour pour toute l'app, et
  * une réponse en prend 5 ou 6 : sans limite, un seul compte pourrait arrêter l'app pour tous jusqu'au lendemain.
- * Une classe de 30 enfants qui font chacun 100 mots en garde 3 000.
+ * Une classe de 30 enfants qui font chacun 200 mots en garde 6 000.
  */
-const ANSWERS_PER_DAY = 5000;
+const ANSWERS_PER_DAY = 8000;
 
 /** Compte n réponses de plus pour aujourd'hui, en une seule requête. Au-delà de la limite, rien n'est écrit. */
 async function countAnswers(db, parentId, n) {
@@ -24,7 +24,7 @@ async function countAnswers(db, parentId, n) {
        WHERE reset_at <= ?4 OR count + ?2 <= ?5
      RETURNING count`).bind("answers:" + parentId, n, midnight, now, ANSWERS_PER_DAY).first();
   // 429 : l'appareil de l'enfant garde l'envoi et le renvoie plus tard, avec la date de la partie.
-  if (!row) fail(429, "Ce compte a gardé 5 000 réponses aujourd'hui, c'est le maximum. Les suivantes pourront être gardées demain.");
+  if (!row) fail(429, "Ce compte a gardé 8 000 réponses aujourd'hui, c'est le maximum. Les suivantes pourront être gardées demain.");
 }
 
 export async function saveResults(db, s, b) {

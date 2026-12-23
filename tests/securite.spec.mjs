@@ -144,19 +144,19 @@ test("limite de réponses par compte et par jour : l'appareil de l'enfant garde 
   const mission = async (kid) => (await (await page.request.post("/api/sessions", { data: { child_id: kid.id, name: "Test", word_ids: [word.id], review: false } })).json()).id;
   const [first, second] = [await mission(kids[0]), await mission(kids[1])];
   const send = (id, n) => page.request.post(`/api/sessions/${id}/results`, { data: { list_id: "l", play_id: "p", words: Array.from({ length: n }, () => ({ word_id: word.id, success: true, attempts: 1 })) } });
-  // 24 envois de 200, puis deux de 150 en même temps : un seul tient dans les 5 000 du jour.
-  for (let i = 0; i < 24; i += 6) for (const r of await Promise.all(Array.from({ length: 6 }, () => send(first, 200)))) expect(r.status()).toBe(201);
+  // 39 envois de 200, puis deux de 150 en même temps : un seul tient dans les 8 000 du jour.
+  for (let i = 0; i < 39; i += 13) for (const r of await Promise.all(Array.from({ length: 13 }, () => send(first, 200)))) expect(r.status()).toBe(201);
   const last = await Promise.all([send(first, 150), send(second, 150)]);
   expect(last.map((r) => r.status()).sort()).toEqual([201, 429]);
-  expect((await last.find((r) => r.status() === 429).json()).error).toContain("5 000 réponses aujourd'hui");
+  expect((await last.find((r) => r.status() === 429).json()).error).toContain("8 000 réponses aujourd'hui");
   expect((await send(second, 50)).status()).toBe(201); // les 50 qui restent passent encore
   expect((await send(second, 1)).status()).toBe(429);
   const stats = await Promise.all(kids.map(async (k) => (await (await page.request.get(`/api/children/${k.id}/stats`)).json()).words_played));
-  expect(stats[0] + stats[1]).toBe(5000);
+  expect(stats[0] + stats[1]).toBe(8000);
 
   // L'enfant joue quand même jusqu'au bout, et sa partie attend sur l'appareil.
   const access = await (await page.request.post(`/api/children/${kids[1].id}/access`, { data: {} })).json();
-  const context = await browser.newContext();
+  const context = await browser.newContext({ extraHTTPHeaders: { "CF-Connecting-IP": "10.0.11.1" } });
   const kidPage = await context.newPage();
   expect((await kidPage.request.post("/api/kid/login", { data: { family: access.family_code, code: access.access_code } })).ok()).toBeTruthy();
   await kidPage.goto("/#/kid");
@@ -164,8 +164,10 @@ test("limite de réponses par compte et par jour : l'appareil de l'enfant garde 
   const left = await kidPage.evaluate(async (id) => {
     const { kidSend, pending } = await import("/js/offline.js");
     const res = await kidSend("POST", `/api/kid/sessions/${id}/eval`, { level: 4 });
-    return { res, pending: await pending() };
+    // Les réglages passent quand même.
+    const settings = await kidSend("PATCH", "/api/kid/settings", { size: "l" }, null);
+    return { res, settings: !!settings, pending: await pending() };
   }, second);
-  expect(left).toEqual({ res: { queued: true }, pending: 1 });
+  expect(left).toEqual({ res: { queued: true }, settings: true, pending: 1 });
   await context.close();
 });
