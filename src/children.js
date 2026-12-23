@@ -1,4 +1,5 @@
 /* Enfants du guide : fiches, réglages, codes d'accès. */
+import { dropUnusedVoices } from "./voices.js";
 import { randomCode } from "./crypto.js";
 import { body, cleanName, fail, json, underQuota } from "./http.js";
 import { childApps, cleanAppId, ensureAppRow } from "./kid.js";
@@ -135,6 +136,7 @@ export async function childrenRoute(request, seg, m, env, parent) {
       ops.push(db.prepare("DELETE FROM kid_sends WHERE child_id = ?").bind(seg[1]));
       ops.push(db.prepare("DELETE FROM children WHERE id = ?").bind(seg[1]));
       await db.batch(ops);
+      await dropUnusedVoices(db, pid);
       return json({ ok: true });
     }
   }

@@ -3,6 +3,7 @@ import { speech } from "../audio.js";
 import { t } from "../i18n.js";
 import { drawBands, READ_DEFAULTS, readPages, renderPage } from "../reading.js";
 import { sayText } from "../say.js";
+import { pageKey, pageText } from "../sentence.js";
 import { $, serverLabel, show } from "../util.js";
 import { clearPause, saveReadPause } from "./pause.js";
 import { showEnd } from "./results.js";
@@ -18,9 +19,17 @@ import { INSTRUCTIONS, play, sendPlay } from "./state.js";
 export function startReadSettings(data) {
   const r = data.read || {};
   const f = { ...READ_DEFAULTS, ...(r.format || {}) };
-  play.read = { text: r.text || "", lang: r.lang === "en" ? "en" : "fr", chunk: f.chunk, format: f, pages: readPages(r.text, f.chunk), page: 0, heard: new Set(), shown: false };
+  play.read = { text: r.text || "", lang: r.lang === "en" ? "en" : "fr", chunk: f.chunk, format: f, pages: readPages(r.text, f.chunk), page: 0, heard: new Set(), shown: false,
+    voices: r.voices || {}, voices_base: r.voices_base };
   Object.assign(play.settings, { font: f.font, size: f.size, syllables: f.syllables, mirror_colors: f.mirror, graphemes: f.sounds, spacing: f.letters, read_alt: f.alt_lines });
   play.saveSettings = null;
+  speech.prefetch(play.read.pages.map(voiceUrl).filter(Boolean));
+}
+
+/** La voix du guide pour une page, s'il l'a enregistrée. */
+function voiceUrl(page) {
+  const r = play.read, key = pageKey(page), v = r.voices[key];
+  return v ? `${r.voices_base}/${key}/audio?v=${v}` : null;
 }
 
 /** Mise en forme du moment : celle du guide, avec les changements faits par l'enfant dans ⚙️. */
@@ -85,7 +94,8 @@ export function onReadTap(e) {
   speech.say(w.dataset.word, { lang: r.lang, slow: true, onEnd: () => w.classList.remove("saying") });
 }
 
-/** 🔊 : lit la page phrase par phrase, la phrase lue est surlignée. Un deuxième appui arrête. */
+/** 🔊 : la voix du guide s'il a enregistré la page ; sinon la voix de l'appareil, phrase par phrase, la phrase lue surlignée.
+ *  Un deuxième appui arrête. */
 export function sayPage() {
   const r = play.read;
   if (!r.shown) return;
@@ -100,7 +110,9 @@ export function sayPage() {
     $("read-text").querySelector(`.rsent[data-s="${i}"]`)?.classList.add("saying");
     speech.say(r.sentences[i], { lang: r.lang, onEnd: () => setTimeout(() => next(i + 1), 250) });
   };
-  next(0);
+  const audioUrl = voiceUrl(r.pages[r.page]);
+  if (audioUrl) speech.say(pageText(r.pages[r.page]), { audioUrl, lang: r.lang, onEnd: () => { if (r.saying === token) stopSaying(); } });
+  else next(0);
 }
 function stopSaying() {
   const r = play && play.read;

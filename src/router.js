@@ -1,4 +1,5 @@
 /* Routage de l'API : qui a le droit d'appeler quoi, et quel fichier répond. */
+import { voicesRoute } from "./voices.js";
 import { CATALOG_VERSION } from "../public/js/wordlists.js";
 import { accountRoute } from "./account.js";
 import { adminRoute, isAdmin } from "./admin.js";
@@ -50,7 +51,7 @@ export async function route(request, url, env, ctx, viaToken = null) {
 
   // viaToken : appel du serveur MCP, pour le guide du jeton. Il n'atteint ni le compte (mot de passe, passkeys, jetons…)
   // ni les voix enregistrées : un assistant ne peut pas prendre la main sur le compte.
-  if (viaToken && (seg[0] === "account" || seg[0] === "oauth" || seg[0] === "phrases" || seg[0] === "kid" || seg[0] === "auth" || seg[0] === "tts" || seg[2] === "audio")) fail(403, "Réservé à l'app");
+  if (viaToken && (seg[0] === "account" || seg[0] === "oauth" || seg[0] === "phrases" || seg[0] === "read-voices" || seg[0] === "kid" || seg[0] === "auth" || seg[0] === "tts" || seg[2] === "audio")) fail(403, "Réservé à l'app");
   const parent = viaToken || await currentParent(request, env);
   if (!parent) fail(401, "Non connecté");
   const db = env.DB;
@@ -81,6 +82,7 @@ export async function route(request, url, env, ctx, viaToken = null) {
   // OAuth : écran « Autoriser cet assistant », avec le compte connecté.
   if (p === "/api/oauth/authorize" && (m === "GET" || m === "POST")) return oauthAuthorize(request, url, env, parent);
   if (seg[0] === "phrases") return phrasesRoute(request, seg, m, env, parent);
+  if (seg[0] === "read-voices") return voicesRoute(request, seg, m, env, parent);
   if (seg[0] === "children") return childrenRoute(request, seg, m, env, parent);
   if (seg[0] === "words") return wordsRoute(request, seg, m, env, parent);
   if (seg[0] === "sessions") return sessionsRoute(request, seg, m, env, parent);

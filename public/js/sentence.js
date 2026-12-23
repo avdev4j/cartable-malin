@@ -1,4 +1,4 @@
-/* Phrases à remettre en ordre : découpe en morceaux à déplacer, limites. Sert à l'app et au serveur. */
+/* Découpe d'un texte : pages et phrases d'une lecture, mots d'une phrase à remettre en ordre. Sert à l'app et au serveur. */
 
 export const MAX_SENTENCES = 20;
 export const MIN_PARTS = 3;
@@ -55,3 +55,43 @@ export function sentenceIssue(text) {
   const n = sentenceParts(text).length;
   return n < MIN_PARTS ? "short" : n > MAX_PARTS || text.length > MAX_SENTENCE ? "long" : null;
 }
+
+/**
+ * Paragraphes d'un texte : séparés par une ligne vide. Un simple retour à la ligne est gardé
+ * dans le paragraphe (les vers d'un poème restent l'un sous l'autre).
+ */
+export function paragraphs(text) {
+  return String(text || "").split(/\n[ \t]*\n/)
+    .map((p) => p.split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n"))
+    .filter(Boolean);
+}
+
+/**
+ * Pages à lire, selon la découpe choisie : tout le texte, un paragraphe ou une phrase à la fois.
+ * Chaque page est une liste de paragraphes, chaque paragraphe une liste de phrases.
+ */
+export function readPages(text, chunk = "para") {
+  const pars = paragraphs(text).map(sentences);
+  if (!pars.length) return [];
+  if (chunk === "all") return [pars];
+  if (chunk === "sentence") return pars.flatMap((p) => p.map((s) => [[s]]));
+  return pars.map((p) => [p]);
+}
+
+/** Texte à lire : retours à la ligne unifiés, caractères de contrôle retirés, pas plus de 2 lignes vides de suite.
+ *  Même nettoyage dans l'app et sur le serveur : l'identifiant d'une page doit être le même des deux côtés. */
+export const cleanText = (v) => String(typeof v === "string" ? v : "").normalize("NFC").replace(/\r\n?/g, "\n")
+  .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+
+/** Les découpes possibles d'un texte à lire. */
+export const CHUNKS = ["all", "para", "sentence"];
+
+/** Empreinte courte d'un texte. */
+export function textHash(text) {
+  let h = 0x811c9dc5;
+  for (const c of new TextEncoder().encode(text)) h = Math.imul(h ^ c, 0x01000193) >>> 0;
+  return h.toString(16).padStart(8, "0");
+}
+/** Le texte d'une page, et son identifiant (pour la voix du guide). */
+export const pageText = (page) => page.map((p) => p.map((s) => s.trim()).join(" ")).join("\n\n");
+export const pageKey = (page) => { const text = pageText(page); return `${textHash(text)}-${text.length}`; };

@@ -6,7 +6,7 @@ import { dueText } from "../due.js";
 import { $, askConfirm, el, KIND_GROUPS, KINDS } from "../util.js";
 import { AVATARS, createChild, openAccess } from "./children.js";
 import { countWords, multStepsOf, multStepsText, sumsText, newDraft, openDraft, renderSessionForm, renderSessionNext, stepsText } from "./mission-form.js";
-import { excerpt } from "./mission-read.js";
+import { excerpt, recordPages } from "./mission-read.js";
 import { childLang, fold, langOf, LEVELS, plural, run, shuffleCopy, state, withFocus } from "./state.js";
 
 // --- Sessions ----------------------------------------------------------------
@@ -87,6 +87,10 @@ export function renderSessions() {
               type: "button", className: "btn btn-icon btn-secondary", textContent: "⧉", "aria-label": t("Dupliquer {name}", { name: s.name }), title: t("Dupliquer"),
               onclick: () => openDraft(s, true),
             }),
+            read ? el("button", {
+              type: "button", className: "btn btn-icon btn-secondary", textContent: "🎙", "aria-label": t("Enregistrer ma voix pour {name}", { name: s.name }), title: t("Lire le texte avec ma voix"),
+              onclick: () => recordPages(s.config, s.config.lang),
+            }) : null,
             !mult && s.kind !== "path" && words.length ? el("button", {
               type: "button", className: "btn btn-icon btn-secondary", textContent: "📚", "aria-label": t("Faire un parcours avec les mots de {name}", { name: s.name }),
               title: t("Faire un parcours avec ces mots"),

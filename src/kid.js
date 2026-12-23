@@ -4,6 +4,7 @@ import { clientIp, giveBackAttempt, limitKey, takeAttempt } from "./auth.js";
 import { childOut, cleanSettings, FAMILY_LEN, normCode } from "./children.js";
 import { sha256, toHex } from "./crypto.js";
 import { body, fail, getCookie, json, underQuota } from "./http.js";
+import { pageAudio } from "./voices.js";
 import { orderCount } from "./order.js";
 import { isSums } from "./sums.js";
 import { FINISHED, pathInfo, pathSteps, sessionPayload, stepParam } from "./missions.js";
@@ -186,6 +187,7 @@ export async function kidRoute(request, seg, m, env) {
   }
   if (seg[0] === "apps") return kidApps(request, seg.slice(1), m, db, kid);
   if (seg[0] === "phrases" && PHRASE_KEYS.includes(seg[1]) && seg[2] === "audio" && m === "GET") return phraseAudio(request, db, kid.parent_id, seg[1]);
+  if (seg[0] === "read-voices" && seg[2] === "audio" && m === "GET") return pageAudio(request, db, kid.parent_id, seg[1]);
   if (seg[0] === "words" && seg[1] && seg[2] === "audio" && m === "GET") {
     const row = await db.prepare("SELECT audio, audio_type FROM words WHERE id = ? AND parent_id = ?").bind(seg[1], kid.parent_id).first();
     if (!row || !row.audio) fail(404, "Pas d'enregistrement");

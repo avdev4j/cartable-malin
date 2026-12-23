@@ -2,7 +2,7 @@
  * et lignes repérées. Sert à l'enfant pendant la mission et à l'adulte pour l'aperçu. */
 import { el, syllableIndexes, mirrorClass } from "./util.js";
 import { graphemes } from "./graphemes.js";
-import { sentences } from "./sentence.js";
+export { readPages } from "./sentence.js";
 
 /** Mise en forme par défaut d'un texte à lire. */
 export const READ_DEFAULTS = {
@@ -12,28 +12,6 @@ export const READ_DEFAULTS = {
 
 /** Mots : lettres et chiffres, avec l'apostrophe et le trait d'union qui les relient (« l'école », « peut-être »). */
 const WORD = /[\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*/gu;
-
-/**
- * Paragraphes d'un texte : séparés par une ligne vide. Un simple retour à la ligne est gardé
- * dans le paragraphe (les vers d'un poème restent l'un sous l'autre).
- */
-export function paragraphs(text) {
-  return String(text || "").split(/\n[ \t]*\n/)
-    .map((p) => p.split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n"))
-    .filter(Boolean);
-}
-
-/**
- * Pages à lire, selon la découpe choisie : tout le texte, un paragraphe ou une phrase à la fois.
- * Chaque page est une liste de paragraphes, chaque paragraphe une liste de phrases.
- */
-export function readPages(text, chunk = "para") {
-  const pars = paragraphs(text).map(sentences);
-  if (!pars.length) return [];
-  if (chunk === "all") return [pars];
-  if (chunk === "sentence") return pars.flatMap((p) => p.map((s) => [[s]]));
-  return pars.map((p) => [p]);
-}
 
 /** Classes du bloc de texte : elles portent toute la mise en forme (pas les réglages du corps de page). */
 export function readClasses(f) {

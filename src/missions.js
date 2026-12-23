@@ -1,10 +1,12 @@
 /* Missions : contenu à jouer, parcours, tables, lecture, vérification avant l'enregistrement. */
+import { cleanText, readPages } from "../public/js/sentence.js";
 import { phraseVersions } from "./audio.js";
 import { childOut } from "./children.js";
 import { body, cleanName, fail, json, underQuota } from "./http.js";
 import { orderConfig, orderItems } from "./order.js";
 import { saveEval, saveResults } from "./results.js";
 import { isSums, multSteps, sumConfig, sumQuestions } from "./sums.js";
+import { dropUnusedVoices, pageVoices } from "./voices.js";
 import { liveWordIds, materialize, wordOut } from "./words.js";
 
 const MAX_SESSIONS = 2000;
@@ -41,11 +43,13 @@ export async function sessionsRoute(request, seg, m, env, parent) {
     const v = await validSession(db, parent, await body(request));
     await db.prepare("UPDATE sessions SET child_id = ?, name = ?, mode = ?, level = ?, review = ?, article = ?, kind = ?, config = ?, word_ids = ?, due_on = ? WHERE id = ?")
       .bind(v.child_id, v.name, v.mode, v.level, v.review, v.article, v.kind, JSON.stringify(v.config), JSON.stringify(v.word_ids), v.due_on === undefined ? s.due_on : v.due_on, s.id).run(); // sans date dans la demande : la date reste
+    if (s.kind === "read") await dropUnusedVoices(db, pid);
     return json({ ok: true });
   }
   if (seg.length === 2 && m === "DELETE") {
     // Les résultats par mot et les ressentis sont gardés pour les statistiques de l'enfant.
     await db.prepare("DELETE FROM sessions WHERE id = ?").bind(s.id).run();
+    if (s.kind === "read") await dropUnusedVoices(db, pid);
     return json({ ok: true });
   }
   if (seg[2] === "results" && m === "POST") return saveResults(db, s, await body(request));
@@ -171,8 +175,8 @@ async function stepPayload(db, s, wordsBase = "/api/words") {
     mult_steps: isSums(kind) ? multSteps(config) : null,
     // 4 × 3 : 4 groupes de 3 objets (par défaut), ou 3 groupes de 4 selon ce qu'on fait en classe.
     mult_order: config.mult_order === "items" ? "items" : "groups",
-    // Lecture : le texte et sa mise en forme.
-    read: kind === "read" ? { text: String(config.text || ""), lang: config.lang === "en" ? "en" : "fr", format: readFormat(config.format) } : null,
+    // Lecture : le texte, sa mise en forme et la voix du guide pour chaque page enregistrée.
+    read: kind === "read" ? await readOut(db, pid, config, wordsBase) : null,
     child: childRow ? childOut(childRow) : null, lists, words_base: wordsBase,
     phrases: await phraseVersions(db, pid), phrases_base: wordsBase.replace(/words$/, "phrases") };
 }
@@ -204,10 +208,14 @@ function readFormat(f) {
     chunk: pick("chunk", ["all", "para", "sentence"], "para"),
   };
 }
-/** Texte à lire : retours à la ligne unifiés, caractères de contrôle retirés, pas plus de 2 lignes vides de suite. */
+/** Le texte tel que l'app le reçoit, avec les voix du guide (page → version). */
+async function readOut(db, pid, config, wordsBase) {
+  const text = String(config.text || ""), format = readFormat(config.format);
+  return { text, lang: config.lang === "en" ? "en" : "fr", format, voices: await pageVoices(db, pid, readPages(text, format.chunk)), voices_base: wordsBase.replace(/words$/, "read-voices") };
+}
+/** Le texte à lire, nettoyé et vérifié. */
 function readText(v) {
-  const text = String(typeof v === "string" ? v : "").normalize("NFC").replace(/\r\n?/g, "\n")
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  const text = cleanText(v);
   if (!text) fail(400, "Colle ou scanne un texte à lire");
   if (text.length > MAX_READ_TEXT) fail(400, "Le texte est trop long (6 000 caractères au plus)");
   return text;

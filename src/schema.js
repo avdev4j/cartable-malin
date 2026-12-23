@@ -9,7 +9,7 @@ import { wordKey } from "./words.js";
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 21;
+const SCHEMA_VERSION = 22;
 
 export async function ensureSchema(env) {
   if (schemaReady) return;
@@ -274,5 +274,11 @@ async function migrate(db, version) {
   if (version < 21) {
     // « À faire pour » : la date d'une mission (AAAA-MM-JJ), ou rien.
     await tryRun("ALTER TABLE sessions ADD COLUMN due_on TEXT");
+  }
+  if (version < 22) {
+    // Voix du guide pour les textes à lire, une par page (key : empreinte du texte de la page).
+    await tryRun(`CREATE TABLE IF NOT EXISTS read_voices (
+      parent_id TEXT NOT NULL, key TEXT NOT NULL, audio BLOB NOT NULL, audio_type TEXT NOT NULL, v INTEGER NOT NULL,
+      PRIMARY KEY (parent_id, key))`);
   }
 }
