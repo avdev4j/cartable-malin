@@ -29,7 +29,10 @@ async function request(method, url, body, headers = {}, { timeout = 0 } = {}) {
   } finally {
     clearTimeout(timer);
   }
-  const data = await res.json().catch(() => ({}));
+  const data = await res.json().catch(() => {
+    if (res.ok) throw new ApiError(0, t("Pas de connexion internet")); // réponse coupée en route : pas une réponse vide
+    return {};
+  });
   if (!res.ok) {
     if (res.status === 401 && api.onUnauthorized && !url.startsWith("/api/auth/")) api.onUnauthorized();
     throw new ApiError(res.status, data.error ? t(data.error) : t("Erreur {n}", { n: res.status }));
