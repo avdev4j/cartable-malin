@@ -7,6 +7,19 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-23",
+    title: "La police de l'enfant, partout",
+    items: [
+      "📖 La police et la taille choisies par l'enfant s'appliquent aussi aux consignes, aux messages et aux boutons.",
+    ],
+    en: {
+      title: "The child's font, everywhere",
+      items: [
+        "📖 The font and size the child picked now apply to instructions, messages and buttons too.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-23",
     title: "Un compte et des voix mieux protégés",
     items: [
       "🔑 Changer ton mot de passe retire aussi tes passkeys et remplace ton code de secours : note le nouveau.",

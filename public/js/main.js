@@ -25,6 +25,7 @@ async function route() {
   const hash = location.hash.replace(/^#\/?/, "");
   const [page, id, sub] = hash.split("/");
   if (page === "enfant" || page === "kid") return kidRoute(page, id, sub);
+  applyChildSettings(null); // après l'espace d'un enfant, le QG reprend sa police
   if (!me) {
     try {
       me = await api.get("/api/me");
@@ -271,11 +272,12 @@ async function showKidHome() {
         due ? el("span", { className: "kid-due", textContent: "📅 " + due }) : null,
         el("span", { className: "kid-session-meta", textContent: meta }),
         s.path ? pathDots(s.path) : null),
-      sayButton(`${name}. ${due ? due + ". " : ""}${meta.replace(/·/g, ".")}`, t("Écouter le nom de la mission")),
-      el("button", {
-        type: "button", className: "btn btn-go btn-play", textContent: "▶", "aria-label": t("Jouer {name}", { name }),
-        onclick: () => (location.hash = "#/kid/play/" + s.id),
-      }));
+      el("div", { className: "kid-session-btns" },
+        sayButton(`${name}. ${due ? due + ". " : ""}${meta.replace(/·/g, ".")}`, t("Écouter le nom de la mission")),
+        el("button", {
+          type: "button", className: "btn btn-go btn-play", textContent: "▶", "aria-label": t("Jouer {name}", { name }),
+          onclick: () => (location.hash = "#/kid/play/" + s.id),
+        })));
   };
   const todo = byUrgency(sessions.filter((s) => s.daily || !s.plays));
   const done = sessions.filter((s) => !s.daily && s.plays);
