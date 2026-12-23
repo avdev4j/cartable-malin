@@ -27,7 +27,8 @@ export async function openFolds(page) {
 /** Erreurs JavaScript de la page : le test échoue s'il y en a. */
 export function trackErrors(page) {
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  // Safari annonce ainsi chaque requête coupée par le réseau, même quand l'app a prévu la coupure : ce n'est pas une erreur du code.
+  page.on("pageerror", (e) => { if (!/\/api\/\S* due to access control checks\.$/.test(e.message)) errors.push(e.message); });
   return errors;
 }
 

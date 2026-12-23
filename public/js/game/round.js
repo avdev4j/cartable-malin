@@ -51,7 +51,19 @@ export function renderProgress() {
     el("span", { className: i < run.index ? "done" : i === run.index ? "current" : "" })) : []));
 }
 
+/** Le calcul doit se voir : le haut de la page, ou plus bas s'il n'y tient pas (téléphone couché). */
+function showQuestion() {
+  const seen = () => { const r = $("prompt").getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; };
+  if (play.kind !== "mult" || seen()) return;
+  window.scrollTo(0, 0);
+  if (!seen()) $("prompt").scrollIntoView({ block: "start" });
+}
+
 export function startRound() {
+  drawRound();
+  showQuestion(); // l'étape d'avant pouvait être longue (groupes à construire)
+}
+function drawRound() {
   const word = run.words[run.index];
   if (play.kind === "mult") {
     if (!chain || chain.word !== word) setChain({ word, stages: stagesOf(word), stage: 0, done: [] });
@@ -67,11 +79,13 @@ export function startRound() {
   const multPlay = play.kind === "mult" && play.mult_mode !== "choose";
   const write = play.kind === "write";
   $("screen-game").classList.toggle("writing", write);
+  $("screen-game").classList.toggle("sums", play.kind === "mult");
   $("choices").classList.toggle("hidden", !choiceKind || multPlay || write);
   // Tables « Avec aide » : une image des groupes à côté du calcul, pour pouvoir compter si besoin.
   const picture = play.kind === "mult" && play.mult_mode === "choose" && play.level === "help";
   $("mult-play").classList.toggle("hidden", !multPlay && !picture && !write);
   $("game-area").classList.toggle("numbers-first", picture && word.op !== "x");
+  $("game-area").classList.toggle("groups-last", picture && word.op === "x");
   if (picture) $("mult-play").replaceChildren(word.op === "x" ? groupsPicture(word) : numbersPicture(word));
   const gap = play.kind === "homophones";
   $("prompt").classList.toggle("hidden", play.kind !== "mult" && !gap);
@@ -209,6 +223,7 @@ export function nextWord(delay) {
     if (play.kind === "mult") btn.textContent = moreStages ? t("➡ Continuer") : t("➡ Calcul suivant");
     $("validate-btn").classList.add("hidden");
     btn.classList.remove("hidden");
+    if (play.kind === "mult") { showQuestion(); btn.scrollIntoView({ block: "nearest" }); }
     btn.onclick = () => { btn.onclick = null; $("validate-btn").classList.toggle("hidden", !SLOT_KINDS.includes(play.kind)); go(); };
     setTimeout(() => btn.focus({ preventScroll: true }), 50);
     return;

@@ -54,7 +54,7 @@ function renderSentence() {
 
 export function renderChoices() {
   const right = rightOption();
-  $("choices").classList.toggle("side", gap());
+  $("choices").classList.toggle("side", gap() || play.kind === "mult");
   if (gap()) renderSentence();
   $("choices").replaceChildren(...round.options.map((o) => el("button", {
     type: "button",
