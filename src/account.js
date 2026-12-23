@@ -90,7 +90,7 @@ export async function accountRoute(request, seg, m, env, parent) {
       review_boxes: await all(`SELECT b.child_id, b.word_id, b.box, b.due_at, b.updated_at FROM word_boxes b JOIN children c ON c.id = b.child_id WHERE c.parent_id = ?`),
       playtime: (await all(`SELECT a.child_id, a.app_id, a.off, a.opens, a.items, a.data, a.updated_at FROM child_apps a JOIN children c ON c.id = a.child_id WHERE c.parent_id = ?`))
         .map((a) => ({ ...a, off: !!a.off, data: parse(a.data) })),
-      // Jours joués avant une remise à zéro des stats (ceux d'après se lisent dans results).
+      // Tous les jours joués, y compris avant une remise à zéro des stats (l'album d'autocollants).
       earlier_play_days: await all(`SELECT d.child_id, d.day FROM play_days d JOIN children c ON c.id = d.child_id WHERE c.parent_id = ? ORDER BY d.day`),
       // Les enregistrements eux-mêmes se téléchargent à part (Mon compte), sous ces noms de fichiers.
       voices: (await exportVoices(db, pid)).map(({ url, ...v }) => v),

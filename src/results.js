@@ -86,7 +86,7 @@ export async function saveResults(db, s, b) {
         Math.max(0, Math.min(99, Number(w.hints) | 0)), s.name, String(b.list_name || "").slice(0, 60), s.mode, s.level,
         w.skipped ? 1 : 0, step, offline, String(w.word_id || ""), s.parent_id));
   });
-  if (ids.length) ops.push(...summarize(db, { child: s.child_id, session: s.id, playId, done: moveBoxes, ids }));
+  if (ids.length) ops.push(...summarize(db, { child: s.child_id, session: s.id, playId, step, ids }));
   // « Le bon mot parmi 3 » ou les syllabes seuls : plus facile que d'écrire le mot, il ne monte pas de boîte (un échec le fait redescendre).
   if (moveBoxes) {
     // Seulement les mots du guide : un identifiant inventé ne crée pas de ligne dans les boîtes.

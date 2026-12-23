@@ -9,7 +9,8 @@ export async function childHistory(db, childId) {
        r.answer, r.hints, r.skipped, r.created_at, r.item, r.word_id, r.offline
      FROM word_results r WHERE r.child_id = ? ORDER BY r.created_at DESC LIMIT 1000`).bind(childId).all();
   const words = await wordsOf(db, results);
-  const names = new Map((await db.prepare("SELECT id, name FROM sessions WHERE child_id = ?").bind(childId).all()).results.map((s) => [s.id, s.name]));
+  const missions = JSON.stringify([...new Set(results.map((r) => r.session_id))]);
+  const names = new Map((await db.prepare("SELECT id, name FROM sessions WHERE id IN (SELECT value FROM json_each(?))").bind(missions).all()).results.map((s) => [s.id, s.name]));
   const evals = await db.prepare("SELECT play_id, session_id, level, created_at FROM evals WHERE child_id = ? ORDER BY created_at DESC LIMIT 300").bind(childId).all();
   const plays = new Map();
   for (const r of results) {
@@ -217,7 +218,8 @@ async function learningStats(db, child, days, results) {
   const tags = new Map();
   const weeks = new Map(), multWeeks = new Map();
   const weekStart = (t) => { const d = new Date(t); const day = (d.getUTCDay() + 6) % 7; d.setUTCHours(0, 0, 0, 0); return d.getTime() - day * 86400000; };
-  const oldest = weekStart(Date.now()) - 7 * 7 * 86400000;
+  const thisWeek = weekStart(Date.parse(playDay(Date.now())));
+  const oldest = thisWeek - 7 * 7 * 86400000;
   const tables = new Map();
   const ops = { add: { n: 0, ok: 0 }, sub: { n: 0, ok: 0 } };
   for (const r of results) {
@@ -253,7 +255,7 @@ async function learningStats(db, child, days, results) {
     list.set(w, x);
   }
   const lastWeeks = (list) => Array.from({ length: 8 }, (_, i) => {
-    const w = weekStart(Date.now()) - (7 - i) * 7 * 86400000;
+    const w = thisWeek - (7 - i) * 7 * 86400000;
     return list.get(w) || { week: w, n: 0, ok: 0, helped: 0 };
   });
   const [wordBoxes, multBoxes] = await db.batch([

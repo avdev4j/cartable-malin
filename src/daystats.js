@@ -20,8 +20,8 @@ export const TABLES = [
   `CREATE TABLE IF NOT EXISTS day_stats (child_id TEXT NOT NULL, day TEXT NOT NULL, kind INTEGER NOT NULL, n INTEGER NOT NULL, ok INTEGER NOT NULL,
     helped INTEGER NOT NULL, hinted INTEGER NOT NULL, first_try INTEGER NOT NULL, skipped INTEGER NOT NULL,
     PRIMARY KEY (child_id, day, kind)) WITHOUT ROWID`,
-  // done : partie allée au bout (dernière étape d'un parcours). play_id vide : très anciennes réponses, sans numéro de partie.
-  `CREATE TABLE IF NOT EXISTS plays (session_id TEXT NOT NULL, child_id TEXT NOT NULL, play_id TEXT NOT NULL, done INTEGER NOT NULL,
+  // step : dernière étape jouée d'un parcours (0 : pas un parcours). play_id vide : très anciennes réponses, sans numéro de partie.
+  `CREATE TABLE IF NOT EXISTS plays (session_id TEXT NOT NULL, child_id TEXT NOT NULL, play_id TEXT NOT NULL, step INTEGER NOT NULL,
     PRIMARY KEY (session_id, child_id, play_id)) WITHOUT ROWID`,
   "CREATE INDEX IF NOT EXISTS plays_child ON plays(child_id, session_id)",
 ];
@@ -29,29 +29,28 @@ export const TABLES = [
 /** Reprise de l'historique, à la mise à jour de la base. Tout est recalculé : la relancer donne le même résultat. */
 export const BACKFILL = [
   `INSERT OR REPLACE INTO day_stats (${COLUMNS}) SELECT child_id, ${PLAY_DAY} AS d, ${KIND} AS k, ${COUNTS} FROM word_results GROUP BY child_id, d, k`,
-  `INSERT OR REPLACE INTO plays (session_id, child_id, play_id, done)
-    SELECT r.session_id, r.child_id, COALESCE(r.play_id, '') AS p,
-      MAX(r.play_id IS NOT NULL AND (s.kind IS NULL OR s.kind != 'path' OR r.step = json_array_length(json_extract(s.config, '$.steps'))))
-    FROM word_results r LEFT JOIN sessions s ON s.id = r.session_id WHERE r.session_id IS NOT NULL GROUP BY r.session_id, r.child_id, p`,
+  `INSERT OR REPLACE INTO plays (session_id, child_id, play_id, step)
+    SELECT session_id, child_id, COALESCE(play_id, '') AS p, COALESCE(MAX(step), 0) FROM word_results WHERE session_id IS NOT NULL GROUP BY session_id, child_id, p`,
   `INSERT OR IGNORE INTO play_days (child_id, day) SELECT DISTINCT child_id, ${PLAY_DAY} FROM word_results`,
 ];
 
 /** À mettre dans le même envoi que les réponses, après elles : ids, celles qui viennent d'être écrites. */
-export function summarize(db, { child, session, playId, done, ids }) {
+export function summarize(db, { child, session, playId, step, ids }) {
   const list = JSON.stringify(ids);
   const from = "FROM word_results WHERE id IN (SELECT value FROM json_each(?))";
   return [
     db.prepare(`INSERT INTO day_stats (${COLUMNS}) SELECT child_id, ${PLAY_DAY} AS d, ${KIND} AS k, ${COUNTS} ${from} GROUP BY child_id, d, k
       ON CONFLICT(child_id, day, kind) DO UPDATE SET n = n + excluded.n, ok = ok + excluded.ok, helped = helped + excluded.helped,
         hinted = hinted + excluded.hinted, first_try = first_try + excluded.first_try, skipped = skipped + excluded.skipped`).bind(list),
-    db.prepare(`INSERT INTO plays (session_id, child_id, play_id, done) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 ${from})
-      ON CONFLICT(session_id, child_id, play_id) DO UPDATE SET done = 1 WHERE excluded.done > done`).bind(session, child, playId || "", done && playId ? 1 : 0, list),
+    db.prepare(`INSERT INTO plays (session_id, child_id, play_id, step) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 ${from})
+      ON CONFLICT(session_id, child_id, play_id) DO UPDATE SET step = excluded.step WHERE excluded.step > step`).bind(session, child, playId || "", step || 0, list),
     db.prepare(`INSERT OR IGNORE INTO play_days (child_id, day) SELECT DISTINCT child_id, ${PLAY_DAY} ${from}`).bind(list),
   ];
 }
 
-/** Combien de fois une mission (s.id) a été jouée jusqu'au bout. */
-export const PLAYS = "(SELECT COUNT(*) FROM plays p WHERE p.session_id = s.id AND p.done = 1)";
+/** Combien de fois une mission (s) a été jouée jusqu'au bout. Un parcours est fini à sa dernière étape, telle qu'elle est réglée maintenant. */
+export const PLAYS = `(SELECT COUNT(*) FROM plays p WHERE p.session_id = s.id AND p.play_id <> ''
+  AND (s.kind != 'path' OR p.step >= json_array_length(json_extract(s.config, '$.steps'))))`;
 
 /** Les totaux par jour d'un enfant, du plus ancien au plus récent. */
 export async function dayStats(db, childId) {
