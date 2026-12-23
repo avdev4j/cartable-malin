@@ -350,6 +350,11 @@ async function clearSavedVoices() {
   } catch (_) { /* pas de cache sur cet appareil */ }
 }
 
+/** Les missions en pause contiennent des réponses : elles partent aussi. */
+function clearPauses() {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith("cm-pause-")) localStorage.removeItem(k); } catch (_) { /* pas de stockage */ }
+}
+
 $("kid-logout").addEventListener("click", async () => {
   if (!(await askConfirm(t("Sortir ? Il faudra retaper le code pour revenir."), { ok: t("Sortir"), cancel: t("Rester") }))) return;
   // Des parties jouées sans internet attendent encore : sortir les effacerait.
@@ -358,6 +363,7 @@ $("kid-logout").addEventListener("click", async () => {
   await api.post("/api/kid/logout").catch(() => {});
   await clearOffline();
   await clearSavedVoices();
+  clearPauses();
   kid = null;
   applyChildSettings(null);
   location.hash = "#/enfant";
