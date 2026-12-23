@@ -7,7 +7,7 @@ import { onReadTap, startReading, startReadSettings, turnPage } from "./game/rea
 import { continuePath, renderPathDots, showEnd } from "./game/results.js";
 import { onKey, sayWord, setMultStage, skipWord, startRound } from "./game/round.js";
 import { validate } from "./game/spell.js";
-import { audioUrl, choiceWrong, listName, newId, play, round, run, setChain, setPlay, setRound, setRun, HINT_KINDS } from "./game/state.js";
+import { audioUrl, choiceWrong, listName, newId, play, round, run, setChain, setPlay, setRound, setRun, stagesOf, HINT_KINDS } from "./game/state.js";
 import { clearAll, giveHint, layoutSize } from "./game/tiles.js";
 import { targetSounds } from "./graphemes.js";
 import { t, tn } from "./i18n.js";
@@ -25,7 +25,8 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   // onProgress : une étape ou la mission est finie (notée sur l'appareil pour jouer sans réseau).
   setPlay({ ...data, listIndex: 0, onExit, apiBase, saveSettings, loadStep, send, onProgress, playId: playId || (data.path && data.path.play_id) || newId() });
   play.settings = { ...((data.child && data.child.settings) || {}) };
-  play.kind = data.kind || "spell";
+  // Additions et soustractions : le même jeu que les tables, sans les groupes à construire.
+  play.kind = data.kind === "calc" ? "mult" : data.kind || "spell";
   if (play.kind === "read") startReadSettings(data);
   // Séries courtes (réglage de l'enfant) : 5 mots par série, avec le résumé entre chaque.
   if (play.settings.short_series) play.lists = shortLists(data);
@@ -44,17 +45,24 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     choose: () => tn(nWords, "{n} mot : écoute, puis trouve le mot bien écrit parmi {k}.", "{n} mots : écoute, puis trouve le mot bien écrit parmi {k}.", { k: choiceWrong() + 1 }),
     syllables: () => tn(nWords, "{n} mot à reconstruire avec ses syllabes, {k} à la fois.", "{n} mots à reconstruire avec leurs syllabes, {k} à la fois.", { k: Math.min(nWords, play.syl_max || 3) }),
     write: () => tn(nWords, "{n} mot à écrire.", "{n} mots à écrire."),
-    mult: () => tn(nWords, "{n} calcul de tables de multiplication.", "{n} calculs de tables de multiplication."),
+    mult: () => data.lists.some((l) => l.words.some((w) => w.op && w.op !== "x")) ? tn(nWords, "{n} calcul à faire.", "{n} calculs à faire.") : tn(nWords, "{n} calcul de tables de multiplication.", "{n} calculs de tables de multiplication."),
     read: () => tn(play.read.pages.length, "Un texte à lire.", "Un texte à lire, en {n} parties."),
   }[play.kind]();
   // Tables : chaque calcul passe par les façons de jouer choisies (construire, trouver parmi 3, écrire), puis on passe au suivant.
   play.mult_steps = play.kind === "mult" ? (data.mult_steps && data.mult_steps.length ? data.mult_steps : [data.mult_mode || "choose"]) : null;
-  const ms = play.mult_steps || [];
+  const sums = play.kind === "mult" ? data.lists.flatMap((l) => l.words) : [];
+  sums.forEach(completeSum);
+  // Les calculs du jour mêlent tables et additions : on annonce seulement les façons de jouer qui serviront.
+  const ms = (play.mult_steps || []).filter((m) => sums.some((w) => stagesOf(w).includes(m)));
+  if (sums.length && !ms.length) ms.push(...stagesOf(sums[0]));
+  // Tables à trou (« 7 × ? = 56 ») : l'enfant cherche le nombre qui manque.
+  const hole = nWords > 0 && data.lists.every((l) => l.words.every((w) => w.hole));
   if (ms.length > 1) {
-    const said = { build: t("tu fais les groupes"), choose: t("tu trouves le résultat parmi 3"), type: t("tu écris le résultat") };
+    const said = { build: t("tu fais les groupes"), choose: hole ? t("tu trouves le nombre qui manque parmi 3") : t("tu trouves le résultat parmi 3"), type: hole ? t("tu l'écris") : t("tu écris le résultat") };
     const parts = ms.map((m) => said[m]);
     $("play-intro-text").textContent += " " + t("Pour chaque calcul, {first}, puis {last}.", { first: parts.slice(0, -1).join(", "), last: parts[parts.length - 1] });
   } else if (ms[0] === "build") $("play-intro-text").textContent += " " + t("Tu remplis un groupe d'objets, puis tu le copies.");
+  else if (hole) $("play-intro-text").textContent += " " + t("Tu trouves le nombre qui manque.");
   else if (ms[0] === "type") $("play-intro-text").textContent += " " + t("Tu écris toi-même le résultat.");
   // Ce qu'on attend de l'enfant, en 2 ou 3 images : compris avant même de lire la consigne.
   const steps = {
@@ -63,11 +71,11 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     choose: [["🔊", "J'écoute le mot"], ["👀", "Je touche le mot bien écrit"]],
     syllables: [["🔊", "J'écoute les mots"], ["🧱", "Je range les syllabes"], ["✔", "Je valide"]],
     write: [["🔊", "J'écoute le mot"], ["✍️", "J'écris le mot avec le clavier"], ["✔", "Je valide"]],
-    mult: [["👀", "Je lis le calcul"], ["👆", "Je touche le résultat"]],
+    mult: [["👀", "Je lis le calcul"], ["👆", hole ? "Je touche le nombre qui manque" : "Je touche le résultat"]],
     read: [["👀", "Je lis le texte"], ["👆", "Je touche un mot pour l'entendre"], ["✔", "Je touche « J'ai fini de lire »"]],
-    mult_type: [["👀", "Je lis le calcul"], ["⌨️", "J'écris le résultat"], ["✔", "Je valide"]],
+    mult_type: [["👀", "Je lis le calcul"], ["⌨️", hole ? "J'écris le nombre qui manque" : "J'écris le résultat"], ["✔", "Je valide"]],
     mult_build: [["🍎", "Je remplis un groupe"], ["✨", "Je le copie"], ["✔", "Je valide"]],
-    mult_chain: ms.map((m) => ({ build: ["🧺", "Je fais les groupes"], choose: ["🎯", "Je trouve le résultat parmi 3"], type: ["⌨️", "J'écris le résultat"] }[m])),
+    mult_chain: ms.map((m) => ({ build: ["🧺", "Je fais les groupes"], choose: ["🎯", hole ? "Je trouve le nombre qui manque" : "Je trouve le résultat parmi 3"], type: ["⌨️", hole ? "J'écris le nombre qui manque" : "J'écris le résultat"] }[m])),
   }[ms.length > 1 ? "mult_chain" : ms[0] && ms[0] !== "choose" ? "mult_" + ms[0] : play.kind] || [];
   if (data.path) $("play-intro-text").textContent = t("Étape {step} sur {total}.", data.path) + " " + $("play-intro-text").textContent;
   renderPathDots($("play-intro-path"), data.path, false);
@@ -103,6 +111,11 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   show("screen-play-intro");
   if (play.settings.read_aloud) setTimeout(() => sayText(`${$("play-intro-title").textContent} ${$("play-intro-text").textContent}`), 300);
   speech.prefetch(data.lists.flatMap((l) => l.words.map(audioUrl).filter(Boolean)));
+}
+
+/** Copie hors connexion d'avant les additions : ses calculs sont tous des tables, sans les champs ajoutés depuis. */
+function completeSum(w) {
+  if (!w.op) Object.assign(w, { op: "x", total: w.a * w.b, hole: false, asked: `${w.prompt} = ?`, solved: `${w.prompt} = ${w.text}` });
 }
 
 function shortLists(data) {
@@ -177,6 +190,7 @@ export function initGame() {
     const p = play.paused;
     if (!p) return;
     play.playId = p.playId || play.playId;
+    if (p.drawn) play.lists[p.listIndex].words = p.drawn;
     if (play.kind === "read") return startReading(p);
     startList(p.listIndex, null, true, p);
   });

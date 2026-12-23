@@ -44,7 +44,7 @@ export async function childStats(db, child) {
   const [sessions, played, totals, hardest, evals] = await db.batch([
     db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE child_id = ?").bind(child.id),
     db.prepare("SELECT COUNT(DISTINCT session_id) AS n FROM word_results WHERE child_id = ?").bind(child.id),
-    db.prepare(`SELECT word_id LIKE 'mult:%' AS mult, COUNT(*) AS n, SUM(success) AS ok, SUM(success = 1 AND hints > 0) AS helped
+    db.prepare(`SELECT (word_id LIKE 'mult:%' OR word_id LIKE 'calc:%') AS mult, COUNT(*) AS n, SUM(success) AS ok, SUM(success = 1 AND hints > 0) AS helped
       FROM word_results WHERE child_id = ? AND word_id <> 'read' GROUP BY 1`).bind(child.id),
     db.prepare(
       `SELECT w.id, w.text, w.silent, COUNT(*) AS tries, SUM(1 - r.success) AS fails, AVG(r.attempts) AS avg_attempts
@@ -128,9 +128,13 @@ async function learningStats(db, child) {
   const weekStart = (t) => { const d = new Date(t); const day = (d.getUTCDay() + 6) % 7; d.setUTCHours(0, 0, 0, 0); return d.getTime() - day * 86400000; };
   const oldest = weekStart(Date.now()) - 7 * 7 * 86400000;
   const tables = new Map();
+  const ops = { add: { n: 0, ok: 0 }, sub: { n: 0, ok: 0 } };
   for (const r of results) {
-    const mt = r.item && /^(\d+) × (\d+)$/.exec(r.item);
-    if (mt) {
+    const mt = r.item && /^(\d+) ([×+−]) (?:\d+|\?)/.exec(r.item);
+    if (mt && mt[2] !== "×") {
+      const x = ops[mt[2] === "+" ? "add" : "sub"];
+      x.n++; x.ok += r.success ? 1 : 0;
+    } else if (mt) {
       const x = tables.get(+mt[1]) || { table: +mt[1], n: 0, ok: 0 };
       x.n++; x.ok += r.success ? 1 : 0;
       tables.set(+mt[1], x);
@@ -177,6 +181,7 @@ async function learningStats(db, child) {
     timeline: lastWeeks(weeks), mult_timeline: lastWeeks(multWeeks),
     boxes, due_today: Math.min(boxes.some((b) => b.box <= FRAGILE_BOX && b.due) ? DAILY_PATH_MAX : DAILY_MAX, due(boxes)),
     mult_boxes: multBoxList, mult_due_today: Math.min(DAILY_MAX, due(multBoxList)),
+    by_op: ops,
     by_table: [...tables.values()].sort((a, b) => a.table - b.table),
     stickers: await stickers(db, child.id),
   };

@@ -5,30 +5,34 @@ import { $, el, isLetter } from "../util.js";
 import { renderChoices, startChoiceRound } from "./choose.js";
 import { setFeedback } from "./feedback.js";
 import { perLetter, wordRow } from "./letters.js";
-import { checkTyped, groupsPicture, multSay, renderBuild, renderTyped, skipMultRound, startBuildRound, startTypeRound, typeBack, typeDigit } from "./mult.js";
+import { checkTyped, groupsPicture, multDone, multSay, numbersPicture, renderBuild, renderTyped, skipMultRound, startBuildRound, startTypeRound, typeBack, typeDigit } from "./mult.js";
 import { drawRead, sayPage } from "./read.js";
 import { showListResults } from "./results.js";
 import { checkRound, renderRound, startSpellRound, validate } from "./spell.js";
-import { audioUrl, chain, INSTRUCTIONS, play, round, run, setChain, SLOT_KINDS, STAGE_INFO, waitForNext, wordLang } from "./state.js";
+import { audioUrl, chain, INSTRUCTIONS, play, round, run, setChain, SLOT_KINDS, STAGE_INFO, stagesOf, waitForNext, wordLang } from "./state.js";
 import { renderSylProgress, sayWords, skipSyl, startSylRound } from "./syllables.js";
 import { moveTile } from "./tiles.js";
 import { onWriteKey, renderWrite, skipWrite, startWriteRound } from "./write.js";
 
+/** Tables à trou : les mêmes façons de jouer, avec leurs noms. */
+const HOLE_STAGE = { choose: "Trouver le nombre qui manque", type: "Écrire le nombre qui manque" };
+
 /** Façon de jouer en cours (tables) : la consigne change avec elle. */
 export function setMultStage(mode) {
   play.mult_mode = mode;
-  const instrKey = mode === "build" ? "instr_mult_fill" : mode === "type" ? "instr_mult_type" : "instr_" + play.kind;
+  const hole = play.kind === "mult" && (chain ? chain.word : play.lists[0]?.words[0])?.hole;
+  const instrKey = hole ? (mode === "type" ? "instr_hole_type" : "instr_hole") : mode === "build" ? "instr_mult_fill" : mode === "type" ? "instr_mult_type" : "instr_" + play.kind;
   play.instrKey = instrKey;
   $("instruction").textContent = t(INSTRUCTIONS[instrKey.replace("instr_", "")]);
   $("instruction").parentElement.querySelector(".btn-say").dataset.key = instrKey;
 }
 function renderStageDots() {
   const box = $("mult-stages");
-  const ms = play.mult_steps || [];
+  const ms = chain.stages;
   box.classList.toggle("hidden", ms.length < 2);
   box.replaceChildren(...ms.map((m, i) => el("li", {
     className: "path-dot" + (i < chain.stage ? " done" : i === chain.stage ? " now" : ""), "aria-current": i === chain.stage ? "step" : null,
-    "aria-label": t(STAGE_INFO[m][1]) + (i < chain.stage ? t(", fini") : i === chain.stage ? t(", en cours") : ""),
+    "aria-label": t(chain.word.hole ? HOLE_STAGE[m] : STAGE_INFO[m][1]) + (i < chain.stage ? t(", fini") : i === chain.stage ? t(", en cours") : ""),
   }, el("span", { "aria-hidden": "true", textContent: i < chain.stage ? "✔" : STAGE_INFO[m][0] }))));
 }
 
@@ -49,8 +53,8 @@ export function renderProgress() {
 export function startRound() {
   const word = run.words[run.index];
   if (play.kind === "mult") {
-    if (!chain || chain.word !== word) setChain({ word, stage: 0, done: [] });
-    setMultStage(play.mult_steps[chain.stage]);
+    if (!chain || chain.word !== word) setChain({ word, stages: stagesOf(word), stage: 0, done: [] });
+    setMultStage(chain.stages[chain.stage]);
     renderStageDots();
   }
   const choiceKind = !SLOT_KINDS.includes(play.kind);
@@ -66,7 +70,8 @@ export function startRound() {
   // Tables « Avec aide » : une image des groupes à côté du calcul, pour pouvoir compter si besoin.
   const picture = play.kind === "mult" && play.mult_mode === "choose" && play.level === "help";
   $("mult-play").classList.toggle("hidden", !multPlay && !picture && !write);
-  if (picture) $("mult-play").replaceChildren(groupsPicture(word));
+  $("game-area").classList.toggle("numbers-first", picture && word.op !== "x");
+  if (picture) $("mult-play").replaceChildren(word.op === "x" ? groupsPicture(word) : numbersPicture(word));
   $("prompt").classList.toggle("hidden", play.kind !== "mult");
   if (multPlay) return play.mult_mode === "build" ? startBuildRound(word) : startTypeRound(word);
   if (write) return startWriteRound(word);
@@ -144,7 +149,7 @@ export function skipWord() {
     renderChoices(); // montre la bonne réponse
     setFeedback(t("Pas grave ! Voici la bonne réponse. 👀"), "good");
     $("clear-btn").classList.add("hidden");
-    if (play.kind === "mult") speech.say(`${multSay(round.word)}, ${round.word.text}`); else sayWord();
+    if (play.kind === "mult") speech.say(multDone(round.word)); else sayWord();
     nextWord(2600);
     return;
   }
@@ -171,7 +176,7 @@ export function skipWord() {
 export function nextWord(delay) {
   const current = round;
   const last = run.results[run.results.length - 1];
-  const moreStages = !!(chain && last && last.word === chain.word && !last.skipped && chain.stage < play.mult_steps.length - 1);
+  const moreStages = !!(chain && last && last.word === chain.word && !last.skipped && chain.stage < chain.stages.length - 1);
   const go = () => {
     if (!round || round !== current) return; // la séance a été quittée entre-temps
     if (moreStages) {
@@ -184,7 +189,7 @@ export function nextWord(delay) {
       // Un seul résultat par calcul : juste du premier coup si chaque façon de jouer l'a été.
       const all = [...chain.done, last];
       last.success = !last.skipped && all.every((r) => r.success);
-      last.attempts = all.reduce((n, r) => n + (r.attempts || 1), 0);
+      last.attempts = all.reduce((n, r) => n + (r.attempts || 1) - 1, 1); // 1 : aucun essai de trop, il monte d'une boîte
       chain.done = [];
     }
     run.index += current.count || 1; // syllabes : plusieurs mots sur le même écran

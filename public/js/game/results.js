@@ -64,7 +64,7 @@ export function showListResults() {
     const chars = displayText(r.word.text);
     if (r.word.prompt || play.kind === "choose" || (play.kind === "write" && r.chosen && !r.success)) {
       // Tables et bon mot parmi 3 : l'énoncé, la bonne réponse et, si besoin, la réponse donnée.
-      const good = r.word.prompt ? `${r.word.prompt} = ${r.word.text}` : chars.join("");
+      const good = r.word.prompt ? r.word.solved : chars.join("");
       li.appendChild(el("div", { className: "result-choice" },
         el("span", { className: "result-choice-good", textContent: good }),
         r.chosen && !r.success ? el("span", { className: "result-label" }, t("Ta réponse : "), el("span", { className: "err-got", textContent: r.word.prompt ? r.chosen : displayText(r.chosen).join("") })) : null,

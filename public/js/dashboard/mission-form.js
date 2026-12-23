@@ -48,7 +48,7 @@ export function renderOptionsSummary() {
   const parts = [];
   if (c) parts.push(t("Pour {name}", { name: `${c.avatar} ${c.name}` }));
   parts.push(`${kind.icon} ${kind.label}`);
-  if (d.kind === "mult") parts.push(t("Tables de {tables}", { tables: d.config.tables.join(", ") }));
+  if (d.kind === "mult" || d.kind === "calc") parts.push(sumsText(d.kind, d.config));
   else if (d.kind === "read") parts.push(tn(countWords(d.config.text), "Texte de {n} mot", "Texte de {n} mots"));
   else parts.push(plural(d.word_ids.length, "mot"));
   if (d.due_on) parts.push("📅 " + dueText(d.due_on));
@@ -61,6 +61,7 @@ export const missionPages = () => [...(state.children.length > 1 ? ["child"] : [
 const PAGE_TITLES = { child: "Enfant", kind: "Activité", content: "Contenu", settings: "Réglages" };
 /** Le contenu est prêt : des mots, ou au moins une table et une façon de jouer. */
 export const contentReady = (d) => (d.kind === "mult" ? d.config.tables.length > 0 && d.config.mult_steps.length > 0
+  : d.kind === "calc" ? d.config.ops.length > 0 && d.config.mult_steps.length > 0
   : d.kind === "read" ? countWords(d.config.text) > 0 : d.word_ids.length > 0);
 /** Nombre de mots d'un texte à lire. */
 export const countWords = (text) => (String(text || "").match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) || []).length;
@@ -104,12 +105,12 @@ function renderWizard() {
       }, el("span", { className: "wizard-num", "aria-hidden": "true", textContent: k < i ? "✓" : String(k + 1) }),
       el("span", { className: "wizard-label", textContent: t(PAGE_TITLES[p]) })));
   }));
-  $("session-content-q").textContent = d.kind === "mult" ? t("Quels calculs ?") : d.kind === "read" ? t("Quel texte ?") : t("Quels mots ?");
+  $("session-content-q").textContent = d.kind === "mult" || d.kind === "calc" ? t("Quels calculs ?") : d.kind === "read" ? t("Quel texte ?") : t("Quels mots ?");
   $("session-back").classList.toggle("hidden", i === 0);
   $("session-forward").classList.toggle("hidden", last);
   const blocked = d.page === "content" && !contentReady(d);
   $("session-forward").disabled = blocked;
-  $("session-wait").textContent = blocked ? (d.kind === "mult" ? t("Choisis au moins une table pour continuer.")
+  $("session-wait").textContent = blocked ? (d.kind === "mult" ? t("Choisis au moins une table pour continuer.") : d.kind === "calc" ? t("Choisis au moins une opération pour continuer.")
     : d.kind === "read" ? t("Colle ou scanne un texte pour continuer.") : t("Choisis au moins un mot pour continuer.")) : "";
   // Une mission qui existe déjà s'enregistre depuis n'importe quelle page.
   $("session-create").classList.toggle("hidden", !last && !d.id);
@@ -139,21 +140,31 @@ function renderChildCards() {
   }));
 }
 
+/** Additions et soustractions, et table à trou : les réglages de départ. */
+const NEW_SUMS = { ops: ["add"], sum_max: 20, carry: true, hole: false };
+/** « Tables de 7, 8 · nombre qui manque », « ➕ et ➖ jusqu'à 20 » : ce que l'enfant va calculer. */
+export function sumsText(kind, c) {
+  if (kind === "mult") return t("Tables de {tables}", { tables: (c.tables || []).join(", ") }) + (c.hole ? " · " + t("nombre qui manque") : "");
+  const ops = (c.ops || []).map((o, i) => (i ? t(OPS[o]).toLocaleLowerCase() : t(OPS[o]))).join(t(" et "));
+  return t("{ops} jusqu'à {max}", { ops, max: c.sum_max || 20 }) + (c.carry === false && c.sum_max > 10 ? " · " + t("sans retenue") : "");
+}
+const OPS = { add: "Additions", sub: "Soustractions" };
+
 export function newDraft(childId = state.children[0]?.id) {
-  return { page: missionPages()[0], child_id: childId, lang: childLang(childId), kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, syl_max: 3, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups", text: "", format: childFormat(childId) }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", due_on: "", q: "", tags: [] };
+  return { page: missionPages()[0], child_id: childId, lang: childLang(childId), kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, syl_max: 3, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups", ...NEW_SUMS, text: "", format: childFormat(childId) }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", due_on: "", q: "", tags: [] };
 }
 /** Ouvre le formulaire pour modifier une session, ou pour la dupliquer (nouvelle session pré-remplie). */
 export function openDraft(s, copy, kind = null) {
   state.draft = {
     id: copy ? undefined : s.id, page: copy ? missionPages()[0] : "content", child_id: s.child_id, mode: s.mode, level: s.level || "normal", article: !!s.article,
-    kind: s.kind || "spell", config: { tables: [2], count: 5, max: 10, syl_max: 3, text: "", ...(s.config || {}), steps: cloneSteps(s.config?.steps || DEFAULT_STEPS),
+    kind: s.kind || "spell", config: { tables: [2], count: 5, max: 10, syl_max: 3, text: "", ...NEW_SUMS, ops: NEW_SUMS.ops.slice(), ...(s.config || {}), steps: cloneSteps(s.config?.steps || DEFAULT_STEPS),
       format: { ...childFormat(s.child_id), ...(s.config?.format || {}) } },
     word_ids: s.word_ids.slice(), name: copy ? t("{name} (copie)", { name: s.name }) : s.name, due_on: copy ? "" : s.due_on || "", q: "", tags: [],
   };
   // Langue de la mission : celle de ses mots.
   const first = state.words.find((w) => s.word_ids.includes(w.id));
   state.draft.lang = s.kind === "read" ? (s.config?.lang === "en" ? "en" : "fr") : first ? langOf(first) : childLang(s.child_id);
-  state.draft.config.mult_steps = s.kind === "mult" ? multStepsOf(s.config || {}) : MULT_STEPS.slice();
+  state.draft.config.mult_steps = s.kind === "mult" || s.kind === "calc" ? multStepsOf(s.config || {}) : MULT_STEPS.slice();
   // « Faire un parcours avec ces mots » : mêmes mots, en étapes.
   if (kind) { state.draft.kind = kind; state.draft.name = t("{name} (parcours)", { name: s.name }); }
   renderSessionForm();
@@ -203,6 +214,11 @@ const MULT_STEP_INFO = {
   build: ["🧺", "Construire les groupes", "L'enfant remplit un groupe en y glissant des objets, puis le copie autant de fois qu'il faut. Sous chaque groupe, le total monte : 3, 6, 9…"],
   choose: ["🎯", "Trouver le résultat", "L'enfant voit le calcul et touche le bon résultat parmi 3."],
   type: ["⌨️", "Écrire le résultat", "L'enfant tape le résultat sur un pavé de chiffres, sans propositions."],
+};
+/** Tables à trou : l'enfant cherche le nombre qui manque. */
+const HOLE_STEP_INFO = {
+  choose: ["🎯", "Trouver le nombre", "L'enfant voit « 7 × ? = 56 » et touche le nombre qui manque parmi 3."],
+  type: ["⌨️", "Écrire le nombre", "L'enfant tape le nombre qui manque sur un pavé de chiffres."],
 };
 export const multStepsOf = (config) => {
   const raw = Array.isArray(config.mult_steps) ? config.mult_steps : [config.mult_mode || "choose"];
@@ -272,6 +288,28 @@ function renderWriteTexts(d) {
   $("session-article-text").textContent = write ? t("Écrire aussi l'article (« la », « le », « l' »…), pas seulement le nom") : t("Recomposer aussi l'article (« la », « le », « l' »…), pas seulement le nom");
 }
 
+/** Tables ou additions et soustractions : opérations, taille des nombres, résultat ou nombre qui manque. */
+function renderSums(d) {
+  const calc = d.kind === "calc", c = d.config;
+  $("session-mult-tables").classList.toggle("hidden", calc);
+  $("session-max-field").classList.toggle("hidden", calc);
+  $("session-calc").classList.toggle("hidden", !calc);
+  $("session-hole").replaceChildren(...[
+    [false, "7 × 8 = ?", "Le résultat"],
+    [true, "7 × ? = 56", "Le nombre qui manque. Utile avant les divisions."],
+  ].map(([v, sum, help]) => el("label", { className: "mode" },
+    el("input", { type: "radio", name: "session-hole", checked: !!c.hole === v, onchange: () => { c.hole = v; renderKind(); } }),
+    el("span", { className: "mode-box" }, el("strong", { textContent: sum }), el("small", { textContent: t(help) })))));
+  $("session-ops").replaceChildren(...Object.entries(OPS).map(([op, label]) => {
+    const on = c.ops.includes(op);
+    return el("button", { type: "button", className: "table-choice wide" + (on ? " active" : ""), "aria-pressed": String(on), textContent: `${op === "add" ? "➕" : "➖"} ${t(label)}`,
+      onclick: () => { c.ops = Object.keys(OPS).filter((o) => (o === op ? !on : c.ops.includes(o))); renderKind(); } });
+  }));
+  $("session-sum-max").value = String(c.sum_max || 20);
+  $("session-carry").checked = c.carry !== false;
+  $("session-carry-field").classList.toggle("hidden", c.sum_max <= 10);
+}
+
 /** Type d'activité : montre seulement les réglages utiles. */
 export function renderKind() {
   const d = state.draft;
@@ -281,7 +319,8 @@ export function renderKind() {
       type: "button", role: "radio", "aria-checked": String(d.kind === k), className: "kind-choice" + (d.kind === k ? " active" : ""),
       onclick: () => { d.kind = k; renderKind(); },
     }, el("span", { className: "kind-icon", textContent: v.icon }), el("span", { textContent: v.label })))))));
-  const mult = d.kind === "mult";
+  const calc = d.kind === "calc";
+  const mult = d.kind === "mult" || calc;
   const read = d.kind === "read";
   $("session-mult").classList.toggle("hidden", !mult);
   $("session-words-field").classList.toggle("hidden", mult || read);
@@ -303,16 +342,19 @@ export function renderKind() {
       onclick: () => { d.config.tables = on ? d.config.tables.filter((x) => x !== tb) : [...d.config.tables, tb].sort((a, b) => a - b); renderKind(); },
     });
   }));
+  renderSums(d);
   $("session-count").value = String(d.config.count || 10);
   $("session-max").value = String(d.config.max || 10);
   // Façons de jouer : l'adulte peut en retirer (par exemple la construction, pour un enfant qui a compris).
-  const ms = d.config.mult_steps;
-  $("session-mult-mode").replaceChildren(...MULT_STEPS.map((v, i) => {
-    const [icon, title, help] = MULT_STEP_INFO[v];
+  const ways = calc || d.config.hole ? ["choose", "type"] : MULT_STEPS;
+  let ms = d.config.mult_steps.filter((m) => ways.includes(m));
+  if (!ms.length) ms = d.config.mult_steps = ["choose"];
+  $("session-mult-mode").replaceChildren(...ways.map((v, i) => {
+    const [icon, title, help] = !calc && d.config.hole ? HOLE_STEP_INFO[v] : MULT_STEP_INFO[v];
     const on = ms.includes(v);
     return el("label", { className: "mode" },
       el("input", { type: "checkbox", value: v, checked: on, disabled: on && ms.length === 1,
-        onchange: (e) => { d.config.mult_steps = MULT_STEPS.filter((m) => (m === v ? e.target.checked : ms.includes(m))); renderKind(); } }),
+        onchange: (e) => { d.config.mult_steps = ways.filter((m) => (m === v ? e.target.checked : ms.includes(m))); renderKind(); } }),
       el("span", { className: "mode-box" }, el("span", { className: "mode-icon", textContent: icon }), el("strong", { textContent: `${i + 1}. ${t(title)}` }), el("small", { textContent: t(help) })));
   }));
   $("session-mult-hint").textContent = ms.length > 1
@@ -325,10 +367,14 @@ export function renderKind() {
   ].map(([v, title, help]) => el("label", { className: "mode" },
     el("input", { type: "radio", name: "session-mult-order", value: v, checked: order === v, onchange: () => { d.config.mult_order = v; } }),
     el("span", { className: "mode-box" }, el("strong", { textContent: t(title) }), el("small", { textContent: t(help) })))));
-  $("session-mult-order-field").classList.toggle("hidden", !ms.includes("build") && !ms.includes("choose"));
+  $("session-mult-order-field").classList.toggle("hidden", calc || (!ms.includes("build") && !ms.includes("choose")));
   $("session-mult-help-field").classList.toggle("hidden", !ms.includes("choose"));
   const tb = d.config.tables[0] || 4, max = d.config.max || 10;
   $("session-max-hint").textContent = t("Avec {max}, on ne va pas plus loin que {tb} × {max}.", { max, tb });
+  $("session-mult-help-text").textContent = calc
+    ? t("💡 Avec aide : pour « Trouver le résultat », les nombres sont dessinés en barres de 10 et en points.")
+    : d.config.hole ? t("💡 Avec aide : pour « Trouver le nombre », une image des groupes s'affiche à côté du calcul.")
+    : t("💡 Avec aide : pour « Trouver le résultat », une image des groupes s'affiche à côté du calcul.");
   $("session-mult-help").checked = d.level === "help";
   updateCreateButton();
   renderOptionsSummary();

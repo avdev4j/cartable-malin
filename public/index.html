@@ -268,16 +268,30 @@
           </div>
           <div id="session-page-content" class="wizard-page" data-page="content">
             <h4 id="session-content-q" class="wizard-q" tabindex="-1">Quels mots ?</h4>
-          <div id="session-mult" class="field hidden">Tables
-            <div id="session-tables" class="table-choices"></div>
+          <div id="session-mult" class="field hidden">
+            <div id="session-mult-tables" class="field">Tables
+              <div id="session-tables" class="table-choices"></div>
+              <div class="field">Que cherche l'enfant ?
+                <div id="session-hole" class="modes"></div>
+              </div>
+            </div>
+            <div id="session-calc" class="field">Opérations
+              <div id="session-ops" class="table-choices"></div>
+              <label class="field">Les nombres vont jusqu'à
+                <select id="session-sum-max"><option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option></select>
+              </label>
+              <label id="session-carry-field" class="check"><input type="checkbox" id="session-carry"> Avec des retenues (8 + 5, 32 − 7…)</label>
+            </div>
             <label class="field">Nombre de calculs
               <select id="session-count"><option value="3">3</option><option value="5">5</option><option value="10">10</option><option value="15">15</option><option value="20">20</option><option value="30">30</option></select>
             </label>
-            <p class="hint">S'il y a moins de calculs que dans la table, ils sont tirés au hasard.</p>
-            <label class="field">Jusqu'où va la table
-              <select id="session-max"><option value="5">× 5</option><option value="10">× 10</option><option value="12">× 12</option></select>
-            </label>
-            <p id="session-max-hint" class="hint"></p>
+            <div id="session-max-field">
+              <p class="hint">S'il y a moins de calculs que dans la table, ils sont tirés au hasard.</p>
+              <label class="field">Jusqu'où va la table
+                <select id="session-max"><option value="5">× 5</option><option value="10">× 10</option><option value="12">× 12</option></select>
+              </label>
+              <p id="session-max-hint" class="hint"></p>
+            </div>
             <div class="field">Façons de jouer chaque calcul
               <p id="session-mult-hint" class="hint"></p>
               <div id="session-mult-mode" class="modes modes-3"></div>
@@ -286,7 +300,7 @@
               <p class="hint">Fais comme en classe. La consigne le dit toujours en toutes lettres, par exemple « Fais 4 paniers de 3 pommes ».</p>
               <div id="session-mult-order" class="modes"></div>
             </div>
-            <label id="session-mult-help-field" class="check"><input type="checkbox" id="session-mult-help"> 💡 Avec aide : pour « Trouver le résultat », une image des groupes s'affiche à côté du calcul.</label>
+            <label id="session-mult-help-field" class="check"><input type="checkbox" id="session-mult-help"> <span id="session-mult-help-text"></span></label>
           </div>
           <div id="session-read" class="field hidden">
             <div id="session-read-lang"></div>

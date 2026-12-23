@@ -1,4 +1,5 @@
 /* Mots du guide, mots de départ partagés et tags. */
+import { isSums } from "./sums.js";
 import { CATALOG_VERSION, catalogWords } from "../public/js/wordlists.js";
 import { audioHeaders, readAudio, withRange } from "./audio.js";
 import { body, fail, json } from "./http.js";
@@ -269,7 +270,7 @@ export async function seedCatalog(db, pid) {
 export async function liveWordIds(db, parentId, sessions) {
   const wanted = new Set();
   for (const s of sessions) {
-    if (s.kind === "mult") continue;
+    if (isSums(s.kind)) continue;
     try { for (const id of JSON.parse(s.word_ids || "[]")) wanted.add(String(id)); } catch (_) { /* mission abîmée */ }
   }
   if (!wanted.size) return new Set();

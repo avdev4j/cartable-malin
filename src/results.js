@@ -1,7 +1,8 @@
 /* Résultats d'une partie, ressenti, boîtes de révision et missions du jour. */
 import { fail, json } from "./http.js";
 import { playedAt, playedOffline } from "./kid.js";
-import { multPair, pathSteps, startOfDay, stepSession } from "./missions.js";
+import { pathSteps, startOfDay, stepSession } from "./missions.js";
+import { parseSum, sumText } from "./sums.js";
 import { ownWordIds } from "./words.js";
 
 export async function saveResults(db, s, b) {
@@ -22,6 +23,7 @@ export async function saveResults(db, s, b) {
   const playId = String(b.play_id || "").slice(0, 64) || null;
   const ops = [];
   const sticker = await stickers(db, s.child_id);
+  const hole = s.kind === "mult" && JSON.parse(s.config || "{}").hole === true; // tables à trou : « 7 × ? = 56 »
   words.forEach((w, i) => {
     if (s.kind === "read" && w.word_id === "read") {
       // Lecture d'un texte : une ligne par lecture, avec les mots que l'enfant a fait lire à voix haute.
@@ -34,17 +36,17 @@ export async function saveResults(db, s, b) {
           heard.length, s.name, String(b.list_name || "").slice(0, 60), s.mode, s.level, "📖", offline));
       return;
     }
-    const mult = /^mult:(\d{1,2})x(\d{1,2})$/.exec(String(w.word_id || ""));
-    if (mult) {
+    const sum = parseSum(w.word_id);
+    if (sum) {
       // Exercice qui n'est pas un mot : l'énoncé est gardé tel quel.
       ops.push(db.prepare(
         `INSERT INTO word_results (id, session_id, child_id, list_id, word_id, success, attempts, created_at,
            play_id, answer, hints, session_name, list_name, mode, level, skipped, item, offline)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .bind(crypto.randomUUID(), s.id, s.child_id, listId, mult[0], w.success ? 1 : 0,
+        .bind(crypto.randomUUID(), s.id, s.child_id, listId, String(w.word_id), w.success ? 1 : 0,
           Math.max(1, Math.min(99, Number(w.attempts) | 0)), now + i, playId,
           typeof w.answer === "string" ? w.answer.slice(0, 20) : null, 0, s.name, String(b.list_name || "").slice(0, 60),
-          s.mode, s.level, w.skipped ? 1 : 0, `${mult[1]} × ${mult[2]}`, offline));
+          s.mode, s.level, w.skipped ? 1 : 0, sumText(sum, hole), offline));
       return;
     }
     ops.push(db.prepare(
@@ -60,7 +62,7 @@ export async function saveResults(db, s, b) {
   // « Le bon mot parmi 3 » ou les syllabes seuls : plus facile que d'écrire le mot, il ne monte pas de boîte (un échec le fait redescendre).
   if (moveBoxes) {
     // Seulement les mots du guide : un identifiant inventé ne crée pas de ligne dans les boîtes.
-    const sent = [...new Set(words.map((w) => String(w.word_id || "")).filter((id) => id && !id.startsWith("mult:")))].slice(0, 200);
+    const sent = [...new Set(words.map((w) => String(w.word_id || "")).filter((id) => id && !parseSum(id)))].slice(0, 200);
     const { results: mine } = sent.length ? await db.prepare("SELECT id FROM words WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))")
       .bind(s.parent_id, JSON.stringify(sent)).all() : { results: [] };
     const owned = new Set(mine.map((r) => r.id));
@@ -115,15 +117,15 @@ function worstByMult(words) {
   const rank = (w) => (!w.success || w.skipped ? 0 : (Number(w.attempts) | 0) > 1 ? 1 : 2);
   const worst = new Map();
   for (const w of words) {
-    if (!multPair(w.word_id)) continue;
+    if (!parseSum(w.word_id)) continue;
     const seen = worst.get(w.word_id);
     if (!seen || rank(w) < rank(seen)) worst.set(w.word_id, w);
   }
   return [...worst.values()];
 }
 
-/** Dans word_boxes, un calcul est rangé sous son identifiant (« mult:7x8 »), un mot sous le sien. */
-export const MULT_BOXES = "word_id >= 'mult:' AND word_id < 'mult;'";
+/** Dans word_boxes, un calcul est rangé sous son identifiant (« mult:7x8 », « calc:12-5 »), un mot sous le sien. */
+export const MULT_BOXES = "((word_id >= 'mult:' AND word_id < 'mult;') OR (word_id >= 'calc:' AND word_id < 'calc;'))";
 
 /** Mots à revoir aujourd'hui pour un enfant (les plus fragiles d'abord). */
 async function dueWords(db, child, limit = DAILY_MAX) {
@@ -177,20 +179,20 @@ export async function dailySession(db, child) {
 
 /**
  * Les calculs du jour : une mission virtuelle à part de celle des mots (une mission ne mélange pas mots et calcul).
- * Les façons de jouer sont celles de la dernière mission de tables de l'enfant.
+ * Les façons de jouer sont celles de la dernière mission de calcul de l'enfant.
  */
 export async function dailyMultSession(db, child) {
   const { results } = await db.prepare(
     `SELECT word_id FROM word_boxes WHERE child_id = ? AND ${MULT_BOXES} AND due_at <= ? ORDER BY box, due_at LIMIT ?`)
     .bind(child.id, Date.now(), DAILY_MAX).all();
-  const items = results.map((r) => multPair(r.word_id)).filter(Boolean);
+  const items = results.map((r) => parseSum(r.word_id)).filter(Boolean);
   const last = items.length
-    ? await db.prepare("SELECT config FROM sessions WHERE child_id = ? AND kind = 'mult' ORDER BY created_at DESC LIMIT 1").bind(child.id).first() : null;
-  const { mult_mode, mult_steps, mult_order } = JSON.parse((last && last.config) || "{}");
+    ? await db.prepare("SELECT config FROM sessions WHERE child_id = ? AND kind IN ('mult', 'calc') ORDER BY created_at DESC LIMIT 1").bind(child.id).first() : null;
+  const { mult_mode, mult_steps, mult_order, hole } = JSON.parse((last && last.config) || "{}");
   return {
     id: "daily-mult", daily: true, parent_id: child.parent_id, child_id: child.id, name: "Calculs du jour", mode: "immediate",
     kind: "mult", level: "normal", review: 0, article: 0, word_ids: "[]", steps: [],
-    config: JSON.stringify({ items, mult_mode, mult_steps, mult_order }),
+    config: JSON.stringify({ items, mult_mode, mult_steps, mult_order, hole }),
   };
 }
 

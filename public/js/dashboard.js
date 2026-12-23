@@ -110,6 +110,8 @@ export function initDashboard() {
   $("session-model-time").addEventListener("change", (e) => { state.draft.config.model_time = Number(e.target.value); renderOptionsSummary(); });
   $("session-count").addEventListener("change", (e) => { state.draft.config.count = Number(e.target.value); });
   $("session-max").addEventListener("change", (e) => { state.draft.config.max = Number(e.target.value); renderKind(); });
+  $("session-sum-max").addEventListener("change", (e) => { state.draft.config.sum_max = Number(e.target.value); renderKind(); });
+  $("session-carry").addEventListener("change", (e) => { state.draft.config.carry = e.target.checked; renderOptionsSummary(); });
   $("session-mult-help").addEventListener("change", (e) => { state.draft.level = e.target.checked ? "help" : "normal"; renderOptionsSummary(); });
   $("session-cancel").addEventListener("click", () => { state.draft = null; renderSessionForm(); });
   $("session-read-text").addEventListener("input", (e) => { state.draft.config.text = e.target.value; renderReadCount(); updateCreateButton(); });

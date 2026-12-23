@@ -409,6 +409,7 @@ export const KINDS = {
   syllables: { icon: "🧱", get label() { return t("Assembler les syllabes"); }, group: "words" },
   write: { icon: "✍️", get label() { return t("Écrire le mot"); }, group: "words" },
   mult: { icon: "✖️", get label() { return t("Tables de multiplication"); }, group: "maths" },
+  calc: { icon: "➕", get label() { return t("Additions et soustractions"); }, group: "maths" },
   path: { icon: "📚", get label() { return t("Parcours en étapes"); }, group: "words" },
   read: { icon: "📖", get label() { return t("Lire un texte"); }, group: "reading" },
 };

@@ -7,7 +7,7 @@ const MAX_AUDIO_TOTAL = 60 * 1024 * 1024; // 60 Mo d'enregistrements par guide (
 
 /** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js).
  * Une version par langue de l'interface : « bravo » en français, « bravo_en » en anglais. */
-const PHRASE_BASE_KEYS = ["instr_spell", "instr_missing", "instr_choose", "instr_syllables", "instr_write", "instr_mult", "instr_mult_type", "instr_mult_build", "instr_mult_fill", "bravo", "almost", "try_other", "hint_wait",
+const PHRASE_BASE_KEYS = ["instr_spell", "instr_missing", "instr_choose", "instr_syllables", "instr_write", "instr_mult", "instr_mult_type", "instr_mult_build", "instr_hole", "instr_hole_type", "instr_mult_fill", "bravo", "almost", "try_other", "hint_wait",
   "end", "choose_mission", "feel_1", "feel_2", "feel_3", "feel_4", "feel_5"];
 export const PHRASE_KEYS = [...PHRASE_BASE_KEYS, ...PHRASE_BASE_KEYS.map((k) => k + "_en")];
 

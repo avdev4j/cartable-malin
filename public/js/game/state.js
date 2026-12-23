@@ -40,9 +40,18 @@ export const INSTRUCTIONS = {
   write: "Écoute le mot, puis écris-le avec le clavier.",
   mult: "Trouve le résultat du calcul.",
   mult_type: "Écris le résultat du calcul avec les chiffres.",
+  hole: "Trouve le nombre qui manque.",
+  hole_type: "Écris le nombre qui manque avec les chiffres.",
   mult_fill: "Remplis le premier groupe, puis copie-le autant de fois qu'il faut.",
   read: "Lis le texte. Touche un mot pour l'entendre.",
 };
+
+/** Façons de jouer un calcul : les groupes se construisent seulement pour une table (« 7 × 8 = ? »). */
+export function stagesOf(word) {
+  if (word.op === "x" && !word.hole) return play.mult_steps;
+  const stages = play.mult_steps.filter((m) => m !== "build");
+  return stages.length ? stages : ["choose"];
+}
 
 /** Tables : où en est le calcul en cours (🧺 → 🎯 → ⌨️). Pas de note, juste la façon de jouer du moment. */
 export const STAGE_INFO = { build: ["🧺", "Faire les groupes"], choose: ["🎯", "Trouver le résultat"], type: ["⌨️", "Écrire le résultat"] };
