@@ -7,6 +7,21 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-23",
+    title: "Une fin de série plus courte",
+    items: [
+      "🏁 Après une série, « Terminer » se voit tout de suite sur un téléphone.",
+      "👀 Les réponses sont repliées sous « Regarder les mots ». Les fonds rouges sont partis, et un mot n'est plus coupé sur deux lignes.",
+    ],
+    en: {
+      title: "A shorter end of set",
+      items: [
+        "🏁 After a set, « Finish » shows right away on a phone.",
+        "👀 The answers are folded under « Look at the words ». The red backgrounds are gone, and a word is no longer split over two lines.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-23",
     title: "Les calculs tiennent sur un petit téléphone",
     items: [
       "📱 Tables, additions et soustractions : les 3 réponses sont côte à côte, sous le calcul. Le pavé de chiffres tient aussi à l'écran.",

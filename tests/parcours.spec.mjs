@@ -128,3 +128,32 @@ test("premier mot : une main montre le geste, une seule fois, et jamais en mode 
   await page.waitForTimeout(1500);
   await expect(page.locator(".demo-hand")).toHaveCount(0);
 });
+
+test("fin de série : le bouton pour continuer est à l'écran, les réponses sont repliées et les mots entiers", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await signup(page);
+  const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
+  const words = await (await page.request.get("/api/words")).json();
+  const ids = ["Le papillon", "La girafe", "L'école"].map((t) => words.find((w) => w.text.toLowerCase() === t.toLowerCase() || w.text.toLowerCase().endsWith(t.toLowerCase().replace(/^(le |la |l')/, "")))?.id).filter(Boolean);
+  expect(ids).toHaveLength(3);
+  const { id } = await (await page.request.post("/api/sessions", { data: { child_id: child.id, name: "Fin", mode: "continuous", level: "normal", article: true, review: false, word_ids: ids } })).json();
+  await page.goto(`/#/play/${id}`);
+  await page.click("#play-intro-start");
+  for (let i = 1; i <= 3; i++) {
+    await expect(page.locator("#progress-text")).toHaveText(`${i}/3`);
+    if (i === 2) { await page.click("#skip-btn"); continue; }
+    while (await page.locator("#tray .tile").count()) await page.locator("#tray .tile").first().click();
+    await page.click("#validate-btn");
+  }
+  await expect(page.locator("#screen-results")).toBeVisible();
+  await expect(page.locator("#next-btn")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#result-list")).toBeHidden();
+  await page.click("#result-more-title");
+  await expect(page.locator("#result-list li")).toHaveCount(3);
+  // Les lettres d'un mot restent sur une ligne, dans l'écran.
+  const parts = await page.locator("#result-list .result-part").evaluateAll((els) => els.map((e) => {
+    const r = [...e.querySelectorAll(".mini")].map((m) => m.getBoundingClientRect());
+    return { lines: new Set(r.map((x) => Math.round(x.top))).size, right: Math.max(0, ...r.map((x) => x.right)) };
+  }));
+  for (const p of parts) { expect(p.lines).toBeLessThanOrEqual(1); expect(p.right).toBeLessThanOrEqual(360); }
+});
