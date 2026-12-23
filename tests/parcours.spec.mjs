@@ -71,11 +71,12 @@ test("ajout d'un enfant : le prénom suffit ; la mission d'essai prend des mots 
   const gs = page.locator("#getting-started");
   await expect(gs.locator("text=Ce qui l'aide")).toHaveCount(0);
   await gs.locator("input").fill("Noé");
-  await gs.locator("button[type=submit]").click();
+  const saved = (path) => page.waitForResponse((r) => r.url().endsWith(path) && r.request().method() === "POST" && r.ok());
+  await Promise.all([saved("/api/children"), gs.locator("button[type=submit]").click()]);
   const [kid] = await (await page.request.get("/api/children")).json();
   expect(kid.settings.grade).toBeUndefined();
   expect(kid.settings.needs).toBeUndefined();
-  await gs.locator("text=Essayer avec 6 mots de CP").click();
+  await Promise.all([saved("/api/sessions"), gs.locator("text=Essayer avec 6 mots de CP").click()]);
   const [s] = await (await page.request.get("/api/sessions")).json();
   const words = await (await page.request.get("/api/words")).json();
   const byId = new Map(words.map((w) => [w.id, w]));
