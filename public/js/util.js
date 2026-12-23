@@ -1,5 +1,5 @@
 /* Petits utilitaires partagés. */
-import { t, setLang, deviceLang } from "./i18n.js";
+import { t, setLang, deviceLang, locale } from "./i18n.js";
 export const $ = (id) => document.getElementById(id);
 export const isLetter = (ch) => /\p{L}/u.test(ch);
 
@@ -399,6 +399,15 @@ export function serverLabel(name) {
     .replace(/^(?:Mission|Calculs) du jour(?= · |$)/, (m) => t(m))
     .replace(/ · série (\d+)\/(\d+)/g, (m, k, n) => " · " + t("série {k}/{n}", { k, n }))
     .replace(/ · étape (\d+)\/(\d+)/g, (m, k, n) => " · " + t("étape {k}/{n}", { k, n }));
+}
+
+/** Une taille en Mo, dans la langue de l'interface : « 3,2 Mo ». */
+export const megas = (bytes) => t("{n} Mo", { n: (bytes / 1048576).toLocaleString(locale(), { maximumFractionDigits: bytes < 10485760 ? 1 : 0 }) });
+/** Place prise : une barre, avec sa valeur pour les lecteurs d'écran. */
+export function spaceBar(used, max, label) {
+  const pct = Math.min(100, Math.round((used / max) * 100));
+  return el("div", { className: "bar space-bar", role: "progressbar", "aria-label": label, "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pct) },
+    el("span", { className: "bar-fill", style: `width:${used ? Math.max(1, pct) : 0}%` }));
 }
 
 /** Types de mission : icône et nom. */

@@ -1,4 +1,5 @@
 /* Compte du guide : mot de passe, export, suppression, jetons d'accès. */
+import { voiceSpace } from "./audio.js";
 import { checkPassword, cleanPassword, deviceHash, newRecoveryCode, SESSION_COOKIE } from "./auth.js";
 import { normCode } from "./children.js";
 import { hashPassword, sha256, timingSafeEqual, toHex } from "./crypto.js";
@@ -57,6 +58,7 @@ export async function accountRoute(request, seg, m, env, parent) {
     return json({ ok: true });
   }
   if (seg[0] === "voices" && m === "GET") return json(await exportVoices(db, pid));
+  if (seg[0] === "space" && m === "GET") return json(await voiceSpace(db, pid));
   if (seg[0] === "export" && m === "GET") {
     const all = async (sql) => (await db.prepare(sql).bind(pid).all()).results;
     const parse = (text) => { try { return JSON.parse(text || "{}"); } catch (_) { return {}; } };

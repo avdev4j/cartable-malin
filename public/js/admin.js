@@ -1,7 +1,7 @@
 /* Superadmin : vue d'ensemble, création de compte, liste et fiche des guides (enfants, stats),
    désactivation, nouveau code de secours, suppression. */
 import { api } from "./api.js";
-import { $, el, toast, askConfirm, KINDS, FEELINGS } from "./util.js";
+import { $, el, toast, askConfirm, KINDS, FEELINGS, megas, spaceBar } from "./util.js";
 import { showRecoveryCode } from "./account.js";
 
 const fmt = (t) => (t ? new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "jamais");
@@ -22,6 +22,7 @@ export async function renderAdmin() {
     });
     box.replaceChildren(
       el("div", { id: "admin-overview" }, el("div", { className: "card" }, el("h2", { textContent: "📊 Vue d'ensemble" }), el("p", { className: "empty", textContent: "Chargement…" }))),
+      el("div", { id: "admin-space" }),
       createCard(),
       el("div", { className: "card" },
         el("h2", { textContent: "🛡 Guides" }),
@@ -30,8 +31,28 @@ export async function renderAdmin() {
         el("ul", { id: "admin-list", className: "rows admin-guides" }),
         el("div", { id: "admin-pages", className: "admin-pages" })));
     loadOverview();
+    loadSpace();
   }
   return loadGuides();
+}
+
+/** Place prise dans la base gratuite (500 Mo pour toute l'app) : surtout des voix. */
+async function loadSpace() {
+  let s;
+  try { s = await api.get("/api/admin/space"); } catch (_) { return; } // le reste de la page suffit
+  const box = $("admin-space");
+  if (!box) return;
+  const text = `${megas(s.used)} utilisés sur ${megas(s.max)}, dont ${megas(s.voices)} de voix`;
+  box.replaceChildren(el("div", { className: "card" },
+    el("h2", { textContent: "📦 Place dans la base" }),
+    el("p", { className: "row-meta", id: "admin-space-text", textContent: text }),
+    spaceBar(s.used, s.max, text),
+    s.used > s.stop ? el("p", { className: "row-meta warn", textContent: `⚠️ Plus de ${megas(s.stop)} : les nouveaux enregistrements sont refusés, le reste de l'app marche.` })
+      : s.used > s.max * 0.7 ? el("p", { className: "row-meta warn", textContent: `⚠️ La base se remplit. À ${megas(s.stop)}, les nouveaux enregistrements seront refusés.` }) : null,
+    s.guides.length ? el("details", {}, el("summary", { textContent: "Comptes qui en prennent le plus" }),
+      el("ul", { className: "rows" }, ...s.guides.map((g) => el("li", { className: "row" },
+        el("a", { className: "row-title", href: "#/admin/guide/" + g.id, textContent: g.email }),
+        el("span", { className: "row-meta", textContent: `${megas(g.used)} · ${plural(g.recordings, "enregistrement")}` }))))) : null));
 }
 
 async function loadOverview() {
@@ -219,7 +240,8 @@ export async function renderAdminGuide(id) {
         el("li", { textContent: g.has_recovery ? "Code de secours créé" : "Pas de code de secours" }),
         el("li", { textContent: g.passkeys ? plural(g.passkeys, "passkey") : "Pas de passkey" }),
         el("li", { textContent: `${plural(g.words, "mot personnel", "mots personnels")}, ${plural(g.recordings, "enregistré")} avec sa voix` }),
-        el("li", { textContent: `${plural(g.phrases, "consigne enregistrée", "consignes enregistrées")}` })),
+        el("li", { textContent: `${plural(g.phrases, "consigne enregistrée", "consignes enregistrées")}` }),
+        el("li", { textContent: `Voix : ${megas(g.voices.used)} sur ${megas(g.voices.max)}` })),
       el("div", { className: "admin-actions" }, ...guideActions(g, () => renderAdminGuide(id)))),
     el("div", { className: "card" },
       el("h2", { textContent: `🧒 Enfants (${r.children.length})` }),

@@ -1,9 +1,14 @@
 /* Voix : phrases et mots enregistrés par le guide, voix du serveur. */
 import { takeAttempt } from "./auth.js";
-import { fail, json, SECURITY_HEADERS } from "./http.js";
+import { fail, json, log, SECURITY_HEADERS } from "./http.js";
 
 const MAX_AUDIO_BYTES = 1024 * 1024; // 1 Mo par enregistrement
 const MAX_AUDIO_TOTAL = 60 * 1024 * 1024; // 60 Mo d'enregistrements par guide (environ 2 000 mots)
+/** Base gratuite de Cloudflare (D1) : 500 Mo pour toute l'app. Au-delà de 450 Mo, plus de nouvel enregistrement :
+ *  il reste de la place pour les missions et les résultats, qui sont bien plus petits. */
+const DB_MAX = 500 * 1024 * 1024;
+const DB_VOICES_STOP = 450 * 1024 * 1024;
+export const dbFull = (size) => Number(size) > DB_VOICES_STOP;
 
 /** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js).
  * Une version par langue de l'interface : « bravo » en français, « bravo_en » en anglais. */
@@ -114,11 +119,35 @@ export async function readAudio(request, db, pid, { word, phrase }) {
   const buf = await request.arrayBuffer();
   if (!buf.byteLength) fail(400, "Enregistrement vide");
   if (buf.byteLength > MAX_AUDIO_BYTES) fail(413, "Enregistrement trop long");
-  // Place déjà prise, sans compter l'enregistrement qui sera remplacé.
-  const used = await db.prepare(
+  // Place déjà prise, sans compter l'enregistrement qui sera remplacé. D1 donne aussi la taille de toute la base.
+  const { results, meta } = await db.prepare(
     `SELECT (SELECT COALESCE(SUM(LENGTH(audio)), 0) FROM words WHERE parent_id = ?1 AND audio IS NOT NULL AND id <> ?2)
           + (SELECT COALESCE(SUM(LENGTH(audio)), 0) FROM phrases WHERE parent_id = ?1 AND key <> ?3) AS n`)
-    .bind(pid, word || "", phrase || "").first();
-  if ((used ? used.n : 0) + buf.byteLength > MAX_AUDIO_TOTAL) fail(413, "Il n'y a plus de place pour de nouveaux enregistrements. Supprime ceux qui ne servent plus.");
+    .bind(pid, word || "", phrase || "").all();
+  if (dbFull(meta && meta.size_after)) {
+    log("db_almost_full", { size: meta.size_after });
+    fail(507, "L'app n'a plus de place pour de nouveaux enregistrements. Tout le reste marche comme avant.");
+  }
+  if (results[0].n + buf.byteLength > MAX_AUDIO_TOTAL) fail(413, "Il n'y a plus de place pour de nouveaux enregistrements. Supprime ceux qui ne servent plus.");
   return { buf, type };
+}
+
+// ---------------------------------------------------------------------------
+// Place prise par les voix
+// ---------------------------------------------------------------------------
+const VOICES = "SELECT parent_id, LENGTH(audio) AS size FROM words WHERE audio IS NOT NULL UNION ALL SELECT parent_id, LENGTH(audio) FROM phrases";
+
+/** Un guide : ce que prennent ses enregistrements, et sa limite. */
+export async function voiceSpace(db, pid) {
+  const r = await db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS used FROM (${VOICES}) WHERE parent_id = ?`).bind(pid).first();
+  return { recordings: r.n, used: r.used, max: MAX_AUDIO_TOTAL };
+}
+
+/** Toute l'app, pour l'admin : taille de la base, part des voix, comptes qui en prennent le plus. */
+export async function dbSpace(db) {
+  const { results, meta } = await db.prepare(
+    `SELECT p.id, p.email, COUNT(*) AS recordings, SUM(v.size) AS used, SUM(SUM(v.size)) OVER () AS total
+     FROM (${VOICES}) v JOIN parents p ON p.id = v.parent_id GROUP BY p.id ORDER BY used DESC LIMIT 5`).all();
+  return { used: (meta && meta.size_after) || 0, max: DB_MAX, stop: DB_VOICES_STOP, voices: results[0] ? results[0].total : 0,
+    guides: results.map((g) => ({ id: g.id, email: g.email, recordings: g.recordings, used: g.used })) };
 }

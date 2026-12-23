@@ -1,11 +1,24 @@
 /* Mon compte : code de secours, mot de passe, export des données, suppression du compte. */
 import { api } from "./api.js";
-import { $, el, show, toast, trapFocus, askConfirm } from "./util.js";
+import { $, el, megas, show, spaceBar, toast, trapFocus, askConfirm } from "./util.js";
 import { passkeySupported, addPasskey } from "./passkey.js";
 import { PHRASES, phraseUrl, phraseKey } from "./say.js";
 import { t, tn, locale, getLang, setLang, saveDeviceLang, LANGS } from "./i18n.js";
 import { recordWords } from "./recordall.js";
 import { zip } from "./zip.js";
+
+/** La place que prennent les enregistrements du guide, avec un avertissement avant que ce soit plein. */
+function spaceCard() {
+  const card = el("div", { className: "card", id: "space-card" }, el("h2", { textContent: t("📦 Place de mes enregistrements") }), el("p", { className: "empty", textContent: t("Chargement…") }));
+  api.get("/api/account/space").then(({ recordings, used, max }) => {
+    const text = t("{used} utilisés sur {max}", { used: megas(used), max: megas(max) });
+    card.replaceChildren(card.firstChild,
+      el("p", { className: "row-meta", textContent: text + " · " + tn(recordings, "{n} enregistrement", "{n} enregistrements") }),
+      spaceBar(used, max, text),
+      used > max * 0.8 ? el("p", { className: "row-meta warn", textContent: t("⚠️ Il reste peu de place. Dans l'onglet Mots, supprime les mots enregistrés qui ne servent plus.") }) : null);
+  }).catch((err) => { card.lastChild.textContent = err.message; });
+  return card;
+}
 
 /** Ma voix pour les consignes : les phrases fixes lues à l'enfant, enregistrées par le guide. */
 function phrasesCard() {
@@ -115,6 +128,7 @@ export function renderAccount(me) {
       recovery),
     langCard(),
     phrasesCard(),
+    spaceCard(),
     passkeyCard(),
     assistantCard(),
     el("div", { className: "card" }, el("h2", { textContent: t("Mot de passe") }),
