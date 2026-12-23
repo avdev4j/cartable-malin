@@ -31,7 +31,11 @@ test("code en images : l'enfant touche 5 images pour entrer", async ({ page, bro
   for (let k = 0; k < 5; k++) await kid.getByRole("button", { name: NAMES[(PICS.indexOf(access_code[3]) + 1) % 16], exact: true }).click();
   await expect(kid.locator("#kid-pics-error")).toContainText("pas les bonnes images");
   await expect(kid.locator(".kid-pics-chosen .on")).toHaveCount(0);
-  for (const c of access_code.slice(3)) await kid.getByRole("button", { name: NAMES[PICS.indexOf(c)], exact: true }).click();
+  const right = [...access_code.slice(3)].map((c) => kid.getByRole("button", { name: NAMES[PICS.indexOf(c)], exact: true }));
+  await right[0].click();
+  await kid.waitForTimeout(1000); // l'enfant recommence tout de suite : ses nouvelles images restent
+  await expect(kid.locator(".kid-pics-chosen .on")).toHaveCount(1);
+  for (const pic of right.slice(1)) await pic.click();
   await expect(kid.locator("#kid-sessions")).toContainText("Choix");
   await expect(kid.locator(".kid-session .btn-say").first()).toBeVisible();
 });

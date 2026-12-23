@@ -215,6 +215,7 @@ async function pickKidPic(i) {
   $("kid-pics-error").textContent = "";
   keepFocus($("screen-kid-login"), renderKidPics);
   if (kidPics.length < PICTURE_COUNT) return;
+  const tried = kidPics;
   const code = "IMG" + kidPics.map((k) => PICTURE_LETTERS[k]).join("");
   try {
     kid = await kidLogin(code);
@@ -222,7 +223,8 @@ async function pickKidPic(i) {
   } catch (err) {
     if (err.status === 404) return;
     $("kid-pics-error").textContent = err.status === 401 ? t("Ce ne sont pas les bonnes images. Essaie encore !") : err.message;
-    setTimeout(() => { kidPics = []; keepFocus($("screen-kid-login"), renderKidPics); }, 900);
+    // L'enfant a peut-être déjà recommencé : on n'efface que les images de cet essai.
+    setTimeout(() => { if (kidPics !== tried) return; kidPics = []; keepFocus($("screen-kid-login"), renderKidPics); }, 900);
   }
 }
 $("kid-pics-back").addEventListener("click", () => { kidPics.pop(); renderKidPics(); });
