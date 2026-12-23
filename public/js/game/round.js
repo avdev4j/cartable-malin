@@ -51,10 +51,20 @@ export function renderProgress() {
     el("span", { className: i < run.index ? "done" : i === run.index ? "current" : "" })) : []));
 }
 
+/** Le calcul doit se voir : le haut de la page, ou plus bas s'il n'y tient pas (téléphone couché). */
+function showQuestion() {
+  const seen = () => { const r = $("prompt").getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; };
+  if (play.kind !== "mult" || seen()) return;
+  window.scrollTo(0, 0);
+  if (!seen()) $("prompt").scrollIntoView({ block: "start" });
+}
+
 export function startRound() {
+  drawRound();
+  showQuestion(); // l'étape d'avant pouvait être longue (groupes à construire)
+}
+function drawRound() {
   const word = run.words[run.index];
-  // L'étape d'avant pouvait être longue (groupes à construire) : on revient voir la nouvelle question.
-  if ($("prompt").getBoundingClientRect().top < 0) window.scrollTo(0, 0);
   if (play.kind === "mult") {
     if (!chain || chain.word !== word) setChain({ word, stages: stagesOf(word), stage: 0, done: [] });
     setMultStage(chain.stages[chain.stage]);
@@ -213,6 +223,7 @@ export function nextWord(delay) {
     if (play.kind === "mult") btn.textContent = moreStages ? t("➡ Continuer") : t("➡ Calcul suivant");
     $("validate-btn").classList.add("hidden");
     btn.classList.remove("hidden");
+    if (play.kind === "mult") { showQuestion(); btn.scrollIntoView({ block: "nearest" }); }
     btn.onclick = () => { btn.onclick = null; $("validate-btn").classList.toggle("hidden", !SLOT_KINDS.includes(play.kind)); go(); };
     setTimeout(() => btn.focus({ preventScroll: true }), 50);
     return;

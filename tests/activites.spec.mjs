@@ -332,3 +332,18 @@ test("petit téléphone : le calcul et toutes les réponses tiennent à l'écran
   await inside(".nb-picture");
   await inside(".choice-answer");
 });
+
+test("téléphone couché : à chaque façon de jouer, le calcul est à l'écran", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  const { id } = await mission(page, { kind: "mult", level: "help", config: { tables: [9], count: 3, max: 10, mult_steps: ["choose"] } });
+  await page.goto(`/#/play/${id}`);
+  await page.click("#play-intro-start");
+  await expect(page.locator("#prompt")).toBeInViewport({ ratio: 1 });
+  // Passer depuis le bas de la page : « Continuer » vient à l'écran.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.click("#skip-btn");
+  await expect(page.locator("#next-word-btn")).toBeInViewport({ ratio: 1 });
+  await page.click("#next-word-btn");
+  await expect(page.locator("#progress-text")).toHaveText("2/3");
+  await expect(page.locator("#prompt")).toBeInViewport({ ratio: 1 });
+});

@@ -777,7 +777,9 @@ body.spacing-on .fixed-char, body.spacing-on .record-word, body.spacing-on .kid-
 .choices-game.side .choice-answer { flex: 1 1 88px; padding: 12px 10px; }
 #screen-game.sums .choices-game { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #screen-game.sums .choices-game.hidden { display: none; }
-#screen-game.sums .choice-answer { padding: 12px 2px; }
+#screen-game.sums .choice-answer { padding: 12px 2px; font-size: clamp(30px, 10vw, 60px); }
+body.spacing-on #screen-game.sums .choice-answer { letter-spacing: .03em; }
+@media (max-width: 600px) { body.spacing-on #screen-game.sums .prompt { letter-spacing: 0; word-spacing: -.12em; } }
 .gap-tip { display: flex; align-items: center; gap: 10px; max-width: 520px; margin: 0 auto 10px; padding: 10px 14px; border-radius: 16px; background: #fff8e1; line-height: 1.5; font-family: var(--font-letters); font-size: calc(18px * min(var(--tile-scale, 1), 1.25)); }
 .homo-all > summary { cursor: pointer; padding: 10px 0; font-weight: 700; }
 .homo-all ul { margin: 4px 0 14px; padding-left: 22px; line-height: 1.7; }
@@ -1563,4 +1565,12 @@ body.theme-contrast .read-band { background: #e6e6e6; }
   #screen-game.sums .num-pad { gap: 8px; }
   #screen-game.sums .num-key { padding: 2px; min-height: 48px; line-height: 1.2; font-size: 28px; }
   #screen-game.sums .num-entry { min-height: 0; height: 58px; padding: 0 12px; line-height: 50px; }
+}
+@media (max-width: 600px) and (max-height: 680px) {
+  #screen-game.sums { gap: 6px; }
+  #screen-game.sums .game-area { gap: 6px; }
+  #screen-game.sums .btn-listen:not(.btn-listen-small) { width: 52px; height: 52px; font-size: 26px; }
+  #screen-game.sums .num-pad { gap: 7px; }
+  #screen-game.sums .num-key { min-height: 44px; line-height: 1.1; }
+  #screen-game.sums .num-entry { height: 50px; line-height: 42px; font-size: 38px; }
 }

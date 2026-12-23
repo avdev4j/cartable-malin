@@ -43,6 +43,7 @@ export function startReading(resume = null) {
   play.read.heard = new Set(resume ? resume.heard : []);
   play.read.shown = true;
   show("screen-game");
+  $("screen-game").classList.remove("writing", "sums"); // serrés pour le clavier ou le calcul d'une mission d'avant
   ["hint-btn", "mult-stages", "model-wrap", "game-area"].forEach((id) => $(id).classList.add("hidden"));
   $("progress-dots").replaceChildren();
   $("read-area").classList.remove("hidden");
