@@ -61,6 +61,7 @@ const MISSION_FIELDS = {
   mode: str("immediate: correction after each word; continuous: at the end", { enum: ["immediate", "continuous"] }),
   level: str("help, normal or advanced", { enum: ["help", "normal", "advanced"] }),
   article: bool("Also show the article (le, la, un…) with the word"),
+  due_on: str("Date the mission is due (YYYY-MM-DD; empty string to remove it). The child sees the most urgent mission first."),
   word_ids: arr({ type: "string" }, "Word kinds: ids from list_words", { maxItems: 200 }),
   words: arr({ type: "string" }, "Word kinds: words by their text; a word not in the account yet is added", { maxItems: 200 }),
   tag: str("Word kinds: add every word that has this tag"),
@@ -257,7 +258,7 @@ const HANDLERS = {
   get_mission: (api, a) => api("GET", `/api/sessions/${enc(a.mission_id)}`),
   create_mission: async (api, a) => {
     const kind = a.kind || "spell";
-    const body = { ...pick(a, ["name", "mode", "level", "article"]), kind, child_id: await childId(api, a.child_id), config: missionConfig(a, kind) };
+    const body = { ...pick(a, ["name", "mode", "level", "article", "due_on"]), kind, child_id: await childId(api, a.child_id), config: missionConfig(a, kind) };
     const ids = await missionWords(api, a);
     if (ids) body.word_ids = ids;
     const { id } = await api("POST", "/api/sessions", body);
@@ -272,7 +273,7 @@ const HANDLERS = {
     const body = {
       child_id: a.child_id !== undefined ? await childId(api, a.child_id) : old.child_id,
       name: a.name ?? old.name, mode: a.mode ?? old.mode, level: a.level ?? old.level, article: a.article ?? !!old.article,
-      kind, config: missionConfig(a, kind, old.config || {}), word_ids: ids || old.word_ids,
+      kind, config: missionConfig(a, kind, old.config || {}), word_ids: ids || old.word_ids, ...pick(a, ["due_on"]),
     };
     await api("PATCH", `/api/sessions/${enc(old.id)}`, body);
     return (await api("GET", "/api/sessions")).find((s) => s.id === old.id);

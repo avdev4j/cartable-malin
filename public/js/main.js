@@ -11,6 +11,7 @@ import { initGame, startPlay } from "./game.js";
 import { renderAccount, showRecoveryCode, showAuthorize } from "./account.js";
 import { passkeySupported, loginWithPasskey } from "./passkey.js";
 import { renderAdmin, renderAdminGuide } from "./admin.js";
+import { byUrgency, kidDueText } from "./due.js";
 import { renderNews, markNewsLink } from "./changelog.js";
 import { initSayButtons, sayButton, setPhrases } from "./say.js";
 import { t, tn, setLang, deviceLang, saveDeviceLang, getLang } from "./i18n.js";
@@ -250,6 +251,7 @@ async function showKidHome() {
     const n = s.word_count;
     const done = s.plays > 0;
     const name = s.daily ? t(s.name) : s.name;
+    const due = kidDueText(s);
     const meta = (s.daily
       ? s.kind === "mult" ? tn(n, "{n} calcul à revoir aujourd'hui", "{n} calculs à revoir aujourd'hui") : tn(n, "{n} mot à revoir aujourd'hui", "{n} mots à revoir aujourd'hui")
       : (s.kind === "mult" ? tn(n, "{n} calcul", "{n} calculs") : s.kind === "read" ? t("Un texte à lire") : tn(n, "{n} mot", "{n} mots")) + (s.plays ? " · " + tn(s.plays, "déjà jouée {n} fois", "déjà jouée {n} fois") : ""))
@@ -257,15 +259,16 @@ async function showKidHome() {
     return el("li", { className: "card kid-session" + (done ? " done" : "") + (s.daily ? " daily" : "") },
       el("div", { className: "kid-session-info" },
         el("span", { className: "kid-session-name", textContent: (s.daily ? "🌟 " : (KINDS[s.kind] || KINDS.spell).icon + " ") + name }),
+        due ? el("span", { className: "kid-due", textContent: "📅 " + due }) : null,
         el("span", { className: "kid-session-meta", textContent: meta }),
         s.path ? pathDots(s.path) : null),
-      sayButton(`${name}. ${meta.replace(/·/g, ".")}`, t("Écouter le nom de la mission")),
+      sayButton(`${name}. ${due ? due + ". " : ""}${meta.replace(/·/g, ".")}`, t("Écouter le nom de la mission")),
       el("button", {
         type: "button", className: "btn btn-go btn-play", textContent: "▶", "aria-label": t("Jouer {name}", { name }),
         onclick: () => (location.hash = "#/kid/play/" + s.id),
       }));
   };
-  const todo = sessions.filter((s) => s.daily || !s.plays);
+  const todo = byUrgency(sessions.filter((s) => s.daily || !s.plays));
   const done = sessions.filter((s) => !s.daily && s.plays);
   const doneBox = done.length ? el("li", { className: "kid-done" },
     el("details", {},

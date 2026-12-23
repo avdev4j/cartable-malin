@@ -2,6 +2,7 @@
 import { api } from "../api.js";
 import { recorder } from "../audio.js";
 import { t, tn } from "../i18n.js";
+import { dueText } from "../due.js";
 import { $, askConfirm, DEFAULT_STEPS, displayText, el, isLetter, KIND_GROUPS, KINDS, STEP_KINDS, toast } from "../util.js";
 import { openAccess } from "./children.js";
 import { childFormat, renderRead, renderReadPreview } from "./mission-read.js";
@@ -30,6 +31,14 @@ export function renderSessionNext() {
       el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: t("Fermer"), onclick: () => { state.next = null; renderSessionNext(); } })));
 }
 
+/** « À faire pour » : la date choisie, dite en toutes lettres pour la vérifier d'un coup d'œil. */
+export function renderDue() {
+  const v = state.draft.due_on || "";
+  const input = $("session-due");
+  if (input.value !== v) input.value = v;
+  $("session-due-clear").classList.toggle("hidden", !v && !input.validity.badInput);
+}
+
 /** Rappel en tête de la dernière page de l'assistant : pour qui, quelle activité, combien de mots. */
 export function renderOptionsSummary() {
   const d = state.draft;
@@ -42,6 +51,7 @@ export function renderOptionsSummary() {
   if (d.kind === "mult") parts.push(t("Tables de {tables}", { tables: d.config.tables.join(", ") }));
   else if (d.kind === "read") parts.push(tn(countWords(d.config.text), "Texte de {n} mot", "Texte de {n} mots"));
   else parts.push(plural(d.word_ids.length, "mot"));
+  if (d.due_on) parts.push("📅 " + dueText(d.due_on));
   $("session-recap").textContent = parts.join(" · ");
 }
 
@@ -130,7 +140,7 @@ function renderChildCards() {
 }
 
 export function newDraft(childId = state.children[0]?.id) {
-  return { page: missionPages()[0], child_id: childId, lang: childLang(childId), kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, syl_max: 3, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups", text: "", format: childFormat(childId) }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", q: "", tags: [] };
+  return { page: missionPages()[0], child_id: childId, lang: childLang(childId), kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, syl_max: 3, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups", text: "", format: childFormat(childId) }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", due_on: "", q: "", tags: [] };
 }
 /** Ouvre le formulaire pour modifier une session, ou pour la dupliquer (nouvelle session pré-remplie). */
 export function openDraft(s, copy, kind = null) {
@@ -138,7 +148,7 @@ export function openDraft(s, copy, kind = null) {
     id: copy ? undefined : s.id, page: copy ? missionPages()[0] : "content", child_id: s.child_id, mode: s.mode, level: s.level || "normal", article: !!s.article,
     kind: s.kind || "spell", config: { tables: [2], count: 5, max: 10, syl_max: 3, text: "", ...(s.config || {}), steps: cloneSteps(s.config?.steps || DEFAULT_STEPS),
       format: { ...childFormat(s.child_id), ...(s.config?.format || {}) } },
-    word_ids: s.word_ids.slice(), name: copy ? t("{name} (copie)", { name: s.name }) : s.name, q: "", tags: [],
+    word_ids: s.word_ids.slice(), name: copy ? t("{name} (copie)", { name: s.name }) : s.name, due_on: copy ? "" : s.due_on || "", q: "", tags: [],
   };
   // Langue de la mission : celle de ses mots.
   const first = state.words.find((w) => s.word_ids.includes(w.id));
@@ -159,6 +169,7 @@ export function renderSessionForm() {
   $("session-create").textContent = d.id ? t("Enregistrer") : t("Créer la mission");
   if (document.activeElement !== $("session-name")) $("session-name").value = d.name || "";
   if (!state.children.some((c) => c.id === d.child_id)) d.child_id = state.children[0]?.id;
+  renderDue();
   renderChildCards();
   document.querySelectorAll('input[name="session-mode"]').forEach((r) => (r.checked = r.value === d.mode));
   document.querySelectorAll('input[name="session-level"]').forEach((r) => (r.checked = r.value === d.level));

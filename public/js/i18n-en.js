@@ -831,6 +831,17 @@ export const EN = {
   "La suite : {step}": "Next up: {step}",
   "Parcours fini, tu as fait toutes les étapes ! 🌟": "Path complete, you did every step! 🌟",
 
+  // --- « À faire pour » ---------------------------------------------------------------------
+  "📅 À faire pour (facultatif)": "📅 Due date (optional)",
+  "Enlever la date": "Remove the date",
+  "L'enfant voit la date sur sa mission, et la plus urgente passe en premier.": "The child sees the date on the mission, and the most urgent one comes first.",
+  "Pour aujourd'hui": "For today",
+  "Pour demain": "For tomorrow",
+  "Pour {day}": "For {day}",
+  "Dès que tu peux": "As soon as you can",
+  "La date « à faire pour » n'est pas complète.": "The due date isn't complete.",
+  "Date invalide": "Invalid date",
+
   // --- Écrire le mot au clavier --------------------------------------------------------------
   "Écrire le mot": "Write the word",
   "Écoute le mot, puis écris-le avec le clavier.": "Listen to the word, then write it with the keyboard.",

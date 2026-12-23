@@ -65,7 +65,7 @@ async function currentKid(request, env) {
 /** Missions de l'enfant, pour son accueil : les missions du jour d'abord s'il a des mots ou des calculs à revoir. */
 async function kidSessions(db, kid) {
   const { results } = await db.prepare(
-    `SELECT s.id, s.name, s.mode, s.level, s.kind, s.config, s.word_ids, s.created_at,
+    `SELECT s.id, s.name, s.mode, s.level, s.kind, s.config, s.word_ids, s.due_on, s.created_at,
        (SELECT COUNT(DISTINCT r.play_id) FROM word_results r WHERE r.session_id = s.id AND ${FINISHED}) AS plays
      FROM sessions s WHERE s.child_id = ? ORDER BY s.created_at DESC`).bind(kid.id).all();
   const live = await liveWordIds(db, kid.parent_id, results);
@@ -78,7 +78,7 @@ async function kidSessions(db, kid) {
   for (const s of results) {
     const n = s.kind === "mult" ? JSON.parse(s.config || "{}").count || 10 : s.kind === "read" ? 1 : JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)).length;
     if (!n) continue;
-    out.push({ id: s.id, name: s.name, mode: s.mode, level: s.level, kind: s.kind, created_at: s.created_at, plays: s.plays, word_count: n,
+    out.push({ id: s.id, name: s.name, mode: s.mode, level: s.level, kind: s.kind, created_at: s.created_at, due_on: s.due_on || null, plays: s.plays, word_count: n,
       path: await pathInfo(db, { ...s, child_id: kid.id, parent_id: kid.parent_id }) });
   }
   return daily.concat(out);

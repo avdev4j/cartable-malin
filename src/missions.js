@@ -13,7 +13,7 @@ export async function sessionsRoute(request, seg, m, env, parent) {
   const pid = parent.id;
   if (seg.length === 1 && m === "GET") {
     const { results } = await db.prepare(
-      `SELECT s.id, s.child_id, s.name, s.mode, s.level, s.review, s.article, s.kind, s.config, s.word_ids, s.created_at,
+      `SELECT s.id, s.child_id, s.name, s.mode, s.level, s.review, s.article, s.kind, s.config, s.word_ids, s.due_on, s.created_at,
          (SELECT COUNT(DISTINCT r.play_id) FROM word_results r WHERE r.session_id = s.id AND ${FINISHED}) AS plays
        FROM sessions s WHERE s.parent_id = ? ORDER BY s.created_at DESC`).bind(pid).all();
     const live = await liveWordIds(db, pid, results); // ignore les mots supprimés
@@ -28,8 +28,8 @@ export async function sessionsRoute(request, seg, m, env, parent) {
     const v = await validSession(db, parent, await body(request));
     await underQuota(db, "SELECT COUNT(*) AS n FROM sessions WHERE parent_id = ?", pid, MAX_SESSIONS, "Tu as déjà 2 000 missions : supprime les anciennes pour en créer");
     const id = crypto.randomUUID();
-    await db.prepare("INSERT INTO sessions (id, parent_id, child_id, name, mode, level, review, article, kind, config, word_ids, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, pid, v.child_id, v.name, v.mode, v.level, v.review, v.article, v.kind, JSON.stringify(v.config), JSON.stringify(v.word_ids), Date.now()).run();
+    await db.prepare("INSERT INTO sessions (id, parent_id, child_id, name, mode, level, review, article, kind, config, word_ids, due_on, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(id, pid, v.child_id, v.name, v.mode, v.level, v.review, v.article, v.kind, JSON.stringify(v.config), JSON.stringify(v.word_ids), v.due_on ?? null, Date.now()).run();
     return json({ id }, 201);
   }
   const s = await db.prepare("SELECT * FROM sessions WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
@@ -37,8 +37,8 @@ export async function sessionsRoute(request, seg, m, env, parent) {
   if (seg.length === 2 && m === "GET") return json(await sessionPayload(db, s, "/api/words", stepParam(request)));
   if (seg.length === 2 && m === "PATCH") {
     const v = await validSession(db, parent, await body(request));
-    await db.prepare("UPDATE sessions SET child_id = ?, name = ?, mode = ?, level = ?, review = ?, article = ?, kind = ?, config = ?, word_ids = ? WHERE id = ?")
-      .bind(v.child_id, v.name, v.mode, v.level, v.review, v.article, v.kind, JSON.stringify(v.config), JSON.stringify(v.word_ids), s.id).run();
+    await db.prepare("UPDATE sessions SET child_id = ?, name = ?, mode = ?, level = ?, review = ?, article = ?, kind = ?, config = ?, word_ids = ?, due_on = ? WHERE id = ?")
+      .bind(v.child_id, v.name, v.mode, v.level, v.review, v.article, v.kind, JSON.stringify(v.config), JSON.stringify(v.word_ids), v.due_on === undefined ? s.due_on : v.due_on, s.id).run(); // sans date dans la demande : la date reste
     return json({ ok: true });
   }
   if (seg.length === 2 && m === "DELETE") {
@@ -246,6 +246,15 @@ export function multPair(id) {
   return m && +m[1] <= 12 && +m[2] <= 12 ? [+m[1], +m[2]] : null;
 }
 
+/** « À faire pour » : une date AAAA-MM-JJ qui existe, null pour l'enlever, undefined si la demande n'en parle pas. */
+function dueDate(v) {
+  if (v === undefined) return undefined;
+  if (v === null || v === "") return null;
+  const d = typeof v === "string" && /^20\d\d-\d\d-\d\d$/.test(v) ? new Date(v + "T00:00:00Z") : null;
+  if (!d || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) fail(400, "Date invalide");
+  return v;
+}
+
 /** Niveau connu, ou « normal ». Écrire le mot n'a pas de niveau avancé : il n'y a pas de lettres à ajouter. */
 const levelOf = (kind, level) => ((kind === "write" ? ["help", "normal"] : ["help", "normal", "advanced"]).includes(level) ? level : "normal");
 
@@ -292,5 +301,5 @@ async function validSession(db, parent, b) {
   const name = (typeof b.name === "string" && b.name.trim()) ? cleanName(b.name, "Le nom") : "Mission du " + new Date().toLocaleDateString("fr-FR");
   const level = levelOf(kind, b.level);
   const article = b.article === true || b.article === 1 ? 1 : 0;
-  return { child_id: child.id, mode, word_ids: ids, name, level, review: 0, article, kind, config };
+  return { child_id: child.id, mode, word_ids: ids, name, level, review: 0, article, kind, config, due_on: dueDate(b.due_on) };
 }

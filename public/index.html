@@ -21,6 +21,7 @@
   <link rel="modulepreload" href="/js/i18n-en.js">
   <link rel="modulepreload" href="/js/audio.js">
   <link rel="modulepreload" href="/js/say.js">
+  <link rel="modulepreload" href="/js/due.js">
   <link rel="modulepreload" href="/js/game.js">
   <link rel="modulepreload" href="/js/game/choose.js">
   <link rel="modulepreload" href="/js/game/comfort.js">
@@ -322,6 +323,11 @@
           <label class="field">Nom (facultatif)
             <input id="session-name" type="text" maxlength="60" placeholder="ex. Dictée de jeudi">
           </label>
+          <div class="field"><label for="session-due">📅 À faire pour (facultatif)</label>
+            <span class="due-row"><input id="session-due" type="date" min="2020-01-01" max="2099-12-31" aria-describedby="session-due-hint">
+              <button id="session-due-clear" type="button" class="btn btn-small btn-ghost hidden">Enlever la date</button></span>
+            <p id="session-due-hint" class="hint">L'enfant voit la date sur sa mission, et la plus urgente passe en premier.</p>
+          </div>
           <div id="session-read-format" class="field hidden">Mise en forme du texte
             <p class="hint">L'enfant voit le texte comme dans l'aperçu. Pendant la lecture, il peut encore changer la police, la taille et les couleurs avec ⚙️.</p>
             <p class="hint">Pour un enfant qui a du mal à rester attentif : une phrase ou un paragraphe à la fois, une ligne sur deux en couleur, et l'écoute du texte l'aident à garder le fil.</p>
