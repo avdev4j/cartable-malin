@@ -15,7 +15,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test
+      - run: npx playwright test --project=chromium
         env:
           CI: "1"
       - uses: actions/upload-artifact@v4
@@ -31,3 +31,28 @@ jobs:
           name: captures-ecran
           path: captures/
           retention-days: 14
+  # Les mêmes tests avec WebKit, le moteur de Safari, au format iPhone. Le son et la 3D restent à vérifier sur un vrai iPhone.
+  safari:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - run: npx playwright test --project=safari --shard=${{ matrix.part }}/3
+        env:
+          CI: "1"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-safari-${{ matrix.part }}
+          path: playwright-report/
+          retention-days: 7

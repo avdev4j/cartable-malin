@@ -108,7 +108,7 @@ An AI assistant (Claude, or any MCP client) can work on a guide's account: prepa
 - Versioned schema (`meta` table, `schema_version`): each migration runs only once. Structured logs (Workers Logs, free) for errors and migrations.
 - Voice recordings are stored in D1, because R2 would require turning on Cloudflare billing.
 - Cloudflare free quotas (D1: 5 million rows read and 100,000 written per day): every query goes through an index and never scans other guides' data. `bench/` measures rows read and written per call (`npx wrangler dev -c bench/wrangler.jsonc --port 8799 --persist-to bench/state`, then `node bench/run.mjs 20`).
-- Playwright end-to-end tests in `tests/` (`npm test`), run by GitHub Actions on every push.
+- Playwright end-to-end tests in `tests/` (`npm test`), run by GitHub Actions on every push, in Chromium and in WebKit, Safari's engine (`npx playwright install webkit`, then `npm run test:safari`). Sound and 3D still need a check on a real iPhone.
 - Visual check (`tests/visuel.spec.mjs`): the main pages are opened on a phone (360 px) and a desktop (1366 px). The test fails if two blocks overlap or touch, if a button or text overflows, if the page is wider than the screen, or if "null" is displayed. Screenshots of every page are in the `captures-ecran` artifact of each GitHub Actions run.
 
 ```bash
@@ -249,7 +249,7 @@ Un assistant IA (Claude, ou n'importe quel client MCP) peut travailler sur le co
 - Schéma versionné (table `meta`, `schema_version`) : les migrations ne tournent qu'une fois. Journaux structurés (Workers Logs, gratuits) pour les erreurs et migrations.
 - Les enregistrements de voix restent dans D1 : R2 demanderait d'activer la facturation Cloudflare.
 - Quotas gratuits Cloudflare (D1 : 5 millions de lignes lues et 100 000 écrites par jour) : chaque requête passe par un index, sans parcourir les données des autres guides. `bench/` mesure les lignes lues et écrites par appel (`npx wrangler dev -c bench/wrangler.jsonc --port 8799 --persist-to bench/state`, puis `node bench/run.mjs 20`).
-- Tests de bout en bout Playwright dans `tests/` (`npm test`), lancés par GitHub Actions à chaque push.
+- Tests de bout en bout Playwright dans `tests/` (`npm test`), lancés par GitHub Actions à chaque push, dans Chromium et dans WebKit, le moteur de Safari (`npx playwright install webkit`, puis `npm run test:safari`). Le son et la 3D restent à vérifier sur un vrai iPhone.
 - Contrôle visuel (`tests/visuel.spec.mjs`) : les pages principales sont ouvertes sur téléphone (360 px) et sur ordinateur (1366 px). Le test échoue si deux blocs se chevauchent ou se collent, si un bouton ou un texte déborde, si la page est plus large que l'écran, ou si « null » s'affiche. Les captures de chaque page sont dans l'artefact `captures-ecran` de chaque passage GitHub Actions.
 
 ```bash
