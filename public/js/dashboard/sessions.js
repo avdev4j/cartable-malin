@@ -6,7 +6,7 @@ import { dueText } from "../due.js";
 import { $, askConfirm, el, KIND_GROUPS, KINDS } from "../util.js";
 import { AVATARS, createChild, openAccess } from "./children.js";
 import { homoText } from "./mission-homophones.js";
-import { countWords, multStepsOf, multStepsText, sumsText, newDraft, openDraft, renderSessionForm, renderSessionNext, stepsText } from "./mission-form.js";
+import { countWords, groupNames, groupOthers, multStepsOf, multStepsText, sumsText, newDraft, openDraft, renderSessionForm, renderSessionNext, stepsText } from "./mission-form.js";
 import { excerpt, recordPages } from "./mission-read.js";
 import { childLang, fold, langOf, LEVELS, plural, run, shuffleCopy, state, withFocus } from "./state.js";
 
@@ -55,6 +55,7 @@ export function renderSessions() {
         const preview = words.slice(0, 8).map((w) => w.text).join(" · ") + (words.length > 8 ? " …" : "");
         const kind = KINDS[s.kind] || KINDS.spell;
         const homo = s.kind === "homophones";
+        const others = groupNames(s);
         const playable = mult || read || homo || phrases.length || words.length;
         return el("li", { className: "session-card" + (s.plays ? " done" : "") },
           el("div", { className: "session-info" },
@@ -62,6 +63,7 @@ export function renderSessions() {
             el("div", { className: "badges" },
               s.due_on && !s.plays ? el("span", { className: "badge due", textContent: "📅 " + dueText(s.due_on) }) : null,
               el("span", { className: "badge", textContent: `${kind.icon} ${kind.label}` }),
+              others ? el("span", { className: "badge", title: t("Aussi pour {names}", { names: others }), textContent: tn(groupOthers(s).length + 1, "👥 {n} enfant", "👥 {n} enfants") }) : null,
               read ? null : el("span", { className: "badge", textContent: s.mode === "continuous" ? t("⏩ Continu") : t("🎯 Correction immédiate") }),
               ["spell", "missing", "syllables", "write", "order", "homophones"].includes(s.kind || "spell") ? el("span", { className: "badge", textContent: LEVELS[s.level] || LEVELS.normal }) : null,
               s.kind === "path" ? el("span", { className: "badge", textContent: stepsText(s.config.steps) }) : null,
@@ -103,8 +105,9 @@ export function renderSessions() {
             el("button", {
               type: "button", className: "btn btn-icon btn-del", textContent: "🗑", "aria-label": t("Supprimer {name}", { name: s.name }),
               onclick: async () => {
-                if (!(await askConfirm(t("Supprimer la mission « {name} » ?", { name: s.name }), { ok: t("Supprimer"), danger: true }))) return;
-                await run(() => api.del(`/api/sessions/${s.id}`));
+                const answer = await askConfirm(t("Supprimer la mission « {name} » ?", { name: s.name }), { ok: t("Supprimer"), danger: true, check: others && t("La supprimer aussi pour {names}", { names: others }) });
+                if (!answer) return;
+                await run(() => api.del(`/api/sessions/${s.id}${answer === "checked" ? "?group=1" : ""}`));
                 showDashboard();
               },
             }),
