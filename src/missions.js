@@ -221,15 +221,6 @@ function dueDate(v) {
   return v;
 }
 
-/** « À faire pour » : une date AAAA-MM-JJ qui existe, null pour l'enlever, undefined si la demande n'en parle pas. */
-function dueDate(v) {
-  if (v === undefined) return undefined;
-  if (v === null || v === "") return null;
-  const d = typeof v === "string" && /^20\d\d-\d\d-\d\d$/.test(v) ? new Date(v + "T00:00:00Z") : null;
-  if (!d || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) fail(400, "Date invalide");
-  return v;
-}
-
 /** Niveau connu, ou « normal ». Écrire le mot n'a pas de niveau avancé : il n'y a pas de lettres à ajouter. */
 const levelOf = (kind, level) => ((kind === "write" ? ["help", "normal"] : ["help", "normal", "advanced"]).includes(level) ? level : "normal");
 
