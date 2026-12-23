@@ -1,4 +1,5 @@
 /* Résultats d'une partie, ressenti, boîtes de révision et missions du jour. */
+import { playDay, summarize } from "./daystats.js";
 import { fail, json } from "./http.js";
 import { playedAt, playedOffline } from "./kid.js";
 import { pathSteps, startOfDay, stepSession } from "./missions.js";
@@ -44,7 +45,8 @@ export async function saveResults(db, s, b) {
   const offline = playedOffline(b) ? 1 : 0;
   const listId = String(b.list_id || "").slice(0, 64);
   const playId = String(b.play_id || "").slice(0, 64) || null;
-  const ops = [];
+  const ops = [], ids = [];
+  const newId = () => { const id = crypto.randomUUID(); ids.push(id); return id; };
   const sticker = await stickers(db, s.child_id);
   const config = JSON.parse(s.config || "{}");
   const hole = s.kind === "mult" && config.hole === true; // tables à trou : « 7 × ? = 56 »
@@ -56,7 +58,7 @@ export async function saveResults(db, s, b) {
         `INSERT INTO word_results (id, session_id, child_id, list_id, word_id, success, attempts, created_at,
            play_id, answer, hints, session_name, list_name, mode, level, skipped, item, offline)
          VALUES (?, ?, ?, ?, 'read', 1, 1, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`)
-        .bind(crypto.randomUUID(), s.id, s.child_id, listId, now + i, playId, heard.join(", ").slice(0, 400) || null,
+        .bind(newId(), s.id, s.child_id, listId, now + i, playId, heard.join(", ").slice(0, 400) || null,
           heard.length, s.name, String(b.list_name || "").slice(0, 60), s.mode, s.level, "📖", offline));
       return;
     }
@@ -68,7 +70,7 @@ export async function saveResults(db, s, b) {
         `INSERT INTO word_results (id, session_id, child_id, list_id, word_id, success, attempts, created_at,
            play_id, answer, hints, session_name, list_name, mode, level, skipped, item, offline)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .bind(crypto.randomUUID(), s.id, s.child_id, listId, String(w.word_id), w.success ? 1 : 0,
+        .bind(newId(), s.id, s.child_id, listId, String(w.word_id), w.success ? 1 : 0,
           Math.max(1, Math.min(99, Number(w.attempts) | 0)), now + i, playId,
           typeof w.answer === "string" ? w.answer.slice(0, phrase ? 200 : 20) : null, phrase ? Math.max(0, Math.min(99, Number(w.hints) | 0)) : 0, s.name, String(b.list_name || "").slice(0, 60),
           s.mode, s.level, w.skipped ? 1 : 0, phrase || sumText(sum, hole), offline));
@@ -78,12 +80,13 @@ export async function saveResults(db, s, b) {
       `INSERT INTO word_results (id, session_id, child_id, list_id, word_id, success, attempts, created_at,
          play_id, answer, hints, session_name, list_name, mode, level, skipped, step, offline)
        SELECT ?, ?, ?, ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM words WHERE id = ? AND parent_id = ?`)
-      .bind(crypto.randomUUID(), s.id, s.child_id, listId, w.success ? 1 : 0,
+      .bind(newId(), s.id, s.child_id, listId, w.success ? 1 : 0,
         Math.max(1, Math.min(99, Number(w.attempts) | 0)), now + i, // +i : garde l'ordre des mots
         playId, typeof w.answer === "string" ? w.answer.slice(0, 80) : null,
         Math.max(0, Math.min(99, Number(w.hints) | 0)), s.name, String(b.list_name || "").slice(0, 60), s.mode, s.level,
         w.skipped ? 1 : 0, step, offline, String(w.word_id || ""), s.parent_id));
   });
+  if (ids.length) ops.push(...summarize(db, { child: s.child_id, session: s.id, playId, done: moveBoxes, ids }));
   // « Le bon mot parmi 3 » ou les syllabes seuls : plus facile que d'écrire le mot, il ne monte pas de boîte (un échec le fait redescendre).
   if (moveBoxes) {
     // Seulement les mots du guide : un identifiant inventé ne crée pas de ligne dans les boîtes.
@@ -99,15 +102,10 @@ export async function saveResults(db, s, b) {
   return json({ ok: true, sticker: { days: sticker.today ? sticker.days : sticker.days + 1, new: !sticker.today && ops.length > 0 } }, 201);
 }
 
-/** Le jour d'une réponse (heure de Paris, à peu près), en SQL. */
-export const PLAY_DAY = "date((created_at + 3600000) / 1000, 'unixepoch')";
-/** Jours où l'enfant a joué, y compris avant une remise à zéro (play_days) : un autocollant par jour. */
+/** Jours où l'enfant a joué, y compris avant une remise à zéro : un autocollant par jour. */
 export async function stickers(db, childId) {
-  const { results } = await db.prepare(
-    `SELECT ${PLAY_DAY} AS d FROM word_results WHERE child_id = ?1 UNION SELECT day FROM play_days WHERE child_id = ?1 ORDER BY d DESC LIMIT 1000`)
-    .bind(childId).all();
-  const today = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
-  return { days: results.length, today: results.length > 0 && results[0].d === today };
+  const { results } = await db.prepare("SELECT day FROM play_days WHERE child_id = ? ORDER BY day DESC LIMIT 1000").bind(childId).all();
+  return { days: results.length, today: results.length > 0 && results[0].day === playDay(Date.now()) };
 }
 
 // ---------------------------------------------------------------------------

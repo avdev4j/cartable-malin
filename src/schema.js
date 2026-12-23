@@ -1,4 +1,5 @@
 /* Schéma de la base D1 : créé et mis à jour au premier appel. */
+import { BACKFILL, TABLES } from "./daystats.js";
 import { SESSION_DAYS } from "./auth.js";
 import { newFamilyCode, newPictureCode } from "./children.js";
 import { fail, log } from "./http.js";
@@ -9,7 +10,7 @@ import { wordKey } from "./words.js";
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 25;
+const SCHEMA_VERSION = 26;
 
 export async function ensureSchema(env) {
   if (schemaReady) return;
@@ -293,5 +294,9 @@ async function migrate(db, version) {
     // Mission créée pour plusieurs enfants : une ligne par enfant, avec le même group_id. Chacun a sa progression.
     await tryRun("ALTER TABLE sessions ADD COLUMN group_id TEXT");
     await tryRun("CREATE INDEX IF NOT EXISTS sessions_group ON sessions(group_id) WHERE group_id IS NOT NULL");
+  }
+  if (version < 26) {
+    // Résumés par jour et par partie. Sans tryRun : si la reprise échoue, la version n'avance pas et elle est refaite.
+    await db.batch([...TABLES, ...BACKFILL].map((sql) => db.prepare(sql)));
   }
 }

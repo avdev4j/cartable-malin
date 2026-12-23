@@ -135,6 +135,8 @@ export async function deleteGuide(db, pid) {
       db.prepare(`DELETE FROM word_results WHERE child_id IN (${kids})`).bind(pid),
       db.prepare(`DELETE FROM evals WHERE child_id IN (${kids})`).bind(pid),
       db.prepare(`DELETE FROM play_days WHERE child_id IN (${kids})`).bind(pid),
+      db.prepare(`DELETE FROM day_stats WHERE child_id IN (${kids})`).bind(pid),
+      db.prepare(`DELETE FROM plays WHERE child_id IN (${kids})`).bind(pid),
       db.prepare(`DELETE FROM kid_sessions WHERE child_id IN (${kids})`).bind(pid),
       db.prepare(`DELETE FROM word_boxes WHERE child_id IN (${kids})`).bind(pid),
       db.prepare(`DELETE FROM child_apps WHERE child_id IN (${kids})`).bind(pid),

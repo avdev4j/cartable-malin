@@ -46,14 +46,14 @@ export async function adminRoute(request, seg, m, env, admin) {
     const page = Math.min(pages, Math.max(1, Number(url.searchParams.get("page")) | 0 || 1));
     const totals = await db.prepare(
       `SELECT (SELECT COUNT(*) FROM parents) AS guides, (SELECT COUNT(*) FROM children) AS children,
-         (SELECT COUNT(*) FROM sessions) AS missions, (SELECT COUNT(*) FROM word_results) AS words_played`).first();
+         (SELECT COUNT(*) FROM sessions) AS missions, (SELECT COALESCE(SUM(n), 0) FROM day_stats) AS words_played`).first();
     const { results } = await db.prepare(
       `SELECT p.id, p.email, p.created_at, p.last_login_at, p.disabled_at, p.must_reset, (p.recovery_hash IS NOT NULL) AS has_recovery,
          (SELECT COUNT(*) FROM children c WHERE c.parent_id = p.id) AS children,
          (SELECT COUNT(*) FROM sessions s WHERE s.parent_id = p.id) AS missions,
          (SELECT COUNT(*) FROM passkeys k WHERE k.parent_id = p.id) AS passkeys,
-         (SELECT COUNT(*) FROM word_results r JOIN children c ON c.id = r.child_id WHERE c.parent_id = p.id) AS words_played,
-         (SELECT MAX(r.created_at) FROM word_results r JOIN children c ON c.id = r.child_id WHERE c.parent_id = p.id) AS last_played
+         (SELECT COALESCE(SUM(d.n), 0) FROM children c JOIN day_stats d ON d.child_id = c.id WHERE c.parent_id = p.id) AS words_played,
+         (SELECT MAX((SELECT MAX(r.created_at) FROM word_results r WHERE r.child_id = c.id)) FROM children c WHERE c.parent_id = p.id) AS last_played
        FROM parents p WHERE p.email LIKE ? ESCAPE '\\' ORDER BY p.created_at DESC LIMIT ? OFFSET ?`)
       .bind(like, ADMIN_PAGE, (page - 1) * ADMIN_PAGE).all();
     return json({ guides: results.map((g) => adminGuideOut(env, g)), total, page, pages, totals });
@@ -72,8 +72,8 @@ export async function adminRoute(request, seg, m, env, admin) {
     const { results: children } = await db.prepare(
       `SELECT c.id, c.name, c.avatar, c.settings, c.created_at, (c.access_code IS NOT NULL) AS has_access,
          (SELECT COUNT(*) FROM sessions s WHERE s.child_id = c.id) AS missions,
-         (SELECT COUNT(*) FROM word_results r WHERE r.child_id = c.id) AS words_played,
-         (SELECT COALESCE(SUM(r.success), 0) FROM word_results r WHERE r.child_id = c.id) AS words_ok,
+         (SELECT COALESCE(SUM(d.n), 0) FROM day_stats d WHERE d.child_id = c.id) AS words_played,
+         (SELECT COALESCE(SUM(d.ok), 0) FROM day_stats d WHERE d.child_id = c.id) AS words_ok,
          (SELECT MAX(r.created_at) FROM word_results r WHERE r.child_id = c.id) AS last_played,
          (SELECT COUNT(*) FROM evals e WHERE e.child_id = c.id) AS feelings,
          (SELECT AVG(e.level) FROM evals e WHERE e.child_id = c.id) AS feeling_avg
@@ -140,11 +140,10 @@ async function adminStats(db, pid) {
   const bind = (stmt) => (pid ? stmt.bind(now, pid) : stmt.bind(now));
   const q = (sql) => bind(db.prepare(sql));
   const [results, weeks, active, kinds, feelings, missions, guides] = await db.batch([
-    q(`SELECT COUNT(*) AS n, COALESCE(SUM(success), 0) AS ok,
-         COALESCE(SUM(CASE WHEN success = 1 AND attempts = 1 AND hints = 0 AND skipped = 0 THEN 1 ELSE 0 END), 0) AS first_try,
-         COALESCE(SUM(CASE WHEN hints > 0 THEN 1 ELSE 0 END), 0) AS with_hints, COALESCE(SUM(skipped), 0) AS skipped,
-         COUNT(DISTINCT play_id) AS plays
-       FROM word_results WHERE ?1 > 0${kids}`),
+    q(`SELECT COALESCE(SUM(n), 0) AS n, COALESCE(SUM(ok), 0) AS ok, COALESCE(SUM(first_try), 0) AS first_try,
+         COALESCE(SUM(hinted), 0) AS with_hints, COALESCE(SUM(skipped), 0) AS skipped,
+         (SELECT COUNT(*) FROM plays WHERE play_id <> ''${kids}) AS plays
+       FROM day_stats WHERE ?1 > 0${kids}`),
     q(`SELECT CAST((?1 - created_at) / ${WEEK_MS} AS INTEGER) AS w, COUNT(*) AS n, COALESCE(SUM(success), 0) AS ok,
          COUNT(DISTINCT child_id) AS children
        FROM word_results WHERE created_at > ?1 - ${8 * WEEK_MS}${kids} GROUP BY w`),

@@ -5,7 +5,7 @@ import { randomCode } from "./crypto.js";
 import { body, cleanName, fail, json, underQuota } from "./http.js";
 import { childApps, cleanAppId, ensureAppRow } from "./kid.js";
 import { sessionPayload, stepParam } from "./missions.js";
-import { DAILY, PLAY_DAY, saveEval, saveResults } from "./results.js";
+import { DAILY, saveEval, saveResults } from "./results.js";
 import { childHistory, childStats } from "./stats.js";
 
 const MAX_CHILDREN = 60;
@@ -70,8 +70,9 @@ export async function childrenRoute(request, seg, m, env, parent) {
     const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
     if (!child) fail(404, "Enfant introuvable");
     await db.batch([
-      db.prepare(`INSERT OR IGNORE INTO play_days (child_id, day) SELECT DISTINCT child_id, ${PLAY_DAY} FROM word_results WHERE child_id = ?`).bind(child.id),
       db.prepare("DELETE FROM word_results WHERE child_id = ?").bind(child.id),
+      db.prepare("DELETE FROM day_stats WHERE child_id = ?").bind(child.id),
+      db.prepare("DELETE FROM plays WHERE child_id = ?").bind(child.id),
       db.prepare("DELETE FROM evals WHERE child_id = ?").bind(child.id),
       db.prepare("DELETE FROM word_boxes WHERE child_id = ?").bind(child.id),
       // La Récré : les compteurs repartent de zéro ; le jardin et les applis désinstallées restent.
@@ -133,6 +134,8 @@ export async function childrenRoute(request, seg, m, env, parent) {
       ops.push(db.prepare("DELETE FROM sessions WHERE child_id = ?").bind(seg[1]));
       ops.push(db.prepare("DELETE FROM word_results WHERE child_id = ?").bind(seg[1]));
       ops.push(db.prepare("DELETE FROM evals WHERE child_id = ?").bind(seg[1]));
+      ops.push(db.prepare("DELETE FROM day_stats WHERE child_id = ?").bind(seg[1]));
+      ops.push(db.prepare("DELETE FROM plays WHERE child_id = ?").bind(seg[1]));
       ops.push(db.prepare("DELETE FROM play_days WHERE child_id = ?").bind(seg[1]));
       ops.push(db.prepare("DELETE FROM kid_sessions WHERE child_id = ?").bind(seg[1]));
       ops.push(db.prepare("DELETE FROM child_apps WHERE child_id = ?").bind(seg[1]));

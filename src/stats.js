@@ -1,13 +1,15 @@
 /* Suivi d'un enfant : chiffres, types d'erreurs, historique. */
+import { dayStats, HOMOPHONES, PHRASES, playDay, SUMS, WORDS } from "./daystats.js";
 import { DAILY_MAX, DAILY_PATH_MAX, FRAGILE_BOX, MULT_BOXES, stickers } from "./results.js";
 
 /** Historique des sessions jouées par un enfant : une entrée par partie (play_id). */
 export async function childHistory(db, childId) {
   const { results } = await db.prepare(
     `SELECT r.play_id, r.session_id, r.session_name, r.list_id, r.list_name, r.mode, r.level, r.success, r.attempts,
-       r.answer, r.hints, r.skipped, r.created_at, r.item, r.word_id, r.offline, w.text, w.silent, s.name AS current_name
-     FROM word_results r LEFT JOIN words w ON w.id = r.word_id LEFT JOIN sessions s ON s.id = r.session_id
-     WHERE r.child_id = ? ORDER BY r.created_at DESC LIMIT 1000`).bind(childId).all();
+       r.answer, r.hints, r.skipped, r.created_at, r.item, r.word_id, r.offline
+     FROM word_results r WHERE r.child_id = ? ORDER BY r.created_at DESC LIMIT 1000`).bind(childId).all();
+  const words = await wordsOf(db, results);
+  const names = new Map((await db.prepare("SELECT id, name FROM sessions WHERE child_id = ?").bind(childId).all()).results.map((s) => [s.id, s.name]));
   const evals = await db.prepare("SELECT play_id, session_id, level, created_at FROM evals WHERE child_id = ? ORDER BY created_at DESC LIMIT 300").bind(childId).all();
   const plays = new Map();
   for (const r of results) {
@@ -15,7 +17,7 @@ export async function childHistory(db, childId) {
     const key = r.play_id || `${r.session_id}:${new Date(r.created_at).toISOString().slice(0, 10)}`;
     if (!plays.has(key)) {
       plays.set(key, {
-        id: key, session_id: r.session_id, session_name: r.current_name || r.session_name || "Mission supprimée",
+        id: key, session_id: r.session_id, session_name: names.get(r.session_id) || r.session_name || "Mission supprimée",
         mode: r.mode, level: r.level, started_at: r.created_at, ended_at: r.created_at, groups: new Map(), feeling: null, offline: false,
       });
     }
@@ -25,8 +27,9 @@ export async function childHistory(db, childId) {
     p.ended_at = Math.max(p.ended_at, r.created_at);
     const gk = r.list_id;
     if (!p.groups.has(gk)) p.groups.set(gk, { list_id: r.list_id, name: r.list_name || (r.list_id === "review" ? "Mots à revoir" : "Série"), words: [], at: r.created_at });
+    const w = words.get(r.word_id);
     p.groups.get(gk).words.push({
-      text: r.text || r.item || "(mot supprimé)", item: !!r.item, read: r.word_id === "read", silent: JSON.parse(r.silent || "[]"), success: !!r.success,
+      text: w?.text || r.item || "(mot supprimé)", item: !!r.item, read: r.word_id === "read", silent: JSON.parse(w?.silent || "[]"), success: !!r.success,
       attempts: r.attempts, answer: r.answer, hints: r.hints || 0, skipped: !!r.skipped,
     });
   }
@@ -40,25 +43,47 @@ export async function childHistory(db, childId) {
     .map((p) => ({ ...p, groups: [...p.groups.values()].sort((a, b) => a.at - b.at).map((g) => ({ ...g, words: g.words.reverse() })) }));
 }
 
+/** Les mots de ces réponses, lus une seule fois chacun (une jointure les relirait à chaque réponse). */
+async function wordsOf(db, rows) {
+  const ids = [...new Set(rows.filter((r) => !r.item).map((r) => r.word_id))];
+  if (!ids.length) return new Map();
+  const { results } = await db.prepare("SELECT id, text, silent, tags FROM words WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(ids)).all();
+  return new Map(results.map((w) => [w.id, w]));
+}
+
+/** Les dernières réponses aux mots et aux calculs, avec leur mot (text, silent et tags absents si le mot est supprimé). */
+async function lastAnswers(db, childId) {
+  const { results } = await db.prepare(
+    `SELECT word_id, success, hints, answer, attempts, created_at, item, level FROM word_results
+     WHERE child_id = ? AND word_id <> 'read' AND word_id NOT LIKE 'phrase:%' ORDER BY created_at DESC LIMIT 3000`).bind(childId).all();
+  const words = await wordsOf(db, results);
+  return results.map((r) => { const w = words.get(r.word_id); return { ...r, text: w?.text, silent: w?.silent, tags: w?.tags }; });
+}
+
+/** Les 8 mots les plus ratés parmi les dernières réponses. */
+function hardestWords(rows) {
+  const words = new Map();
+  for (const r of rows) {
+    if (!r.text) continue;
+    const w = words.get(r.word_id) || { id: r.word_id, text: r.text, silent: r.silent, tries: 0, fails: 0, attempts: 0 };
+    w.tries++; w.fails += r.success ? 0 : 1; w.attempts += r.attempts;
+    words.set(r.word_id, w);
+  }
+  return [...words.values()].filter((w) => w.fails).map((w) => ({ ...w, avg: w.attempts / w.tries }))
+    .sort((a, b) => b.fails / b.tries - a.fails / a.tries || b.fails - a.fails || b.avg - a.avg).slice(0, 8)
+    .map((w) => ({ id: w.id, text: w.text, silent: JSON.parse(w.silent || "[]"), tries: w.tries, fails: w.fails, avg_attempts: Math.round(w.avg * 10) / 10 }));
+}
+
 export async function childStats(db, child) {
-  const [sessions, played, totals, hardest, evals] = await db.batch([
+  const [sessions, played, evals] = await db.batch([
     db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE child_id = ?").bind(child.id),
-    db.prepare("SELECT COUNT(DISTINCT session_id) AS n FROM word_results WHERE child_id = ?").bind(child.id),
-    db.prepare(`SELECT CASE WHEN word_id LIKE 'mult:%' OR word_id LIKE 'calc:%' THEN 1 WHEN word_id LIKE 'phrase:%' THEN 2 ELSE 0 END AS mult, COUNT(*) AS n, SUM(success) AS ok, SUM(success = 1 AND hints > 0) AS helped
-      FROM word_results WHERE child_id = ? AND word_id <> 'read' GROUP BY 1`).bind(child.id),
-    db.prepare(
-      `SELECT w.id, w.text, w.silent, COUNT(*) AS tries, SUM(1 - r.success) AS fails, AVG(r.attempts) AS avg_attempts
-       FROM word_results r JOIN words w ON w.id = r.word_id
-       WHERE r.child_id = ? GROUP BY w.id HAVING fails > 0
-       ORDER BY (CAST(fails AS REAL) / tries) DESC, fails DESC, avg_attempts DESC LIMIT 8`).bind(child.id),
+    db.prepare("SELECT COUNT(DISTINCT session_id) AS n FROM plays WHERE child_id = ?").bind(child.id),
     db.prepare("SELECT level, COUNT(*) AS n FROM evals WHERE child_id = ? GROUP BY level").bind(child.id),
   ]);
+  const days = await dayStats(db, child.id), rows = await lastAnswers(db, child.id);
   // Mots, calculs et phrases comptés à part. « Seul » : juste du premier coup, sans ampoule. « Avec aide » : juste, avec l'ampoule.
-  const total = (mult) => {
-    const { n, ok, helped } = totals.results.find((x) => x.mult === mult) || { n: 0, ok: 0, helped: 0 };
-    return { n, alone: ok - helped, helped };
-  };
-  const words = total(0), mults = total(1), phrases = total(2);
+  const total = (...kinds) => sumDays(days.filter((d) => kinds.includes(d.kind)));
+  const words = total(WORDS), mults = total(SUMS), phrases = total(PHRASES, HOMOPHONES);
   const evalCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   for (const e of evals.results) evalCounts[e.level] = e.n;
   const nEvals = Object.values(evalCounts).reduce((a, b) => a + b, 0);
@@ -74,14 +99,18 @@ export async function childStats(db, child) {
     mults_success_rate: mults.n ? mults.alone / mults.n : null,
     phrases_played: phrases.n,
     phrases_success_rate: phrases.n ? phrases.alone / phrases.n : null,
-    hardest: hardest.results.map((h) => ({
-      id: h.id, text: h.text, silent: JSON.parse(h.silent || "[]"), tries: h.tries, fails: h.fails,
-      avg_attempts: Math.round(h.avg_attempts * 10) / 10,
-    })),
+    hardest: hardestWords(rows),
     evals: evalCounts,
     eval_avg: nEvals ? Object.entries(evalCounts).reduce((a, [k, v]) => a + k * v, 0) / nEvals : null,
-    ...(await learningStats(db, child)),
+    ...(await learningStats(db, child, days, rows)),
   };
+}
+
+/** Total de plusieurs jours. alone : juste sans l'ampoule. */
+function sumDays(days) {
+  const x = { n: 0, ok: 0, helped: 0 };
+  for (const d of days) { x.n += d.n; x.ok += d.ok; x.helped += d.helped; }
+  return { ...x, alone: x.ok - x.helped };
 }
 
 // ---------------------------------------------------------------------------
@@ -127,30 +156,25 @@ function mistakesIn(r) {
  * Les 4 dernières semaines (et les 4 d'avant pour les mots et les calculs) : de quoi écrire le bilan court.
  * rows : réponses aux mots et aux calculs, de la plus récente à la plus ancienne.
  */
-async function recentStats(db, child, rows) {
+async function recentStats(db, child, days, rows) {
   const PERIOD = 28 * 86400000, now = Date.now();
-  const [other, feelings] = await db.batch([
-    db.prepare(`SELECT MAX(created_at) AS last_at,
-        SUM(word_id LIKE 'phrase:%' AND word_id NOT LIKE 'phrase:h-%' AND created_at > ?2) AS n,
-        SUM(word_id LIKE 'phrase:%' AND word_id NOT LIKE 'phrase:h-%' AND created_at > ?2 AND success = 1 AND hints = 0) AS ok,
-        SUM(word_id LIKE 'phrase:h-%' AND created_at > ?2) AS homo_n, SUM(word_id LIKE 'phrase:h-%' AND created_at > ?2 AND success = 1) AS homo_ok
-      FROM word_results WHERE child_id = ?1`).bind(child.id, now - PERIOD),
+  const [last, feelings] = await db.batch([
+    db.prepare("SELECT MAX(created_at) AS at FROM word_results WHERE child_id = ?").bind(child.id),
     db.prepare("SELECT AVG(level) AS avg, COUNT(*) AS n FROM evals WHERE child_id = ? AND created_at > ?").bind(child.id, now - PERIOD),
   ]);
-  const o = other.results[0], f = feelings.results[0];
+  const f = feelings.results[0];
   const count = () => ({ n: 0, ok: 0, alone: 0 });
-  const words = { now: count(), before: count() }, sums = { now: count(), before: count() };
+  const from = playDay(now - PERIOD), before = playDay(now - 2 * PERIOD);
+  const period = (kind, a, b) => { const { n, ok, alone } = sumDays(days.filter((d) => d.kind === kind && d.day > a && (!b || d.day <= b))); return { n, ok, alone }; };
+  const both = (kind) => ({ now: period(kind, from), before: period(kind, before, from) });
+  const words = both(WORDS), sums = both(SUMS), phrases = period(PHRASES, from), homophones = period(HOMOPHONES, from);
   const errors = Object.fromEntries(["order", "mirror", "sound", "length", "other"].map((k) => [k, { n: 0, examples: [] }]));
   const ops = { add: count(), sub: count() }, tables = new Map(), tags = new Map(), seen = new Map();
   const entry = (map, key, init) => { if (!map.has(key)) map.set(key, init); return map.get(key); };
   const add = (x, r) => { x.n++; if (r.success) { x.ok++; if (!r.hints) x.alone++; } };
   for (const r of rows) {
-    const age = now - r.created_at;
-    if (age > 2 * PERIOD) break;
-    const isSum = !!r.item && !r.text;
-    add((isSum ? sums : words)[age > PERIOD ? "before" : "now"], r);
-    if (age > PERIOD) continue;
-    if (isSum) {
+    if (now - r.created_at > PERIOD) break;
+    if (r.item && !r.text) {
       const m = /^(\d+) ([×+−]) /.exec(r.item);
       if (!m) continue;
       if (m[2] !== "×") { add(ops[m[2] === "+" ? "add" : "sub"], r); continue; }
@@ -174,8 +198,8 @@ async function recentStats(db, child, rows) {
     if (!r.success) w.fails++;
   }
   return {
-    last_at: o.last_at || null, words, sums, errors, ops,
-    phrases: { n: o.n || 0, ok: o.ok || 0 }, homophones: { n: o.homo_n || 0, ok: o.homo_ok || 0 },
+    last_at: last.results[0].at || null, words, sums, errors, ops,
+    phrases: { n: phrases.n, ok: phrases.alone }, homophones: { n: homophones.n, ok: homophones.ok },
     tables: [...tables.values()].sort((a, b) => a.table - b.table)
       .map(({ table, n, ok, solo, days }) => ({ table, n, ok, sure: solo.n >= 8 && days.size >= 2 && solo.ok / solo.n >= 0.9 })),
     tags: [...tags.values()],
@@ -184,11 +208,8 @@ async function recentStats(db, child, rows) {
   };
 }
 
-async function learningStats(db, child) {
-  const { results } = await db.prepare(
-    `SELECT r.success, r.hints, r.answer, r.skipped, r.created_at, r.item, r.level, w.text, w.tags FROM word_results r LEFT JOIN words w ON w.id = r.word_id
-     WHERE r.child_id = ? AND r.word_id <> 'read' AND r.word_id NOT LIKE 'phrase:%' ORDER BY r.created_at DESC LIMIT 3000`).bind(child.id).all();
-  const recent = await recentStats(db, child, results);
+async function learningStats(db, child, days, results) {
+  const recent = await recentStats(db, child, days, results);
   // Types d'erreurs (sur la première réponse de chaque mot raté).
   const errors = Object.fromEntries(["order", "mirror", "sound", "length", "other"].map((k) => [k, { n: 0, examples: [] }]));
   let analysed = 0;
@@ -222,14 +243,14 @@ async function learningStats(db, child) {
       x.n++; x.ok += r.success && !r.hints ? 1 : 0;
       tags.set(t, x);
     }
-    if (r.created_at >= oldest) {
-      // Mots et calculs dans deux suites séparées ; ok : juste du premier coup et sans ampoule.
-      const w = weekStart(r.created_at), list = mt ? multWeeks : weeks;
-      const x = list.get(w) || { week: w, n: 0, ok: 0, helped: 0 };
-      x.n++;
-      if (r.success) x[r.hints ? "helped" : "ok"]++;
-      list.set(w, x);
-    }
+  }
+  // Mots et calculs dans deux suites séparées ; ok : juste du premier coup et sans ampoule.
+  for (const d of days) {
+    const w = weekStart(Date.parse(d.day)), list = d.kind === SUMS ? multWeeks : d.kind === WORDS ? weeks : null;
+    if (!list || w < oldest) continue;
+    const x = list.get(w) || { week: w, n: 0, ok: 0, helped: 0 };
+    x.n += d.n; x.ok += d.ok - d.helped; x.helped += d.helped;
+    list.set(w, x);
   }
   const lastWeeks = (list) => Array.from({ length: 8 }, (_, i) => {
     const w = weekStart(Date.now()) - (7 - i) * 7 * 86400000;
