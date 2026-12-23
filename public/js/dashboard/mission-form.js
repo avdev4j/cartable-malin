@@ -12,7 +12,7 @@ import { childFormat, renderRead, renderReadPreview } from "./mission-read.js";
 import {
   childLang, CHOICE_LEVELS, draftWords, filterWords, langOf, LEVELS, plural, run, sameWord, state, wordExample, wordKey, wordLangChoice, WRITE_LEVELS,
 } from "./state.js";
-import { cleanQuery, findWord, splitWords, wordsFromList } from "./word-entry.js";
+import { cleanItem, cleanQuery, findWord, MAX_LIST, splitWords, wordsFromList } from "./word-entry.js";
 import { renderWordBank, tagBar, upsertWord } from "./words.js";
 
 /** Juste après la création d'une mission : la jouer tout de suite, ou la donner à l'enfant. */
@@ -457,9 +457,10 @@ function clearSearch() {
 /** Entrée : le mot tapé, pris dans la liste ou créé. Une liste avec des virgules est ajoutée en entier. */
 export async function enterWord() {
   const d = state.draft;
-  const q = cleanQuery($("session-search").value);
-  const list = splitWords(q);
+  const typed = $("session-search").value;
+  const list = splitWords(typed);
   if (list) return list.length ? enterWords(list) : undefined;
+  const q = cleanItem(typed);
   if (!Array.from(q).some(isLetter)) return;
   const w = findWord(draftWords(), q);
   if (!w) return createAndPick(q);
@@ -472,12 +473,17 @@ export async function enterWord() {
 /** Une liste collée : tous ses mots vont dans la mission. */
 export async function enterWords(list) {
   const d = state.draft;
-  const words = await wordsFromList(list, draftWords(), { lang: d.lang, tags: d.tags });
-  if (!words || state.draft !== d) return;
-  const added = words.filter((w) => !d.word_ids.includes(w.id));
+  const words = draftWords();
+  const known = new Set(d.word_ids);
+  const extra = list.filter((text) => !known.has(findWord(words, text)?.id)).length;
+  const room = MAX_LIST - known.size;
+  const got = await wordsFromList(list, (text) => findWord(words, text), { lang: d.lang, tags: d.tags, max: extra > room ? 0 : MAX_LIST });
+  if (!got || state.draft !== d) return;
+  const added = got.words.filter((w) => !d.word_ids.includes(w.id));
   d.word_ids.push(...added.map((w) => w.id));
-  clearSearch();
-  if (added.length === words.length && words.length === list.length) toast(tn(added.length, "{n} mot ajouté à la mission", "{n} mots ajoutés à la mission"), "good");
+  d.q = got.missed.join(", ");
+  $("session-search").value = d.q;
+  if (!got.missed.length) toast(tn(added.length, "{n} mot ajouté à la mission", "{n} mots ajoutés à la mission"), "good");
   renderWordPicker();
   renderWordBank();
   $("session-search").focus();
@@ -485,13 +491,16 @@ export async function enterWords(list) {
 
 async function createAndPick(text) {
   const d = state.draft;
+  clearSearch(); // tout de suite : le mot suivant se tape pendant que celui-ci s'enregistre
   let w;
-  try { w = await run(() => api.post("/api/words", { text, tags: d.tags, lang: d.lang })); } catch (_) { return; }
+  try { w = await run(() => api.post("/api/words", { text, tags: d.tags, lang: d.lang })); } catch (_) {
+    if (state.draft === d && !$("session-search").value) { d.q = text; $("session-search").value = text; renderWordPicker(); }
+    return;
+  }
   const before = state.words.find((x) => x.id !== w.id && sameWord(x, w));
   if (before) d.word_ids = d.word_ids.filter((id) => id !== before.id); // mot de départ : il vient de changer d'identifiant
   upsertWord(w);
   if (!d.word_ids.includes(w.id)) d.word_ids.push(w.id);
-  clearSearch();
   toast(w.created ? t("« {word} » ajouté à tes mots 👍", { word: w.text }) : t("« {word} » ajouté à la mission", { word: w.text }));
   renderWordPicker();
   renderWordBank();

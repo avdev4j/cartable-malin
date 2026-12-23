@@ -90,7 +90,7 @@ test("entrer les mots : Entrée prend le mot tapé, et une liste collée s'ajout
   await expect(chosen).toHaveCount(4);
 
   // Une liste numérotée, avec un doublon, un mot déjà choisi et deux nouveaux.
-  await paste(page, "#session-search", "1. la girafe\n2. le chat\n- xylophage\nLa girafe\n• zinzoliner\n\n");
+  await paste(page, "#session-search", "Mots de la semaine :\n1. la girafe\n2) le chat\n- xylophage\nLa girafe\no\t« zinzoliner »\n\n");
   const box = page.locator(".confirm-overlay");
   await expect(box.locator("h2")).toHaveText("Ajouter 4 mots ? (2 nouveaux)");
   await box.locator(".confirm-ok").click();
@@ -105,12 +105,55 @@ test("entrer les mots : Entrée prend le mot tapé, et une liste collée s'ajout
   await expect(chosen).toHaveCount(9);
   await expect(search).toHaveValue("");
 
+  // Frappe rapide avec un réseau lent : chaque mot reste entier.
+  await page.route("**/api/words", async (r) => { if (r.request().method() === "POST") await new Promise((ok) => setTimeout(ok, 400)); await r.continue(); });
+  await enter("zorglub");
+  await enter("2. zirkon");
+  await enter("lapin");
+  await expect(chosen).toHaveCount(12);
+  const names = (await chosen.allTextContents()).join(" ").toLowerCase();
+  for (const w of ["zorglub", "zirkon", "le lapin"]) expect(names).toContain(` ${w}×`);
+  // Réseau coupé pendant une liste : les mots qui existent s'ajoutent, les autres restent dans la case.
+  await page.route("**/api/words", (r) => (r.request().method() === "POST" ? r.abort() : r.continue()));
+  await paste(page, "#session-search", "zigomar\nle cheval\nzazou");
+  await box.locator(".confirm-ok").click();
+  await expect(search).toHaveValue("zigomar, zazou");
+  await expect(chosen).toHaveCount(13);
+  await page.unroute("**/api/words");
+
   // Dans « Mots et familles » : la liste collée arrive dans les mots du guide.
   await page.goto("/#/words");
   await paste(page, "#bank-input", "un zébulon\nun zigoto");
   await box.locator(".confirm-ok").click();
   await expect(page.locator("#toast")).toContainText("2 mots dans ta liste");
+  // Dans une famille : Entrée range le mot tapé, une liste s'y ajoute.
+  await page.request.post("/api/words", { data: { text: "un zeste", tags: ["dictée 12"] } });
+  await page.reload();
+  await page.getByText("Mes familles de mots").click();
+  await page.locator("#tags-body .row", { hasText: "dictée 12" }).getByRole("button", { name: /Ouvrir/ }).click();
+  const group = page.locator("#tag-search");
+  await group.pressSequentially("ver");
+  await group.press("Enter");
+  await expect(group).toHaveValue("");
+  await expect(page.locator("#tags-body .picked-word")).toHaveCount(2);
+  await paste(page, "#tag-search", "zigzag\nla girafe");
+  await box.locator(".confirm-ok").click();
+  await expect.poll(async () => (await (await page.request.get("/api/words")).json()).filter((w) => w.tags.includes("dictée 12")).map((w) => w.text.toLowerCase()).sort())
+    .toEqual(["la girafe", "un zeste", "ver", "zigzag"]);
+  await expect(page.locator("#tags-body")).not.toContainText("null");
   const texts = (await (await page.request.get("/api/words")).json()).map((w) => w.text.toLowerCase());
   expect(texts).toEqual(expect.arrayContaining(["un zébulon", "un zigoto", "xylophage", "ver"]));
   expect(errors).toEqual([]);
+});
+
+test("listes de mots : numéros, puces et titres retirés, mots gardés entiers", async () => {
+  // Les règles de word-entry.js, sans la page.
+  const src = (await import("node:fs")).readFileSync(new URL("../public/js/dashboard/word-entry.js", import.meta.url), "utf8");
+  const code = src.slice(src.indexOf("export const cleanQuery"), src.indexOf("/** Coller une liste dans")).replace(/^export /gm, "");
+  const { cleanItem, splitWords } = new Function("isLetter", "wordKey", "langOf", `${code}; return { cleanItem, splitWords };`)(
+    (c) => /\p{L}/u.test(c), (w) => String(w).trim().toLowerCase(), (w) => w.lang || "fr");
+  for (const [from, to] of [["1. bizut", "bizut"], ["12) l'eau", "l'eau"], ["(3) un œuf", "un œuf"], ["a) chat", "chat"], ["- bizou", "bizou"], ["▪ mer", "mer"], ["« lune »", "lune"],
+    ["1/ feu", "feu"], ["4-leaf clover", "4-leaf clover"], ["2-roues", "2-roues"], ["1er", "1er"], ["arc-en-ciel", "arc-en-ciel"], ["à", "à"], ["y", "y"], ["l'été.", "l'été"]]) expect(cleanItem(from)).toBe(to);
+  expect(splitWords("pomme de terre")).toBeNull();
+  expect(splitWords("Liste :\nchat, chien ; Chat\t12\n\n")).toEqual(["chat", "chien"]);
 });

@@ -10,7 +10,7 @@ import { initSentences } from "./dashboard/mission-order.js";
 import { renderRead, renderReadCount, scanPage, recordDraft } from "./dashboard/mission-read.js";
 import { renderSessions } from "./dashboard/sessions.js";
 import { bankLang, bankWords, draftWords, filterWords, run, state, tagKey } from "./dashboard/state.js";
-import { cleanQuery, onPasteList, splitWords, wordsFromList } from "./dashboard/word-entry.js";
+import { cleanItem, findExact, onPasteList, splitWords, wordsFromList } from "./dashboard/word-entry.js";
 import { renderTags, renderWordBank, upsertWord } from "./dashboard/words.js";
 import { locale, t, tn } from "./i18n.js";
 import { recordWords } from "./recordall.js";
@@ -65,8 +65,8 @@ export function initDashboard() {
   $("bank-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const input = $("bank-input");
-    const text = cleanQuery(input.value);
-    const list = splitWords(text);
+    const text = cleanItem(input.value);
+    const list = splitWords(input.value);
     if (list) { if (list.length) addToBank(list); return; }
     if (!text || !Array.from(text).some(isLetter)) return;
     const w = await run(() => api.post("/api/words", { text, tags: state.bank.tags, lang: bankLang() }));
@@ -77,11 +77,14 @@ export function initDashboard() {
     renderWordBank();
   });
   const addToBank = async (list) => {
-    const words = await wordsFromList(list, bankWords(), { lang: bankLang(), tags: state.bank.tags });
-    if (!words) return;
-    $("bank-input").value = "";
+    const known = bankWords();
+    const got = await wordsFromList(list, (text) => findExact(known, text), { lang: bankLang(), tags: state.bank.tags });
+    if (!got) return;
+    $("bank-input").value = got.missed.join(", ");
+    state.bank.q = "";
+    $("bank-filter").value = "";
     renderWordBank();
-    if (words.length === list.length) toast(tn(words.length, "{n} mot dans ta liste", "{n} mots dans ta liste"), "good");
+    if (!got.missed.length) toast(tn(got.words.length, "{n} mot dans ta liste", "{n} mots dans ta liste"), "good");
   };
   onPasteList($("bank-input"), addToBank);
   $("bank-filter").addEventListener("input", (e) => { state.bank.q = e.target.value; state.bank.shown = 40; renderWordBank(); });

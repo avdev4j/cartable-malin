@@ -16,7 +16,7 @@ export const CHANGELOG = [
       title: "Enter your words faster",
       items: [
         "📋 Paste a list of words, one per line or with commas: they all go into the mission, the group or your words.",
-        "↵ Enter takes the word you typed. « ant » no longer gives « a plant », and the box empties for the next word.",
+        "↵ Enter takes the word you typed. « ear » no longer gives « a bear », and the box empties for the next word.",
       ],
     },
   },
