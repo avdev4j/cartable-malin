@@ -12,6 +12,7 @@ import { childFormat, renderRead, renderReadPreview } from "./mission-read.js";
 import {
   childLang, CHOICE_LEVELS, draftWords, filterWords, langOf, LEVELS, plural, run, sameWord, state, wordExample, wordKey, wordLangChoice, WRITE_LEVELS,
 } from "./state.js";
+import { cleanQuery, findWord, splitWords, wordsFromList } from "./word-entry.js";
 import { renderWordBank, tagBar, upsertWord } from "./words.js";
 
 /** Juste après la création d'une mission : la jouer tout de suite, ou la donner à l'enfant. */
@@ -421,12 +422,15 @@ export function renderWordPicker() {
   if (document.activeElement !== $("session-search")) $("session-search").value = d.q;
   $("session-tags").replaceChildren(tagBar(draftWords(), d.tags, (tags) => { d.tags = tags; renderWordPicker(); }, "session"));
 
-  const q = d.q.normalize("NFC").replace(/\s+/g, " ").trim();
+  const q = cleanQuery(d.q);
   const searching = !!(q || d.tags.length);
   const matches = searching ? filterWords(draftWords(), q, d.tags).filter((w) => !chosen.has(w.id)) : [];
   const exact = q && draftWords().find((w) => wordKey(w.text) === wordKey(q));
   const results = [];
-  if (q && !exact && Array.from(q).some(isLetter)) {
+  const list = splitWords(q);
+  if (list && list.length) {
+    results.push(el("button", { type: "button", className: "suggestion create", textContent: tn(list.length, "＋ Ajouter {n} mot", "＋ Ajouter {n} mots"), onclick: () => enterWords(list) }));
+  } else if (q && !exact && Array.from(q).some(isLetter)) {
     results.push(el("button", { type: "button", className: "suggestion create", onclick: () => createAndPick(q) },
       el("span", { textContent: t("＋ Créer ") }), el("strong", { textContent: t("« {q} »", { q }) }),
       d.tags.length ? el("small", { textContent: ` (🏷 ${d.tags.join(", ")})` }) : null));
@@ -436,12 +440,47 @@ export function renderWordPicker() {
   }, el("span", { textContent: "＋" }), " ", displayText(w.text).join(""), w.has_audio ? el("span", { textContent: " 🎙" }) : null)));
   $("session-results").replaceChildren(...results);
   $("session-results-hint").textContent = !searching
-    ? t("Tape un mot ou touche une famille pour trouver des mots.")
+    ? t("Tape un mot, touche une famille, ou colle une liste (un mot par ligne, ou avec des virgules).")
     : matches.length > 40 ? t("40 mots affichés sur {n}.", { n: matches.length }) : matches.length || results.length ? "" : t("Aucun mot trouvé.");
   const addAll = $("session-add-all");
   addAll.classList.toggle("hidden", matches.length < 2);
   addAll.textContent = t("＋ Ajouter les {n} mots trouvés", { n: matches.length });
   updateCreateButton();
+}
+
+/** La case de recherche est vidée après un mot entré au clavier, pour taper le suivant. */
+function clearSearch() {
+  state.draft.q = "";
+  $("session-search").value = "";
+}
+
+/** Entrée : le mot tapé, pris dans la liste ou créé. Une liste avec des virgules est ajoutée en entier. */
+export async function enterWord() {
+  const d = state.draft;
+  const q = cleanQuery($("session-search").value);
+  const list = splitWords(q);
+  if (list) return list.length ? enterWords(list) : undefined;
+  if (!Array.from(q).some(isLetter)) return;
+  const w = findWord(draftWords(), q);
+  if (!w) return createAndPick(q);
+  if (d.word_ids.includes(w.id)) toast(t("« {word} » est déjà dans la mission", { word: w.text }));
+  else d.word_ids.push(w.id);
+  clearSearch();
+  renderWordPicker();
+}
+
+/** Une liste collée : tous ses mots vont dans la mission. */
+export async function enterWords(list) {
+  const d = state.draft;
+  const words = await wordsFromList(list, draftWords(), { lang: d.lang, tags: d.tags });
+  if (!words || state.draft !== d) return;
+  const added = words.filter((w) => !d.word_ids.includes(w.id));
+  d.word_ids.push(...added.map((w) => w.id));
+  clearSearch();
+  if (added.length === words.length && words.length === list.length) toast(tn(added.length, "{n} mot ajouté à la mission", "{n} mots ajoutés à la mission"), "good");
+  renderWordPicker();
+  renderWordBank();
+  $("session-search").focus();
 }
 
 async function createAndPick(text) {
@@ -452,8 +491,7 @@ async function createAndPick(text) {
   if (before) d.word_ids = d.word_ids.filter((id) => id !== before.id); // mot de départ : il vient de changer d'identifiant
   upsertWord(w);
   if (!d.word_ids.includes(w.id)) d.word_ids.push(w.id);
-  d.q = "";
-  $("session-search").value = "";
+  clearSearch();
   toast(w.created ? t("« {word} » ajouté à tes mots 👍", { word: w.text }) : t("« {word} » ajouté à la mission", { word: w.text }));
   renderWordPicker();
   renderWordBank();

@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { openChildWizard, renderChildren } from "./dashboard/children.js";
 import {
-  contentReady, missionPages, newDraft, renderDue, renderKind, renderOptionsSummary, renderSessionForm, renderSessionNext, renderSteps, renderSylField,
+  contentReady, enterWord, enterWords, missionPages, newDraft, renderDue, renderKind, renderOptionsSummary, renderSessionForm, renderSessionNext, renderSteps, renderSylField,
   renderWordPicker, stepPage, updateCreateButton,
 } from "./dashboard/mission-form.js";
 import { initHomophones } from "./dashboard/mission-homophones.js";
@@ -10,6 +10,7 @@ import { initSentences } from "./dashboard/mission-order.js";
 import { renderRead, renderReadCount, scanPage, recordDraft } from "./dashboard/mission-read.js";
 import { renderSessions } from "./dashboard/sessions.js";
 import { bankLang, bankWords, draftWords, filterWords, run, state, tagKey } from "./dashboard/state.js";
+import { cleanQuery, onPasteList, splitWords, wordsFromList } from "./dashboard/word-entry.js";
 import { renderTags, renderWordBank, upsertWord } from "./dashboard/words.js";
 import { locale, t, tn } from "./i18n.js";
 import { recordWords } from "./recordall.js";
@@ -64,7 +65,9 @@ export function initDashboard() {
   $("bank-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const input = $("bank-input");
-    const text = input.value.normalize("NFC").replace(/\s+/g, " ").trim();
+    const text = cleanQuery(input.value);
+    const list = splitWords(text);
+    if (list) { if (list.length) addToBank(list); return; }
     if (!text || !Array.from(text).some(isLetter)) return;
     const w = await run(() => api.post("/api/words", { text, tags: state.bank.tags, lang: bankLang() }));
     if (!upsertWord(w)) toast(t("Le mot « {word} » existe déjà", { word: w.text }));
@@ -73,6 +76,14 @@ export function initDashboard() {
     $("bank-filter").value = w.text;
     renderWordBank();
   });
+  const addToBank = async (list) => {
+    const words = await wordsFromList(list, bankWords(), { lang: bankLang(), tags: state.bank.tags });
+    if (!words) return;
+    $("bank-input").value = "";
+    renderWordBank();
+    if (words.length === list.length) toast(tn(words.length, "{n} mot dans ta liste", "{n} mots dans ta liste"), "good");
+  };
+  onPasteList($("bank-input"), addToBank);
   $("bank-filter").addEventListener("input", (e) => { state.bank.q = e.target.value; state.bank.shown = 40; renderWordBank(); });
   $("bank-more").addEventListener("click", () => { state.bank.shown += 40; renderWordBank(); });
   $("bank-bulk").addEventListener("submit", async (e) => {
@@ -137,11 +148,11 @@ export function initDashboard() {
   });
   $("session-search").addEventListener("input", (e) => { state.draft.q = e.target.value; renderWordPicker(); });
   $("session-search").addEventListener("keydown", (e) => {
-    if (e.key !== "Enter") return;
-    e.preventDefault(); // Entrée : ajoute le premier mot proposé (ou crée le mot)
-    const box = $("session-results");
-    (box.querySelector(".suggestion:not(.create)") || box.querySelector(".create"))?.click();
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault();
+    enterWord();
   });
+  onPasteList($("session-search"), enterWords);
   $("session-add-all").addEventListener("click", () => {
     const d = state.draft;
     const chosen = new Set(d.word_ids);
