@@ -31,7 +31,7 @@ export function showListResults() {
       daily_path: play.id === "daily" && play.path ? { total: play.path.total, kind: play.kind } : undefined,
       words: run.results.map((r) => ({
         word_id: r.word.id, success: r.success, attempts: r.attempts || 1, hints: r.hints || 0, answer: r.firstAnswer,
-        skipped: !!r.skipped,
+        skipped: !!r.skipped, text: play.kind === "order" ? r.word.text : undefined,
       })),
     }).then((res) => {
       // Premier jeu de la journée : un nouvel autocollant pour l'album.

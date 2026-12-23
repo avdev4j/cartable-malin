@@ -30,17 +30,15 @@ export function startOrderRound(word) {
   renderOrderRound();
   setHintReady(true);
   // La phrase entendue donne l'ordre : elle est lue d'office avec aide seulement, sinon l'enfant touche 🔊 s'il en a besoin.
-  setTimeout(() => sayFirst(play.level === "help"), 350);
+  const help = play.level === "help";
+  setTimeout(() => sayFirst(help), 350);
   setTimeout(showDemo, 900);
 }
 
-/** Tuiles assez petites pour que le mot le plus long tienne sur un petit écran. */
+/** Hauteur des tuiles selon la taille choisie. Un mot très long s'écrit plus petit (--len, dans style.css), pas les autres. */
 export function orderLayoutSize() {
-  const avail = Math.min(window.innerWidth, 980) - 72;
-  const longest = Math.max(...round.parts.map((p) => Array.from(p).length));
   const scale = { large: 1.15, xlarge: 1.3 }[play.settings.size] || 1;
-  const fit = avail / (longest * (play.settings.spacing ? 0.46 : 0.38) + 0.5);
-  document.documentElement.style.setProperty("--tile-size", Math.round(Math.max(30, Math.min(56 * scale, fit))) + "px");
+  document.documentElement.style.setProperty("--tile-size", Math.round(50 * scale) + "px");
 }
 
 export function renderOrderRound() {

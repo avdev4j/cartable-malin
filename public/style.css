@@ -772,15 +772,15 @@ body.spacing-on .fixed-char, body.spacing-on .record-word, body.spacing-on .kid-
 body.spacing-on .choice-answer { letter-spacing: .12em; }
 .choice-answer { font-size: calc(clamp(30px, 8vw, 44px) * var(--tile-scale, 1)); }
 /* Mots proposés : mêmes couleurs de lettres et de syllabes que les tuiles */
-body.mirror-on .choice-answer:not(.wrong) .ch.mir-b { color: #1e6fd9; }
-body.mirror-on .choice-answer:not(.wrong) .ch.mir-d { color: #d63031; }
-body.mirror-on .choice-answer:not(.wrong) .ch.mir-p { color: #1e9e55; }
-body.mirror-on .choice-answer:not(.wrong) .ch.mir-q { color: #e17000; }
-body.mirror-on .choice-answer:not(.wrong) .ch.mir-m { color: #8e44ad; }
-body.mirror-on .choice-answer:not(.wrong) .ch.mir-n { color: #00897b; }
-body.syll-on .choice-answer .ch.syl-a { background: #dbeafe; }
-body.syll-on .choice-answer .ch.syl-b { background: #ffe4ec; }
-body.syll-on .choice-answer .ch { padding: 2px 0; }
+body.mirror-on :is(.choice-answer:not(.wrong), .word-tile) .ch.mir-b { color: #1e6fd9; }
+body.mirror-on :is(.choice-answer:not(.wrong), .word-tile) .ch.mir-d { color: #d63031; }
+body.mirror-on :is(.choice-answer:not(.wrong), .word-tile) .ch.mir-p { color: #1e9e55; }
+body.mirror-on :is(.choice-answer:not(.wrong), .word-tile) .ch.mir-q { color: #e17000; }
+body.mirror-on :is(.choice-answer:not(.wrong), .word-tile) .ch.mir-m { color: #8e44ad; }
+body.mirror-on :is(.choice-answer:not(.wrong), .word-tile) .ch.mir-n { color: #00897b; }
+body.syll-on :is(.choice-answer, .word-tile) .ch.syl-a { background: #dbeafe; }
+body.syll-on :is(.choice-answer, .word-tile) .ch.syl-b { background: #ffe4ec; }
+body.syll-on :is(.choice-answer, .word-tile) .ch { padding: 2px 0; }
 .choice-answer:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--purple-dark); }
 .choice-answer.number { font-size: clamp(40px, 11vw, 60px); }
 .choice-answer.wrong { border-style: dashed; border-color: var(--red); background: #ffe0de; color: #c0392b; text-decoration: line-through; box-shadow: none; }
@@ -791,7 +791,7 @@ body.syll-on .choice-answer .ch { padding: 2px 0; }
 }
 .choice-answer.wrong::after { content: "✗"; background: var(--red); }
 .choice-answer.right::after { content: "✓"; background: var(--green-dark); }
-.result-choice { display: flex; flex-direction: column; gap: 4px; font-family: var(--font-letters); }
+.result-choice { min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 4px; font-family: var(--font-letters); }
 .result-choice-good { font-size: 26px; font-weight: 700; }
 
 /* ===== Autocollants ===== */
@@ -1166,7 +1166,7 @@ body.spacing-on .tile.syl-tile { letter-spacing: .12em; }
 .slots .slot-word:has(.word-slot) { justify-content: flex-start; gap: 14px 10px; }
 .slot.word-slot { width: auto; min-width: calc(var(--tile-size) * 1.4); }
 .slot.word-slot.filled { min-width: 0; }
-.tile.word-tile { width: auto; min-width: var(--tile-size); padding: 0 calc(var(--tile-size) * .2); white-space: pre; font-size: calc(var(--tile-size) * .58); }
+.tile.word-tile { width: auto; min-width: var(--tile-size); padding: 0 calc(var(--tile-size) * .2); white-space: pre; font-size: min(calc(var(--tile-size) * .58), calc((min(100vw, 980px) - 90px) / var(--len, 8) / .75)); }
 .order-preview { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 10px; }
 .order-preview li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .order-part { font-family: var(--font-letters); font-weight: 700; padding: 4px 10px; border: 2px solid #e0ddff; border-radius: 10px; background: #fff; }
@@ -1362,7 +1362,7 @@ body.spacing-on .arcade-heard { letter-spacing: .12em; }
 
 /* ---------- Sons en blocs : un arc sous les lettres qui font un seul son ---------- */
 .gph { position: relative; display: inline-flex; align-items: center; gap: inherit; }
-.choice-answer .gph { gap: 0; }
+.choice-answer .gph, .word-tile .gph { gap: 0; }
 .gph.gph-show::after, .tile.gph-tile::after {
   content: ""; position: absolute; left: 10%; right: 10%; bottom: -10px; height: 8px;
   border: 3px solid #475569; border-top: 0; border-radius: 0 0 999px 999px; pointer-events: none;

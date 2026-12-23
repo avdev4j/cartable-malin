@@ -121,6 +121,7 @@ export function tileEl(tile, slotIndex) {
   if (tile.word) {
     // Un mot de la phrase : une seule tuile, avec les aides de lecture de l'enfant (syllabes, b d p q, sons en blocs).
     el.className = "tile word-tile";
+    el.style.setProperty("--len", Array.from(tile.ch).length);
     el.append(...choiceLetters(tile.ch, wordLang(round.word), Array.from(tile.ch)));
   } else if (tile.syl) {
     // Syllabe : une seule tuile, chaque lettre garde ses aides (muette grisée, b d p q en couleur).

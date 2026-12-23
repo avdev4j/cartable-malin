@@ -24,7 +24,7 @@ function renderSentencePreview() {
   $("session-order-preview").replaceChildren(...list.slice(0, MAX_SENTENCES).map((s) => {
     const issue = sentenceIssue(s);
     return el("li", {}, ...sentenceParts(s).slice(0, MAX_PARTS + 1).map((p) => el("span", { className: "order-part", textContent: p })),
-      issue ? el("span", { className: "row-meta warn", textContent: issue === "short" ? t("⚠️ Trop courte : 3 mots au moins.") : t("⚠️ Trop longue : 12 mots au plus.") }) : null);
+      issue ? el("span", { className: "row-meta warn", textContent: issue === "short" ? t("⚠️ Trop courte : 3 mots au moins.") : t("⚠️ Trop longue : 12 mots et 160 caractères au plus.") }) : null);
   }));
 }
 

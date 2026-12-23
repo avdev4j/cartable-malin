@@ -39,7 +39,7 @@ export async function saveResults(db, s, b) {
       return;
     }
     const sum = parseSum(w.word_id);
-    const phrase = s.kind === "order" ? orderText(config, w.word_id) : null;
+    const phrase = s.kind === "order" ? orderText(config, w.word_id, w.text) : null;
     if (sum || phrase) {
       // Exercice qui n'est pas un mot : l'énoncé (ou la phrase) est gardé tel quel.
       ops.push(db.prepare(

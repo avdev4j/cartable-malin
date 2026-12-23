@@ -25,7 +25,17 @@ export const cleanSentence = (s) => String(s ?? "").normalize("NFC").replace(/[\
 export const sentenceLines = (text) => [...new Set(String(text || "").split("\n").map(cleanSentence).filter(Boolean))];
 
 /** Un texte collé d'un bloc : une phrase par ligne. */
-export const splitText = (text) => sentences(String(text || "").replace(/\s+/g, " ").trim()).join("\n");
+export function splitText(text) {
+  const out = [];
+  for (const s of sentences(cleanSentence(text))) {
+    const last = out[out.length - 1];
+    // Une abréviation (« M. Dupont »), un nombre (« 3.5 ») ou une phrase citée (« Viens ! » dit Paul) ne coupe pas.
+    if (last && /\d\.$/.test(last) && /^\d/.test(s)) out[out.length - 1] += s;
+    else if (last && (/(?:^|\s)(?:M|MM|Mr|Mrs|Ms|Dr|Mme|Mlle|St)\.$/.test(last) || /^\p{Ll}/u.test(s))) out[out.length - 1] += " " + s;
+    else out.push(s);
+  }
+  return out.join("\n");
+}
 
 /** Les morceaux à remettre en ordre : un par mot. Un signe seul (« ? », « « ») reste collé au mot d'à côté. */
 export function sentenceParts(text) {

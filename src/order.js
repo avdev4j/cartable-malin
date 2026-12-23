@@ -15,12 +15,18 @@ export function orderConfig(c, wrong) {
   if (!list.length) wrong("Écris au moins une phrase");
   if (list.length > MAX_SENTENCES) wrong("20 phrases au plus par mission");
   if (list.some((s) => sentenceIssue(s) === "short")) wrong("Chaque phrase a au moins 3 mots");
-  if (list.some(sentenceIssue)) wrong("Une phrase est trop longue (12 mots au plus)");
+  if (list.some(sentenceIssue)) wrong("Une phrase est trop longue (12 mots et 160 caractères au plus)");
   return { sentences: list, lang: c.lang === "en" ? "en" : "fr" };
 }
 
 export const orderCount = (config) => phrasesOf(config).length;
 /** Les phrases envoyées au jeu. */
 export const orderItems = (config) => phrasesOf(config).map((text) => ({ id: phraseId(text), text, lang: config.lang === "en" ? "en" : "fr", silent: [], has_audio: false, audio_v: 0 }));
-/** Le texte d'une phrase de la mission, d'après son identifiant ; null si elle n'y est pas (ou plus). */
-export const orderText = (config, id) => phrasesOf(config).find((text) => phraseId(text) === id) || null;
+/** Le texte d'une phrase jouée, d'après son identifiant. Le guide l'a changée depuis (partie sans internet) : celui envoyé
+ *  par l'appareil convient s'il correspond à l'identifiant. Sinon null. */
+export function orderText(config, id, sent) {
+  const text = phrasesOf(config).find((x) => phraseId(x) === id);
+  if (text) return text;
+  const other = cleanSentence(typeof sent === "string" ? sent.slice(0, 1000) : "");
+  return other && !sentenceIssue(other) && phraseId(other) === id ? other : null;
+}

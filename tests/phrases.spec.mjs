@@ -19,6 +19,7 @@ test("phrases : découpe en mots, signes de ponctuation et limites", () => {
   expect(sentenceParts("Où vas-tu ce soir ?")).toEqual(["Où", "vas-tu", "ce", "soir\u00a0?"]);
   expect(sentenceParts("Il dit : « Viens vite ! »")).toEqual(["Il", "dit\u00a0:", "«\u00a0Viens", "vite\u00a0!\u00a0»"]);
   expect(splitText("Le chat dort. Il rêve ! Et toi ?")).toBe("Le chat dort.\nIl rêve !\nEt toi ?");
+  expect(splitText("M. Dupont pèse 3.5 kg de plus. « Viens vite ! » dit Paul.")).toBe("M. Dupont pèse 3.5 kg de plus.\n« Viens vite ! » dit Paul.");
   expect(sentenceLines("a b c\n\n a  b c \n")).toEqual(["a b c"]);
   expect(sentenceIssue("Il dort.")).toBe("short");
   expect(sentenceIssue(Array(13).fill("a").join(" "))).toBe("long");
@@ -32,6 +33,10 @@ test("phrases : corriger l'ordre, passer une phrase, puis retrouver le tout dans
   await page.click("#play-intro-start");
   await expect(page.locator(".tray .word-tile")).toHaveCount(4);
   await expect(page.locator("#hint-btn")).toBeHidden();
+  // Les aides de lecture de l'enfant : syllabes et b d p q en couleur.
+  const look = (sel, prop) => page.locator(sel).first().evaluate((x, p) => getComputedStyle(x)[p], prop);
+  expect(await look(".word-tile .syl-a", "backgroundColor")).toBe("rgb(219, 234, 254)");
+  expect(await look(".word-tile .mir-p", "color")).toBe("rgb(30, 158, 85)");
   await place(page, ["Le", "chat", "petit", "dort."]);
   await page.click("#validate-btn");
   await expect(page.locator("#feedback")).toHaveText("2 mots bien placés ✓. Change l'ordre des 2 mots marqués ✗.");
@@ -49,6 +54,12 @@ test("phrases : corriger l'ordre, passer une phrase, puis retrouver le tout dans
   expect(play.groups[0].words.map((w) => [w.text, w.answer, w.success, w.skipped])).toEqual([[SENTENCES[0], "Le chat petit dort.", false, false], [SENTENCES[1], null, false, true]]);
   const stats = await (await page.request.get(`/api/children/${child.id}/stats`)).json();
   expect([stats.phrases_played, stats.words_played, stats.boxes.reduce((n, b) => n + b.n, 0)]).toEqual([2, 0, 0]);
+  // Partie jouée sans internet, phrase changée depuis par le guide : le résultat est gardé, sauf si le texte est inventé.
+  const { lists } = await (await page.request.get(`/api/sessions/${id}`)).json();
+  await page.request.patch(`/api/sessions/${id}`, { data: { child_id: child.id, kind: "order", config: { sentences: ["Une tout autre phrase."] } } });
+  const w = lists[0].words[0];
+  await page.request.post(`/api/sessions/${id}/results`, { data: { list_id: "p", play_id: "tard", words: [{ word_id: w.id, text: w.text, success: true, attempts: 1 }, { word_id: "phrase:00000000", text: "Un texte inventé ici.", success: true }] } });
+  expect((await (await page.request.get(`/api/children/${child.id}/stats`)).json()).phrases_played).toBe(3);
   expect(errors).toEqual([]);
 });
 
