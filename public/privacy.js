@@ -1,5 +1,5 @@
 /* Page de confidentialité : une seule langue à la fois, celle de l'appareil ou celle du lien (#fr, #en). */
-import { deviceLang, LANGS } from "./i18n.js";
+import { deviceLang, LANGS } from "./js/i18n.js";
 
 function show() {
   const asked = location.hash.slice(1), lang = LANGS[asked] ? asked : deviceLang();
