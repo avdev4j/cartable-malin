@@ -44,7 +44,7 @@ export async function childStats(db, child) {
   const [sessions, played, totals, hardest, evals] = await db.batch([
     db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE child_id = ?").bind(child.id),
     db.prepare("SELECT COUNT(DISTINCT session_id) AS n FROM word_results WHERE child_id = ?").bind(child.id),
-    db.prepare(`SELECT (word_id LIKE 'mult:%' OR word_id LIKE 'calc:%') AS mult, COUNT(*) AS n, SUM(success) AS ok, SUM(success = 1 AND hints > 0) AS helped
+    db.prepare(`SELECT CASE WHEN word_id LIKE 'mult:%' OR word_id LIKE 'calc:%' THEN 1 WHEN word_id LIKE 'phrase:%' THEN 2 ELSE 0 END AS mult, COUNT(*) AS n, SUM(success) AS ok, SUM(success = 1 AND hints > 0) AS helped
       FROM word_results WHERE child_id = ? AND word_id <> 'read' GROUP BY 1`).bind(child.id),
     db.prepare(
       `SELECT w.id, w.text, w.silent, COUNT(*) AS tries, SUM(1 - r.success) AS fails, AVG(r.attempts) AS avg_attempts
@@ -53,12 +53,12 @@ export async function childStats(db, child) {
        ORDER BY (CAST(fails AS REAL) / tries) DESC, fails DESC, avg_attempts DESC LIMIT 8`).bind(child.id),
     db.prepare("SELECT level, COUNT(*) AS n FROM evals WHERE child_id = ? GROUP BY level").bind(child.id),
   ]);
-  // Mots et calculs comptés à part. « Seul » : juste du premier coup, sans ampoule. « Avec aide » : juste, avec l'ampoule.
+  // Mots, calculs et phrases comptés à part. « Seul » : juste du premier coup, sans ampoule. « Avec aide » : juste, avec l'ampoule.
   const total = (mult) => {
     const { n, ok, helped } = totals.results.find((x) => x.mult === mult) || { n: 0, ok: 0, helped: 0 };
     return { n, alone: ok - helped, helped };
   };
-  const words = total(0), mults = total(1);
+  const words = total(0), mults = total(1), phrases = total(2);
   const evalCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   for (const e of evals.results) evalCounts[e.level] = e.n;
   const nEvals = Object.values(evalCounts).reduce((a, b) => a + b, 0);
@@ -72,6 +72,8 @@ export async function childStats(db, child) {
     success_rate: words.n ? words.alone / words.n : null,
     mults_played: mults.n,
     mults_success_rate: mults.n ? mults.alone / mults.n : null,
+    phrases_played: phrases.n,
+    phrases_success_rate: phrases.n ? phrases.alone / phrases.n : null,
     hardest: hardest.results.map((h) => ({
       id: h.id, text: h.text, silent: JSON.parse(h.silent || "[]"), tries: h.tries, fails: h.fails,
       avg_attempts: Math.round(h.avg_attempts * 10) / 10,
@@ -118,7 +120,7 @@ function errorKinds(want, got) {
 async function learningStats(db, child) {
   const { results } = await db.prepare(
     `SELECT r.success, r.hints, r.answer, r.skipped, r.created_at, r.item, w.text, w.tags FROM word_results r LEFT JOIN words w ON w.id = r.word_id
-     WHERE r.child_id = ? AND r.word_id <> 'read' ORDER BY r.created_at DESC LIMIT 3000`).bind(child.id).all();
+     WHERE r.child_id = ? AND r.word_id <> 'read' AND r.word_id NOT LIKE 'phrase:%' ORDER BY r.created_at DESC LIMIT 3000`).bind(child.id).all();
   // Types d'erreurs (sur la première réponse de chaque mot raté).
   const errors = Object.fromEntries(["order", "mirror", "sound", "length", "other"].map((k) => [k, { n: 0, examples: [] }]));
   let analysed = 0;

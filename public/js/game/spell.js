@@ -5,6 +5,7 @@ import { $, articleLength, decoyLetters, displayText, isLetter, shuffle, syllabl
 import { celebrate, cheer, readFeedback, sayFirst, setFeedback } from "./feedback.js";
 import { gphGroup, gphMarks, gphOn, perLetter } from "./letters.js";
 import { showModel } from "./model.js";
+import { renderOrderRound, validateOrder } from "./order.js";
 import { nextWord, renderProgress } from "./round.js";
 import { calm, listName, play, round, run, setRound, wordLang } from "./state.js";
 import { renderSylRound, validateSyl } from "./syllables.js";
@@ -101,6 +102,7 @@ function missingSlots(slots) {
 
 export function renderRound() {
   if (round.isSyl) return renderSylRound();
+  if (round.isOrder) return renderOrderRound();
   const slotsBox = $("slots");
   slotsBox.innerHTML = "";
   // Sons en blocs : les cases d'un même son sont regroupées ; l'arc se montre en niveau « avec aide », ou une fois le mot trouvé.
@@ -162,6 +164,7 @@ export function checkRound() {
 export function validate() {
   if (!round || round.done || round.placement.some((x) => x == null)) return;
   if (round.isSyl) return validateSyl();
+  if (round.isOrder) return validateOrder();
   round.attempts++;
   // Première réponse proposée, gardée pour l'historique (le parent peut revoir les erreurs).
   if (round.firstAnswer == null) {

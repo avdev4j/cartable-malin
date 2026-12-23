@@ -5,9 +5,9 @@ import { play, round, wordLang } from "./state.js";
 
 /** Lettres d'un mot proposé, avec les réglages de lecture de l'enfant (couleurs b/d/p/q, syllabes).
  *  Pas de lettres muettes grisées : seul le bon mot en a, ce serait donner la réponse. */
-export function choiceLetters(text, lang) {
+export function choiceLetters(text, lang, chars = displayText(text)) {
   const syl = syllableIndexes(text, lang);
-  const items = displayText(text).map((ch, ci) => {
+  const items = chars.map((ch, ci) => {
     if (!isLetter(ch)) return [null, document.createTextNode(ch)];
     const cls = [mirrorClass(ch), syl[ci] >= 0 ? (syl[ci] % 2 ? "syl-b" : "syl-a") : ""].filter(Boolean).join(" ");
     return [ci, el("span", { className: "ch " + cls, textContent: ch })];

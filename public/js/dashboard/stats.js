@@ -31,6 +31,7 @@ export async function showChildStats(id) {
       ? tn(st.words_played, "sur {n} mot joué", "sur {n} mots joués") + (st.words_helped ? " · " + tn(st.words_helped, "{n} réussi avec aide", "{n} réussis avec aide") : "")
       : t("pas encore de mot joué")),
     ...(st.mults_played ? [statTile(t("Calculs réussis"), pct(st.mults_success_rate), tn(st.mults_played, "sur {n} calcul joué", "sur {n} calculs joués"))] : []),
+    ...(st.phrases_played ? [statTile(t("Phrases réussies sans aide"), pct(st.phrases_success_rate), tn(st.phrases_played, "sur {n} phrase jouée", "sur {n} phrases jouées"))] : []),
     statTile(t("Ressenti moyen"), feel ? feel.emoji : "–", feel ? `${feel.label} (${plural(nEvals, "avis", "avis")})` : t("pas encore d'avis")),
   );
 

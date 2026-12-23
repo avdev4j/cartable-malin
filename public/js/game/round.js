@@ -6,6 +6,7 @@ import { renderChoices, startChoiceRound } from "./choose.js";
 import { setFeedback } from "./feedback.js";
 import { perLetter, wordRow } from "./letters.js";
 import { checkTyped, groupsPicture, multDone, multSay, numbersPicture, renderBuild, renderTyped, skipMultRound, startBuildRound, startTypeRound, typeBack, typeDigit } from "./mult.js";
+import { skipOrder, startOrderRound } from "./order.js";
 import { drawRead, sayPage } from "./read.js";
 import { showListResults } from "./results.js";
 import { checkRound, renderRound, startSpellRound, validate } from "./spell.js";
@@ -44,7 +45,7 @@ export function renderProgress() {
   const bar = $("progress-bar");
   bar.setAttribute("aria-valuemax", String(n));
   bar.setAttribute("aria-valuenow", String(run.index + 1));
-  bar.setAttribute("aria-valuetext", play.kind === "mult" ? t("Calcul {i} sur {n}", { i: run.index + 1, n }) : t("Mot {i} sur {n}", { i: run.index + 1, n }));
+  bar.setAttribute("aria-valuetext", play.kind === "mult" ? t("Calcul {i} sur {n}", { i: run.index + 1, n }) : play.kind === "order" ? t("Phrase {i} sur {n}", { i: run.index + 1, n }) : t("Mot {i} sur {n}", { i: run.index + 1, n }));
   $("progress-fill").style.width = (run.index / n) * 100 + "%";
   $("progress-dots").replaceChildren(...(n <= 20 ? Array.from({ length: n }, (_, i) =>
     el("span", { className: i < run.index ? "done" : i === run.index ? "current" : "" })) : []));
@@ -60,7 +61,7 @@ export function startRound() {
   const choiceKind = !SLOT_KINDS.includes(play.kind);
   $("slots").classList.toggle("hidden", choiceKind);
   $("slots").classList.toggle("syl-rows", play.kind === "syllables");
-  $("slots").setAttribute("aria-label", play.kind === "syllables" ? t("Cases des mots") : t("Cases du mot"));
+  $("slots").setAttribute("aria-label", play.kind === "syllables" ? t("Cases des mots") : play.kind === "order" ? t("Cases de la phrase") : t("Cases du mot"));
   $("tray").classList.toggle("hidden", choiceKind);
   $("validate-btn").classList.toggle("hidden", choiceKind);
   const multPlay = play.kind === "mult" && play.mult_mode !== "choose";
@@ -77,6 +78,7 @@ export function startRound() {
   if (write) return startWriteRound(word);
   if (choiceKind) return startChoiceRound(word);
   if (play.kind === "syllables") return startSylRound();
+  if (play.kind === "order") return startOrderRound(word);
   return startSpellRound(word);
 }
 
@@ -123,7 +125,7 @@ export function onKey(e) {
     }
     return;
   }
-  if (round.isSyl || Array.from(e.key).length !== 1 || !isLetter(e.key)) return;
+  if (round.isSyl || round.isOrder || Array.from(e.key).length !== 1 || !isLetter(e.key)) return;
   const free = round.placement.findIndex((x, i) => x == null && !round.locked[i]);
   if (free === -1) return;
   const key = e.key.toLocaleLowerCase("fr-FR");
@@ -142,6 +144,7 @@ export function skipWord() {
   round.done = true;
   if (round.multPlay) return skipMultRound();
   if (round.isSyl) return skipSyl();
+  if (round.isOrder) return skipOrder();
   if (round.write) return skipWrite();
   if (round.choice) {
     run.results.push({ word: round.word, success: false, skipped: true, attempts: Math.max(1, round.attempts), hints: 0, firstAnswer: round.firstAnswer });

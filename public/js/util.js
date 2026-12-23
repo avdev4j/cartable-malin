@@ -411,6 +411,7 @@ export const KINDS = {
   mult: { icon: "✖️", get label() { return t("Tables de multiplication"); }, group: "maths" },
   calc: { icon: "➕", get label() { return t("Additions et soustractions"); }, group: "maths" },
   path: { icon: "📚", get label() { return t("Parcours en étapes"); }, group: "words" },
+  order: { icon: "🧵", get label() { return t("Remettre la phrase en ordre"); }, group: "phrases" },
   read: { icon: "📖", get label() { return t("Lire un texte"); }, group: "reading" },
 };
 
@@ -420,7 +421,7 @@ export const STEP_KINDS = ["choose", "syllables", "missing", "spell", "write"];
 export const DEFAULT_STEPS = [{ kind: "choose", level: "help" }, { kind: "missing", level: "help" }, { kind: "spell", level: "normal" }];
 
 /** Types d'activités, pour les ranger par type dans le choix de l'activité. */
-export const KIND_GROUPS = { get words() { return t("Mots"); }, get reading() { return t("Lecture"); }, get maths() { return t("Maths"); } };
+export const KIND_GROUPS = { get words() { return t("Mots"); }, get phrases() { return t("Phrases"); }, get reading() { return t("Lecture"); }, get maths() { return t("Maths"); } };
 
 /** Images du code enfant (même ordre que PICTURE_ALPHABET côté serveur). */
 export const PICTURES = [

@@ -3,8 +3,10 @@ import { api } from "../api.js";
 import { recorder } from "../audio.js";
 import { t, tn } from "../i18n.js";
 import { dueText } from "../due.js";
+import { sentenceLines } from "../sentence.js";
 import { $, askConfirm, DEFAULT_STEPS, displayText, el, isLetter, KIND_GROUPS, KINDS, STEP_KINDS, toast } from "../util.js";
 import { openAccess } from "./children.js";
+import { renderSentences, sentencesReady } from "./mission-order.js";
 import { childFormat, renderRead, renderReadPreview } from "./mission-read.js";
 import {
   childLang, CHOICE_LEVELS, draftWords, filterWords, langOf, LEVELS, plural, run, sameWord, state, wordExample, wordKey, wordLangChoice, WRITE_LEVELS,
@@ -49,6 +51,7 @@ export function renderOptionsSummary() {
   if (c) parts.push(t("Pour {name}", { name: `${c.avatar} ${c.name}` }));
   parts.push(`${kind.icon} ${kind.label}`);
   if (d.kind === "mult" || d.kind === "calc") parts.push(sumsText(d.kind, d.config));
+  else if (d.kind === "order") parts.push(plural(sentenceLines(d.sentences).length, "phrase"));
   else if (d.kind === "read") parts.push(tn(countWords(d.config.text), "Texte de {n} mot", "Texte de {n} mots"));
   else parts.push(plural(d.word_ids.length, "mot"));
   if (d.due_on) parts.push("📅 " + dueText(d.due_on));
@@ -62,7 +65,7 @@ const PAGE_TITLES = { child: "Enfant", kind: "Activité", content: "Contenu", se
 /** Le contenu est prêt : des mots, ou au moins une table et une façon de jouer. */
 export const contentReady = (d) => (d.kind === "mult" ? d.config.tables.length > 0 && d.config.mult_steps.length > 0
   : d.kind === "calc" ? d.config.ops.length > 0 && d.config.mult_steps.length > 0
-  : d.kind === "read" ? countWords(d.config.text) > 0 : d.word_ids.length > 0);
+  : d.kind === "order" ? sentencesReady(d) : d.kind === "read" ? countWords(d.config.text) > 0 : d.word_ids.length > 0);
 /** Nombre de mots d'un texte à lire. */
 export const countWords = (text) => (String(text || "").match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) || []).length;
 /** On peut aller sur une page si toutes celles d'avant sont prêtes (seul le contenu peut manquer). */
@@ -105,13 +108,13 @@ function renderWizard() {
       }, el("span", { className: "wizard-num", "aria-hidden": "true", textContent: k < i ? "✓" : String(k + 1) }),
       el("span", { className: "wizard-label", textContent: t(PAGE_TITLES[p]) })));
   }));
-  $("session-content-q").textContent = d.kind === "mult" || d.kind === "calc" ? t("Quels calculs ?") : d.kind === "read" ? t("Quel texte ?") : t("Quels mots ?");
+  $("session-content-q").textContent = d.kind === "mult" || d.kind === "calc" ? t("Quels calculs ?") : d.kind === "order" ? t("Quelles phrases ?") : d.kind === "read" ? t("Quel texte ?") : t("Quels mots ?");
   $("session-back").classList.toggle("hidden", i === 0);
   $("session-forward").classList.toggle("hidden", last);
   const blocked = d.page === "content" && !contentReady(d);
   $("session-forward").disabled = blocked;
   $("session-wait").textContent = blocked ? (d.kind === "mult" ? t("Choisis au moins une table pour continuer.") : d.kind === "calc" ? t("Choisis au moins une opération pour continuer.")
-    : d.kind === "read" ? t("Colle ou scanne un texte pour continuer.") : t("Choisis au moins un mot pour continuer.")) : "";
+    : d.kind === "order" ? t("Écris au moins une phrase pour continuer.") : d.kind === "read" ? t("Colle ou scanne un texte pour continuer.") : t("Choisis au moins un mot pour continuer.")) : "";
   // Une mission qui existe déjà s'enregistre depuis n'importe quelle page.
   $("session-create").classList.toggle("hidden", !last && !d.id);
   renderOptionsSummary();
@@ -151,7 +154,7 @@ export function sumsText(kind, c) {
 const OPS = { add: "Additions", sub: "Soustractions" };
 
 export function newDraft(childId = state.children[0]?.id) {
-  return { page: missionPages()[0], child_id: childId, lang: childLang(childId), kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, syl_max: 3, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups", ...NEW_SUMS, text: "", format: childFormat(childId) }, mode: "immediate", level: "normal", article: false, word_ids: [], name: "", due_on: "", q: "", tags: [] };
+  return { page: missionPages()[0], child_id: childId, lang: childLang(childId), kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, syl_max: 3, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups", ...NEW_SUMS, text: "", format: childFormat(childId) }, mode: "immediate", level: "normal", article: false, word_ids: [], sentences: "", name: "", due_on: "", q: "", tags: [] };
 }
 /** Ouvre le formulaire pour modifier une session, ou pour la dupliquer (nouvelle session pré-remplie). */
 export function openDraft(s, copy, kind = null) {
@@ -159,11 +162,11 @@ export function openDraft(s, copy, kind = null) {
     id: copy ? undefined : s.id, page: copy ? missionPages()[0] : "content", child_id: s.child_id, mode: s.mode, level: s.level || "normal", article: !!s.article,
     kind: s.kind || "spell", config: { tables: [2], count: 5, max: 10, syl_max: 3, text: "", ...NEW_SUMS, ops: NEW_SUMS.ops.slice(), ...(s.config || {}), steps: cloneSteps(s.config?.steps || DEFAULT_STEPS),
       format: { ...childFormat(s.child_id), ...(s.config?.format || {}) } },
-    word_ids: s.word_ids.slice(), name: copy ? t("{name} (copie)", { name: s.name }) : s.name, due_on: copy ? "" : s.due_on || "", q: "", tags: [],
+    word_ids: s.word_ids.slice(), sentences: (s.config?.sentences || []).join("\n"), name: copy ? t("{name} (copie)", { name: s.name }) : s.name, due_on: copy ? "" : s.due_on || "", q: "", tags: [],
   };
   // Langue de la mission : celle de ses mots.
   const first = state.words.find((w) => s.word_ids.includes(w.id));
-  state.draft.lang = s.kind === "read" ? (s.config?.lang === "en" ? "en" : "fr") : first ? langOf(first) : childLang(s.child_id);
+  state.draft.lang = s.kind === "read" || s.kind === "order" ? (s.config?.lang === "en" ? "en" : "fr") : first ? langOf(first) : childLang(s.child_id);
   state.draft.config.mult_steps = s.kind === "mult" || s.kind === "calc" ? multStepsOf(s.config || {}) : MULT_STEPS.slice();
   // « Faire un parcours avec ces mots » : mêmes mots, en étapes.
   if (kind) { state.draft.kind = kind; state.draft.name = t("{name} (parcours)", { name: s.name }); }
@@ -275,16 +278,17 @@ export function renderSylField() {
     + " " + t("Avec aide : l'ampoule place la syllabe suivante. Avancé : quelques syllabes en trop se glissent parmi les bonnes.");
 }
 
-/** « Écrire le mot » n'a pas de tuiles : deux niveaux seulement, avec leurs explications. */
+/** « Écrire le mot » et « Remettre la phrase en ordre » : deux niveaux seulement, avec leurs explications. */
 function renderWriteTexts(d) {
   const write = d.kind === "write";
-  if (write && d.level === "advanced") {
+  const order = d.kind === "order";
+  if ((write || order) && d.level === "advanced") {
     d.level = "normal";
     document.querySelectorAll('input[name="session-level"]').forEach((r) => (r.checked = r.value === d.level));
   }
-  $("session-level-advanced").classList.toggle("hidden", write);
-  $("session-level-help-text").textContent = write ? t("Un trait par lettre, et une ampoule qui écrit la lettre suivante.") : t("Seulement les lettres du mot, et une ampoule qui place la lettre suivante.");
-  $("session-level-normal-text").textContent = write ? t("Juste le clavier, sans traits ni ampoule.") : t("Seulement les lettres du mot, sans ampoule.");
+  $("session-level-advanced").classList.toggle("hidden", write || order);
+  $("session-level-help-text").textContent = order ? t("La phrase est lue au début, et une ampoule place le mot suivant.") : write ? t("Un trait par lettre, et une ampoule qui écrit la lettre suivante.") : t("Seulement les lettres du mot, et une ampoule qui place la lettre suivante.");
+  $("session-level-normal-text").textContent = order ? t("La phrase n'est pas lue au début. L'enfant touche 🔊 s'il veut l'entendre.") : write ? t("Juste le clavier, sans traits ni ampoule.") : t("Seulement les lettres du mot, sans ampoule.");
   $("session-article-text").textContent = write ? t("Écrire aussi l'article (« la », « le », « l' »…), pas seulement le nom") : t("Recomposer aussi l'article (« la », « le », « l' »…), pas seulement le nom");
 }
 
@@ -321,20 +325,22 @@ export function renderKind() {
     }, el("span", { className: "kind-icon", textContent: v.icon }), el("span", { textContent: v.label })))))));
   const calc = d.kind === "calc";
   const mult = d.kind === "mult" || calc;
-  const read = d.kind === "read";
+  const read = d.kind === "read", phrases = d.kind === "order";
+  $("session-order").classList.toggle("hidden", !phrases);
+  if (phrases) renderSentences();
   $("session-mult").classList.toggle("hidden", !mult);
-  $("session-words-field").classList.toggle("hidden", mult || read);
+  $("session-words-field").classList.toggle("hidden", mult || read || phrases);
   $("session-read").classList.toggle("hidden", !read);
   $("session-read-format").classList.toggle("hidden", !read);
   $("session-mode-field").classList.toggle("hidden", read);
   $("session-level-field").classList.toggle("hidden", mult || read || d.kind === "choose" || d.kind === "path");
-  $("session-article-field").classList.toggle("hidden", mult || read || d.kind === "choose");
+  $("session-article-field").classList.toggle("hidden", mult || read || phrases || d.kind === "choose");
   if (read) renderRead();
   renderWriteTexts(d);
   $("session-path").classList.toggle("hidden", d.kind !== "path");
   if (d.kind === "path") renderSteps();
   renderSylField();
-  $("session-model-field").classList.toggle("hidden", mult || read || d.kind === "write");
+  $("session-model-field").classList.toggle("hidden", mult || read || phrases || d.kind === "write");
   $("session-tables").replaceChildren(...Array.from({ length: 10 }, (_, i) => i + 1).map((tb) => {
     const on = d.config.tables.includes(tb);
     return el("button", {
