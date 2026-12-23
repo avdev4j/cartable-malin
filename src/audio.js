@@ -101,9 +101,9 @@ export async function withRange(request, res) {
   return new Response(buf.slice(start, end + 1), { status: 206, headers });
 }
 
-/** En-têtes d'un enregistrement : jamais lu comme une page web, même si son type était trafiqué. */
+/** En-têtes d'un enregistrement : gardé par l'app seule (sw.js), qui l'efface à la sortie, pas par le navigateur ; jamais lu comme une page web, même si son type était trafiqué. */
 export function audioHeaders(type) {
-  return { "Content-Type": AUDIO_TYPE.test(type || "") ? type : "audio/mp4", "Cache-Control": "private, max-age=31536000, immutable",
+  return { "Content-Type": AUDIO_TYPE.test(type || "") ? type : "audio/mp4", "Cache-Control": "private, no-store",
     "Accept-Ranges": "bytes", "Content-Security-Policy": "default-src 'none'; sandbox", ...SECURITY_HEADERS };
 }
 const AUDIO_TYPE = /^audio\/[a-z0-9.+-]{1,40}$/;

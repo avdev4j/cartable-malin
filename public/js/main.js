@@ -16,7 +16,7 @@ import { renderNews, markNewsLink } from "./changelog.js";
 import { initSayButtons, sayButton, setPhrases } from "./say.js";
 import { t, tn, setLang, deviceLang, saveDeviceLang, getLang } from "./i18n.js";
 import { showRecre, openApp, closeApp } from "./recre.js";
-import { kidGet, kidSend, setChild, refresh as refreshOffline, noteProgress, pending, flush, clearOffline, isOffline, onOfflineChange } from "./offline.js";
+import { kidGet, kidSend, setChild, refresh as refreshOffline, noteProgress, pending, flush, clearOffline, dropCopy, hasCopy, isOffline, onOfflineChange } from "./offline.js";
 
 let me = null;
 let kid = null;
@@ -28,6 +28,7 @@ async function route() {
   if (!me) {
     try {
       me = await api.get("/api/me");
+      await keepVoicesOf(me.owner);
       showMe();
       $("recovery-nudge").classList.toggle("hidden", !!me.has_recovery);
       speech.probeServer();
@@ -86,8 +87,13 @@ async function route() {
 }
 
 api.onUnauthorized = () => {
-  if (/^#\/?(kid|enfant)/.test(location.hash)) { kid = null; return showKidLogin(); }
+  if (/^#\/?(kid|enfant)/.test(location.hash)) {
+    kid = null;
+    dropCopy().then(clearSavedVoices); // accès retiré ou expiré : ses missions et les voix ne restent pas sur l'appareil
+    return showKidLogin();
+  }
   me = null;
+  hasCopy().then((kept) => { if (!kept) clearSavedVoices(); }); // sauf si un enfant joue sur cet appareil : ce sont aussi ses voix
   show("screen-login");
 };
 
@@ -129,6 +135,7 @@ async function kidRoute(page, id, sub) {
     }
   }
   await setChild(kid.id);
+  await keepVoicesOf(kid.owner);
   if (id === "recre") return sub ? openApp(kid, sub) : showRecre(kid);
   closeApp();
   if (id === "play" && sub) {
@@ -350,6 +357,16 @@ async function clearSavedVoices() {
       for (const req of await cache.keys()) if (new URL(req.url).pathname.startsWith("/api/")) await cache.delete(req);
     }
   } catch (_) { /* pas de cache sur cet appareil */ }
+}
+
+/** Les voix gardées sont celles d'un seul compte : quand un autre arrive sur l'appareil, elles sont effacées. */
+async function keepVoicesOf(owner) {
+  if (!owner) return; // copie prise avant cette version
+  let before = null;
+  try { before = localStorage.getItem("cm-voices-of"); } catch (_) { /* pas de stockage : on efface par prudence */ }
+  if (before === owner) return;
+  await clearSavedVoices();
+  try { localStorage.setItem("cm-voices-of", owner); } catch (_) { /* pas de stockage */ }
 }
 
 /** Les missions en pause contiennent des réponses : elles partent aussi. */

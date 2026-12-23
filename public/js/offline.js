@@ -322,6 +322,10 @@ async function clearAll() {
   await write("local", undefined);
   await write("queue", undefined);
 }
+/** Vrai si l'appareil garde les missions d'un enfant. */
+export const hasCopy = async () => !!(await read("pack"));
+/** L'accès de l'enfant a été retiré : ses missions s'effacent, ce qu'il a joué attend qu'il revienne. */
+export function dropCopy() { return locked(async () => { await write("pack", undefined); await write("local", undefined); }); }
 /** Efface la copie et la file (l'enfant sort : rien ne reste pour le suivant). */
 export function clearOffline() { return locked(clearAll); }
 

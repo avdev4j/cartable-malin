@@ -47,15 +47,21 @@ export async function accountRoute(request, seg, m, env, parent) {
     await checkPassword(env, pid, b.password);
     const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
     const keep = await sha256(getCookie(request, SESSION_COOKIE) || "");
+    // Le mot de passe a pu être connu de quelqu'un d'autre : tout ce qu'il permettait d'obtenir est annulé (code de secours,
+    // passkeys, assistants IA). Le guide reçoit un nouveau code de secours.
+    const recovery = newRecoveryCode();
     await db.batch([
-      db.prepare("UPDATE parents SET pass_hash = ?, salt = ? WHERE id = ?").bind(await hashPassword(cleanPassword(b.new_password), salt), salt, pid),
+      db.prepare("UPDATE parents SET pass_hash = ?, salt = ?, recovery_hash = ? WHERE id = ?")
+        .bind(await hashPassword(cleanPassword(b.new_password), salt), salt, await sha256(normCode(recovery)), pid),
+      db.prepare("DELETE FROM passkeys WHERE parent_id = ?").bind(pid),
+      db.prepare("DELETE FROM oauth_codes WHERE parent_id = ?").bind(pid),
       // Les autres appareils sont déconnectés et oubliés (celui-ci reste connecté et connu).
       db.prepare("DELETE FROM auth_sessions WHERE parent_id = ? AND token_hash <> ?").bind(pid, keep),
       db.prepare("DELETE FROM known_devices WHERE parent_id = ? AND token_hash <> ?").bind(pid, await deviceHash(request)),
       // Les assistants IA aussi (jetons et accès OAuth) : un accès pris par quelqu'un d'autre ne survit pas au changement.
       db.prepare("DELETE FROM api_tokens WHERE parent_id = ?").bind(pid),
     ]);
-    return json({ ok: true });
+    return json({ ok: true, recovery_code: recovery });
   }
   if (seg[0] === "voices" && m === "GET") return json(await exportVoices(db, pid));
   if (seg[0] === "space" && m === "GET") return json(await voiceSpace(db, pid));

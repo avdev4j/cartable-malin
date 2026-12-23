@@ -7,6 +7,21 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-23",
+    title: "Un compte et des voix mieux protégés",
+    items: [
+      "🔑 Changer ton mot de passe retire aussi tes passkeys et remplace ton code de secours : note le nouveau.",
+      "🎙 Sur un appareil partagé, tes voix enregistrées s'effacent quand l'enfant sort ou quand un autre compte se connecte.",
+    ],
+    en: {
+      title: "Better protection for your account and voices",
+      items: [
+        "🔑 Changing your password also removes your passkeys and replaces your recovery code: write down the new one.",
+        "🎙 On a shared device, your recorded voices are erased when the child leaves or when another account signs in.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-23",
     title: "Une fin de série plus courte",
     items: [
       "🏁 Après une série, « Terminer » se voit tout de suite sur un téléphone.",

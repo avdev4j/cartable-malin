@@ -84,6 +84,7 @@ export async function recover(request, env) {
     env.DB.prepare("DELETE FROM passkeys WHERE parent_id = ?").bind(row.id),
     // Les jetons d'assistant IA aussi, pour la même raison.
     env.DB.prepare("DELETE FROM api_tokens WHERE parent_id = ?").bind(row.id),
+    env.DB.prepare("DELETE FROM oauth_codes WHERE parent_id = ?").bind(row.id),
   ]);
   return startSession(env, row.id, email, request, { recovery_code: recovery });
 }

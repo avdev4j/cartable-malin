@@ -6,6 +6,7 @@ import { adminRoute, isAdmin } from "./admin.js";
 import { phrasesRoute, tts } from "./audio.js";
 import { currentParent, login, logout, recover, signup } from "./auth.js";
 import { childrenRoute } from "./children.js";
+import { ownerKey } from "./crypto.js";
 import { fail, json } from "./http.js";
 import { kidLogin, kidLogout, kidRoute } from "./kid.js";
 import { sessionsRoute } from "./missions.js";
@@ -69,7 +70,7 @@ export async function route(request, url, env, ctx, viaToken = null) {
     }
     // admin_check : aide à vérifier le réglage SUPERADMIN_EMAIL sans jamais révéler sa valeur.
     const adminSet = !!String(env.SUPERADMIN_EMAIL || "").trim();
-    return json({ email: parent.email, has_recovery: !!parent.recovery_hash, is_admin: isAdmin(env, parent), must_reset: !!parent.must_reset,
+    return json({ email: parent.email, owner: await ownerKey(pid), has_recovery: !!parent.recovery_hash, is_admin: isAdmin(env, parent), must_reset: !!parent.must_reset,
       admin_check: !adminSet ? "absent" : isAdmin(env, parent) ? "toi" : "autre" });
   }
   if (seg[0] === "admin") {
