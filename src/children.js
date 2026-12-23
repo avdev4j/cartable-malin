@@ -110,8 +110,9 @@ export async function childrenRoute(request, seg, m, env, parent) {
     }
   }
   if (seg.length === 3 && seg[2] === "stats" && m === "GET") {
-    const child = await db.prepare("SELECT id, name, avatar, synced_at FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
+    const child = await db.prepare("SELECT id, name, avatar, synced_at, json_extract(settings, '$.mirror_colors') AS mirror_colors FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
     if (!child) fail(404, "Enfant introuvable");
+    child.mirror_colors = child.mirror_colors !== 0;
     return json(await childStats(db, child));
   }
   if (seg.length === 2) {

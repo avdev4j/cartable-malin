@@ -7,6 +7,21 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-23",
+    title: "Un bilan plus court",
+    items: [
+      "📋 La fiche de l'enfant commence par quelques lignes : ce qui progresse, ce qui bloque, et quoi faire ensuite.",
+      "▾ Le détail est rangé dessous, par parties. Touche une partie pour l'ouvrir. L'impression montre tout.",
+    ],
+    en: {
+      title: "A shorter report",
+      items: [
+        "📋 The child's page starts with a few lines: what is getting better, what is still hard, and what to do next.",
+        "▾ The details are below, in parts. Tap a part to open it. Printing shows everything.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-23",
     title: "Ta voix pour les textes à lire",
     items: [
       "🎙 Dans une mission « Lire un texte », tu peux enregistrer ta voix, une partie à la fois. L'enfant l'entend en touchant 🔊, même sans internet.",

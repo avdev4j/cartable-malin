@@ -117,10 +117,76 @@ function errorKinds(want, got) {
   return [...kinds];
 }
 
+/** Types d'erreurs d'une réponse ratée : la première réponse comparée au mot, majuscule comprise. */
+function mistakesIn(r) {
+  const want = Array.from(r.text.normalize("NFC")).map((c, i) => (i === 0 ? c.toLocaleUpperCase("fr-FR") : c)).join("");
+  return errorKinds(want, r.answer);
+}
+
+/**
+ * Les 4 dernières semaines (et les 4 d'avant pour les mots et les calculs) : de quoi écrire le bilan court.
+ * rows : réponses aux mots et aux calculs, de la plus récente à la plus ancienne.
+ */
+async function recentStats(db, child, rows) {
+  const PERIOD = 28 * 86400000, now = Date.now();
+  const [other, feelings] = await db.batch([
+    db.prepare(`SELECT MAX(created_at) AS last_at,
+        SUM(word_id LIKE 'phrase:%' AND created_at > ?2) AS n, SUM(word_id LIKE 'phrase:%' AND created_at > ?2 AND success = 1 AND hints = 0) AS ok
+      FROM word_results WHERE child_id = ?1`).bind(child.id, now - PERIOD),
+    db.prepare("SELECT AVG(level) AS avg, COUNT(*) AS n FROM evals WHERE child_id = ? AND created_at > ?").bind(child.id, now - PERIOD),
+  ]);
+  const o = other.results[0], f = feelings.results[0];
+  const count = () => ({ n: 0, ok: 0, alone: 0 });
+  const words = { now: count(), before: count() }, sums = { now: count(), before: count() };
+  const errors = Object.fromEntries(["order", "mirror", "sound", "length", "other"].map((k) => [k, { n: 0, examples: [] }]));
+  const ops = { add: count(), sub: count() }, tables = new Map(), tags = new Map(), seen = new Map();
+  const entry = (map, key, init) => { if (!map.has(key)) map.set(key, init); return map.get(key); };
+  const add = (x, r) => { x.n++; if (r.success) { x.ok++; if (!r.hints) x.alone++; } };
+  for (const r of rows) {
+    const age = now - r.created_at;
+    if (age > 2 * PERIOD) break;
+    const isSum = !!r.item && !r.text;
+    add((isSum ? sums : words)[age > PERIOD ? "before" : "now"], r);
+    if (age > PERIOD) continue;
+    if (isSum) {
+      const m = /^(\d+) ([×+−]) /.exec(r.item);
+      if (!m) continue;
+      if (m[2] !== "×") { add(ops[m[2] === "+" ? "add" : "sub"], r); continue; }
+      const x = entry(tables, m[1], { table: +m[1], ...count(), solo: count(), days: new Set() });
+      add(x, r);
+      // Table sue : sans le niveau « Avec aide » (qui montre le dessin des groupes), et sur plusieurs jours.
+      if (r.level !== "help") { add(x.solo, r); x.days.add(new Date(r.created_at).toISOString().slice(0, 10)); }
+      continue;
+    }
+    if (!r.text) continue;
+    if (r.answer && !r.success) for (const k of mistakesIn(r)) {
+      errors[k].n++;
+      if (!errors[k].examples.length) errors[k].examples.push({ text: r.text, answer: r.answer });
+    }
+    for (const tag of JSON.parse(r.tags || "[]")) {
+      const x = entry(tags, tag, { tag, n: 0, ok: 0 });
+      x.n++; x.ok += r.success && !r.hints ? 1 : 0;
+    }
+    // Mots souvent ratés, sauf ceux dont la dernière réponse est juste sans aide.
+    const w = entry(seen, r.text, { text: r.text, fails: 0, solved: !!r.success && !r.hints });
+    if (!r.success) w.fails++;
+  }
+  return {
+    last_at: o.last_at || null, words, sums, errors, ops,
+    phrases: { n: o.n || 0, ok: o.ok || 0 },
+    tables: [...tables.values()].sort((a, b) => a.table - b.table)
+      .map(({ table, n, ok, solo, days }) => ({ table, n, ok, sure: solo.n >= 8 && days.size >= 2 && solo.ok / solo.n >= 0.9 })),
+    tags: [...tags.values()],
+    missed: [...seen.values()].filter((w) => w.fails >= 3 && !w.solved).sort((a, b) => b.fails - a.fails).slice(0, 3).map((w) => w.text),
+    feeling: f.n >= 3 ? f.avg : null,
+  };
+}
+
 async function learningStats(db, child) {
   const { results } = await db.prepare(
-    `SELECT r.success, r.hints, r.answer, r.skipped, r.created_at, r.item, w.text, w.tags FROM word_results r LEFT JOIN words w ON w.id = r.word_id
+    `SELECT r.success, r.hints, r.answer, r.skipped, r.created_at, r.item, r.level, w.text, w.tags FROM word_results r LEFT JOIN words w ON w.id = r.word_id
      WHERE r.child_id = ? AND r.word_id <> 'read' AND r.word_id NOT LIKE 'phrase:%' ORDER BY r.created_at DESC LIMIT 3000`).bind(child.id).all();
+  const recent = await recentStats(db, child, results);
   // Types d'erreurs (sur la première réponse de chaque mot raté).
   const errors = Object.fromEntries(["order", "mirror", "sound", "length", "other"].map((k) => [k, { n: 0, examples: [] }]));
   let analysed = 0;
@@ -142,8 +208,7 @@ async function learningStats(db, child) {
       tables.set(+mt[1], x);
     }
     if (r.text && r.answer && !r.success) {
-      const want = Array.from(r.text.normalize("NFC")).map((c, i) => (i === 0 ? c.toLocaleUpperCase("fr-FR") : c)).join("");
-      const kinds = errorKinds(want, r.answer);
+      const kinds = mistakesIn(r);
       if (kinds.length) analysed++;
       for (const k of kinds) {
         errors[k].n++;
@@ -178,7 +243,7 @@ async function learningStats(db, child) {
   const boxes = boxList(wordBoxes), multBoxList = boxList(multBoxes);
   const due = (list) => list.reduce((a, b) => a + b.due, 0);
   return {
-    errors, errors_analysed: analysed,
+    recent, errors, errors_analysed: analysed,
     by_tag: [...tags.values()].filter((t) => t.n >= 3).sort((a, b) => a.ok / a.n - b.ok / b.n || b.n - a.n).slice(0, 12),
     timeline: lastWeeks(weeks), mult_timeline: lastWeeks(multWeeks),
     boxes, due_today: Math.min(boxes.some((b) => b.box <= FRAGILE_BOX && b.due) ? DAILY_PATH_MAX : DAILY_MAX, due(boxes)),

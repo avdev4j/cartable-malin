@@ -43,12 +43,13 @@ function timelineCard(weeks, title, hint, label) {
         el("span", { className: "tl-label", textContent: fmtWeek(w.week) })))));
 }
 
+/** Les cartes de détail, rangées par partie de la fiche : révisions, progrès, erreurs, calculs, autocollants. */
 export function learningCards(st, { onPlayDaily, onPlayDailyMult, onAdvance }) {
-  const cards = [];
+  const review = [], progress = [], mistakes = [], sums = [], album = [];
 
   // Missions du jour et boîtes de révision : les mots d'un côté, les calculs de l'autre.
   const hasWords = boxed(st.boxes) > 0, hasMults = boxed(st.mult_boxes) > 0;
-  cards.push(el("div", { className: "card" },
+  review.push(el("div", { className: "card" },
     el("h2", { textContent: t("🌟 Révisions") }),
     hasWords || hasMults
       ? el("div", {},
@@ -64,16 +65,16 @@ export function learningCards(st, { onPlayDaily, onPlayDailyMult, onAdvance }) {
 
   // Progrès semaine par semaine
   if (st.timeline.some((w) => w.n)) {
-    cards.push(timelineCard(st.timeline, t("📈 Mots, semaine par semaine"), t("Hauteur : nombre de mots joués. Chiffre : part de mots réussis du premier coup, sans l'ampoule."), "semaine du {week} : {n} mots, {pct} % réussis"));
+    progress.push(timelineCard(st.timeline, t("📈 Mots, semaine par semaine"), t("Hauteur : nombre de mots joués. Chiffre : part de mots réussis du premier coup, sans l'ampoule."), "semaine du {week} : {n} mots, {pct} % réussis"));
   }
   if (st.mult_timeline.some((w) => w.n)) {
-    cards.push(timelineCard(st.mult_timeline, t("📈 Calculs, semaine par semaine"), t("Hauteur : nombre de calculs joués. Chiffre : part de calculs réussis du premier coup."), "semaine du {week} : {n} calculs, {pct} % réussis"));
+    sums.push(timelineCard(st.mult_timeline, t("📈 Calculs, semaine par semaine"), t("Hauteur : nombre de calculs joués. Chiffre : part de calculs réussis du premier coup."), "semaine du {week} : {n} calculs, {pct} % réussis"));
   }
 
   // Types d'erreurs
   const errTotal = ERROR_KINDS.reduce((a, e) => a + st.errors[e.k].n, 0);
   if (errTotal) {
-    cards.push(el("div", { className: "card" },
+    mistakes.push(el("div", { className: "card" },
       el("h2", { textContent: t("🔎 Types d'erreurs") }),
       el("p", { className: "hint", textContent: t("D'après la première réponse de {words}.", { words: plural(st.errors_analysed, "mot raté", "mots ratés") }) }),
       el("ul", { className: "rows" }, ...ERROR_KINDS.filter((e) => st.errors[e.k].n).map((e) => el("li", { className: "row err-kind" },
@@ -87,7 +88,7 @@ export function learningCards(st, { onPlayDaily, onPlayDailyMult, onAdvance }) {
 
   // Tables de multiplication
   if (st.by_table && st.by_table.length) {
-    cards.push(el("div", { className: "card" },
+    sums.push(el("div", { className: "card" },
       el("h2", { textContent: t("✖️ Tables de multiplication") }),
       el("p", { className: "hint", textContent: t("Part de calculs réussis du premier coup, table par table.") }),
       el("ul", { className: "feel-bars tag-bars" }, ...st.by_table.map((tb) => el("li", {},
@@ -101,7 +102,7 @@ export function learningCards(st, { onPlayDaily, onPlayDailyMult, onAdvance }) {
   const byOp = st.by_op || {};
   const ops = [["add", "Additions"], ["sub", "Soustractions"]].filter(([k]) => byOp[k] && byOp[k].n);
   if (ops.length) {
-    cards.push(el("div", { className: "card" },
+    sums.push(el("div", { className: "card" },
       el("h2", { textContent: t("➕ Additions et soustractions") }),
       el("p", { className: "hint", textContent: t("Part de calculs réussis du premier coup.") }),
       el("ul", { className: "feel-bars tag-bars" }, ...ops.map(([k, label]) => el("li", {},
@@ -113,7 +114,7 @@ export function learningCards(st, { onPlayDaily, onPlayDailyMult, onAdvance }) {
 
   // Autocollants : la régularité
   if (st.stickers && st.stickers.days) {
-    cards.push(el("div", { className: "card" },
+    album.push(el("div", { className: "card" },
       el("h2", { textContent: t("📒 Album d'autocollants") }),
       el("p", { className: "hint", textContent: t("{days} avec au moins une mission jouée : un autocollant par jour.", { days: plural(st.stickers.days, "jour") }) }),
       el("div", { className: "album-grid" }, ...Array.from({ length: Math.min(st.stickers.days, 60) }, (_, k) => el("span", { className: "sticker", textContent: stickerFor(k) })))));
@@ -121,7 +122,7 @@ export function learningCards(st, { onPlayDaily, onPlayDailyMult, onAdvance }) {
 
   // Réussite par tag
   if (st.by_tag.length) {
-    cards.push(el("div", { className: "card" },
+    mistakes.push(el("div", { className: "card" },
       el("h2", { textContent: t("🏷 Réussite par famille de mots") }),
       el("p", { className: "hint", textContent: t("Les familles les plus difficiles en premier (au moins 3 mots joués). Un mot trouvé avec l'ampoule ne compte pas comme réussi.") }),
       el("ul", { className: "feel-bars tag-bars" }, ...st.by_tag.map((tg) => el("li", {},
@@ -130,5 +131,5 @@ export function learningCards(st, { onPlayDaily, onPlayDailyMult, onAdvance }) {
         el("span", { className: "feel-n", textContent: `${pct(tg.ok, tg.n)} %` })))),
     ));
   }
-  return cards;
+  return { review, progress, mistakes, sums, album };
 }

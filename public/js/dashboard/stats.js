@@ -3,6 +3,7 @@ import { APPS } from "../../apps/registry.js";
 import { api } from "../api.js";
 import { locale, t, tn } from "../i18n.js";
 import { learningCards } from "../learning.js";
+import { summaryOf } from "../summary.js";
 import { appText } from "../recre.js";
 import { $, askConfirm, displayText, el, FEELINGS, isLetter, keepFocus, serverLabel, show, toast } from "../util.js";
 import { plural, run } from "./state.js";
@@ -11,8 +12,12 @@ import { plural, run } from "./state.js";
 // Statistiques d'un enfant
 // ---------------------------------------------------------------------------
 export async function showChildStats(id) {
-  show("screen-stats");
-  $("stats-body").replaceChildren(el("p", { className: "empty", textContent: t("Chargement…") }));
+  // Même fiche redessinée (jour avancé, remise à zéro) : on reste à la même hauteur, sans passer par « Chargement ».
+  const again = openedFor === id && $("screen-stats").classList.contains("active") && $("summary-card") ? window.scrollY : null;
+  if (again === null) {
+    show("screen-stats");
+    $("stats-body").replaceChildren(el("p", { className: "empty", textContent: t("Chargement…") }));
+  }
   let st;
   try { st = await api.get(`/api/children/${id}/stats`); } catch (err) {
     if (err.status !== 401) { toast(err.message, "bad"); location.hash = "#/children"; }
@@ -87,7 +92,7 @@ export async function showChildStats(id) {
     el("button", {
       type: "button", className: "btn btn-small btn-secondary no-print", textContent: t("🖨 Imprimer le bilan (orthophoniste, enseignant)"),
       onclick: () => {
-        document.querySelectorAll("#stats-body details").forEach((d) => (d.open = true));
+        unfoldForPrint();
         window.print();
       },
     }));
@@ -98,13 +103,59 @@ export async function showChildStats(id) {
   const synced = st.child.synced_at
     ? el("p", { className: "hint synced-at", textContent: t("📱 Dernière mise à jour des missions sur l'appareil de {name} : {date}.", { name: st.child.name, date: fmtDate(st.child.synced_at) }) })
     : null;
-  $("stats-body").replaceChildren(printBar, tiles, ...(synced ? [synced] : []), learning[0], history, ...learning.slice(1), hard, evalBars, recre, reset);
+  if (openedFor !== id) { opened.clear(); openedFor = id; }
+  // En haut, l'essentiel. Le détail est rangé dessous, partie par partie, fermé au départ.
+  $("stats-body").replaceChildren(printBar, summaryCard(st),
+    fold("numbers", t("📊 Chiffres et progrès"), [tiles, ...(synced ? [synced] : []), ...learning.progress, evalBars]),
+    fold("review", t("🌟 Révisions") + (st.due_today || st.mult_due_today ? " · " + t("{n} à revoir", { n: st.due_today + st.mult_due_today }) : ""), learning.review),
+    fold("mistakes", t("🔎 Erreurs et mots difficiles"), [...learning.mistakes, hard]),
+    ...(learning.sums.length ? [fold("sums", t("✖️ Calculs"), learning.sums)] : []),
+    fold("history", t("🗂 Historique"), [history]),
+    fold("play", t("📒 Autocollants et Récré"), [...learning.album, recre]),
+    fold("reset", t("🗑 Remise à zéro"), [reset], "no-print"));
+  if (again !== null) window.scrollTo(0, again);
   renderRecreCard(recre, id, st.child.name);
   try {
     renderHistory(history, await api.get(`/api/children/${id}/history`));
   } catch (err) {
     history.lastChild.textContent = err.message;
   }
+}
+
+/** Parties ouvertes : elles le restent quand la fiche du même enfant est redessinée ou rouverte. */
+const opened = new Set();
+let openedFor = null;
+function fold(key, title, content, className = "") {
+  const box = el("details", { className: "fold " + className, id: "fold-" + key, open: opened.has(key) },
+    el("summary", {}, el("h2", { textContent: title })), ...content);
+  box.addEventListener("toggle", () => { if (box.open) opened.add(key); else opened.delete(key); });
+  return box;
+}
+
+/** À l'impression, tout est déplié ; après, la fiche reprend l'aspect qu'elle avait. */
+let folded = [];
+function unfoldForPrint() {
+  const closed = [...document.querySelectorAll("#stats-body details:not([open]):not(.recre-info)")];
+  closed.forEach((d) => (d.open = true));
+  folded.push(...closed);
+}
+window.addEventListener("beforeprint", unfoldForPrint);
+window.addEventListener("afterprint", () => {
+  folded.forEach((d) => (d.open = false));
+  folded = [];
+});
+
+/** L'essentiel : ce qui progresse, ce qui bloque, et ensuite. */
+function summaryCard(st) {
+  const s = summaryOf(st);
+  const part = (title, items, none) => el("div", { className: "summary-part" }, el("h3", { textContent: title }),
+    items.length ? el("ul", {}, ...items.map((x) => el("li", { textContent: x }))) : el("p", { className: "hint", textContent: none }));
+  return el("div", { className: "card summary-card", id: "summary-card" },
+    el("h2", { textContent: t("En bref") }),
+    part(t("👍 Ce qui progresse"), s.good, s.compared ? t("Pas de changement net ces dernières semaines.") : t("Pas encore assez de réponses pour comparer.")),
+    part(t("🧗 Ce qui bloque"), s.hard, s.enough ? t("Rien qui revienne souvent.") : t("Pas assez de réponses ces 4 dernières semaines pour le dire.")),
+    part(t("👉 Et ensuite"), s.next, ""),
+    el("p", { className: "hint", textContent: t("Calculé d'après les missions jouées dans l'app. C'est un repère, pas un avis de professionnel.") }));
 }
 
 /** Études sur lesquelles s'appuie La Récré (toutes ouvertes et vérifiées). */
@@ -122,7 +173,7 @@ const RECRE_STUDIES = [
 /** Fiche explicative de La Récré pour le guide : objectif, construction, études, limites. */
 function recreInfo() {
   const list = (items) => el("ul", { className: "recre-info-list" }, ...items.map((x) => el("li", { textContent: t(x) })));
-  return el("details", { className: "recre-info" },
+  return el("details", { className: "recre-info no-print" },
     el("summary", { className: "btn btn-small btn-ghost", textContent: t("📖 La Récré : pourquoi et comment") }),
     el("h3", { textContent: t("À quoi elle sert") }),
     list([
