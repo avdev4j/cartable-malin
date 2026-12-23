@@ -59,6 +59,8 @@
   <link rel="modulepreload" href="/js/passkey.js">
   <link rel="modulepreload" href="/js/reading.js">
   <link rel="modulepreload" href="/js/sentence.js">
+  <link rel="modulepreload" href="/js/homophones.js">
+  <link rel="modulepreload" href="/js/dashboard/mission-homophones.js">
   <link rel="modulepreload" href="/js/admin.js">
   <link rel="modulepreload" href="/js/changelog.js">
   <link rel="modulepreload" href="/js/recre.js">
@@ -316,6 +318,18 @@
             <p id="session-order-count" class="hint" role="status"></p>
             <ul id="session-order-preview" class="order-preview" data-no-i18n></ul>
           </div>
+          <div id="session-homophones" class="field hidden">
+            <div id="session-homo-lang"></div>
+            <p class="hint">L'enfant lit une phrase où il manque un mot, et choisit entre des mots qui se disent pareil. Avec l'aide ou après une erreur, l'app lui montre une astuce pour choisir.</p>
+            <div id="session-homo-sets" class="table-choices" role="group" aria-label="Groupes de mots"></div>
+            <label class="field">Nombre de phrases
+              <select id="session-homo-count"></select>
+            </label>
+            <p id="session-homo-hint" class="hint" role="status"></p>
+            <details id="session-homo-all" class="homo-all"><summary>👀 Voir les phrases et les astuces</summary>
+              <div id="session-homo-list" data-no-i18n></div>
+            </details>
+          </div>
           <div id="session-read" class="field hidden">
             <div id="session-read-lang"></div>
             <label for="session-read-text">Le texte à lire</label>
@@ -426,7 +440,7 @@
                 <span class="mode-box">
                   <span class="mode-icon">🎯</span>
                   <strong>Correction immédiate</strong>
-                  <small>Les lettres fausses s'affichent, l'enfant corrige avant de passer au mot suivant.</small>
+                  <small>L'erreur s'affiche, et l'enfant corrige avant de passer à la suite.</small>
                 </span>
               </label>
               <label class="mode">
@@ -589,6 +603,7 @@
       <p id="prompt" class="prompt hidden" aria-live="polite"></p>
       <div id="slots" class="slots" role="group" aria-label="Cases du mot"></div>
       <div id="choices" class="choices-game hidden" role="group" aria-label="Réponses possibles"></div>
+      <p id="gap-tip-row" class="gap-tip say-row hidden"><span id="gap-tip" aria-live="polite" data-no-i18n></span> <button type="button" class="btn-say" data-say="gap-tip" aria-label="Écouter">🔈</button></p>
       <div id="mult-play" class="mult-play hidden"></div>
       <p class="feedback-row say-row"><span id="feedback" class="feedback" aria-live="polite"></span> <button type="button" class="btn-say" data-say="feedback" aria-label="Écouter">🔈</button></p>
       <div id="tray" class="tray" role="group" aria-label="Lettres disponibles"></div>

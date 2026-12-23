@@ -3,6 +3,7 @@ import { cleanText, readPages } from "../public/js/sentence.js";
 import { phraseVersions } from "./audio.js";
 import { childOut } from "./children.js";
 import { body, cleanName, fail, json, underQuota } from "./http.js";
+import { homoConfig, homoItems } from "./homophones.js";
 import { orderConfig, orderItems } from "./order.js";
 import { saveEval, saveResults } from "./results.js";
 import { isSums, multSteps, sumConfig, sumQuestions } from "./sums.js";
@@ -144,8 +145,8 @@ async function stepPayload(db, s, wordsBase = "/api/words") {
   const pid = s.parent_id;
   const childRow = await db.prepare("SELECT id, name, avatar, settings FROM children WHERE id = ?").bind(s.child_id).first();
   const kind = s.kind || "spell";
-  const ids = isSums(kind) || kind === "order" ? [] : JSON.parse(s.word_ids || "[]");
-  const words = isSums(kind) ? sumQuestions(kind, JSON.parse(s.config || "{}")) : kind === "order" ? orderItems(JSON.parse(s.config || "{}")) : [];
+  const ids = isSums(kind) || kind === "order" || kind === "homophones" ? [] : JSON.parse(s.word_ids || "[]");
+  const words = isSums(kind) ? sumQuestions(kind, JSON.parse(s.config || "{}")) : kind === "order" ? orderItems(JSON.parse(s.config || "{}")) : kind === "homophones" ? homoItems(JSON.parse(s.config || "{}")) : [];
   if (ids.length) {
     const { results } = await db.prepare(
       `SELECT id, text, lang, silent, tags, graphemes, audio_v, (audio IS NOT NULL) AS has_audio FROM words
@@ -184,7 +185,7 @@ async function stepPayload(db, s, wordsBase = "/api/words") {
 // ---------------------------------------------------------------------------
 // Types de mission, tables de multiplication, autocollants
 // ---------------------------------------------------------------------------
-const KINDS = ["spell", "missing", "choose", "syllables", "write", "order", "mult", "calc", "path", "read"];
+const KINDS = ["spell", "missing", "choose", "syllables", "write", "order", "homophones", "mult", "calc", "path", "read"];
 
 // ---------------------------------------------------------------------------
 // Lecture d'un texte : le guide colle (ou scanne) un texte, l'app le met en forme pour l'enfant.
@@ -230,8 +231,8 @@ function dueDate(v) {
   return v;
 }
 
-/** Niveau connu, ou « normal ». Écrire le mot et ranger une phrase n'ont pas de niveau avancé : il n'y a pas de lettres à ajouter. */
-const levelOf = (kind, level) => ((kind === "write" || kind === "order" ? ["help", "normal"] : ["help", "normal", "advanced"]).includes(level) ? level : "normal");
+/** Niveau connu, ou « normal ». Écrire le mot, ranger une phrase et choisir un homophone n'ont pas de niveau avancé. */
+const levelOf = (kind, level) => ((["write", "order", "homophones"].includes(kind) ? ["help", "normal"] : ["help", "normal", "advanced"]).includes(level) ? level : "normal");
 
 async function validSession(db, parent, b) {
   const pid = parent.id;
@@ -245,6 +246,8 @@ async function validSession(db, parent, b) {
     config = { text: readText(b.config?.text), lang: b.config?.lang === "en" ? "en" : "fr", format: readFormat(b.config?.format) };
   } else if (kind === "order") {
     config = orderConfig(b.config || {}, (message) => fail(400, message));
+  } else if (kind === "homophones") {
+    config = homoConfig(b.config || {}, (message) => fail(400, message));
   } else if (isSums(kind)) {
     config = sumConfig(kind, b.config || {}, (message) => fail(400, message));
   } else {

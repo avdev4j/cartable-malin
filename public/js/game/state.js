@@ -29,6 +29,8 @@ export const choiceWrong = () => (play.path ? CHOICE_WRONG[play.level] ?? 2 : 2)
 
 /** Types de mission qui utilisent les cases et les tuiles ; les autres proposent 3 réponses. */
 export const SLOT_KINDS = ["spell", "missing", "syllables", "order"];
+/** L'enfant travaille sur des phrases entières : les remettre en ordre, ou choisir le mot qui manque. */
+export const isSentence = () => play.kind === "order" || play.kind === "homophones";
 /** Types de mission avec l'ampoule au niveau « avec aide ». */
 export const HINT_KINDS = [...SLOT_KINDS, "write"];
 
@@ -44,6 +46,7 @@ export const INSTRUCTIONS = {
   hole_type: "Écris le nombre qui manque avec les chiffres.",
   mult_fill: "Remplis le premier groupe, puis copie-le autant de fois qu'il faut.",
   order: "Range les mots pour faire une phrase.",
+  homophones: "Lis la phrase, puis touche le mot qui manque.",
   read: "Lis le texte. Touche un mot pour l'entendre.",
 };
 

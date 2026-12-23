@@ -115,7 +115,7 @@ test("bilan court : ce qui progresse et ce qui bloque, d'après les chiffres", a
     const zero = { n: 0, ok: 0, alone: 0 }, none = { n: 0, examples: [] };
     const st = { child: { name: "Léo", mirror_colors: true }, boxes: Array.from({ length: 5 }, () => ({ n: 0 })), due_today: 0, mult_due_today: 0, ...o };
     return summaryOf({ ...st, recent: { last_at: Date.now() - (r.days || 0) * 86400000, words: { now: zero, before: zero }, sums: { now: zero, before: zero },
-      errors: { order: none, mirror: none, sound: none, length: none, other: none }, ops: { add: zero, sub: zero }, tables: [], tags: [], missed: [], phrases: zero, feeling: null, ...r } });
+      errors: { order: none, mirror: none, sound: none, length: none, other: none }, ops: { add: zero, sub: zero }, tables: [], tags: [], missed: [], phrases: zero, homophones: zero, feeling: null, ...r } });
   }, [recent, over]);
   const part = (n, ok, alone = ok) => ({ n, ok, alone });
 

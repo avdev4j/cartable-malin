@@ -7,6 +7,23 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-23",
+    title: "a ou à, et ou est, son ou sont…",
+    items: [
+      "🔀 Nouvelle activité « Choisir le mot » : l'enfant lit une phrase courte où il manque un mot, et choisit entre deux ou trois mots qui se disent pareil.",
+      "💡 Une astuce l'aide à choisir : « Essaie avec avait ». Avec aide, elle est affichée d'office. Sinon, elle arrive après une erreur.",
+      "👀 Dix groupes de mots en français, six en anglais. Dans la mission, tu peux voir toutes les phrases avant de choisir.",
+    ],
+    en: {
+      title: "to or too, there or their…",
+      items: [
+        "🔀 New activity « Choose the word »: the child reads a short sentence with a missing word, and chooses between two or three words that sound the same.",
+        "💡 A tip helps them choose: « Try you are ». With help, it is always shown. Otherwise, it comes after a mistake.",
+        "👀 Six groups of words in English, ten in French. In the mission, you can see all the sentences before you choose.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-23",
     title: "Page de confidentialité à jour",
     items: [
       "🔒 Elle dit maintenant ce qu'un assistant IA peut lire, ce qui reste sur l'appareil de l'enfant, et combien de temps dure une sauvegarde après un effacement.",

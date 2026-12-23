@@ -421,6 +421,7 @@ export const KINDS = {
   calc: { icon: "➕", get label() { return t("Additions et soustractions"); }, group: "maths" },
   path: { icon: "📚", get label() { return t("Parcours en étapes"); }, group: "words" },
   order: { icon: "🧵", get label() { return t("Remettre la phrase en ordre"); }, group: "phrases" },
+  homophones: { icon: "🔀", get label() { return t("Choisir le mot (a ou à)"); }, group: "phrases" },
   read: { icon: "📖", get label() { return t("Lire un texte"); }, group: "reading" },
 };
 

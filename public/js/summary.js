@@ -62,8 +62,10 @@ export function summaryOf(st) {
   if (kind.n >= 3) block(
     t("Une erreur qui revient : {kind}, {n} fois.", { kind: t(ERROR_NAMES[kind.k]), n: kind.n }) + " " + t("Par exemple « {got} » pour « {want} ».", { got: kind.examples[0].answer, want: word(kind.examples[0].text) }),
     errorAdvice(kind.k, st.child));
-  if (weakest([{ n: r.phrases.n, ok: r.phrases.ok }])) block(t("Les phrases à remettre dans l'ordre : {pct} % justes du premier coup.", { pct: pct(r.phrases.ok, r.phrases.n) }),
+  if (weakest([r.phrases])) block(t("Les phrases à remettre dans l'ordre : {pct} % justes du premier coup.", { pct: pct(r.phrases.ok, r.phrases.n) }),
     t("Pour les phrases : une mission avec aide, avec des phrases plus courtes."));
+  if (weakest([r.homophones])) block(t("Choisir entre des mots qui se disent pareil : {pct} % justes du premier coup.", { pct: pct(r.homophones.ok, r.homophones.n) }),
+    t("Pour les mots qui se disent pareil : une mission « Choisir le mot » avec un seul groupe, au niveau « Avec aide »."));
   if (r.missed.length) block(tn(r.missed.length, "Un mot souvent raté : {words}.", "Des mots souvent ratés : {words}.", { words: listOf(r.missed.map(word)) }),
     t("Pour les mots souvent ratés : une petite mission avec ces mots seulement, avec aide."));
   // Une classe (CE1, Year 2…) n'est pas une difficulté : on ne garde que les vraies familles.
@@ -80,5 +82,5 @@ export function summaryOf(st) {
   if (due) next.push(tn(due, "Une révision est prête pour aujourd'hui, dans « Révisions ».", "{n} révisions sont prêtes pour aujourd'hui, dans « Révisions »."));
   if (!next.length) next.push(t("Continue comme ça : quelques minutes, plusieurs fois par semaine."));
 
-  return { good: good.slice(0, 3), hard: hard.slice(0, 3), next: next.slice(0, 3), compared: !!(alone || sums), enough: r.words.now.n + r.sums.now.n + r.phrases.n >= MIN_PERIOD };
+  return { good: good.slice(0, 3), hard: hard.slice(0, 3), next: next.slice(0, 3), compared: !!(alone || sums), enough: r.words.now.n + r.sums.now.n + r.phrases.n + r.homophones.n >= MIN_PERIOD };
 }

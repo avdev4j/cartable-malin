@@ -2,6 +2,7 @@
 import { fail, json } from "./http.js";
 import { playedAt, playedOffline } from "./kid.js";
 import { pathSteps, startOfDay, stepSession } from "./missions.js";
+import { homoQuestion } from "../public/js/homophones.js";
 import { orderText } from "./order.js";
 import { parseSum, sumText } from "./sums.js";
 import { ownWordIds } from "./words.js";
@@ -39,7 +40,7 @@ export async function saveResults(db, s, b) {
       return;
     }
     const sum = parseSum(w.word_id);
-    const phrase = s.kind === "order" ? orderText(config, w.word_id, w.text) : null;
+    const phrase = s.kind === "order" ? orderText(config, w.word_id, w.text) : s.kind === "homophones" ? homoQuestion(String(w.word_id))?.text : null;
     if (sum || phrase) {
       // Exercice qui n'est pas un mot : l'énoncé (ou la phrase) est gardé tel quel.
       ops.push(db.prepare(

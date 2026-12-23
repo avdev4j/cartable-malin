@@ -7,7 +7,7 @@ import { onReadTap, startReading, startReadSettings, turnPage } from "./game/rea
 import { continuePath, renderPathDots, showEnd } from "./game/results.js";
 import { onKey, sayWord, setMultStage, skipWord, startRound } from "./game/round.js";
 import { validate } from "./game/spell.js";
-import { audioUrl, choiceWrong, listName, newId, play, round, run, setChain, setPlay, setRound, setRun, stagesOf, HINT_KINDS } from "./game/state.js";
+import { audioUrl, choiceWrong, listName, newId, play, round, run, setChain, setPlay, setRound, setRun, stagesOf, HINT_KINDS, isSentence } from "./game/state.js";
 import { clearAll, giveHint, layoutSize } from "./game/tiles.js";
 import { targetSounds } from "./graphemes.js";
 import { t, tn } from "./i18n.js";
@@ -46,6 +46,7 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     syllables: () => tn(nWords, "{n} mot à reconstruire avec ses syllabes, {k} à la fois.", "{n} mots à reconstruire avec leurs syllabes, {k} à la fois.", { k: Math.min(nWords, play.syl_max || 3) }),
     write: () => tn(nWords, "{n} mot à écrire.", "{n} mots à écrire."),
     order: () => tn(nWords, "{n} phrase à remettre dans l'ordre.", "{n} phrases à remettre dans l'ordre."),
+    homophones: () => tn(nWords, "{n} phrase où il manque un mot.", "{n} phrases où il manque un mot."),
     mult: () => data.lists.some((l) => l.words.some((w) => w.op && w.op !== "x")) ? tn(nWords, "{n} calcul à faire.", "{n} calculs à faire.") : tn(nWords, "{n} calcul de tables de multiplication.", "{n} calculs de tables de multiplication."),
     read: () => tn(play.read.pages.length, "Un texte à lire.", "Un texte à lire, en {n} parties."),
   }[play.kind]();
@@ -73,6 +74,7 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     syllables: [["🔊", "J'écoute les mots"], ["🧱", "Je range les syllabes"], ["✔", "Je valide"]],
     write: [["🔊", "J'écoute le mot"], ["✍️", "J'écris le mot avec le clavier"], ["✔", "Je valide"]],
     order: [["👀", "Je lis les mots"], ["🧵", "Je les range pour faire une phrase"], ["✔", "Je valide"]],
+    homophones: [["👀", "Je lis la phrase"], ["👆", "Je touche le mot qui manque"]],
     mult: [["👀", "Je lis le calcul"], ["👆", hole ? "Je touche le nombre qui manque" : "Je touche le résultat"]],
     read: [["👀", "Je lis le texte"], ["👆", "Je touche un mot pour l'entendre"], ["✔", "Je touche « J'ai fini de lire »"]],
     mult_type: [["👀", "Je lis le calcul"], ["⌨️", hole ? "J'écris le nombre qui manque" : "J'écris le résultat"], ["✔", "Je valide"]],
@@ -86,9 +88,9 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     el("span", { className: "intro-step-text", textContent: `${i + 1}. ${t(text)}` }))));
   $("play-intro-start").disabled = play.kind === "read" ? !play.read.pages.length : nWords === 0;
   const sylKind = play.kind === "syllables";
-  $("skip-btn").textContent = play.kind === "mult" ? t("⏭ Passer ce calcul") : play.kind === "order" ? t("⏭ Passer cette phrase") : sylKind ? t("⏭ Passer ces mots") : t("⏭ Passer ce mot");
-  $("next-word-btn").textContent = play.kind === "mult" ? t("➡ Calcul suivant") : play.kind === "order" ? t("➡ Phrase suivante") : sylKind ? t("➡ Mots suivants") : t("➡ Mot suivant");
-  $("speak-btn").setAttribute("aria-label", play.kind === "read" ? t("Écouter le texte") : play.kind === "mult" ? t("Écouter le calcul") : play.kind === "order" ? t("Écouter la phrase") : sylKind ? t("Écouter tous les mots") : t("Écouter le mot"));
+  $("skip-btn").textContent = play.kind === "mult" ? t("⏭ Passer ce calcul") : isSentence() ? t("⏭ Passer cette phrase") : sylKind ? t("⏭ Passer ces mots") : t("⏭ Passer ce mot");
+  $("next-word-btn").textContent = play.kind === "mult" ? t("➡ Calcul suivant") : isSentence() ? t("➡ Phrase suivante") : sylKind ? t("➡ Mots suivants") : t("➡ Mot suivant");
+  $("speak-btn").setAttribute("aria-label", play.kind === "read" ? t("Écouter le texte") : play.kind === "mult" ? t("Écouter le calcul") : isSentence() ? t("Écouter la phrase") : sylKind ? t("Écouter tous les mots") : t("Écouter le mot"));
   $("read-area").classList.add("hidden");
   $("game-area").classList.remove("hidden");
   play.saidInstr = new Set();
@@ -104,7 +106,7 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     ? t("Tu étais à la partie {i} sur {n}.", { i: p.page + 1, n: play.read.pages.length })
     : play.kind === "mult"
       ? tn(p.results.length, "{n} calcul déjà fait.", "{n} calculs déjà faits.")
-      : play.kind === "order" ? tn(p.results.length, "{n} phrase déjà faite.", "{n} phrases déjà faites.")
+      : isSentence() ? tn(p.results.length, "{n} phrase déjà faite.", "{n} phrases déjà faites.")
       : tn(p.results.length, "{n} mot déjà fait.", "{n} mots déjà faits."));
   $("play-intro-start").textContent = p ? t("▶ Tout recommencer") : t("▶ Commencer");
   $("play-intro-start").classList.toggle("btn-giant", !p);

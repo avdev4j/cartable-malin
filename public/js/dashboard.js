@@ -5,6 +5,7 @@ import {
   contentReady, missionPages, newDraft, renderDue, renderKind, renderOptionsSummary, renderSessionForm, renderSessionNext, renderSteps, renderSylField,
   renderWordPicker, stepPage, updateCreateButton,
 } from "./dashboard/mission-form.js";
+import { initHomophones } from "./dashboard/mission-homophones.js";
 import { initSentences } from "./dashboard/mission-order.js";
 import { renderRead, renderReadCount, scanPage, recordDraft } from "./dashboard/mission-read.js";
 import { renderSessions } from "./dashboard/sessions.js";
@@ -117,6 +118,7 @@ export function initDashboard() {
   $("session-mult-help").addEventListener("change", (e) => { state.draft.level = e.target.checked ? "help" : "normal"; renderOptionsSummary(); });
   $("session-cancel").addEventListener("click", () => { state.draft = null; renderSessionForm(); });
   initSentences();
+  initHomophones();
   $("session-read-text").addEventListener("input", (e) => { state.draft.config.text = e.target.value; renderReadCount(); updateCreateButton(); });
   $("session-read-record").addEventListener("click", recordDraft);
   $("session-read-scan").addEventListener("click", () => $("session-read-photo").click());
@@ -169,8 +171,8 @@ export function initDashboard() {
       $("session-due").focus();
       return;
     }
-    const payload = { child_id: d.child_id, mode: d.mode, level: d.level, article: d.article, word_ids: d.kind === "read" || d.kind === "order" ? [] : d.word_ids, name: d.name, due_on: d.due_on || null, kind: d.kind,
-      config: d.kind === "read" ? { text: d.config.text, lang: d.lang, format: d.config.format } : d.kind === "order" ? { sentences: sentenceLines(d.sentences), lang: d.lang } : d.config };
+    const payload = { child_id: d.child_id, mode: d.mode, level: d.level, article: d.article, word_ids: ["read", "order", "homophones"].includes(d.kind) ? [] : d.word_ids, name: d.name, due_on: d.due_on || null, kind: d.kind,
+      config: d.kind === "read" ? { text: d.config.text, lang: d.lang, format: d.config.format } : d.kind === "order" ? { sentences: sentenceLines(d.sentences), lang: d.lang } : d.kind === "homophones" ? { sets: d.homo.sets, count: d.homo.count, lang: d.lang } : d.config };
     if (d.id) {
       await run(() => api.patch(`/api/sessions/${d.id}`, payload));
       toast(t("Mission modifiée"), "good");

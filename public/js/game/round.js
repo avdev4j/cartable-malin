@@ -2,7 +2,7 @@
 import { speech } from "../audio.js";
 import { t } from "../i18n.js";
 import { $, el, isLetter } from "../util.js";
-import { renderChoices, startChoiceRound } from "./choose.js";
+import { renderChoices, showTip, startChoiceRound } from "./choose.js";
 import { setFeedback } from "./feedback.js";
 import { perLetter, wordRow } from "./letters.js";
 import { checkTyped, groupsPicture, multDone, multSay, numbersPicture, renderBuild, renderTyped, skipMultRound, startBuildRound, startTypeRound, typeBack, typeDigit } from "./mult.js";
@@ -10,7 +10,7 @@ import { skipOrder, startOrderRound } from "./order.js";
 import { drawRead, sayPage } from "./read.js";
 import { showListResults } from "./results.js";
 import { checkRound, renderRound, startSpellRound, validate } from "./spell.js";
-import { audioUrl, chain, INSTRUCTIONS, play, round, run, setChain, SLOT_KINDS, STAGE_INFO, stagesOf, waitForNext, wordLang } from "./state.js";
+import { audioUrl, chain, INSTRUCTIONS, isSentence, play, round, run, setChain, SLOT_KINDS, STAGE_INFO, stagesOf, waitForNext, wordLang } from "./state.js";
 import { renderSylProgress, sayWords, skipSyl, startSylRound } from "./syllables.js";
 import { moveTile } from "./tiles.js";
 import { onWriteKey, renderWrite, skipWrite, startWriteRound } from "./write.js";
@@ -45,7 +45,7 @@ export function renderProgress() {
   const bar = $("progress-bar");
   bar.setAttribute("aria-valuemax", String(n));
   bar.setAttribute("aria-valuenow", String(run.index + 1));
-  bar.setAttribute("aria-valuetext", play.kind === "mult" ? t("Calcul {i} sur {n}", { i: run.index + 1, n }) : play.kind === "order" ? t("Phrase {i} sur {n}", { i: run.index + 1, n }) : t("Mot {i} sur {n}", { i: run.index + 1, n }));
+  bar.setAttribute("aria-valuetext", play.kind === "mult" ? t("Calcul {i} sur {n}", { i: run.index + 1, n }) : isSentence() ? t("Phrase {i} sur {n}", { i: run.index + 1, n }) : t("Mot {i} sur {n}", { i: run.index + 1, n }));
   $("progress-fill").style.width = (run.index / n) * 100 + "%";
   $("progress-dots").replaceChildren(...(n <= 20 ? Array.from({ length: n }, (_, i) =>
     el("span", { className: i < run.index ? "done" : i === run.index ? "current" : "" })) : []));
@@ -73,7 +73,10 @@ export function startRound() {
   $("mult-play").classList.toggle("hidden", !multPlay && !picture && !write);
   $("game-area").classList.toggle("numbers-first", picture && word.op !== "x");
   if (picture) $("mult-play").replaceChildren(word.op === "x" ? groupsPicture(word) : numbersPicture(word));
-  $("prompt").classList.toggle("hidden", play.kind !== "mult");
+  const gap = play.kind === "homophones";
+  $("prompt").classList.toggle("hidden", play.kind !== "mult" && !gap);
+  $("prompt").classList.toggle("sentence", gap);
+  $("gap-tip-row").classList.add("hidden");
   if (multPlay) return play.mult_mode === "build" ? startBuildRound(word) : startTypeRound(word);
   if (write) return startWriteRound(word);
   if (choiceKind) return startChoiceRound(word);
@@ -150,6 +153,7 @@ export function skipWord() {
     run.results.push({ word: round.word, success: false, skipped: true, attempts: Math.max(1, round.attempts), hints: 0, firstAnswer: round.firstAnswer });
     $("skip-btn").disabled = true;
     renderChoices(); // montre la bonne réponse
+    if (play.kind === "homophones") showTip();
     setFeedback(t("Pas grave ! Voici la bonne réponse. 👀"), "good");
     $("clear-btn").classList.add("hidden");
     if (play.kind === "mult") speech.say(multDone(round.word)); else sayWord();

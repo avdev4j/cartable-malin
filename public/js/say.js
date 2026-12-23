@@ -14,6 +14,7 @@ export const PHRASES = [
   { key: "instr_syllables", text: "Écoute les mots, puis range les syllabes dans les cases." },
   { key: "instr_write", text: "Écoute le mot, puis écris-le avec le clavier." },
   { key: "instr_order", text: "Range les mots pour faire une phrase." },
+  { key: "instr_homophones", text: "Lis la phrase, puis touche le mot qui manque." },
   { key: "instr_mult", text: "Trouve le résultat du calcul." },
   { key: "instr_mult_type", text: "Écris le résultat du calcul avec les chiffres." },
   { key: "instr_hole", text: "Trouve le nombre qui manque." },
@@ -44,11 +45,11 @@ export const phraseKey = (key) => (getLang() === "fr" ? key : `${key}_${getLang(
 export const phraseUrl = (key, v, b = base) => `${b}/${key}/audio?v=${v}`;
 
 /** Lit un texte (sans les emojis) ; avec la voix du guide si la phrase a été enregistrée. */
-export function sayText(text, key, onEnd) {
+export function sayText(text, key, onEnd, lang) {
   const k = key && phraseKey(key);
   if (k && recorded[k]) { speech.say(plainText(text) || " ", { audioUrl: phraseUrl(k, recorded[k]), onEnd }); return; }
   const t = plainText(text);
-  if (t) speech.say(t, { onEnd }); else onEnd && onEnd();
+  if (t) speech.say(t, { onEnd, lang }); else onEnd && onEnd();
 }
 
 /** Petit bouton haut-parleur qui lit le texte donné (ou renvoyé par la fonction). */
@@ -65,6 +66,8 @@ export function initSayButtons() {
     const b = e.target.closest && e.target.closest("button[data-say]");
     if (!b) return;
     const ids = b.dataset.say.split(" ");
-    sayText(ids.map((id) => document.getElementById(id)?.textContent || "").join(". "), b.dataset.key || null);
+    // data-said : ce qu'il faut dire quand le texte écrit ne s'entend pas bien ; data-lang : sa langue, si ce n'est pas celle de l'interface.
+    const box = document.getElementById(ids[0]);
+    sayText(ids.map((id) => { const x = document.getElementById(id); return x?.dataset.said || x?.textContent || ""; }).join(". "), b.dataset.key || null, null, box?.dataset.lang);
   });
 }
