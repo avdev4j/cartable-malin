@@ -1,6 +1,7 @@
 /* Administration : comptes des guides. */
 import { CATALOG_VERSION } from "../public/js/wordlists.js";
 import { deleteGuide } from "./account.js";
+import { dbSpace, voiceSpace } from "./audio.js";
 import { cleanPassword, newRecoveryCode } from "./auth.js";
 import { newFamilyCode, normCode } from "./children.js";
 import { hashPassword, sha256, toHex } from "./crypto.js";
@@ -20,6 +21,7 @@ const WEEK_MS = 7 * 86400000;
 export async function adminRoute(request, seg, m, env, admin) {
   const db = env.DB;
   if (seg[0] === "stats" && seg.length === 1 && m === "GET") return json(await adminStats(db, null));
+  if (seg[0] === "space" && seg.length === 1 && m === "GET") return json(await dbSpace(db));
   if (seg[0] === "guides" && seg.length === 1 && m === "POST") {
     // Compte créé pour quelqu'un : mot de passe provisoire, à changer à la première connexion.
     const b = await body(request);
@@ -77,7 +79,7 @@ export async function adminRoute(request, seg, m, env, admin) {
          (SELECT AVG(e.level) FROM evals e WHERE e.child_id = c.id) AS feeling_avg
        FROM children c WHERE c.parent_id = ? ORDER BY c.created_at`).bind(guide.id).all();
     return json({
-      guide: { ...adminGuideOut(env, g), words: g.words, recordings: g.recordings, phrases: g.phrases },
+      guide: { ...adminGuideOut(env, g), words: g.words, recordings: g.recordings, phrases: g.phrases, voices: await voiceSpace(db, guide.id) },
       children: children.map((c) => ({
         id: c.id, name: c.name, avatar: c.avatar, created_at: c.created_at,
         has_access: !!c.has_access, missions: c.missions, words_played: c.words_played,

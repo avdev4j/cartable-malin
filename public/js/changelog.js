@@ -7,6 +7,15 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-23",
+    title: "La place de tes enregistrements",
+    items: ["📦 Dans « Mon compte », tu vois la place que prennent tes enregistrements de voix. Un message te prévient quand il en reste peu."],
+    en: {
+      title: "Space used by your recordings",
+      items: ["📦 In « My account », you can see how much space your voice recordings use. A message warns you when little is left."],
+    },
+  },
+  {
+    date: "2026-12-23",
     title: "Remettre une phrase en ordre",
     items: [
       "🧵 Nouvelle activité : « Remettre la phrase en ordre ». Tu écris les phrases, l'enfant range les mots avec le doigt.",
