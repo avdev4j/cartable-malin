@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { openChildWizard, renderChildren } from "./dashboard/children.js";
 import {
-  contentReady, enterWord, enterWords, missionPages, newDraft, renderDue, renderKind, renderOptionsSummary, renderSessionForm, renderSessionNext, renderSteps, renderSylField,
+  contentReady, enterWord, enterWords, formatsFor, missionPages, newDraft, renderDue, renderKind, renderOptionsSummary, renderSessionForm, renderSessionNext, renderSteps, renderSylField,
   renderWordPicker, stepPage, updateCreateButton,
 } from "./dashboard/mission-form.js";
 import { forgetDraft, keepDraft, saveNow } from "./dashboard/draft-store.js";
@@ -120,6 +120,7 @@ export function initDashboard() {
   document.querySelectorAll('input[name="session-level"]').forEach((r) =>
     r.addEventListener("change", () => { state.draft.level = r.value; renderOptionsSummary(); }));
   $("session-article").addEventListener("change", (e) => { state.draft.article = e.target.checked; renderOptionsSummary(); });
+  $("session-group").addEventListener("change", (e) => { state.draft.group = e.target.checked; });
   $("session-model").addEventListener("change", (e) => {
     state.draft.config.show_model = e.target.checked;
     $("session-model-time-field").classList.toggle("hidden", !e.target.checked);
@@ -197,14 +198,14 @@ export function initDashboard() {
     const payload = { child_id: d.child_id, mode: d.mode, level: d.level, article: d.article, word_ids: ["read", "order", "homophones"].includes(d.kind) ? [] : d.word_ids, name: d.name, due_on: d.due_on || null, kind: d.kind,
       config: d.kind === "read" ? { text: d.config.text, lang: d.lang, format: d.config.format } : d.kind === "order" ? { sentences: sentenceLines(d.sentences), lang: d.lang } : d.kind === "homophones" ? { sets: d.homo.sets, count: d.homo.count, lang: d.lang } : d.config };
     if (d.id) {
-      await run(() => api.patch(`/api/sessions/${d.id}`, payload));
+      await run(() => api.patch(`/api/sessions/${d.id}`, { ...payload, group: d.group }));
       toast(t("Mission modifiée"), "good");
     } else {
       // Sans nom, la mission prend la date du jour, dans la langue de l'adulte.
       if (!(payload.name || "").trim()) payload.name = t("Mission du {date}", { date: new Date().toLocaleDateString(locale()) });
-      const s = await run(() => api.post("/api/sessions", payload));
+      const s = await run(() => api.post("/api/sessions", { ...payload, child_ids: d.child_ids, formats: formatsFor(d) }));
       toast(t("Mission créée 🎉"), "good");
-      state.next = { id: s.id, child_id: d.child_id };
+      state.next = { id: s.id, child_id: d.child_id, child_ids: d.child_ids };
     }
     forgetDraft(d, true);
     state.draft = null;

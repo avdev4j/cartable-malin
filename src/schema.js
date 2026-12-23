@@ -9,7 +9,7 @@ import { wordKey } from "./words.js";
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 24;
+const SCHEMA_VERSION = 25;
 
 export async function ensureSchema(env) {
   if (schemaReady) return;
@@ -288,5 +288,10 @@ async function migrate(db, version) {
   if (version < 24) {
     // 0 : un code de secours a été donné, et le guide n'a pas encore dit qu'il l'a noté. Les comptes d'avant ne sont pas dérangés.
     await tryRun("ALTER TABLE parents ADD COLUMN recovery_noted INTEGER NOT NULL DEFAULT 1");
+  }
+  if (version < 25) {
+    // Mission créée pour plusieurs enfants : une ligne par enfant, avec le même group_id. Chacun a sa progression.
+    await tryRun("ALTER TABLE sessions ADD COLUMN group_id TEXT");
+    await tryRun("CREATE INDEX IF NOT EXISTS sessions_group ON sessions(group_id) WHERE group_id IS NOT NULL");
   }
 }

@@ -263,6 +263,8 @@
           <ol id="session-stepper" class="wizard-steps"></ol>
           <div id="session-page-child" class="wizard-page" data-page="child">
             <h4 class="wizard-q" tabindex="-1">Pour qui est cette mission ?</h4>
+            <p id="session-children-hint" class="hint">Tu peux choisir plusieurs enfants. Chacun aura sa mission et ses propres statistiques.</p>
+            <button id="session-children-all" type="button" class="btn btn-small btn-ghost hidden"></button>
             <div id="session-children" class="child-cards" role="radiogroup" aria-label="Enfant"></div>
           </div>
           <div id="session-page-kind" class="wizard-page" data-page="kind">
@@ -457,6 +459,7 @@
             </div>
           </div>
           </div>
+          <label id="session-group-field" class="check hidden"><input id="session-group" type="checkbox"> <span id="session-group-text"></span></label>
           <p id="session-wait" class="hint wizard-wait"></p>
           <div class="form-actions wizard-nav">
             <button id="session-cancel" type="button" class="btn btn-ghost">Annuler</button>

@@ -46,8 +46,10 @@ test("assistant de mission : les enfants en cartes, une page par question", asyn
   await page.click("#new-session-btn");
   await expect(page.locator("#session-stepper li")).toHaveCount(4);
   await expect(page.locator(".child-card")).toHaveCount(2);
-  // Toucher la carte choisit l'enfant et passe à l'activité.
+  // On touche une carte par enfant, puis « Suivant ».
+  await expect(page.locator("#session-forward")).toBeDisabled();
   await page.click(".child-card:has-text('Mia')");
+  await page.click("#session-forward");
   await expect(page.locator("#session-page-kind")).toBeVisible();
   await page.click('.kind-choice:has-text("Tables")');
   await page.click("#session-forward");

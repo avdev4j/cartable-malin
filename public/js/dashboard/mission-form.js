@@ -4,14 +4,14 @@ import { recorder } from "../audio.js";
 import { t, tn } from "../i18n.js";
 import { dueText } from "../due.js";
 import { sentenceLines } from "../sentence.js";
-import { $, askConfirm, DEFAULT_STEPS, displayText, el, isLetter, KIND_GROUPS, KINDS, STEP_KINDS, toast } from "../util.js";
+import { $, askConfirm, DEFAULT_STEPS, displayText, el, isLetter, keepFocus, KIND_GROUPS, KINDS, STEP_KINDS, toast } from "../util.js";
 import { openAccess } from "./children.js";
 import { draftOpened, keepDraft, renderDrafts, saveNow } from "./draft-store.js";
 import { homophonesReady, homoText, renderHomophones } from "./mission-homophones.js";
 import { renderSentences, sentencesReady } from "./mission-order.js";
 import { childFormat, renderRead, renderReadPreview } from "./mission-read.js";
 import {
-  childLang, CHOICE_LEVELS, draftWords, filterWords, langOf, LEVELS, plural, run, sameWord, state, wordExample, wordKey, wordLangChoice, WRITE_LEVELS,
+  childLang, childNames, CHOICE_LEVELS, draftWords, filterWords, langOf, LEVELS, plural, run, sameWord, state, wordExample, wordKey, wordLangChoice, WRITE_LEVELS,
 } from "./state.js";
 import { cleanItem, cleanQuery, findWord, MAX_LIST, splitWords, wordsFromList } from "./word-entry.js";
 import { renderWordBank, tagBar, upsertWord } from "./words.js";
@@ -22,9 +22,22 @@ export function renderSessionNext() {
   const n = state.next;
   const s = n && state.sessions.find((x) => x.id === n.id);
   const c = s && state.children.find((x) => x.id === s.child_id);
+  const many = c && n.child_ids?.length > 1;
+  const noAccess = many && state.children.some((x) => n.child_ids.includes(x.id) && !x.access_code);
   const gsShown = !$("getting-started").classList.contains("hidden");
   box.classList.toggle("hidden", !c || gsShown);
   if (!c || gsShown) return;
+  if (many) {
+    box.replaceChildren(
+      el("p", { className: "session-next-title", textContent: t("✅ La mission « {mission} » est prête pour {name}.", { mission: s.name, name: childNames(n.child_ids) }) }),
+      el("p", { className: "hint", textContent: noAccess
+        ? t("Chaque enfant la verra en ouvrant son espace. Certains n'ont pas encore d'accès (un code en images).")
+        : t("Chaque enfant la verra en ouvrant son espace, et avance à son rythme.") }),
+      el("div", { className: "form-actions gs-actions" },
+        noAccess ? el("button", { type: "button", className: "btn btn-secondary", textContent: t("🔑 Voir les accès"), onclick: () => { state.next = null; location.hash = "#/children"; } }) : null,
+        el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: t("Fermer"), onclick: () => { state.next = null; renderSessionNext(); } })));
+    return;
+  }
   box.replaceChildren(
     el("p", { className: "session-next-title", textContent: t("✅ La mission « {mission} » est prête pour {name}.", { mission: s.name, name: c.name }) }),
     el("p", { className: "hint", textContent: c.access_code
@@ -48,10 +61,10 @@ export function renderDue() {
 export function renderOptionsSummary() {
   const d = state.draft;
   if (!d) return;
-  const c = state.children.find((x) => x.id === d.child_id);
+  const names = childNames(d.child_ids);
   const kind = KINDS[d.kind] || KINDS.spell;
   const parts = [];
-  if (c) parts.push(t("Pour {name}", { name: `${c.avatar} ${c.name}` }));
+  if (names) parts.push(t("Pour {name}", { name: names }));
   parts.push(`${kind.icon} ${kind.label}`);
   if (d.kind === "mult" || d.kind === "calc") parts.push(sumsText(d.kind, d.config));
   else if (d.kind === "homophones") parts.push(homoText(d.homo.sets, d.lang, d.homo.count));
@@ -75,6 +88,7 @@ export const countWords = (text) => (String(text || "").match(/[\p{L}\p{N}]+(?:[
 /** On peut aller sur une page si toutes celles d'avant sont prêtes (seul le contenu peut manquer). */
 const canReach = (d, page) => {
   const pages = missionPages();
+  if (page !== "child" && !d.child_ids.length) return false;
   return pages.indexOf(page) <= pages.indexOf("content") || contentReady(d);
 };
 
@@ -115,9 +129,10 @@ function renderWizard() {
   $("session-content-q").textContent = d.kind === "mult" || d.kind === "calc" ? t("Quels calculs ?") : d.kind === "order" || d.kind === "homophones" ? t("Quelles phrases ?") : d.kind === "read" ? t("Quel texte ?") : t("Quels mots ?");
   $("session-back").classList.toggle("hidden", i === 0);
   $("session-forward").classList.toggle("hidden", last);
-  const blocked = d.page === "content" && !contentReady(d);
+  const noChild = d.page === "child" && !d.child_ids.length;
+  const blocked = noChild || (d.page === "content" && !contentReady(d));
   $("session-forward").disabled = blocked;
-  $("session-wait").textContent = blocked ? (d.kind === "mult" ? t("Choisis au moins une table pour continuer.") : d.kind === "calc" ? t("Choisis au moins une opération pour continuer.")
+  $("session-wait").textContent = noChild ? t("Choisis au moins un enfant pour continuer.") : blocked ? (d.kind === "mult" ? t("Choisis au moins une table pour continuer.") : d.kind === "calc" ? t("Choisis au moins une opération pour continuer.")
     : d.kind === "homophones" ? t("Choisis au moins un groupe de mots pour continuer.") : d.kind === "order" ? t("Écris au moins une phrase pour continuer.") : d.kind === "read" ? t("Colle ou scanne un texte pour continuer.") : t("Choisis au moins un mot pour continuer.")) : "";
   // Une mission qui existe déjà s'enregistre depuis n'importe quelle page.
   $("session-create").classList.toggle("hidden", !last && !d.id);
@@ -127,25 +142,48 @@ function renderWizard() {
   if (d.kind === "read" && d.page === "settings") renderReadPreview();
 }
 
-/** Enfants en cartes : on touche la carte de l'enfant pour qui est la mission. */
+/** Les missions des autres enfants, créées en même temps que celle-ci. */
+export const groupOthers = (s) => (s.group_id ? state.sessions.filter((x) => x.group_id === s.group_id && x.id !== s.id && state.children.some((c) => c.id === x.child_id)) : []);
+export const groupNames = (s) => childNames(groupOthers(s).map((x) => x.child_id));
+
+/** Change les enfants de la mission. Le premier donne la langue et la mise en forme de départ. */
+function setChildren(d, ids) {
+  const before = d.child_id;
+  d.child_ids = state.children.map((c) => c.id).filter((id) => ids.includes(id));
+  d.child_id = d.child_ids[0];
+  if (d.child_id === before || !d.child_id) return;
+  // Pas encore de mot choisi : la mission prend la langue de l'enfant.
+  if (!d.word_ids.length && d.lang !== childLang(d.child_id)) { d.lang = childLang(d.child_id); d.tags = []; }
+  if (sameFormat(d.config.format, childFormat(before))) d.config.format = childFormat(d.child_id);
+}
+const sameFormat = (a, b) => Object.keys(b).every((k) => a[k] === b[k]);
+/** Texte à lire pour plusieurs enfants : chacun garde sa police et sa taille, sauf si l'adulte a choisi une mise en forme. */
+export const formatsFor = (d) => (d.kind === "read" && d.child_ids.length > 1 && sameFormat(d.config.format, childFormat(d.child_id))
+  ? Object.fromEntries(d.child_ids.map((id) => [id, childFormat(id)])) : undefined);
+
+/** Enfants en cartes : un ou plusieurs pour une nouvelle mission, un seul pour une mission qui existe déjà. */
 function renderChildCards() {
   const d = state.draft;
   $("session-children").replaceChildren(...state.children.map((c) => {
-    const on = d.child_id === c.id;
+    const on = d.child_ids.includes(c.id);
     const n = state.sessions.filter((s) => s.child_id === c.id).length;
     return el("button", {
-      type: "button", role: "radio", "aria-checked": String(on), className: "child-card" + (on ? " active" : ""),
+      type: "button", role: d.id ? "radio" : "checkbox", "aria-checked": String(on), className: "child-card" + (on ? " active" : ""),
       onclick: () => {
-        d.child_id = c.id;
-        // Pas encore de mot choisi : la mission prend la langue de l'enfant.
-        if (!d.word_ids.length && d.lang !== childLang(c.id)) { d.lang = childLang(c.id); d.tags = []; }
-        renderSessionForm();
-        if (!d.id) stepPage(1);
+        setChildren(d, d.id ? [c.id] : on ? d.child_ids.filter((id) => id !== c.id) : [...d.child_ids, c.id]);
+        keepFocus($("session-children"), renderSessionForm);
       },
     }, el("span", { className: "child-card-avatar", "aria-hidden": "true", textContent: c.avatar }),
       el("strong", { className: "child-card-name", textContent: c.name }),
       el("small", { className: "child-card-meta", textContent: n ? plural(n, "mission") : t("aucune mission") }));
   }));
+  $("session-children").setAttribute("role", d.id ? "radiogroup" : "group");
+  $("session-children-hint").classList.toggle("hidden", !!d.id);
+  const all = d.child_ids.length === state.children.length;
+  const allBtn = $("session-children-all");
+  allBtn.classList.toggle("hidden", !!d.id || state.children.length < 3);
+  allBtn.textContent = all ? t("Tout décocher") : t("Choisir tous les enfants");
+  allBtn.onclick = () => { setChildren(d, all ? [] : state.children.map((c) => c.id)); renderSessionForm(); };
 }
 
 /** Additions et soustractions, et table à trou : les réglages de départ. */
@@ -158,17 +196,24 @@ export function sumsText(kind, c) {
 }
 const OPS = { add: "Additions", sub: "Soustractions" };
 
-export function newDraft(childId = state.children[0]?.id) {
-  return { page: missionPages()[0], child_id: childId, lang: childLang(childId), kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, syl_max: 3, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups", ...NEW_SUMS, text: "", format: childFormat(childId) }, mode: "immediate", level: "normal", article: false, word_ids: [], sentences: "", homo: { sets: [], count: 10 }, name: "", due_on: "", q: "", tags: [] };
+/** Avec plusieurs enfants, rien n'est coché d'avance : l'adulte choisit pour qui. */
+export function newDraft(childId = state.children.length === 1 ? state.children[0].id : undefined) {
+  return { page: missionPages()[0], child_id: childId, child_ids: childId ? [childId] : [], lang: childLang(childId), kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, syl_max: 3, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups", ...NEW_SUMS, text: "", format: childFormat(childId) }, mode: "immediate", level: "normal", article: false, word_ids: [], sentences: "", homo: { sets: [], count: 10 }, name: "", due_on: "", q: "", tags: [] };
 }
 /** Ouvre le formulaire pour modifier une session, ou pour la dupliquer (nouvelle session pré-remplie). */
 export function openDraft(s, copy, kind = null) {
   state.draft = {
-    id: copy ? undefined : s.id, page: copy ? missionPages()[0] : "content", child_id: s.child_id, mode: s.mode, level: s.level || "normal", article: !!s.article,
+    id: copy ? undefined : s.id, page: copy ? missionPages()[0] : "content", child_id: s.child_id, child_ids: [s.child_id], mode: s.mode, level: s.level || "normal", article: !!s.article,
     kind: s.kind || "spell", config: { tables: [2], count: 5, max: 10, syl_max: 3, text: "", ...NEW_SUMS, ops: NEW_SUMS.ops.slice(), ...(s.config || {}), steps: cloneSteps(s.config?.steps || DEFAULT_STEPS),
       format: { ...childFormat(s.child_id), ...(s.config?.format || {}) } },
     word_ids: s.word_ids.slice(), sentences: (s.config?.sentences || []).join("\n"), homo: { sets: (s.config?.sets || []).slice(), count: s.config?.count || 10 }, name: copy ? t("{name} (copie)", { name: s.name }) : s.name, due_on: copy ? "" : s.due_on || "", q: "", tags: [],
   };
+  // Copie : l'adulte choisit pour qui, comme pour une nouvelle mission.
+  if (copy && !kind && state.children.length > 1) {
+    Object.assign(state.draft, { child_id: undefined, child_ids: [] });
+    if (sameFormat(state.draft.config.format, childFormat(s.child_id))) state.draft.config.format = childFormat();
+  }
+  state.draft.group = !copy && groupOthers(s).length > 0;
   // Langue de la mission : celle de ses mots.
   const first = state.words.find((w) => s.word_ids.includes(w.id));
   state.draft.lang = ["read", "order", "homophones"].includes(s.kind) ? (s.config?.lang === "en" ? "en" : "fr") : first ? langOf(first) : childLang(s.child_id);
@@ -199,7 +244,11 @@ export function renderSessionForm() {
   $("session-form-title").textContent = d.id ? t("Modifier la mission") : t("Nouvelle mission");
   $("session-create").textContent = d.id ? t("Enregistrer") : t("Créer la mission");
   if (document.activeElement !== $("session-name")) $("session-name").value = d.name || "";
-  if (!state.children.some((c) => c.id === d.child_id)) d.child_id = state.children[0]?.id;
+  const live = state.children.map((c) => c.id);
+  d.child_ids = d.child_ids.filter((id) => live.includes(id));
+  if (!d.child_ids.length && (d.id || live.length === 1)) d.child_ids = live.slice(0, 1);
+  d.child_id = d.child_ids[0];
+  renderGroup(d);
   renderDue();
   renderChildCards();
   document.querySelectorAll('input[name="session-mode"]').forEach((r) => (r.checked = r.value === d.mode));
@@ -216,6 +265,15 @@ export function renderSessionForm() {
     d.scroll = false;
     setTimeout(() => $("session-form").scrollIntoView({ block: "start" }), 0);
   }
+}
+
+/** Mission créée pour plusieurs enfants : les changements valent pour tous, sauf si l'adulte décoche. */
+function renderGroup(d) {
+  const s = d.id && state.sessions.find((x) => x.id === d.id);
+  const names = s ? groupNames(s) : "";
+  $("session-group-field").classList.toggle("hidden", !names);
+  $("session-group").checked = !!d.group;
+  $("session-group-text").textContent = t("Changer aussi la mission pour {names}", { names });
 }
 
 /** Le bouton de création attend un enfant, et des mots (ou au moins une table pour les multiplications). */

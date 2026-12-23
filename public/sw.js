@@ -3,7 +3,7 @@
  * - Enregistrements de voix (adresse versionnée ?v=), polices et icônes : copie locale d'abord.
  * - Le reste de l'API n'est jamais mis en cache ici : les missions gardées pour jouer sans internet sont dans
  *   IndexedDB (voir js/offline.js). */
-const CACHE = "cm-v66"; // à changer à chaque mise en ligne : les appareils prennent alors la nouvelle version
+const CACHE = "cm-v67"; // à changer à chaque mise en ligne : les appareils prennent alors la nouvelle version
 const VOICES = "cm-voices"; // les voix enregistrées, gardées d'une version à l\'autre
 const PRIVACY = "/confidentialite";
 const SHELL = ["/", PRIVACY, "/privacy.js", "/style.css", "/js/main.js", "/js/api.js", "/js/util.js", "/js/audio.js", "/js/due.js", "/js/game.js", "/js/game/choose.js", "/js/game/comfort.js", "/js/game/feedback.js", "/js/game/letters.js", "/js/game/model.js", "/js/game/mult.js", "/js/game/order.js", "/js/game/pause.js", "/js/game/read.js", "/js/game/results.js", "/js/game/round.js", "/js/game/spell.js", "/js/game/state.js", "/js/game/syllables.js", "/js/game/tiles.js", "/js/game/write.js", "/js/graphemes.js",

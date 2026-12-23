@@ -451,7 +451,7 @@ export function pictureCode(code) {
  * Fenêtre de confirmation aux couleurs de l'app (à la place de confirm() du navigateur).
  * Renvoie une promesse : true si la personne confirme, false sinon (Annuler, Échap ou clic à côté).
  */
-export function askConfirm(message, { ok = t("Confirmer"), cancel = t("Annuler"), danger = false, title = "" } = {}) {
+export function askConfirm(message, { ok = t("Confirmer"), cancel = t("Annuler"), danger = false, title = "", check = "" } = {}) {
   return new Promise((resolve) => {
     const overlay = el("div", { className: "overlay confirm-overlay", role: "alertdialog", "aria-modal": "true", "aria-labelledby": title ? "confirm-title confirm-msg" : "confirm-msg" });
     let release = () => {};
@@ -463,11 +463,13 @@ export function askConfirm(message, { ok = t("Confirmer"), cancel = t("Annuler")
     };
     const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); close(false); } };
     const no = el("button", { type: "button", className: "btn btn-ghost confirm-cancel", textContent: cancel, onclick: () => close(false) });
-    const yes = el("button", { type: "button", className: "btn confirm-ok " + (danger ? "btn-del" : "btn-go"), textContent: ok, onclick: () => close(true) });
+    const yes = el("button", { type: "button", className: "btn confirm-ok " + (danger ? "btn-del" : "btn-go"), textContent: ok, onclick: () => close(box && box.checked ? "checked" : true) });
+    const box = check ? el("input", { type: "checkbox" }) : null;
     overlay.addEventListener("click", (e) => { if (e.target === overlay) close(false); });
     overlay.append(el("div", { className: "card confirm-box" },
       title ? el("h2", { id: "confirm-title", textContent: title }) : null,
       el("p", { id: "confirm-msg", className: "confirm-msg", textContent: message }),
+      box ? el("label", { className: "check" }, box, el("span", { textContent: check })) : null,
       el("div", { className: "confirm-actions" }, cancel ? no : null, yes)));
     document.body.append(overlay);
     document.addEventListener("keydown", onKey);

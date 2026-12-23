@@ -80,7 +80,7 @@ export async function accountRoute(request, seg, m, env, parent) {
       words: (await all("SELECT id, text, lang, silent, tags, graphemes, (audio IS NOT NULL) AS has_audio FROM words WHERE parent_id = ? ORDER BY text"))
         .map((w) => ({ ...w, silent: JSON.parse(w.silent || "[]"), tags: JSON.parse(w.tags || "[]"), graphemes: w.graphemes ? JSON.parse(w.graphemes) : null, has_audio: !!w.has_audio }))
         .concat(await exportCatalog(db, parent)),
-      missions: (await all("SELECT id, child_id, name, kind, mode, level, article, review, word_ids, config, due_on, created_at FROM sessions WHERE parent_id = ?"))
+      missions: (await all("SELECT id, child_id, name, kind, mode, level, article, review, word_ids, config, due_on, group_id, created_at FROM sessions WHERE parent_id = ?"))
         .map((s) => ({ ...s, article: !!s.article, word_ids: JSON.parse(s.word_ids || "[]"), config: parse(s.config) })),
       results: await all(`SELECT r.child_id, r.session_id AS mission_id, r.session_name AS mission, r.play_id, r.step, r.mode, r.level, r.word_id, r.item,
           r.success, r.attempts, r.hints, r.skipped, r.answer, r.offline, r.created_at

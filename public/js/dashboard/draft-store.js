@@ -3,7 +3,7 @@ import { dueText } from "../due.js";
 import { t } from "../i18n.js";
 import { sentenceLines } from "../sentence.js";
 import { $, askConfirm, el, KINDS } from "../util.js";
-import { plural, sameWord, state } from "./state.js";
+import { childNames, plural, sameWord, state } from "./state.js";
 
 const KEY = "cm-drafts";
 const OUT = "cm-drafts-out"; // déconnexion : prévient les autres onglets
@@ -16,7 +16,12 @@ const starts = new WeakMap(); // ce que contenait le formulaire à l'ouverture
 const closed = new WeakSet(); // missions enregistrées ou brouillons effacés
 
 /** Ce que l'adulte a choisi. La page ouverte et la recherche ne comptent pas. */
-const content = ({ page, q, tags, scroll, key, base, texts, ...d }) => JSON.stringify(d);
+const content = ({ page, q, tags, scroll, key, base, texts, ...d }) => {
+  if (d.id) return JSON.stringify(d);
+  // Choisir l'enfant règle aussi la langue et la mise en forme : ce n'est pas encore un travail à garder.
+  const { child_id, child_ids, lang, ...rest } = d;
+  return JSON.stringify(d.kind === "read" ? rest : { ...rest, config: { ...rest.config, format: null } });
+};
 
 function read() {
   if (!owner) return [];
@@ -96,9 +101,9 @@ export function forgetDraft(d, saved = false) {
 
 function draftText(d) {
   const kind = KINDS[d.kind] || KINDS.spell;
-  const c = state.children.find((x) => x.id === d.child_id);
+  const names = childNames(d.child_ids || [d.child_id]);
   const n = d.kind === "order" ? sentenceLines(d.sentences || "").length : (d.word_ids || []).length;
-  return [c && state.children.length > 1 ? t("Pour {name}", { name: `${c.avatar} ${c.name}` }) : null, `${kind.icon} ${kind.label}`,
+  return [names && state.children.length > 1 ? t("Pour {name}", { name: names }) : null, `${kind.icon} ${kind.label}`,
     d.kind === "order" ? (n ? plural(n, "phrase") : null) : ["mult", "calc", "homophones", "read"].includes(d.kind) ? null : n ? plural(n, "mot") : null,
     d.due_on ? "📅 " + dueText(d.due_on) : null].filter(Boolean).join(" · ");
 }

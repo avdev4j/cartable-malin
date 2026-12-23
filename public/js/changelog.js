@@ -7,6 +7,21 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-23",
+    title: "Une mission pour plusieurs enfants",
+    items: [
+      "👥 Une nouvelle mission peut être donnée à plusieurs enfants d'un coup. Chacun la joue dans son espace, avec ses propres statistiques.",
+      "✏️ Quand tu la modifies ou la supprimes, tu choisis si cela vaut pour tous ou pour un seul enfant.",
+    ],
+    en: {
+      title: "One mission for several children",
+      items: [
+        "👥 You can now give a new mission to several children at once. Each one plays it in their own space, with their own statistics.",
+        "✏️ When you edit or delete it, you choose whether that applies to everyone or to one child.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-23",
     title: "Une mission commencée ne se perd plus",
     items: [
       "📝 Si tu fermes la page ou touches « Annuler », ta mission reste en brouillon sur cet appareil. Tu la reprends depuis l'onglet Missions.",

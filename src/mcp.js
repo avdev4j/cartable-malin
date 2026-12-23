@@ -133,8 +133,8 @@ const TOOLS = [
     inputSchema: obj({ child_id: str("Only this child's missions") }) },
   { name: "get_mission", title: "Mission content", description: "What the child will see in a mission: series of words (or calculations, or the text).", annotations: READ,
     inputSchema: obj({ mission_id: str("The mission's id") }, ["mission_id"]) },
-  { name: "create_mission", title: "Create a mission", description: "Create a mission for one child. Word kinds take words by id, by text or by tag (combined, without duplicates). mult takes tables; calc takes ops; order takes sentences; homophones takes sets; read takes a text.", annotations: WRITE,
-    inputSchema: obj(MISSION_FIELDS, ["child_id"]) },
+  { name: "create_mission", title: "Create a mission", description: "Create a mission for a child, or the same one for several (child_ids). Word kinds take words by id, by text or by tag (combined, without duplicates). mult takes tables; calc takes ops; order takes sentences; homophones takes sets; read takes a text.", annotations: WRITE,
+    inputSchema: obj({ ...MISSION_FIELDS, child_ids: arr({ type: "string" }, "Other children who get the same mission (ids or first names); each keeps their own progress", { maxItems: 100 }) }, ["child_id"]) },
   { name: "update_mission", title: "Edit a mission", description: "Change a mission. Only the fields given change; words given (word_ids, words or tag) replace the mission's words.", annotations: EDIT,
     inputSchema: obj({ mission_id: str("The mission's id"), ...MISSION_FIELDS }, ["mission_id"]) },
   { name: "delete_mission", title: "Delete a mission", description: "Delete a mission. The child's results are kept in the stats.", annotations: DESTRUCTIVE,
@@ -268,6 +268,10 @@ const HANDLERS = {
     const body = { ...pick(a, ["name", "mode", "level", "article", "due_on"]), kind, child_id: await childId(api, a.child_id), config: missionConfig(a, kind) };
     const ids = await missionWords(api, a);
     if (ids) body.word_ids = ids;
+    if (a.child_ids && a.child_ids.length) {
+      body.child_ids = [body.child_id];
+      for (const c of a.child_ids) body.child_ids.push(await childId(api, c));
+    }
     const { id } = await api("POST", "/api/sessions", body);
     return (await api("GET", "/api/sessions")).find((s) => s.id === id);
   },

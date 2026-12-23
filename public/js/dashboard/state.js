@@ -46,6 +46,11 @@ export const bankLang = () => state.wordLang || getLang();
 export const bankWords = () => state.words.filter((w) => langOf(w) === bankLang());
 /** Mots qu'on peut mettre dans la mission : une mission ne mélange pas les langues. */
 export const draftWords = () => state.words.filter((w) => langOf(w) === state.draft.lang);
+/** « 🐼 Léo, 🦄 Mia », ou « 12 enfants » quand il y en a trop pour une ligne. */
+export function childNames(ids) {
+  const kids = state.children.filter((c) => ids.includes(c.id));
+  return kids.length > 3 ? plural(kids.length, "enfant") : kids.map((c) => `${c.avatar} ${c.name}`).join(", ");
+}
 export const childLang = (id) => state.children.find((c) => c.id === id)?.settings?.lang || getLang();
 /** Exemple de mot dans les champs de saisie, dans la langue des mots. */
 export const wordExample = (lang) => (lang === "en" ? "a giraffe" : "la girafe");

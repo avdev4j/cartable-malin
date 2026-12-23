@@ -1510,6 +1510,9 @@ span.wizard-step-btn { cursor: default; }
 }
 .child-card:hover { border-color: #c9c1f7; }
 .child-card.active { border-color: var(--purple); background: #f3f0ff; }
+.child-card { position: relative; }
+.child-card.active::before { content: "✓"; position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; line-height: 26px; border-radius: 50%; background: var(--purple); color: #fff; font-weight: 700; }
+#session-children-all { margin-bottom: 12px; }
 .child-card-avatar { font-size: 48px; line-height: 1.1; }
 .child-card-name { font-size: 18px; overflow-wrap: anywhere; }
 .child-card-meta { color: var(--muted); }
