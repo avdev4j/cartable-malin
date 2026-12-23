@@ -88,6 +88,11 @@ test("texte à lire : chaque enfant garde sa police, même après un changement 
   await page.click("#session-create");
   await expect(page.locator(".read-excerpt", { hasText: "sur le lit" })).toHaveCount(2);
   expect(await fonts()).toEqual(["lexend", "opendyslexic"]);
+  // Un seul réglage changé pour tous : le reste de la mise en forme de chacun ne bouge pas.
+  const [s] = await missions(page);
+  await page.request.patch(`/api/sessions/${s.id}`, { data: { ...s, group: true, config: { ...s.config, format: { ...s.config.format, chunk: "sentence" } } } });
+  expect(await fonts()).toEqual(["lexend", "opendyslexic"]);
+  expect((await missions(page)).map((x) => x.config.format.chunk)).toEqual(["sentence", "sentence"]);
 });
 
 test("API : seulement ses propres enfants, sans doublon", async ({ page, browser }) => {
@@ -104,4 +109,13 @@ test("API : seulement ses propres enfants, sans doublon", async ({ page, browser
   const [s] = await missions(page);
   expect((await other.request.delete(`/api/sessions/${s.id}?group=1`)).status()).toBe(404);
   expect((await missions(page)).length).toBe(2);
+});
+
+test("une mission de groupe ne passe pas à un enfant qui l'a déjà", async ({ page }) => {
+  await signup(page);
+  const [a, b] = await kids(page, [["Léo"], ["Mia"]]);
+  await page.request.post("/api/sessions", { data: { child_ids: [a.id, b.id], name: "Calculs", kind: "mult", config: { tables: [2], count: 3 } } });
+  const s = (await missions(page)).find((x) => x.child_id === a.id);
+  expect((await page.request.patch(`/api/sessions/${s.id}`, { data: { ...s, child_id: b.id, group: true } })).status()).toBe(400);
+  expect(new Set((await missions(page)).map((x) => x.child_id)).size).toBe(2);
 });

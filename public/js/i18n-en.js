@@ -1291,6 +1291,7 @@ export const EN = {
   "Chaque enfant la verra en ouvrant son espace. Certains n'ont pas encore d'accès (un code en images).": "Each child will see it when they open their space. Some don't have access yet (a picture code).",
   "Chaque enfant la verra en ouvrant son espace, et avance à son rythme.": "Each child will see it when they open their space, and goes at their own pace.",
   "🔑 Voir les accès": "🔑 See access codes",
+  "Cet enfant a déjà cette mission": "This child already has this mission",
   "100 enfants au plus par mission": "100 children at most per mission",
   "Pour qui est cette mission ?": "Who is this mission for?",
   "Quelle activité ?": "Which activity?",

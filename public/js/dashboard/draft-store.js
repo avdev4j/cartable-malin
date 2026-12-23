@@ -19,8 +19,9 @@ const closed = new WeakSet(); // missions enregistrées ou brouillons effacés
 const content = ({ page, q, tags, scroll, key, base, texts, ...d }) => {
   if (d.id) return JSON.stringify(d);
   // Choisir l'enfant règle aussi la langue et la mise en forme : ce n'est pas encore un travail à garder.
-  const { child_id, child_ids, lang, ...rest } = d;
-  return JSON.stringify(d.kind === "read" ? rest : { ...rest, config: { ...rest.config, format: null } });
+  const rest = { ...d, child_id: null, child_ids: null, lang: null };
+  if (d.kind !== "read") rest.config = { ...d.config, format: null };
+  return JSON.stringify(rest);
 };
 
 function read() {

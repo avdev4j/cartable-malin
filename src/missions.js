@@ -47,13 +47,17 @@ export async function sessionsRoute(request, seg, m, env, parent) {
     const b = await body(request);
     const v = await validSession(db, parent, b);
     if (b.group === true && s.group_id) {
-      // Les missions des autres enfants changent aussi. Une mise en forme laissée telle quelle garde celle de chaque enfant.
+      const taken = v.child_id !== s.child_id && await db.prepare("SELECT id FROM sessions WHERE group_id = ? AND parent_id = ? AND child_id = ?").bind(s.group_id, pid, v.child_id).first();
+      if (taken) fail(400, "Cet enfant a déjà cette mission");
+      // Les missions des autres enfants changent aussi. Dans un texte à lire, chacun garde sa mise en forme, avec seulement ce qui vient de changer.
       const config = JSON.stringify(v.config);
-      const same = v.kind === "read" && s.kind === "read" && JSON.stringify(v.config.format) === JSON.stringify(readFormat(JSON.parse(s.config || "{}").format));
+      const read = v.kind === "read" && s.kind === "read";
+      const old = read ? readFormat(JSON.parse(s.config || "{}").format) : {};
+      const changed = JSON.stringify(read ? Object.fromEntries(Object.entries(v.config.format).filter(([k, x]) => x !== old[k])) : {});
       await db.batch([
         db.prepare(`UPDATE sessions SET name = ?, mode = ?, level = ?, review = ?, article = ?, kind = ?, word_ids = ?, due_on = ?,
-            config = ${same ? "json_set(?, '$.format', json(json_extract(config, '$.format')))" : "?"} WHERE group_id = ? AND parent_id = ?`)
-          .bind(v.name, v.mode, v.level, v.review, v.article, v.kind, JSON.stringify(v.word_ids), v.due_on === undefined ? s.due_on : v.due_on, config, s.group_id, pid),
+            config = CASE WHEN ? THEN json_set(?, '$.format', json(json_patch(json_extract(config, '$.format'), ?))) ELSE ? END WHERE group_id = ? AND parent_id = ?`)
+          .bind(v.name, v.mode, v.level, v.review, v.article, v.kind, JSON.stringify(v.word_ids), v.due_on === undefined ? s.due_on : v.due_on, read ? 1 : 0, config, changed, config, s.group_id, pid),
         db.prepare("UPDATE sessions SET child_id = ? WHERE id = ?").bind(v.child_id, s.id),
       ]);
       if (s.kind === "read") await dropUnusedVoices(db, pid);
@@ -256,7 +260,8 @@ const levelOf = (kind, level) => ((["write", "order", "homophones"].includes(kin
 const MAX_CHILDREN = 100;
 /** Les enfants choisis, sans doublon ; tous doivent être au guide. */
 async function ownChildren(db, pid, list) {
-  const ids = [...new Set(list.map(String))];
+  if (!list.every((id) => typeof id === "string")) fail(400, "Enfant introuvable");
+  const ids = [...new Set(list)];
   if (ids.length > MAX_CHILDREN) fail(400, "100 enfants au plus par mission");
   const { results } = await db.prepare("SELECT id FROM children WHERE parent_id = ? AND id IN (SELECT value FROM json_each(?))").bind(pid, JSON.stringify(ids)).all();
   if (results.length !== ids.length) fail(400, "Enfant introuvable");

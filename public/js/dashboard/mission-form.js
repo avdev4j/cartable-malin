@@ -113,7 +113,7 @@ function renderWizard() {
   const d = state.draft;
   if (!d) return;
   const pages = missionPages();
-  if (!pages.includes(d.page)) d.page = pages[0];
+  if (!pages.includes(d.page) || !d.child_ids.length) d.page = pages[0]; // l'enfant d'un brouillon a pu être supprimé
   const i = pages.indexOf(d.page);
   const last = i === pages.length - 1;
   document.querySelectorAll("#session-form .wizard-page").forEach((p) => p.classList.toggle("hidden", p.dataset.page !== d.page));
@@ -151,15 +151,19 @@ function setChildren(d, ids) {
   const before = d.child_id;
   d.child_ids = state.children.map((c) => c.id).filter((id) => ids.includes(id));
   d.child_id = d.child_ids[0];
-  if (d.child_id === before || !d.child_id) return;
+  if (d.child_id === before) return;
   // Pas encore de mot choisi : la mission prend la langue de l'enfant.
-  if (!d.word_ids.length && d.lang !== childLang(d.child_id)) { d.lang = childLang(d.child_id); d.tags = []; }
+  if (d.child_id && !d.word_ids.length && d.lang !== childLang(d.child_id)) { d.lang = childLang(d.child_id); d.tags = []; }
   if (sameFormat(d.config.format, childFormat(before))) d.config.format = childFormat(d.child_id);
 }
 const sameFormat = (a, b) => Object.keys(b).every((k) => a[k] === b[k]);
-/** Texte à lire pour plusieurs enfants : chacun garde sa police et sa taille, sauf si l'adulte a choisi une mise en forme. */
-export const formatsFor = (d) => (d.kind === "read" && d.child_ids.length > 1 && sameFormat(d.config.format, childFormat(d.child_id))
-  ? Object.fromEntries(d.child_ids.map((id) => [id, childFormat(id)])) : undefined);
+/** Texte à lire pour plusieurs enfants : chacun garde sa mise en forme, avec seulement ce que l'adulte a changé. */
+export function formatsFor(d) {
+  if (d.kind !== "read" || d.child_ids.length < 2) return undefined;
+  const start = childFormat(d.child_id);
+  const changed = Object.fromEntries(Object.entries(d.config.format).filter(([k, v]) => v !== start[k]));
+  return Object.fromEntries(d.child_ids.map((id) => [id, { ...childFormat(id), ...changed }]));
+}
 
 /** Enfants en cartes : un ou plusieurs pour une nouvelle mission, un seul pour une mission qui existe déjà. */
 function renderChildCards() {
@@ -174,7 +178,7 @@ function renderChildCards() {
         keepFocus($("session-children"), renderSessionForm);
       },
     }, el("span", { className: "child-card-avatar", "aria-hidden": "true", textContent: c.avatar }),
-      el("strong", { className: "child-card-name", textContent: c.name }),
+      el("strong", { className: "child-card-name", textContent: c.name }), " ",
       el("small", { className: "child-card-meta", textContent: n ? plural(n, "mission") : t("aucune mission") }));
   }));
   $("session-children").setAttribute("role", d.id ? "radiogroup" : "group");

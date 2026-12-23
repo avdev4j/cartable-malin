@@ -1503,7 +1503,7 @@ span.wizard-step-btn { cursor: default; }
 .child-wizard .access-box h3 { margin-top: 0; }
 
 /* Enfants en cartes, dans l'assistant de mission */
-.child-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.child-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 45%), 1fr)); gap: 12px; }
 .child-card {
   display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 10px; border-radius: var(--radius);
   border: 3px solid #e3dffb; background: #fff; font: inherit; color: var(--ink); cursor: pointer; text-align: center; min-width: 0;

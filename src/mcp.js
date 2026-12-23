@@ -135,7 +135,7 @@ const TOOLS = [
     inputSchema: obj({ mission_id: str("The mission's id") }, ["mission_id"]) },
   { name: "create_mission", title: "Create a mission", description: "Create a mission for a child, or the same one for several (child_ids). Word kinds take words by id, by text or by tag (combined, without duplicates). mult takes tables; calc takes ops; order takes sentences; homophones takes sets; read takes a text.", annotations: WRITE,
     inputSchema: obj({ ...MISSION_FIELDS, child_ids: arr({ type: "string" }, "Other children who get the same mission (ids or first names); each keeps their own progress", { maxItems: 100 }) }, ["child_id"]) },
-  { name: "update_mission", title: "Edit a mission", description: "Change a mission. Only the fields given change; words given (word_ids, words or tag) replace the mission's words.", annotations: EDIT,
+  { name: "update_mission", title: "Edit a mission", description: "Change a mission. Only the fields given change; words given (word_ids, words or tag) replace the mission's words. A mission given to several children changes for this child only.", annotations: EDIT,
     inputSchema: obj({ mission_id: str("The mission's id"), ...MISSION_FIELDS }, ["mission_id"]) },
   { name: "delete_mission", title: "Delete a mission", description: "Delete a mission. The child's results are kept in the stats.", annotations: DESTRUCTIVE,
     inputSchema: obj({ mission_id: str("The mission's id") }, ["mission_id"]) },
@@ -151,8 +151,8 @@ const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefin
 class ToolError extends Error {}
 
 /** Un enfant par son id, ou par son prénom s'il n'y en a qu'un. */
-async function childId(api, v) {
-  const kids = await api("GET", "/api/children");
+async function childId(api, v, kids) {
+  kids ||= await api("GET", "/api/children");
   const byId = kids.find((c) => c.id === v);
   if (byId) return byId.id;
   const named = kids.filter((c) => lower(c.name) === lower(v));
@@ -270,7 +270,8 @@ const HANDLERS = {
     if (ids) body.word_ids = ids;
     if (a.child_ids && a.child_ids.length) {
       body.child_ids = [body.child_id];
-      for (const c of a.child_ids) body.child_ids.push(await childId(api, c));
+      const kids = await api("GET", "/api/children"); // une seule lecture pour tous les prénoms
+      for (const c of a.child_ids) body.child_ids.push(await childId(api, c, kids));
     }
     const { id } = await api("POST", "/api/sessions", body);
     return (await api("GET", "/api/sessions")).find((s) => s.id === id);
