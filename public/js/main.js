@@ -16,7 +16,7 @@ import { renderNews, markNewsLink } from "./changelog.js";
 import { initSayButtons, sayButton, setPhrases } from "./say.js";
 import { t, tn, setLang, deviceLang, saveDeviceLang, getLang } from "./i18n.js";
 import { showRecre, openApp, closeApp } from "./recre.js";
-import { kidGet, kidSend, setChild, refresh as refreshOffline, noteProgress, pending, flush, clearOffline, dropCopy, hasCopy, isOffline, onOfflineChange } from "./offline.js";
+import { kidGet, kidSend, setChild, refresh as refreshOffline, noteProgress, pending, flush, clearOffline, dropCopy, copyOwner, isOffline, onOfflineChange } from "./offline.js";
 
 let me = null;
 let kid = null;
@@ -93,7 +93,7 @@ api.onUnauthorized = () => {
     return showKidLogin();
   }
   me = null;
-  hasCopy().then((kept) => { if (!kept) clearSavedVoices(); }); // sauf si un enfant joue sur cet appareil : ce sont aussi ses voix
+  copyOwner().then((owner) => { if (!owner || owner !== voicesOwner()) clearSavedVoices(); }); // sauf si un enfant du même compte joue sur cet appareil
   show("screen-login");
 };
 
@@ -352,6 +352,7 @@ $("kid-form").addEventListener("submit", async (e) => {
 /** À la déconnexion, les voix gardées par le service worker sont effacées : sur un appareil partagé, rien ne reste pour le suivant. */
 async function clearSavedVoices() {
   try {
+    await caches.delete("cm-voices"); // le cache entier : une voix encore en route n'arrive pas dans le suivant
     for (const name of await caches.keys()) {
       const cache = await caches.open(name);
       for (const req of await cache.keys()) if (new URL(req.url).pathname.startsWith("/api/")) await cache.delete(req);
@@ -359,12 +360,12 @@ async function clearSavedVoices() {
   } catch (_) { /* pas de cache sur cet appareil */ }
 }
 
+/** Le compte des voix gardées. Sans stockage : inconnu, on efface par prudence. */
+function voicesOwner() { try { return localStorage.getItem("cm-voices-of"); } catch (_) { return null; } }
 /** Les voix gardées sont celles d'un seul compte : quand un autre arrive sur l'appareil, elles sont effacées. */
 async function keepVoicesOf(owner) {
   if (!owner) return; // copie prise avant cette version
-  let before = null;
-  try { before = localStorage.getItem("cm-voices-of"); } catch (_) { /* pas de stockage : on efface par prudence */ }
-  if (before === owner) return;
+  if (voicesOwner() === owner) return;
   await clearSavedVoices();
   try { localStorage.setItem("cm-voices-of", owner); } catch (_) { /* pas de stockage */ }
 }
@@ -513,7 +514,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   const hadController = !!navigator.serviceWorker.controller;
   let pendingReload = false;
   const playing = () => ["screen-game", "screen-results", "screen-play-intro", "screen-end", "screen-app"].some((id) => $(id).classList.contains("active"));
-  const reloadIfIdle = () => { if (pendingReload && !playing()) { pendingReload = false; location.reload(); } };
+  const reloadIfIdle = () => { if (pendingReload && !playing() && !document.querySelector(".overlay")) { pendingReload = false; location.reload(); } };
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return; // première installation : rien à recharger
     pendingReload = true;

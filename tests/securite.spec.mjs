@@ -208,6 +208,9 @@ test("voix enregistrée : gardée pour jouer sans internet, effacée quand un au
     return res ? [res.status, await res.text(), res.headers.get("Content-Range")] : null;
   }, [url, range]);
   expect((await read())[1]).toBe("0123456789");
+  // Cache vidé : la voix revient du serveur, puis reste.
+  await page.evaluate(() => caches.delete("cm-voices"));
+  expect((await read())[1]).toBe("0123456789");
   await context.setOffline(true);
   // Safari demande des morceaux : ils viennent de la copie.
   expect(await read("bytes=0-1")).toEqual([206, "01", "bytes 0-1/10"]);
