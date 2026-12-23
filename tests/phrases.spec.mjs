@@ -190,7 +190,7 @@ test("homophones : en anglais avec aide, et réglages refusés", async ({ page }
   const child = await (await page.request.post("/api/children", { data: { name: "Mia", settings: { lang: "en" } } })).json();
   const create = (config, extra) => page.request.post("/api/sessions", { data: { child_id: child.id, kind: "homophones", config, ...extra } });
   expect((await create({ sets: [] })).status()).toBe(400);
-  expect((await create({ sets: ["to"], lang: "fr" })).status()).toBe(400);
+  expect((await create({ sets: ["to", "a"] })).status()).toBe(400);
   const { id } = await (await create({ sets: ["to", "its"], lang: "en", count: 20 }, { level: "help" })).json();
   const { lists } = await (await page.request.get(`/api/sessions/${id}`)).json();
   const all = lists.flatMap((l) => l.words);
@@ -207,4 +207,29 @@ test("homophones : en anglais avec aide, et réglages refusés", async ({ page }
   await page.locator(".session-card .btn-icon").first().click();
   await expect(page.locator("#session-homo-sets .active")).toHaveCount(2);
   expect(await page.evaluate(() => [...(window.__i18nMissing || [])])).toEqual([]);
+});
+
+test("homophones : une pause garde les phrases tirées et leur ordre", async ({ page }) => {
+  await signup(page);
+  const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
+  const { id } = await (await page.request.post("/api/sessions", { data: { child_id: child.id, kind: "homophones", mode: "continuous", config: { sets: ["a", "et", "on", "son", "ou"], count: 8 } } })).json();
+  await page.goto(`/#/play/${id}`);
+  await page.click("#play-intro-start");
+  const seen = [];
+  const play = async (from, to) => {
+    for (let k = from; k <= to; k++) {
+      await expect(page.locator("#progress-text")).toHaveText(`${k}/8`);
+      seen.push(await page.locator("#prompt").innerText());
+      await page.locator("#choices button").first().click();
+    }
+  };
+  await play(1, 3);
+  await expect(page.locator("#progress-text")).toHaveText("4/8");
+  await page.click("#quit-btn");
+  await page.goto("/#/sessions");
+  await page.goto(`/#/play/${id}`); // la mission est tirée de nouveau
+  await page.click("#play-intro-resume");
+  await play(4, 8);
+  await expect(page.locator("#screen-results")).toBeVisible();
+  expect(new Set(seen).size).toBe(8);
 });

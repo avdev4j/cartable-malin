@@ -3,8 +3,11 @@ import { HOMO_COUNTS, HOMOPHONES, homoQuestions, homoTotal } from "../public/js/
 
 /** Réglages de la mission, vérifiés. wrong(message) refuse la demande. */
 export function homoConfig(c, wrong) {
-  const lang = c.lang === "en" ? "en" : "fr";
   const asked = Array.isArray(c.sets) ? c.sets : [];
+  // Un assistant peut oublier la langue : elle se lit dans les groupes demandés.
+  const langs = new Set(HOMOPHONES.filter((s) => asked.includes(s.id)).map((s) => s.lang));
+  if (langs.size > 1) wrong("Une mission garde une seule langue : choisis des groupes de mots français ou anglais");
+  const lang = langs.size ? [...langs][0] : c.lang === "en" ? "en" : "fr";
   const sets = HOMOPHONES.filter((s) => s.lang === lang && asked.includes(s.id)).map((s) => s.id);
   if (!sets.length) wrong("Choisis au moins un groupe de mots");
   return { sets, lang, count: HOMO_COUNTS.includes(Number(c.count)) ? Number(c.count) : 10 };

@@ -15,14 +15,15 @@ export function renderHomophones() {
   const d = state.draft, c = d.homo;
   const sets = homoSets(d.lang);
   // Première ouverture, ou langue changée : le premier groupe est choisi.
-  if (!chosen(d).length && !c.touched) c.sets = [sets[0].id];
-  $("session-homo-lang").replaceChildren(wordLangChoice(d.lang, (lang) => { d.lang = lang; c.touched = false; renderHomophones(); }));
+  if (!chosen(d).length && (!c.touched || c.touched !== d.lang)) c.sets = [sets[0].id];
+  else c.sets = chosen(d).map((s) => s.id);
+  $("session-homo-lang").replaceChildren(wordLangChoice(d.lang, (lang) => { d.lang = lang; renderHomophones(); }));
   $("session-homo-lang").firstChild.setAttribute("aria-label", t("Langue des phrases"));
   $("session-homo-lang").querySelector(".lang-choice-label").textContent = t("🌍 Phrases en");
   $("session-homo-sets").replaceChildren(...sets.map((s) => {
     const on = c.sets.includes(s.id);
     return el("button", { type: "button", lang: d.lang, className: "table-choice wide" + (on ? " active" : ""), "aria-pressed": String(on), textContent: homoName(s),
-      onclick: () => { c.touched = true; c.sets = sets.map((x) => x.id).filter((id) => (id === s.id ? !on : c.sets.includes(id))); renderHomophones(); $("session-homo-sets").children[sets.indexOf(s)].focus(); } });
+      onclick: () => { c.touched = d.lang; c.sets = sets.map((x) => x.id).filter((id) => (id === s.id ? !on : c.sets.includes(id))); renderHomophones(); $("session-homo-sets").children[sets.indexOf(s)].focus(); } });
   }));
   const count = $("session-homo-count");
   if (!HOMO_COUNTS.includes(c.count)) c.count = 10;

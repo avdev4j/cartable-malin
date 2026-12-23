@@ -37,7 +37,8 @@ const answerText = (o) => (gap() ? round.word.before + o.text + round.word.after
 /** Comment choisir entre ces mots : montré d'office avec aide, sinon après une erreur. */
 export function showTip() {
   $("gap-tip").textContent = round.word.tip;
-  $("gap-tip").lang = wordLang(round.word);
+  $("gap-tip").lang = $("gap-tip").dataset.lang = wordLang(round.word);
+  $("gap-tip").dataset.said = round.word.say;
   $("gap-tip-row").classList.remove("hidden");
 }
 /** La phrase, avec les aides de lecture de l'enfant, et un trou à la place du mot. Le mot juste y entre à la fin. */
@@ -47,7 +48,7 @@ function renderSentence() {
   const shown = round.done && play.mode !== "continuous";
   $("prompt").lang = lang;
   $("prompt").replaceChildren(...words(before),
-    el("span", { className: "gap" + (shown ? " filled" : ""), role: shown ? null : "img", "aria-label": shown ? null : t("mot à trouver"), textContent: shown ? answer : "" }),
+    el("span", { className: "gap" + (shown ? " filled" : ""), role: shown ? null : "img", "aria-label": shown ? null : t("mot à trouver"), textContent: "" }, ...(shown ? choiceLetters(answer, lang, Array.from(answer)) : [])),
     ...words(after));
 }
 
@@ -57,7 +58,7 @@ export function renderChoices() {
   if (gap()) renderSentence();
   $("choices").replaceChildren(...round.options.map((o) => el("button", {
     type: "button",
-    className: "choice-answer" + (play.kind === "mult" ? " number" : "") + (o.wrong ? " wrong" : "") + (round.done && o.text === right ? " right" : ""),
+    className: "choice-answer" + (play.kind === "mult" ? " number" : "") + (o.wrong ? " wrong" : "") + (round.done && o.text === right && !(gap() && play.mode === "continuous") ? " right" : ""),
     disabled: round.done || o.wrong,
     "aria-label": (o.wrong ? t("Faux : ") : "") + o.text,
     onclick: () => pickChoice(o),

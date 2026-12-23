@@ -4,7 +4,8 @@
  * - Le reste de l'API n'est jamais mis en cache ici : les missions gardées pour jouer sans internet sont dans
  *   IndexedDB (voir js/offline.js). */
 const CACHE = "cm-v58"; // à changer à chaque mise en ligne : les appareils prennent alors la nouvelle version
-const SHELL = ["/", "/style.css", "/js/main.js", "/js/api.js", "/js/util.js", "/js/audio.js", "/js/due.js", "/js/game.js", "/js/game/choose.js", "/js/game/comfort.js", "/js/game/feedback.js", "/js/game/letters.js", "/js/game/model.js", "/js/game/mult.js", "/js/game/order.js", "/js/game/pause.js", "/js/game/read.js", "/js/game/results.js", "/js/game/round.js", "/js/game/spell.js", "/js/game/state.js", "/js/game/syllables.js", "/js/game/tiles.js", "/js/game/write.js", "/js/graphemes.js",
+const PRIVACY = "/confidentialite";
+const SHELL = ["/", PRIVACY, "/js/privacy.js", "/style.css", "/js/main.js", "/js/api.js", "/js/util.js", "/js/audio.js", "/js/due.js", "/js/game.js", "/js/game/choose.js", "/js/game/comfort.js", "/js/game/feedback.js", "/js/game/letters.js", "/js/game/model.js", "/js/game/mult.js", "/js/game/order.js", "/js/game/pause.js", "/js/game/read.js", "/js/game/results.js", "/js/game/round.js", "/js/game/spell.js", "/js/game/state.js", "/js/game/syllables.js", "/js/game/tiles.js", "/js/game/write.js", "/js/graphemes.js",
   "/js/dashboard.js", "/js/dashboard/children.js", "/js/dashboard/mission-form.js", "/js/dashboard/mission-homophones.js", "/js/dashboard/mission-order.js", "/js/dashboard/mission-read.js", "/js/dashboard/sessions.js", "/js/dashboard/state.js", "/js/dashboard/stats.js", "/js/dashboard/words.js", "/js/reading.js", "/js/sentence.js", "/js/homophones.js", "/js/ocr.js", "/js/wordlists.js", "/js/account.js", "/js/zip.js", "/js/recordall.js", "/js/learning.js", "/js/summary.js", "/js/passkey.js", "/js/admin.js", "/js/changelog.js", "/js/say.js", "/js/i18n.js", "/js/i18n-en.js", "/js/recre.js", "/apps/registry.js", "/apps/jardin/app.js", "/apps/commun/moteur.js", "/apps/commun/course.js", "/apps/commun/course3d.js", "/apps/commun/vendor/three-0.188.0.min.js", "/apps/commun/fusee.js", "/apps/commun/sources.js", "/apps/course-mots/app.js", "/apps/course-calcul/app.js", "/apps/fusee-mots/app.js", "/apps/fusee-calcul/app.js", "/apps/commun/images.js", "/apps/commun/puzzle.js", "/apps/puzzle-mots/app.js", "/apps/puzzle-calcul/app.js", "/js/offline.js", "/js/vendor/qrcode.js", "/manifest.webmanifest", "/icons/icon-192.png",
   // Polices : toutes là dès l'installation, pour que l'enfant puisse en changer sans internet.
   "/fonts/andika-latin-400-normal.woff2", "/fonts/andika-latin-700-normal.woff2", "/fonts/fredoka-latin-500-normal.woff2", "/fonts/fredoka-latin-700-normal.woff2",
@@ -51,12 +52,14 @@ self.addEventListener("fetch", (e) => {
   }
   // « no-cache » : on demande toujours au serveur si le fichier a changé, sans se fier au cache HTTP du navigateur
   // (Safari gardait parfois d'anciens modules après une mise en ligne). Une page (navigate) ne peut pas être recopiée.
+  // Hors connexion, toutes les adresses de l'app ouvrent la même page ; la page de confidentialité a sa propre copie.
+  const key = req.mode !== "navigate" ? req : /^\/confidentialite(\.html)?$/.test(url.pathname) ? PRIVACY : "/";
   const fresh = req.mode === "navigate" ? req : new Request(req, { cache: "no-cache" });
   e.respondWith(fetch(fresh).then((res) => {
     if (res.ok && res.status === 200 && res.type === "basic") {
       const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(req.mode === "navigate" ? "/" : req, copy));
+      caches.open(CACHE).then((c) => c.put(key, copy));
     }
     return res;
-  }).catch(async () => (await caches.match(req.mode === "navigate" ? "/" : req)) || Response.error()));
+  }).catch(async () => (await caches.match(key)) || Response.error()));
 });
