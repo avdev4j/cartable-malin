@@ -7,6 +7,21 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-23",
+    title: "Ta voix pour les textes à lire",
+    items: [
+      "🎙 Dans une mission « Lire un texte », tu peux enregistrer ta voix, une partie à la fois. L'enfant l'entend en touchant 🔊, même sans internet.",
+      "⧉ Si tu copies la mission pour un autre enfant, ta voix est gardée.",
+    ],
+    en: {
+      title: "Your voice for reading texts",
+      items: [
+        "🎙 In a « Read a text » mission, you can record your voice, one part at a time. The child hears it by tapping 🔊, even without internet.",
+        "⧉ If you copy the mission for another child, your voice is kept.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-23",
     title: "La place de tes enregistrements",
     items: ["📦 Dans « Mon compte », tu vois la place que prennent tes enregistrements de voix. Un message te prévient quand il en reste peu."],
     en: {

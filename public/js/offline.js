@@ -271,6 +271,7 @@ function prefetchVoices(pack) {
   for (const p of Object.values(pack.payloads || {})) {
     for (const d of [p.current, ...Object.values(p.steps || {})]) {
       if (!d) continue;
+      if (d.read) for (const [key, v] of Object.entries(d.read.voices || {})) urls.add(`${d.read.voices_base}/${key}/audio?v=${v}`);
       (d.lists || []).forEach((list) => addWords(list.words, d.words_base || "/api/kid/words"));
     }
   }

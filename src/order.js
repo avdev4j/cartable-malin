@@ -1,12 +1,8 @@
 /* Missions « remettre la phrase en ordre » : les phrases du guide, gardées dans la mission. */
-import { cleanSentence, MAX_SENTENCES, sentenceIssue } from "../public/js/sentence.js";
+import { cleanSentence, MAX_SENTENCES, sentenceIssue, textHash } from "../public/js/sentence.js";
 
 /** Identifiant d'une phrase, tiré de son texte : il ne change pas si le guide ajoute ou enlève d'autres phrases. */
-function phraseId(text) {
-  let h = 0x811c9dc5;
-  for (const c of new TextEncoder().encode(text)) h = Math.imul(h ^ c, 0x01000193) >>> 0;
-  return "phrase:" + h.toString(16).padStart(8, "0");
-}
+const phraseId = (text) => "phrase:" + textHash(text);
 const phrasesOf = (config) => (Array.isArray(config.sentences) ? config.sentences : []);
 
 /** Réglages de la mission, vérifiés. wrong(message) refuse la demande. */

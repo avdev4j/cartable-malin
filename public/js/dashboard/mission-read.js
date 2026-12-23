@@ -2,6 +2,10 @@
 import { t, tn } from "../i18n.js";
 import { readPhoto } from "../ocr.js";
 import { READ_DEFAULTS, readPages, renderPage } from "../reading.js";
+import { recordWords } from "../recordall.js";
+import { pageKey, pageText } from "../sentence.js";
+import { api } from "../api.js";
+import { recorder } from "../audio.js";
 import { $, el, keepFocus } from "../util.js";
 import { countWords, updateCreateButton } from "./mission-form.js";
 import { state, wordLangChoice } from "./state.js";
@@ -63,9 +67,38 @@ function renderReadFormat() {
       el("input", { type: "checkbox", checked: !!f[k], onchange: (e) => set(k, e.target.checked) }), " " + t(label))));
   renderReadPreview();
 }
+// --- La voix du guide, une par page ----------------------------------------------------
+let voices = null; // page -> version ; pris au serveur à la première mission de lecture ouverte
+async function loadVoices() {
+  try { voices = await api.get("/api/read-voices"); } catch (_) { voices = voices || {}; }
+}
+/** Lire le texte à voix haute, page par page. L'enfant entend cette voix en touchant 🔊. */
+export async function recordPages(config, lang, onClose = () => {}) {
+  await loadVoices();
+  const url = (w) => `/api/read-voices/${w.id}/audio`;
+  // La même page deux fois dans le texte (un refrain) : un seul enregistrement.
+  const pages = [...new Map(readPages(config.text, config.format.chunk).map((p) => [pageKey(p), pageText(p)]))];
+  recordWords(pages.map(([id, text]) => ({ id, text, has_audio: !!voices[id], audio_v: voices[id] || 0 })), async () => { await loadVoices(); onClose(); }, {
+    unit: t("Partie"), show: (w) => w.text, lang, long: true, seconds: 180,
+    audioUrl: (w) => (w.has_audio ? `${url(w)}?v=${w.audio_v}` : null), putUrl: url, deleteUrl: url,
+  });
+}
+async function renderReadVoice() {
+  const box = $("session-read-voice");
+  if (!voices) await loadVoices();
+  const d = state.draft;
+  if (!d || d.kind !== "read") return;
+  const keys = [...new Set(readPages(d.config.text, d.config.format.chunk).map(pageKey))];
+  const n = keys.filter((k) => voices[k]).length;
+  box.classList.toggle("hidden", !keys.length || !recorder.supported);
+  $("session-read-voice-count").textContent = tn(n, "{n} partie enregistrée sur {total}", "{n} parties enregistrées sur {total}", { total: keys.length });
+}
+export const recordDraft = () => recordPages(state.draft.config, state.draft.lang, renderReadVoice);
+
 export function renderReadPreview() {
   const d = state.draft;
   if (!d || d.kind !== "read") return;
+  renderReadVoice();
   const pages = readPages(d.config.text, d.config.format.chunk);
   const box = $("session-read-preview");
   if (!pages.length) { box.className = ""; box.replaceChildren(el("p", { className: "hint", textContent: t("Le texte apparaîtra ici.") })); return; }

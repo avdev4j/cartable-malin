@@ -15,8 +15,8 @@ export const recorder = (() => {
   return {
     supported,
     isRecording: (key) => !!active && (key == null || active.key === key),
-    /** onDone(blob) est appelé à l'arrêt, avec l'enregistrement. */
-    async start(key, onDone) {
+    /** onDone(blob) est appelé à l'arrêt, avec l'enregistrement. seconds : durée au plus ; long : son plus léger, pour une page de texte. */
+    async start(key, onDone, { seconds = 6, long = false } = {}) {
       if (active) this.stop();
       // iOS : la session audio est en « lecture seule » (playback) pour ignorer le mode silencieux ;
       // il faut la passer en « play-and-record » sinon le micro est refusé.
@@ -31,19 +31,25 @@ export const recorder = (() => {
       const type = pickType();
       let mr;
       try {
-        mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+        mr = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), ...(long ? { audioBitsPerSecond: 32000 } : {}) });
       } catch (_) {
         mr = new MediaRecorder(stream); // le navigateur choisit le format
       }
       const chunks = [];
-      mr.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
+      let size = 0;
+      mr.ondataavailable = (e) => {
+        if (!e.data || !e.data.size) return;
+        chunks.push(e.data);
+        size += e.data.size;
+        if (size > 950 * 1024 && active && active.mr === mr) this.stop(); // le serveur refuse plus de 1 Mo : on garde ce qui est dit
+      };
       mr.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         setAudioSession("playback");
         const blob = new Blob(chunks, { type: mr.mimeType || type || "audio/mp4" });
         onDone && onDone(blob.size > 0 ? blob : null);
       };
-      active = { mr, stream, key, timer: setTimeout(() => this.stop(), 6000) };
+      active = { mr, stream, key, timer: setTimeout(() => this.stop(), seconds * 1000) };
       mr.start(250);
     },
     stop() {

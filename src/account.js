@@ -99,13 +99,15 @@ export async function accountRoute(request, seg, m, env, parent) {
 /** Les voix enregistrées par le guide (mots et phrases de l'app) : nom de fichier et adresse, sans le son. */
 async function exportVoices(db, pid) {
   const ext = (type) => ({ "audio/mp4": "m4a", "audio/webm": "webm", "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/wav": "wav" }[type] || "audio");
-  const [words, phrases] = await db.batch([
+  const [words, phrases, pages] = await db.batch([
     db.prepare("SELECT id, text, audio_type, audio_v FROM words WHERE parent_id = ? AND audio IS NOT NULL ORDER BY text").bind(pid),
     db.prepare("SELECT key, audio_type, v FROM phrases WHERE parent_id = ? ORDER BY key").bind(pid),
+    db.prepare("SELECT key, audio_type, v FROM read_voices WHERE parent_id = ? ORDER BY key").bind(pid),
   ]);
   return [
     ...words.results.map((w) => ({ word_id: w.id, text: w.text, file: `mots/${w.text.replace(/[^\p{L}\p{N}' -]/gu, "_")}-${w.id.slice(0, 8)}.${ext(w.audio_type)}`, url: `/api/words/${w.id}/audio?v=${w.audio_v}` })),
     ...phrases.results.map((p) => ({ phrase: p.key, file: `phrases/${p.key}.${ext(p.audio_type)}`, url: `/api/phrases/${p.key}/audio?v=${p.v}` })),
+    ...pages.results.map((p) => ({ page: p.key, file: `lectures/${p.key}.${ext(p.audio_type)}`, url: `/api/read-voices/${p.key}/audio?v=${p.v}` })),
   ];
 }
 
@@ -136,6 +138,7 @@ export async function deleteGuide(db, pid) {
       db.prepare("DELETE FROM passkeys WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM api_tokens WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM phrases WHERE parent_id = ?").bind(pid),
+      db.prepare("DELETE FROM read_voices WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM catalog_hidden WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM parents WHERE id = ?").bind(pid),
     ]);

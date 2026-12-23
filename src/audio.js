@@ -112,7 +112,7 @@ const AUDIO_TYPE = /^audio\/[a-z0-9.+-]{1,40}$/;
  * Lit un enregistrement envoyé par le guide : type audio, 1 Mo au plus, et quota par compte
  * (la base gratuite de Cloudflare est partagée par tous les guides).
  */
-export async function readAudio(request, db, pid, { word, phrase }) {
+export async function readAudio(request, db, pid, { word, phrase, page }) {
   const type = (request.headers.get("Content-Type") || "audio/mp4").split(";")[0].trim().toLowerCase();
   if (!AUDIO_TYPE.test(type)) fail(400, "Format audio invalide");
   if (Number(request.headers.get("Content-Length")) > MAX_AUDIO_BYTES) fail(413, "Enregistrement trop long");
@@ -121,10 +121,12 @@ export async function readAudio(request, db, pid, { word, phrase }) {
   if (buf.byteLength > MAX_AUDIO_BYTES) fail(413, "Enregistrement trop long");
   // Place déjà prise, sans compter l'enregistrement qui sera remplacé. D1 donne aussi la taille de toute la base.
   const { results, meta } = await db.prepare(
-    `SELECT (SELECT COALESCE((SELECT LENGTH(audio) FROM words WHERE id = ?2), (SELECT LENGTH(audio) FROM phrases WHERE parent_id = ?1 AND key = ?3), 0)) AS old,
+    `SELECT (SELECT COALESCE((SELECT LENGTH(audio) FROM words WHERE id = ?2), (SELECT LENGTH(audio) FROM phrases WHERE parent_id = ?1 AND key = ?3),
+              (SELECT LENGTH(audio) FROM read_voices WHERE parent_id = ?1 AND key = ?4), 0)) AS old,
             (SELECT COALESCE(SUM(LENGTH(audio)), 0) FROM words WHERE parent_id = ?1 AND audio IS NOT NULL AND id <> ?2)
-          + (SELECT COALESCE(SUM(LENGTH(audio)), 0) FROM phrases WHERE parent_id = ?1 AND key <> ?3) AS n`)
-    .bind(pid, word || "", phrase || "").all();
+          + (SELECT COALESCE(SUM(LENGTH(audio)), 0) FROM phrases WHERE parent_id = ?1 AND key <> ?3)
+          + (SELECT COALESCE(SUM(LENGTH(audio)), 0) FROM read_voices WHERE parent_id = ?1 AND key <> ?4) AS n`)
+    .bind(pid, word || "", phrase || "", page || "").all();
   // Base presque pleine : refaire un enregistrement sans prendre plus de place reste possible.
   if (dbFull(meta && meta.size_after) && buf.byteLength > results[0].old) {
     log("db_almost_full", { size: meta.size_after });
@@ -137,7 +139,7 @@ export async function readAudio(request, db, pid, { word, phrase }) {
 // ---------------------------------------------------------------------------
 // Place prise par les voix
 // ---------------------------------------------------------------------------
-const VOICES = "SELECT parent_id, LENGTH(audio) AS size FROM words WHERE audio IS NOT NULL UNION ALL SELECT parent_id, LENGTH(audio) FROM phrases";
+const VOICES = "SELECT parent_id, LENGTH(audio) AS size FROM words WHERE audio IS NOT NULL UNION ALL SELECT parent_id, LENGTH(audio) FROM phrases UNION ALL SELECT parent_id, LENGTH(audio) FROM read_voices";
 
 /** Un guide : ce que prennent ses enregistrements, et sa limite. */
 export async function voiceSpace(db, pid) {

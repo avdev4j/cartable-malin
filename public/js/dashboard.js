@@ -6,7 +6,7 @@ import {
   renderWordPicker, stepPage, updateCreateButton,
 } from "./dashboard/mission-form.js";
 import { initSentences } from "./dashboard/mission-order.js";
-import { renderRead, renderReadCount, scanPage } from "./dashboard/mission-read.js";
+import { renderRead, renderReadCount, scanPage, recordDraft } from "./dashboard/mission-read.js";
 import { renderSessions } from "./dashboard/sessions.js";
 import { bankLang, bankWords, draftWords, filterWords, run, state, tagKey } from "./dashboard/state.js";
 import { renderTags, renderWordBank, upsertWord } from "./dashboard/words.js";
@@ -118,6 +118,7 @@ export function initDashboard() {
   $("session-cancel").addEventListener("click", () => { state.draft = null; renderSessionForm(); });
   initSentences();
   $("session-read-text").addEventListener("input", (e) => { state.draft.config.text = e.target.value; renderReadCount(); updateCreateButton(); });
+  $("session-read-record").addEventListener("click", recordDraft);
   $("session-read-scan").addEventListener("click", () => $("session-read-photo").click());
   $("session-read-photo").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) scanPage(f); });
   $("session-read-clear").addEventListener("click", async () => {
