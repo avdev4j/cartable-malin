@@ -124,3 +124,20 @@ test("mission du jour : les mots fragiles passent par les 3 étapes", async ({ p
   expect(d3.kind).toBe("spell");
   expect(d3.lists[0].words).toHaveLength(2);
 });
+
+test("parcours : une étape ajoutée après coup remet la mission à faire", async ({ page }) => {
+  await signup(page);
+  const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
+  const words = await (await page.request.get("/api/words")).json();
+  const steps = [{ kind: "choose", level: "help" }, { kind: "spell", level: "normal" }];
+  const mission = { child_id: child.id, name: "Parcours", kind: "path", word_ids: [words[0].id], config: { steps } };
+  const { id } = await (await page.request.post("/api/sessions", { data: mission })).json();
+  const plays = async () => (await (await page.request.get("/api/sessions")).json())[0].plays;
+  for (const step of [1, 2]) {
+    expect(await plays()).toBe(0);
+    await page.request.post(`/api/sessions/${id}/results`, { data: { list_id: `e${step}-part-1`, play_id: "p1", step, words: [{ word_id: words[0].id, success: true, attempts: 1 }] } });
+  }
+  expect(await plays()).toBe(1);
+  await page.request.patch(`/api/sessions/${id}`, { data: { ...mission, config: { steps: [...steps, { kind: "write", level: "normal" }] } } });
+  expect(await plays()).toBe(0);
+});

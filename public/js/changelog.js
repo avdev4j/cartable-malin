@@ -7,6 +7,19 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-23",
+    title: "Un suivi plus léger",
+    items: [
+      "📈 L'app garde un résumé par jour des réponses de chaque enfant. Elle peut servir à plus d'enfants le même jour sans atteindre la limite gratuite.",
+    ],
+    en: {
+      title: "Lighter progress tracking",
+      items: [
+        "📈 The app keeps a daily summary of each child's answers. More children can use it on the same day without reaching the free limit.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-23",
     title: "Une mission pour plusieurs enfants",
     items: [
       "👥 Une nouvelle mission peut être donnée à plusieurs enfants d'un coup. Chacun la joue dans son espace, avec ses propres statistiques.",

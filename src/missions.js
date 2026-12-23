@@ -3,6 +3,7 @@ import { cleanText, readPages } from "../public/js/sentence.js";
 import { phraseVersions } from "./audio.js";
 import { batched } from "./batched.js";
 import { childOut } from "./children.js";
+import { PLAYS } from "./daystats.js";
 import { body, cleanName, fail, json, underQuota } from "./http.js";
 import { homoConfig, homoItems } from "./homophones.js";
 import { orderConfig, orderItems } from "./order.js";
@@ -20,7 +21,7 @@ export async function sessionsRoute(request, seg, m, env, parent) {
   if (seg.length === 1 && m === "GET") {
     const { results } = await db.prepare(
       `SELECT s.id, s.child_id, s.name, s.mode, s.level, s.review, s.article, s.kind, s.config, s.word_ids, s.due_on, s.group_id, s.created_at,
-         (SELECT COUNT(DISTINCT r.play_id) FROM word_results r WHERE r.session_id = s.id AND ${FINISHED}) AS plays
+         ${PLAYS} AS plays
        FROM sessions s WHERE s.parent_id = ? ORDER BY s.created_at DESC`).bind(pid).all();
     const live = await liveWordIds(db, pid, results); // ignore les mots supprimés
     const paths = batched(db);
@@ -93,9 +94,6 @@ const SERIES = 10;
 /** Activités possibles pour une étape de parcours (jamais les tables : on ne mélange pas mots et calcul). */
 const STEP_KINDS = ["choose", "syllables", "missing", "spell", "write"];
 const MAX_STEPS = 4;
-/** Une partie de parcours est finie quand elle a des résultats à la dernière étape. */
-export const FINISHED = "(s.kind != 'path' OR r.step = json_array_length(json_extract(s.config, '$.steps')))";
-
 /** Étapes d'une mission : celles d'un parcours, ou null pour une mission simple. */
 export function pathSteps(s) {
   if (Array.isArray(s.steps)) return s.steps.length > 1 ? s.steps : null; // mission du jour
@@ -115,13 +113,15 @@ export const startOfDay = (t) => { const d = new Date(t); d.setUTCHours(2, 0, 0,
  */
 async function pathProgress(db, s, steps) {
   const since = s.daily ? startOfDay(Date.now()) : 0; // la mission du jour change chaque jour
+  // « + » choisit l'index : les réponses de la mission, ou celles de l'enfant depuis ce matin (« daily » sert à tous les enfants).
+  const mine = s.daily ? "child_id = ? AND +session_id = ?" : "+child_id = ? AND session_id = ?";
   const last = await db.prepare(
-    `SELECT play_id, MAX(step) AS step FROM word_results WHERE child_id = ? AND session_id = ? AND created_at >= ? AND step IS NOT NULL
+    `SELECT play_id, MAX(step) AS step FROM word_results WHERE ${mine} AND created_at >= ? AND step IS NOT NULL
      GROUP BY play_id ORDER BY MAX(created_at) DESC LIMIT 1`).bind(s.child_id, s.id, since).first();
   if (!last || !last.play_id) return { next: 1, play_id: null };
   const k = Math.min(last.step, steps.length);
-  const done = await db.prepare("SELECT COUNT(DISTINCT word_id) AS n FROM word_results WHERE child_id = ? AND session_id = ? AND play_id = ? AND step = ?")
-    .bind(s.child_id, s.id, last.play_id, k).first();
+  const done = await db.prepare(`SELECT COUNT(DISTINCT word_id) AS n FROM word_results WHERE ${mine} AND created_at >= ? AND play_id = ? AND step = ?`)
+    .bind(s.child_id, s.id, since, last.play_id, k).first();
   const ids = steps[k - 1].word_ids || JSON.parse(s.word_ids || "[]");
   const live = await db.prepare("SELECT COUNT(*) AS n FROM words WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))")
     .bind(s.parent_id, JSON.stringify(ids)).first(); // mots supprimés depuis : ils ne comptent plus

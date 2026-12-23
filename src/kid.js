@@ -1,6 +1,7 @@
 /* Accès enfant : connexion par code, ses missions, le jeu hors connexion, La Récré. */
 import { audioHeaders, PHRASE_KEYS, phraseAudio, phraseVersions, withRange } from "./audio.js";
 import { clientIp, giveBackAttempt, limitKey, takeAttempt } from "./auth.js";
+import { PLAYS } from "./daystats.js";
 import { childOut, cleanSettings, FAMILY_LEN, normCode } from "./children.js";
 import { batched } from "./batched.js";
 import { ownerKey, sha256, toHex } from "./crypto.js";
@@ -9,7 +10,7 @@ import { pageAudio } from "./voices.js";
 import { homoCount } from "./homophones.js";
 import { orderCount } from "./order.js";
 import { isSums } from "./sums.js";
-import { FINISHED, pathInfo, pathSteps, sessionPayload, stepParam } from "./missions.js";
+import { pathInfo, pathSteps, sessionPayload, stepParam } from "./missions.js";
 import { DAILY, dailyMultSession, dailySession, knownWords, MULT_BOXES, saveEval, saveResults, stickers } from "./results.js";
 import { catalog, cleanLang, liveWordIds, wordKey, wordOut } from "./words.js";
 
@@ -71,7 +72,7 @@ async function currentKid(request, env) {
 async function kidSessions(db, kid) {
   const { results } = await db.prepare(
     `SELECT s.id, s.name, s.mode, s.level, s.kind, s.config, s.word_ids, s.due_on, s.created_at,
-       (SELECT COUNT(DISTINCT r.play_id) FROM word_results r WHERE r.session_id = s.id AND ${FINISHED}) AS plays
+       ${PLAYS} AS plays
      FROM sessions s WHERE s.child_id = ? ORDER BY s.created_at DESC`).bind(kid.id).all();
   const live = await liveWordIds(db, kid.parent_id, results);
   const ds = await dailySession(db, kid);
