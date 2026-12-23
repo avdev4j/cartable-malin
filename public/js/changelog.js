@@ -7,6 +7,21 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-23",
+    title: "Page de confidentialité à jour",
+    items: [
+      "🔒 Elle dit maintenant ce qu'un assistant IA peut lire, ce qui reste sur l'appareil de l'enfant, et combien de temps dure une sauvegarde après un effacement.",
+      "🇬🇧 Elle existe aussi en anglais. Tu la trouves dans Mon compte et sur la page de connexion.",
+    ],
+    en: {
+      title: "Privacy page up to date",
+      items: [
+        "🔒 It now says what an AI assistant can read, what stays on the child's device, and how long a backup lasts after you erase something.",
+        "🇬🇧 It is also in English. You'll find it in My account and on the sign-in page.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-23",
     title: "Un bilan plus court",
     items: [
       "📋 La fiche de l'enfant commence par quelques lignes : ce qui progresse, ce qui bloque, et quoi faire ensuite.",
