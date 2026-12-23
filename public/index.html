@@ -42,6 +42,7 @@
   <link rel="modulepreload" href="/js/graphemes.js">
   <link rel="modulepreload" href="/js/dashboard.js">
   <link rel="modulepreload" href="/js/dashboard/children.js">
+  <link rel="modulepreload" href="/js/dashboard/draft-store.js">
   <link rel="modulepreload" href="/js/dashboard/mission-form.js">
   <link rel="modulepreload" href="/js/dashboard/mission-order.js">
   <link rel="modulepreload" href="/js/dashboard/mission-read.js">
@@ -245,7 +246,7 @@
       <button type="button" class="tab" data-tab="words">🔤 Mots et familles</button>
       <button id="tab-admin" type="button" class="tab hidden" data-tab="admin">🛡 Admin</button>
     </nav>
-    <p id="recovery-nudge" class="nudge hidden">🔑 Pense à créer ton code de secours, pour ne pas perdre ton compte si tu oublies ton mot de passe. <a href="#/account">Le créer</a></p>
+    <p id="recovery-nudge" class="nudge hidden"></p>
 
     <div id="panel-sessions" class="panel">
       <section id="getting-started" class="card getting-started hidden" aria-labelledby="gs-title"></section>
@@ -256,6 +257,7 @@
           <button id="new-session-btn" type="button" class="btn btn-go">+ Nouvelle mission</button>
         </div>
         <p id="sessions-missing" class="hint hidden"></p>
+        <section id="session-drafts" class="drafts hidden" aria-label="Missions commencées"></section>
         <form id="session-form" class="session-form wizard hidden" novalidate>
           <h3 id="session-form-title">Nouvelle mission</h3>
           <ol id="session-stepper" class="wizard-steps"></ol>

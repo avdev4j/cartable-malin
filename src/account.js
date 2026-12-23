@@ -16,11 +16,15 @@ export async function accountRoute(request, seg, m, env, parent) {
   const pid = parent.id;
   if (seg[0] === "passkeys") return passkeyRoute(request, seg.slice(1), m, env, parent);
   if (seg[0] === "tokens") return tokensRoute(request, seg.slice(1), m, env, parent);
+  if (seg[0] === "recovery" && seg[1] === "noted" && m === "POST") {
+    await db.prepare("UPDATE parents SET recovery_noted = 1 WHERE id = ? AND recovery_hash IS NOT NULL").bind(pid).run();
+    return json({ ok: true });
+  }
   if (seg[0] === "recovery" && m === "POST") {
     const b = await body(request);
     await checkPassword(env, pid, b.password);
     const recovery = newRecoveryCode();
-    await db.prepare("UPDATE parents SET recovery_hash = ? WHERE id = ?").bind(await sha256(normCode(recovery)), pid).run();
+    await db.prepare("UPDATE parents SET recovery_hash = ?, recovery_noted = 0 WHERE id = ?").bind(await sha256(normCode(recovery)), pid).run();
     return json({ recovery_code: recovery });
   }
   if (seg[0] === "first-password" && m === "POST") {
@@ -34,7 +38,7 @@ export async function accountRoute(request, seg, m, env, parent) {
     const recovery = newRecoveryCode();
     const keep = await sha256(getCookie(request, SESSION_COOKIE) || "");
     await db.batch([
-      db.prepare("UPDATE parents SET pass_hash = ?, salt = ?, recovery_hash = ?, must_reset = 0 WHERE id = ?")
+      db.prepare("UPDATE parents SET pass_hash = ?, salt = ?, recovery_hash = ?, recovery_noted = 0, must_reset = 0 WHERE id = ?")
         .bind(await hashPassword(password, salt), salt, await sha256(normCode(recovery)), pid),
       db.prepare("DELETE FROM auth_sessions WHERE parent_id = ? AND token_hash <> ?").bind(pid, keep),
       db.prepare("DELETE FROM known_devices WHERE parent_id = ? AND token_hash <> ?").bind(pid, await deviceHash(request)),
@@ -51,7 +55,7 @@ export async function accountRoute(request, seg, m, env, parent) {
     // passkeys, assistants IA). Le guide reçoit un nouveau code de secours.
     const recovery = newRecoveryCode();
     await db.batch([
-      db.prepare("UPDATE parents SET pass_hash = ?, salt = ?, recovery_hash = ? WHERE id = ?")
+      db.prepare("UPDATE parents SET pass_hash = ?, salt = ?, recovery_hash = ?, recovery_noted = 0 WHERE id = ?")
         .bind(await hashPassword(cleanPassword(b.new_password), salt), salt, await sha256(normCode(recovery)), pid),
       db.prepare("DELETE FROM passkeys WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM oauth_codes WHERE parent_id = ?").bind(pid),

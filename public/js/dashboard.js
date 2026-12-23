@@ -5,6 +5,7 @@ import {
   contentReady, enterWord, enterWords, missionPages, newDraft, renderDue, renderKind, renderOptionsSummary, renderSessionForm, renderSessionNext, renderSteps, renderSylField,
   renderWordPicker, stepPage, updateCreateButton,
 } from "./dashboard/mission-form.js";
+import { forgetDraft, keepDraft, saveNow } from "./dashboard/draft-store.js";
 import { initHomophones } from "./dashboard/mission-homophones.js";
 import { initSentences } from "./dashboard/mission-order.js";
 import { renderRead, renderReadCount, scanPage, recordDraft } from "./dashboard/mission-read.js";
@@ -103,6 +104,7 @@ export function initDashboard() {
 
   // Sessions
   $("new-session-btn").addEventListener("click", () => {
+    saveNow();
     state.draft = state.draft && !state.draft.id ? null : newDraft();
     state.next = null;
     renderSessionNext();
@@ -130,7 +132,14 @@ export function initDashboard() {
   $("session-sum-max").addEventListener("change", (e) => { state.draft.config.sum_max = Number(e.target.value); renderKind(); });
   $("session-carry").addEventListener("change", (e) => { state.draft.config.carry = e.target.checked; renderOptionsSummary(); });
   $("session-mult-help").addEventListener("change", (e) => { state.draft.level = e.target.checked ? "help" : "normal"; renderOptionsSummary(); });
-  $("session-cancel").addEventListener("click", () => { state.draft = null; renderSessionForm(); });
+  $("session-cancel").addEventListener("click", () => {
+    saveNow();
+    state.draft = null;
+    renderSessionForm();
+    const box = $("session-drafts");
+    if (!box.classList.contains("hidden")) { box.scrollIntoView({ block: "nearest" }); box.querySelector("button").focus({ preventScroll: true }); }
+  });
+  for (const type of ["input", "change", "click"]) $("session-form").addEventListener(type, () => keepDraft());
   initSentences();
   initHomophones();
   $("session-read-text").addEventListener("input", (e) => { state.draft.config.text = e.target.value; renderReadCount(); updateCreateButton(); });
@@ -197,6 +206,7 @@ export function initDashboard() {
       toast(t("Mission créée 🎉"), "good");
       state.next = { id: s.id, child_id: d.child_id };
     }
+    forgetDraft(d);
     state.draft = null;
     showDashboard("sessions");
   });

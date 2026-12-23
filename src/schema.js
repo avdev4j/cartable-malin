@@ -9,7 +9,7 @@ import { wordKey } from "./words.js";
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 23;
+const SCHEMA_VERSION = 24;
 
 export async function ensureSchema(env) {
   if (schemaReady) return;
@@ -284,5 +284,9 @@ async function migrate(db, version) {
   if (version < 23) {
     // Le nettoyage des essais passés ne parcourt plus toute la table.
     await tryRun("CREATE INDEX IF NOT EXISTS attempts_reset ON attempts(reset_at)");
+  }
+  if (version < 24) {
+    // 0 : un code de secours a été donné, et le guide n'a pas encore dit qu'il l'a noté. Les comptes d'avant ne sont pas dérangés.
+    await tryRun("ALTER TABLE parents ADD COLUMN recovery_noted INTEGER NOT NULL DEFAULT 1");
   }
 }
