@@ -51,7 +51,10 @@ export function showListResults() {
   $("result-mascot").textContent = ["🦉", "🏆", "🌈", "🚀", "💪", "🎉"][Math.floor(Math.random() * 6)];
   $("result-score").textContent = t(ratio === 1
     ? { spell: "Tu as reconstruit tous les mots. 🌟", missing: "Tu as trouvé toutes les lettres. 🌟", choose: "Tu as trouvé tous les bons mots. 🌟", syllables: "Tu as assemblé tous les mots. 🌟", write: "Tu as bien écrit tous les mots. 🌟", order: "Toutes tes phrases sont dans l'ordre. 🌟", homophones: "Tu as choisi tous les bons mots. 🌟", mult: "Tous tes calculs sont justes. 🌟" }[play.kind]
-    : play.kind === "mult" ? "Tu as bien travaillé. Regardons les calculs ensemble." : isSentence() ? "Tu as bien travaillé. Regardons les phrases ensemble." : "Tu as bien travaillé. Regardons les mots ensemble.");
+    : "Tu as bien travaillé.");
+  // Les réponses restent repliées : l'écran tient sur un téléphone, et l'enfant les ouvre s'il le souhaite.
+  $("result-more").open = false;
+  $("result-more-title").textContent = play.kind === "mult" ? t("👀 Regarder les calculs") : isSentence() ? t("👀 Regarder les phrases") : t("👀 Regarder les mots");
   const list = $("result-list");
   list.innerHTML = "";
   run.results.forEach((r) => {
@@ -88,7 +91,7 @@ export function showListResults() {
 
   const nextSeries = play.lists.slice(play.listIndex + 1).some((l) => l.words.length);
   $("fix-btn").classList.toggle("hidden", good === total);
-  $("fix-btn").textContent = play.kind === "mult" ? t("✏️ Refaire les calculs ratés") : isSentence() ? t("✏️ Refaire les phrases ratées") : t("✏️ Refaire les mots ratés");
+  $("fix-btn").textContent = play.kind === "mult" ? t("✏️ Refaire les calculs difficiles") : isSentence() ? t("✏️ Refaire les phrases difficiles") : t("✏️ Refaire les mots difficiles");
   $("next-btn").textContent = nextSeries ? t("➡ Série suivante") : t("🏁 Terminer");
   show("screen-results");
   sfx.end();

@@ -98,7 +98,17 @@ export function wordRow(chars, word, answer, ok, label) {
     }
   });
   // Sons en blocs sur le bon mot (mot modèle, correction) ; pas sur la réponse de l'enfant.
-  row.append(...(gphOn() && !answer ? gphGroup(items, gphMarks(word.text, wordLang(word), word.silent, word.graphemes)) : items.map((x) => x[1])));
+  const marks = gphOn() && !answer ? gphMarks(word.text, wordLang(word), word.silent, word.graphemes) : null;
+  // La ligne ne se coupe qu'entre deux mots : les lettres d'un mot restent ensemble, plus serrées s'il est long.
+  const isGap = (x) => x && x[1].className === "mini-gap";
+  for (let i = 0; i < items.length;) {
+    if (isGap(items[i])) { row.append(items[i++][1]); continue; }
+    let end = i;
+    while (end < items.length && !isGap(items[end])) end++;
+    const part = items.slice(i, end);
+    row.append(el("span", { className: "result-part" + (part.length > 7 ? " long" : "") }, ...(marks ? gphGroup(part, marks) : part.map((x) => x[1]))));
+    i = end;
+  }
   wrap.appendChild(row);
   return wrap;
 }

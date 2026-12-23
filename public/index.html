@@ -637,14 +637,17 @@
       <p class="score say-row"><span id="result-score"></span> <button type="button" class="btn-say" data-say="result-title result-score" aria-label="Écouter">🔈</button></p>
       <p id="sticker-new" class="sticker-new hidden"></p>
     </header>
-    <div class="card">
-      <ul id="result-list" class="result-list"></ul>
-    </div>
     <div class="result-actions">
       <button id="next-btn" class="btn btn-giant btn-go">➡ Suite</button>
-      <button id="fix-btn" class="btn btn-big btn-secondary">✏️ Corriger les mots ratés</button>
-      <button id="retry-btn" class="btn btn-big btn-primary">🔁 Tout réessayer</button>
-      <button id="results-quit-btn" class="btn btn-big btn-ghost">Arrêter la mission</button>
+      <button id="fix-btn" class="btn btn-big btn-secondary">✏️ Refaire les mots difficiles</button>
+    </div>
+    <details id="result-more" class="fold result-more">
+      <summary id="result-more-title">👀 Regarder les mots</summary>
+      <ul id="result-list" class="result-list"></ul>
+    </details>
+    <div class="result-actions result-actions-small">
+      <button id="retry-btn" class="btn btn-small btn-ghost">🔁 Tout réessayer</button>
+      <button id="results-quit-btn" class="btn btn-small btn-ghost">Arrêter la mission</button>
     </div>
   </section>
 
