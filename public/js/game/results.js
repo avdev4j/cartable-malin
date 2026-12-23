@@ -3,7 +3,7 @@ import { confetti, sfx } from "../audio.js";
 import { startPlay } from "../game.js";
 import { t } from "../i18n.js";
 import { sayText } from "../say.js";
-import { $, displayText, el, FEELINGS, show, stickerFor } from "../util.js";
+import { $, displayText, el, FEELINGS, show, stickerFor, toast } from "../util.js";
 import { cheer } from "./feedback.js";
 import { wordRow } from "./letters.js";
 import { clearPause } from "./pause.js";
@@ -41,7 +41,7 @@ export function showListResults() {
           el("span", { textContent: " " + t("Nouvel autocollant pour ton album !") }));
         box.classList.remove("hidden");
       }
-    }).catch(() => {});
+    }).catch((err) => { if (err.status === 429) toast(err.message); }); // partie jouée depuis l'espace du guide, limite du jour atteinte
   }
 
   $("sticker-new").classList.add("hidden");

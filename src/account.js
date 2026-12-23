@@ -140,7 +140,7 @@ export async function deleteGuide(db, pid) {
       db.prepare("DELETE FROM phrases WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM read_voices WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM catalog_hidden WHERE parent_id = ?").bind(pid),
-      db.prepare("DELETE FROM attempts WHERE key IN (?1, ?2, ?3)").bind("pw:" + pid, "kid-family:" + pid, "tts:" + pid),
+      db.prepare("DELETE FROM attempts WHERE key IN (?1, ?2, ?3, ?4)").bind("pw:" + pid, "kid-family:" + pid, "tts:" + pid, "answers:" + pid),
       db.prepare("DELETE FROM parents WHERE id = ?").bind(pid),
     ]);
 }
