@@ -1,5 +1,5 @@
 /* Missions : contenu à jouer, parcours, tables, lecture, vérification avant l'enregistrement. */
-import { readPages } from "../public/js/sentence.js";
+import { cleanText, readPages } from "../public/js/sentence.js";
 import { phraseVersions } from "./audio.js";
 import { childOut } from "./children.js";
 import { body, cleanName, fail, json, underQuota } from "./http.js";
@@ -213,10 +213,9 @@ async function readOut(db, pid, config, wordsBase) {
   const text = String(config.text || ""), format = readFormat(config.format);
   return { text, lang: config.lang === "en" ? "en" : "fr", format, voices: await pageVoices(db, pid, readPages(text, format.chunk)), voices_base: wordsBase.replace(/words$/, "read-voices") };
 }
-/** Texte à lire : retours à la ligne unifiés, caractères de contrôle retirés, pas plus de 2 lignes vides de suite. */
+/** Le texte à lire, nettoyé et vérifié. */
 function readText(v) {
-  const text = String(typeof v === "string" ? v : "").normalize("NFC").replace(/\r\n?/g, "\n")
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  const text = cleanText(v);
   if (!text) fail(400, "Colle ou scanne un texte à lire");
   if (text.length > MAX_READ_TEXT) fail(400, "Le texte est trop long (6 000 caractères au plus)");
   return text;

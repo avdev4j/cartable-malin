@@ -1,7 +1,7 @@
 /* Enregistrer sa voix pour plusieurs mots à la suite : un mot à l'écran, 🎙 puis « Suivant ». */
 import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
-import { el, displayText, toast, trapFocus } from "./util.js";
+import { askConfirm, el, displayText, toast, trapFocus } from "./util.js";
 import { t } from "./i18n.js";
 
 const wordUrl = (w) => (w.has_audio ? `/api/words/${w.id}/audio?v=${w.audio_v}` : null);
@@ -24,15 +24,17 @@ export function recordWords(words, onClose, opts = {}) {
   let done = 0;
   const overlay = el("div", { className: "overlay", role: "dialog", "aria-modal": "true", "aria-label": t("Enregistrer ma voix") });
   const close = () => {
-    recorder.stop();
+    recorder.cancel(); // fermer pendant un enregistrement : il est abandonné, l'ancienne voix reste
     speech.stop();
     release();
     overlay.remove();
     document.removeEventListener("keydown", onKey);
+    window.removeEventListener("hashchange", close);
     onClose && onClose(done);
   };
   const onKey = (e) => { if (e.key === "Escape") close(); };
   document.addEventListener("keydown", onKey);
+  window.addEventListener("hashchange", close);
 
   function render() {
     const w = words[i];
@@ -50,10 +52,11 @@ export function recordWords(words, onClose, opts = {}) {
           onclick: () => toggle(w),
         }),
         el("button", {
-          type: "button", className: "btn btn-big btn-secondary", textContent: "🔊", "aria-label": t("Écouter"),
+          type: "button", className: "btn btn-big btn-secondary", textContent: "🔊", "aria-label": t("Écouter"), disabled: recording,
           onclick: () => speech.say(w.text, { audioUrl: audioUrl(w), lang: langOf(w) }),
         }),
         opts.deleteUrl && w.has_audio && !recording ? el("button", { type: "button", className: "btn btn-small btn-del-text", textContent: t("🗑 Effacer ma voix"), onclick: () => remove(w) }) : null),
+      w.unsent && !recording ? el("div", { className: "record-actions" }, el("button", { type: "button", className: "btn btn-secondary", textContent: t("🔁 Envoyer à nouveau"), onclick: () => send(w, w.unsent) })) : null,
       el("div", { className: "record-nav" },
         el("button", { type: "button", className: "btn btn-ghost", textContent: t("⬅ Précédent"), disabled: i === 0 || recording, onclick: () => { speech.stop(); i--; render(); } }),
         el("button", {
@@ -66,7 +69,25 @@ export function recordWords(words, onClose, opts = {}) {
     if (!overlay.contains(document.activeElement)) box.querySelector(".btn-mic")?.focus({ preventScroll: true });
   }
 
+  /** Envoi refusé ou sans réseau : l'enregistrement reste là, pour l'envoyer à nouveau sans relire. */
+  async function send(w, blob) {
+    try {
+      const r = await api.put(putUrl(w), blob);
+      if (!w.has_audio) done++;
+      w.has_audio = true;
+      w.audio_v = r.audio_v;
+      w.unsent = null;
+    } catch (err) {
+      w.unsent = blob;
+      toast(err.message, "bad");
+    }
+    if (!overlay.isConnected) return;
+    render();
+    if (!opts.long && !w.unsent) speech.say(w.text, { audioUrl: audioUrl(w), lang: langOf(w) });
+  }
+
   async function remove(w) {
+    if (!(await askConfirm(t("L'enfant entendra la voix de l'appareil à la place."), { title: t("Effacer ta voix ?"), ok: t("Effacer"), danger: true }))) return;
     try { await api.del(opts.deleteUrl(w)); } catch (err) { toast(err.message, "bad"); return; }
     speech.stop();
     w.has_audio = false;
@@ -79,15 +100,7 @@ export function recordWords(words, onClose, opts = {}) {
     try {
       await recorder.start("batch", async (blob) => {
         render();
-        if (!blob) return;
-        try {
-          const r = await api.put(putUrl(w), blob);
-          if (!w.has_audio) done++;
-          w.has_audio = true;
-          w.audio_v = r.audio_v;
-          render();
-          if (!opts.long) speech.say(w.text, { audioUrl: audioUrl(w), lang: langOf(w) });
-        } catch (err) { toast(err.message, "bad"); }
+        if (blob) await send(w, blob);
       }, { seconds: opts.seconds, long: opts.long });
       render();
     } catch (err) {

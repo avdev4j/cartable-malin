@@ -80,10 +80,33 @@ test("voix de lecture : dans l'espace de l'enfant et dans le formulaire", async 
   await page.click("#session-forward");
   await expect(page.locator("#session-read-voice-count")).toHaveText("1 partie enregistrée sur 2");
   await page.click("#session-read-record");
+  // Fermer pendant un nouvel enregistrement : l'ancienne voix reste.
+  const version = async () => (await (await page.request.get("/api/read-voices")).json())[first];
+  const before = await version();
+  await page.locator(".record-box .btn-mic").click();
+  await expect(page.locator(".record-box .btn-mic.recording")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".record-box")).toHaveCount(0);
+  expect(await version()).toBe(before);
+  await page.click("#session-read-record");
   await page.getByText("🗑 Effacer ma voix").click();
+  await page.getByRole("button", { name: "Effacer", exact: true }).click();
+  await expect(page.getByText("🗑 Effacer ma voix")).toHaveCount(0);
   await page.locator(".record-box").getByText("Fermer").click();
   await expect(page.locator("#session-read-voice-count")).toHaveText("0 partie enregistrée sur 2");
   await page.request.put(`/api/read-voices/${first}/audio`, audio());
+
+  // Texte collé avec des accents décomposés : la voix enregistrée avant de sauver est gardée.
+  await page.locator("#session-read-text").evaluate((x, v) => { x.value = v; x.dispatchEvent(new Event("input")); }, `${TEXT}\n\n${"L'élève rêve.".normalize("NFD")}`);
+  await page.click("#session-read-record");
+  for (let i = 0; i < 2; i++) await page.locator(".record-nav .btn-go").click();
+  await page.locator(".record-box .btn-mic").click();
+  await page.locator(".record-box .btn-mic.recording").click();
+  await expect(page.locator(".record-box")).toContainText("Ta voix est enregistrée");
+  await page.locator(".record-nav .btn-go").click();
+  await page.click("#session-create");
+  await expect(page.locator("#session-form")).toBeHidden();
+  expect(Object.keys(await (await page.request.get("/api/read-voices")).json()).sort()).toEqual([first, keys("L'élève rêve.")[0]].sort());
 
   const { access_code, family_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
   const kid = await browser.newPage({ baseURL: testInfo.project.use.baseURL, extraHTTPHeaders: { "CF-Connecting-IP": "192.0.2.77" } });

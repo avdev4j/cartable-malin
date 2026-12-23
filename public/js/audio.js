@@ -8,7 +8,8 @@ function setAudioSession(type) {
 
 /** Micro : un toucher pour démarrer, un toucher pour arrêter (arrêt auto après 6 s). */
 export const recorder = (() => {
-  let active = null; // { mr, stream, key, timer, onDone }
+  let active = null; // { mr, stream, key, timer }
+  let turn = 0; // un abandon pendant que le micro s'ouvre : il est refermé dès qu'il arrive
   const supported = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
   const pickType = () =>
     ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg"].find((t) => MediaRecorder.isTypeSupported?.(t)) || "";
@@ -18,6 +19,7 @@ export const recorder = (() => {
     /** onDone(blob) est appelé à l'arrêt, avec l'enregistrement. seconds : durée au plus ; long : son plus léger, pour une page de texte. */
     async start(key, onDone, { seconds = 6, long = false } = {}) {
       if (active) this.stop();
+      const mine = ++turn;
       // iOS : la session audio est en « lecture seule » (playback) pour ignorer le mode silencieux ;
       // il faut la passer en « play-and-record » sinon le micro est refusé.
       setAudioSession("play-and-record");
@@ -28,6 +30,7 @@ export const recorder = (() => {
         setAudioSession("playback");
         throw err;
       }
+      if (mine !== turn) { stream.getTracks().forEach((t) => t.stop()); setAudioSession("playback"); return; }
       const type = pickType();
       let mr;
       try {
@@ -51,6 +54,14 @@ export const recorder = (() => {
       };
       active = { mr, stream, key, timer: setTimeout(() => this.stop(), seconds * 1000) };
       mr.start(250);
+    },
+    /** Arrête sans garder l'enregistrement en cours. */
+    cancel() {
+      turn++;
+      if (!active) return;
+      const { mr, stream } = active;
+      mr.onstop = () => { stream.getTracks().forEach((t) => t.stop()); setAudioSession("playback"); };
+      this.stop();
     },
     stop() {
       if (!active) return;

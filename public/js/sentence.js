@@ -78,6 +78,11 @@ export function readPages(text, chunk = "para") {
   return pars.map((p) => [p]);
 }
 
+/** Texte à lire : retours à la ligne unifiés, caractères de contrôle retirés, pas plus de 2 lignes vides de suite.
+ *  Même nettoyage dans l'app et sur le serveur : l'identifiant d'une page doit être le même des deux côtés. */
+export const cleanText = (v) => String(typeof v === "string" ? v : "").normalize("NFC").replace(/\r\n?/g, "\n")
+  .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+
 /** Les découpes possibles d'un texte à lire. */
 export const CHUNKS = ["all", "para", "sentence"];
 
