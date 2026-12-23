@@ -50,8 +50,8 @@ export function showListResults() {
   $("result-title").textContent = ratio === 1 ? t("Tout est juste !") : cheer();
   $("result-mascot").textContent = ["🦉", "🏆", "🌈", "🚀", "💪", "🎉"][Math.floor(Math.random() * 6)];
   $("result-score").textContent = t(ratio === 1
-    ? { spell: "Tu as reconstruit tous les mots. 🌟", missing: "Tu as trouvé toutes les lettres. 🌟", choose: "Tu as trouvé tous les bons mots. 🌟", syllables: "Tu as assemblé tous les mots. 🌟", write: "Tu as bien écrit tous les mots. 🌟", mult: "Tous tes calculs sont justes. 🌟" }[play.kind]
-    : play.kind === "mult" ? "Tu as bien travaillé. Regardons les calculs ensemble." : "Tu as bien travaillé. Regardons les mots ensemble.");
+    ? { spell: "Tu as reconstruit tous les mots. 🌟", missing: "Tu as trouvé toutes les lettres. 🌟", choose: "Tu as trouvé tous les bons mots. 🌟", syllables: "Tu as assemblé tous les mots. 🌟", write: "Tu as bien écrit tous les mots. 🌟", order: "Toutes tes phrases sont dans l'ordre. 🌟", mult: "Tous tes calculs sont justes. 🌟" }[play.kind]
+    : play.kind === "mult" ? "Tu as bien travaillé. Regardons les calculs ensemble." : play.kind === "order" ? "Tu as bien travaillé. Regardons les phrases ensemble." : "Tu as bien travaillé. Regardons les mots ensemble.");
   const list = $("result-list");
   list.innerHTML = "";
   run.results.forEach((r) => {
@@ -62,12 +62,12 @@ export function showListResults() {
     icon.textContent = r.success ? "✅" : r.skipped ? "⏭" : "🔁";
     li.appendChild(icon);
     const chars = displayText(r.word.text);
-    if (r.word.prompt || play.kind === "choose" || (play.kind === "write" && r.chosen && !r.success)) {
+    if (r.word.prompt || play.kind === "choose" || play.kind === "order" || (play.kind === "write" && r.chosen && !r.success)) {
       // Tables et bon mot parmi 3 : l'énoncé, la bonne réponse et, si besoin, la réponse donnée.
       const good = r.word.prompt ? r.word.solved : chars.join("");
       li.appendChild(el("div", { className: "result-choice" },
         el("span", { className: "result-choice-good", textContent: good }),
-        r.chosen && !r.success ? el("span", { className: "result-label" }, t("Ta réponse : "), el("span", { className: "err-got", textContent: r.word.prompt ? r.chosen : displayText(r.chosen).join("") })) : null,
+        r.chosen && !r.success ? el("span", { className: "result-label" }, t("Ta réponse : "), el("span", { className: "err-got", textContent: r.word.prompt || play.kind === "order" ? r.chosen : displayText(r.chosen).join("") })) : null,
         r.skipped ? el("span", { className: "result-label", textContent: t("Passé") }) : null));
       list.appendChild(li);
       return;
@@ -88,7 +88,7 @@ export function showListResults() {
 
   const nextSeries = play.lists.slice(play.listIndex + 1).some((l) => l.words.length);
   $("fix-btn").classList.toggle("hidden", good === total);
-  $("fix-btn").textContent = play.kind === "mult" ? t("✏️ Refaire les calculs ratés") : t("✏️ Refaire les mots ratés");
+  $("fix-btn").textContent = play.kind === "mult" ? t("✏️ Refaire les calculs ratés") : play.kind === "order" ? t("✏️ Refaire les phrases ratées") : t("✏️ Refaire les mots ratés");
   $("next-btn").textContent = nextSeries ? t("➡ Série suivante") : t("🏁 Terminer");
   show("screen-results");
   sfx.end();

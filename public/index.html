@@ -29,6 +29,7 @@
   <link rel="modulepreload" href="/js/game/letters.js">
   <link rel="modulepreload" href="/js/game/model.js">
   <link rel="modulepreload" href="/js/game/mult.js">
+  <link rel="modulepreload" href="/js/game/order.js">
   <link rel="modulepreload" href="/js/game/pause.js">
   <link rel="modulepreload" href="/js/game/read.js">
   <link rel="modulepreload" href="/js/game/results.js">
@@ -42,6 +43,7 @@
   <link rel="modulepreload" href="/js/dashboard.js">
   <link rel="modulepreload" href="/js/dashboard/children.js">
   <link rel="modulepreload" href="/js/dashboard/mission-form.js">
+  <link rel="modulepreload" href="/js/dashboard/mission-order.js">
   <link rel="modulepreload" href="/js/dashboard/mission-read.js">
   <link rel="modulepreload" href="/js/dashboard/sessions.js">
   <link rel="modulepreload" href="/js/dashboard/state.js">
@@ -55,6 +57,7 @@
   <link rel="modulepreload" href="/js/ocr.js">
   <link rel="modulepreload" href="/js/passkey.js">
   <link rel="modulepreload" href="/js/reading.js">
+  <link rel="modulepreload" href="/js/sentence.js">
   <link rel="modulepreload" href="/js/admin.js">
   <link rel="modulepreload" href="/js/changelog.js">
   <link rel="modulepreload" href="/js/recre.js">
@@ -301,6 +304,15 @@
               <div id="session-mult-order" class="modes"></div>
             </div>
             <label id="session-mult-help-field" class="check"><input type="checkbox" id="session-mult-help"> <span id="session-mult-help-text"></span></label>
+          </div>
+          <div id="session-order" class="field hidden">
+            <div id="session-order-lang"></div>
+            <label for="session-order-text">Les phrases, une par ligne</label>
+            <p class="hint">De 3 à 12 mots par phrase, avec la majuscule et le point : ils aident l'enfant à trouver le début et la fin.</p>
+            <p class="hint">Choisis des phrases qui n'ont qu'un seul ordre possible. « Paul et Marie jouent. » marche aussi avec « Marie et Paul jouent. », et l'app compterait une erreur.</p>
+            <textarea id="session-order-text" class="read-input" maxlength="4000" placeholder="ex. Le petit chat dort sur le tapis."></textarea>
+            <p id="session-order-count" class="hint" role="status"></p>
+            <ul id="session-order-preview" class="order-preview" data-no-i18n></ul>
           </div>
           <div id="session-read" class="field hidden">
             <div id="session-read-lang"></div>

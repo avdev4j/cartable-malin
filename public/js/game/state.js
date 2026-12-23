@@ -28,7 +28,7 @@ const CHOICE_WRONG = { help: 1, normal: 2, advanced: 3 };
 export const choiceWrong = () => (play.path ? CHOICE_WRONG[play.level] ?? 2 : 2);
 
 /** Types de mission qui utilisent les cases et les tuiles ; les autres proposent 3 réponses. */
-export const SLOT_KINDS = ["spell", "missing", "syllables"];
+export const SLOT_KINDS = ["spell", "missing", "syllables", "order"];
 /** Types de mission avec l'ampoule au niveau « avec aide ». */
 export const HINT_KINDS = [...SLOT_KINDS, "write"];
 
@@ -43,6 +43,7 @@ export const INSTRUCTIONS = {
   hole: "Trouve le nombre qui manque.",
   hole_type: "Écris le nombre qui manque avec les chiffres.",
   mult_fill: "Remplis le premier groupe, puis copie-le autant de fois qu'il faut.",
+  order: "Range les mots pour faire une phrase.",
   read: "Lis le texte. Touche un mot pour l'entendre.",
 };
 

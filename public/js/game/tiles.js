@@ -3,9 +3,10 @@ import { sfx } from "../audio.js";
 import { t } from "../i18n.js";
 import { $, el, mirrorClass } from "../util.js";
 import { readFeedback, setFeedback } from "./feedback.js";
-import { gphOn } from "./letters.js";
+import { choiceLetters, gphOn } from "./letters.js";
+import { orderLayoutSize } from "./order.js";
 import { renderRound } from "./spell.js";
-import { play, round, SLOT_KINDS } from "./state.js";
+import { play, round, SLOT_KINDS, wordLang } from "./state.js";
 import { sylLayoutSize } from "./syllables.js";
 import { clearWrite, hintWrite } from "./write.js";
 
@@ -19,7 +20,7 @@ export function showDemo() {
   const tile = $("tray").querySelector(".tile");
   const slot = [...$("slots").querySelectorAll(".slot")].find((x) => !x.querySelector(".tile"));
   if (!tile || !slot) return;
-  const demoText = round.isSyl ? t("Touche une syllabe, ou fais-la glisser dans une case.") : t("Touche une lettre, ou fais-la glisser dans une case.");
+  const demoText = round.isOrder ? t("Touche un mot, ou fais-le glisser dans une case.") : round.isSyl ? t("Touche une syllabe, ou fais-la glisser dans une case.") : t("Touche une lettre, ou fais-la glisser dans une case.");
   setFeedback(demoText);
   const a = tile.getBoundingClientRect(), b = slot.getBoundingClientRect();
   const hand = el("div", { className: "demo-hand", "aria-hidden": "true", textContent: "👆" });
@@ -59,15 +60,15 @@ export function setHintReady(ready) {
   round.hintReady = ready;
   const b = $("hint-btn");
   b.classList.toggle("waiting", !ready);
-  b.setAttribute("aria-label", ready ? (round.write ? t("Indice : écrire la lettre suivante") : round.isSyl ? t("Indice : placer la syllabe suivante") : t("Indice : placer la lettre suivante")) : t("Indice : essaie d'abord, puis valide"));
+  b.setAttribute("aria-label", ready ? (round.write ? t("Indice : écrire la lettre suivante") : round.isOrder ? t("Indice : placer le mot suivant") : round.isSyl ? t("Indice : placer la syllabe suivante") : t("Indice : placer la lettre suivante")) : t("Indice : essaie d'abord, puis valide"));
 }
 
 export function giveHint() {
   if (!round || round.done) return;
   if (!round.hintReady) {
-    const msg = round.write ? t("Écris d'abord une lettre toi-même. Ensuite, l'ampoule pourra t'aider 💡") : round.isSyl ? t("Pose d'abord une syllabe toi-même. Ensuite, l'ampoule pourra t'aider 💡") : t("Pose d'abord une lettre toi-même. Ensuite, l'ampoule pourra t'aider 💡");
+    const msg = round.write ? t("Écris d'abord une lettre toi-même. Ensuite, l'ampoule pourra t'aider 💡") : round.isOrder ? t("Pose d'abord un mot toi-même. Ensuite, l'ampoule pourra t'aider 💡") : round.isSyl ? t("Pose d'abord une syllabe toi-même. Ensuite, l'ampoule pourra t'aider 💡") : t("Pose d'abord une lettre toi-même. Ensuite, l'ampoule pourra t'aider 💡");
     setFeedback(msg, "");
-    readFeedback(msg, round.isSyl || round.write ? null : "hint_wait");
+    readFeedback(msg, round.isSyl || round.isOrder || round.write ? null : "hint_wait");
     return;
   }
   if (round.write) return hintWrite();
@@ -102,6 +103,7 @@ export function isRight(k) {
 export function layoutSize() {
   if (!round) return;
   if (round.isSyl) return sylLayoutSize();
+  if (round.isOrder) return orderLayoutSize();
   const avail = Math.min(window.innerWidth, 980) - 40;
   const longest = Math.max(...round.word.text.split(" ").map((w) => Array.from(w).length));
   const perRow = Math.max(longest, 5);
@@ -116,7 +118,11 @@ export function layoutSize() {
 
 export function tileEl(tile, slotIndex) {
   const el = document.createElement("div");
-  if (tile.syl) {
+  if (tile.word) {
+    // Un mot de la phrase : une seule tuile, avec les aides de lecture de l'enfant (syllabes, b d p q, sons en blocs).
+    el.className = "tile word-tile";
+    el.append(...choiceLetters(tile.ch, wordLang(round.word), Array.from(tile.ch)));
+  } else if (tile.syl) {
     // Syllabe : une seule tuile, chaque lettre garde ses aides (muette grisée, b d p q en couleur).
     el.className = "tile syl-tile" + (tile.gph ? " gph-tile" : "") + (tile.target && gphOn() ? " gph-target" : "");
     Array.from(tile.ch).forEach((c, i) => el.appendChild(Object.assign(document.createElement("span"), {
@@ -130,7 +136,7 @@ export function tileEl(tile, slotIndex) {
   el.dataset.tile = tile.id;
   el.setAttribute("role", "button");
   const locked = slotIndex != null && round.locked[slotIndex];
-  el.setAttribute("aria-label", (tile.syl ? (tile.gph ? t("Son {ch}", { ch: tile.ch }) : t("Syllabe {ch}", { ch: tile.ch })) + (tile.silent.includes("1") ? t(" (avec une lettre muette)") : "") : t("Lettre {ch}", { ch: tile.ch }) + (tile.silent ? t(" (muette)") : ""))
+  el.setAttribute("aria-label", (tile.word ? t("Mot {ch}", { ch: tile.ch }) : tile.syl ? (tile.gph ? t("Son {ch}", { ch: tile.ch }) : t("Syllabe {ch}", { ch: tile.ch })) + (tile.silent.includes("1") ? t(" (avec une lettre muette)") : "") : t("Lettre {ch}", { ch: tile.ch }) + (tile.silent ? t(" (muette)") : ""))
     + (slotIndex != null ? t(", case {n}", { n: slotIndex + 1 }) : "") + (locked && !round.given.has(slotIndex) ? t(", bien placée") : ""));
   if (locked) {
     el.classList.add("locked");

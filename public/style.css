@@ -1162,6 +1162,14 @@ body.mirror-on .tile.syl-tile .mir-m { color: #8e44ad; }
 body.mirror-on .tile.syl-tile .mir-n { color: #00897b; }
 body.mirror-on .tile.syl-tile .silent[class*="mir-"] { color: var(--silent-ink); }
 body.spacing-on .tile.syl-tile { letter-spacing: .12em; }
+/* ---------- Remettre la phrase en ordre : une tuile par mot ---------- */
+.slots .slot-word:has(.word-slot) { justify-content: flex-start; gap: 14px 10px; }
+.slot.word-slot { width: auto; min-width: calc(var(--tile-size) * 1.4); }
+.slot.word-slot.filled { min-width: 0; }
+.tile.word-tile { width: auto; min-width: var(--tile-size); padding: 0 calc(var(--tile-size) * .2); white-space: pre; font-size: calc(var(--tile-size) * .58); }
+.order-preview { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 10px; }
+.order-preview li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.order-part { font-family: var(--font-letters); font-weight: 700; padding: 4px 10px; border: 2px solid #e0ddff; border-radius: 10px; background: #fff; }
 .result-syl { display: flex; flex-direction: column; gap: 4px; }
 .result-fixed { font-family: var(--font-letters); font-size: 24px; font-weight: 700; white-space: pre; }
 .mini.syl-mini { padding: 0 8px; }

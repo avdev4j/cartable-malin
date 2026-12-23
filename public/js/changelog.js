@@ -7,6 +7,23 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-23",
+    title: "Remettre une phrase en ordre",
+    items: [
+      "🧵 Nouvelle activité : « Remettre la phrase en ordre ». Tu écris les phrases, l'enfant range les mots avec le doigt.",
+      "✂️ Tu peux coller un texte : l'app le coupe en phrases et te montre les mots comme l'enfant les verra.",
+      "💡 Avec aide, la phrase est lue au début et une ampoule place le mot suivant.",
+    ],
+    en: {
+      title: "Put a sentence in order",
+      items: [
+        "🧵 New activity: « Put the sentence in order ». You write the sentences, the child moves the words into place with a finger.",
+        "✂️ You can paste a text: the app cuts it into sentences and shows you the words as the child will see them.",
+        "💡 With help, the sentence is read out at the start and a light bulb places the next word.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-23",
     title: "Additions, soustractions et tables à trou",
     items: [
       "➕ Nouvelle activité : « Additions et soustractions ». Tu choisis les opérations, jusqu'où vont les nombres (10, 20, 50 ou 100), et avec ou sans retenue.",

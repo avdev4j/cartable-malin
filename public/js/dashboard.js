@@ -5,12 +5,14 @@ import {
   contentReady, missionPages, newDraft, renderDue, renderKind, renderOptionsSummary, renderSessionForm, renderSessionNext, renderSteps, renderSylField,
   renderWordPicker, stepPage, updateCreateButton,
 } from "./dashboard/mission-form.js";
+import { initSentences } from "./dashboard/mission-order.js";
 import { renderRead, renderReadCount, scanPage } from "./dashboard/mission-read.js";
 import { renderSessions } from "./dashboard/sessions.js";
 import { bankLang, bankWords, draftWords, filterWords, run, state, tagKey } from "./dashboard/state.js";
 import { renderTags, renderWordBank, upsertWord } from "./dashboard/words.js";
 import { locale, t, tn } from "./i18n.js";
 import { recordWords } from "./recordall.js";
+import { sentenceLines } from "./sentence.js";
 import { $, askConfirm, isLetter, show, toast } from "./util.js";
 
 const TABS = ["sessions", "words", "tags", "children", "account", "admin", "news"];
@@ -114,6 +116,7 @@ export function initDashboard() {
   $("session-carry").addEventListener("change", (e) => { state.draft.config.carry = e.target.checked; renderOptionsSummary(); });
   $("session-mult-help").addEventListener("change", (e) => { state.draft.level = e.target.checked ? "help" : "normal"; renderOptionsSummary(); });
   $("session-cancel").addEventListener("click", () => { state.draft = null; renderSessionForm(); });
+  initSentences();
   $("session-read-text").addEventListener("input", (e) => { state.draft.config.text = e.target.value; renderReadCount(); updateCreateButton(); });
   $("session-read-scan").addEventListener("click", () => $("session-read-photo").click());
   $("session-read-photo").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) scanPage(f); });
@@ -165,8 +168,8 @@ export function initDashboard() {
       $("session-due").focus();
       return;
     }
-    const payload = { child_id: d.child_id, mode: d.mode, level: d.level, article: d.article, word_ids: d.kind === "read" ? [] : d.word_ids, name: d.name, due_on: d.due_on || null, kind: d.kind,
-      config: d.kind === "read" ? { text: d.config.text, lang: d.lang, format: d.config.format } : d.config };
+    const payload = { child_id: d.child_id, mode: d.mode, level: d.level, article: d.article, word_ids: d.kind === "read" || d.kind === "order" ? [] : d.word_ids, name: d.name, due_on: d.due_on || null, kind: d.kind,
+      config: d.kind === "read" ? { text: d.config.text, lang: d.lang, format: d.config.format } : d.kind === "order" ? { sentences: sentenceLines(d.sentences), lang: d.lang } : d.config };
     if (d.id) {
       await run(() => api.patch(`/api/sessions/${d.id}`, payload));
       toast(t("Mission modifiée"), "good");

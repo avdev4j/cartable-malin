@@ -2,6 +2,7 @@
  * et lignes repérées. Sert à l'enfant pendant la mission et à l'adulte pour l'aperçu. */
 import { el, syllableIndexes, mirrorClass } from "./util.js";
 import { graphemes } from "./graphemes.js";
+import { sentences } from "./sentence.js";
 
 /** Mise en forme par défaut d'un texte à lire. */
 export const READ_DEFAULTS = {
@@ -20,20 +21,6 @@ export function paragraphs(text) {
   return String(text || "").split(/\n[ \t]*\n/)
     .map((p) => p.split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n"))
     .filter(Boolean);
-}
-
-/** Phrases d'un paragraphe : coupées après . ! ? … (et les guillemets ou parenthèses qui suivent). */
-export function sentences(par) {
-  const out = [];
-  const re = /[^.!?…]*(?:[.!?…]+(?:[ \t]*[»"”)\]])*|$)/gu;
-  for (const m of par.matchAll(re)) {
-    // Un retour à la ligne entre deux phrases reste à la fin de la première.
-    if (out.length && /^[ \t]*\n/.test(m[0])) out[out.length - 1] += "\n";
-    const s = m[0].trim();
-    if (s) out.push(s);
-    if (m.index >= par.length) break;
-  }
-  return out.length ? out : [par];
 }
 
 /**

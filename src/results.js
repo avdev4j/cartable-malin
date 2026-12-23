@@ -2,6 +2,7 @@
 import { fail, json } from "./http.js";
 import { playedAt, playedOffline } from "./kid.js";
 import { pathSteps, startOfDay, stepSession } from "./missions.js";
+import { orderText } from "./order.js";
 import { parseSum, sumText } from "./sums.js";
 import { ownWordIds } from "./words.js";
 
@@ -23,7 +24,8 @@ export async function saveResults(db, s, b) {
   const playId = String(b.play_id || "").slice(0, 64) || null;
   const ops = [];
   const sticker = await stickers(db, s.child_id);
-  const hole = s.kind === "mult" && JSON.parse(s.config || "{}").hole === true; // tables à trou : « 7 × ? = 56 »
+  const config = JSON.parse(s.config || "{}");
+  const hole = s.kind === "mult" && config.hole === true; // tables à trou : « 7 × ? = 56 »
   words.forEach((w, i) => {
     if (s.kind === "read" && w.word_id === "read") {
       // Lecture d'un texte : une ligne par lecture, avec les mots que l'enfant a fait lire à voix haute.
@@ -37,16 +39,17 @@ export async function saveResults(db, s, b) {
       return;
     }
     const sum = parseSum(w.word_id);
-    if (sum) {
-      // Exercice qui n'est pas un mot : l'énoncé est gardé tel quel.
+    const phrase = s.kind === "order" ? orderText(config, w.word_id) : null;
+    if (sum || phrase) {
+      // Exercice qui n'est pas un mot : l'énoncé (ou la phrase) est gardé tel quel.
       ops.push(db.prepare(
         `INSERT INTO word_results (id, session_id, child_id, list_id, word_id, success, attempts, created_at,
            play_id, answer, hints, session_name, list_name, mode, level, skipped, item, offline)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .bind(crypto.randomUUID(), s.id, s.child_id, listId, String(w.word_id), w.success ? 1 : 0,
           Math.max(1, Math.min(99, Number(w.attempts) | 0)), now + i, playId,
-          typeof w.answer === "string" ? w.answer.slice(0, 20) : null, 0, s.name, String(b.list_name || "").slice(0, 60),
-          s.mode, s.level, w.skipped ? 1 : 0, sumText(sum, hole), offline));
+          typeof w.answer === "string" ? w.answer.slice(0, phrase ? 200 : 20) : null, phrase ? Math.max(0, Math.min(99, Number(w.hints) | 0)) : 0, s.name, String(b.list_name || "").slice(0, 60),
+          s.mode, s.level, w.skipped ? 1 : 0, phrase || sumText(sum, hole), offline));
       return;
     }
     ops.push(db.prepare(
