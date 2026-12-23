@@ -155,8 +155,15 @@ test("hors connexion : « Sortir » avec un réseau qui ne répond pas garde les
   await kid.locator(".confirm-ok").click();
   await kid.reload();
   await expect(kid.locator("#kid-sessions")).toContainText("Dictée");
-  // Le réseau revient : on peut sortir.
+  // Le serveur répond, mais en erreur : l'enfant reste, avec ses missions.
   await kid.unroute("**/api/**");
+  await kid.route("**/api/kid/logout", (r) => r.fulfill({ status: 500, json: {} }));
+  await kid.click("#kid-logout");
+  await kid.locator(".confirm-ok").click();
+  await expect(kid.locator("#toast")).toContainText("Erreur 500");
+  await expect(kid.locator("#kid-sessions")).toContainText("Dictée");
+  // Le réseau revient : on peut sortir.
+  await kid.unroute("**/api/kid/logout");
   await kid.click("#kid-logout");
   await kid.locator(".confirm-ok").click();
   await expect(kid.locator("#screen-kid-login")).toBeVisible();

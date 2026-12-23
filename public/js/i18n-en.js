@@ -179,6 +179,7 @@ export const EN = {
   "Certaines parties jouées sans internet ne sont pas encore envoyées. Si tu sors maintenant, elles seront perdues. Attends d'avoir internet pour sortir.":
     "Some games played without internet haven't been sent yet. If you leave now, they will be lost. Wait until you have internet to leave.",
   "Sortir quand même": "Leave anyway",
+  "D'accord": "OK",
   "Pas d'internet : tu ne peux pas sortir maintenant, car tu ne pourrais plus revenir. Attends qu'internet marche.":
     "No internet: you can't leave now, because you couldn't come back. Wait until the internet works.",
   "📴 Sans internet : chaque fois que {name} ouvre l'app avec internet, ses missions et La Récré sont gardées sur l'appareil. {name} peut ensuite y jouer sans réseau. Les résultats arrivent ici au retour d'internet. Sur iPhone ou iPad, ajoute l'app à l'écran d'accueil (bouton Partager, puis « Sur l'écran d'accueil »), sinon Safari peut effacer ces données après 7 jours sans ouverture.":

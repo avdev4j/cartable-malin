@@ -360,20 +360,30 @@ function clearPauses() {
 /** Sans internet, l'enfant qui sort perd ses missions et ne peut pas revenir : le code se vérifie en ligne. */
 const cannotLeave = () => askConfirm(t("Pas d'internet : tu ne peux pas sortir maintenant, car tu ne pourrais plus revenir. Attends qu'internet marche."), { ok: t("D'accord"), cancel: "" });
 
-$("kid-logout").addEventListener("click", async () => {
+async function kidLeave() {
   if (navigator.onLine === false) return cannotLeave();
   if (!(await askConfirm(t("Sortir ? Il faudra retaper le code pour revenir."), { ok: t("Sortir"), cancel: t("Rester") }))) return;
   // Des parties jouées sans internet attendent encore : sortir les effacerait.
   await flush();
-  if (isOffline() && await pending()) return cannotLeave();
-  if (await pending() && !(await askConfirm(t("Certaines parties jouées sans internet ne sont pas encore envoyées. Si tu sors maintenant, elles seront perdues. Attends d'avoir internet pour sortir."), { ok: t("Sortir quand même"), cancel: t("Rester"), danger: true }))) return;
-  try { await api.post("/api/kid/logout", {}, { timeout: 8000 }); } catch (err) { if (err.status === 0) return cannotLeave(); }
+  const waiting = await pending();
+  if (waiting && isOffline()) return cannotLeave();
+  if (waiting && !(await askConfirm(t("Certaines parties jouées sans internet ne sont pas encore envoyées. Si tu sors maintenant, elles seront perdues. Attends d'avoir internet pour sortir."), { ok: t("Sortir quand même"), cancel: t("Rester"), danger: true }))) return;
+  try { await api.post("/api/kid/logout", {}, { timeout: 8000 }); } catch (err) {
+    if (err.status === 0) return cannotLeave();
+    return toast(err.message, "bad"); // toujours connecté : on ne vide pas l'appareil
+  }
   await clearOffline();
   await clearSavedVoices();
   clearPauses();
   kid = null;
   applyChildSettings(null);
   location.hash = "#/enfant";
+}
+let leaving = false; // un réseau lent peut faire attendre : un seul essai à la fois
+$("kid-logout").addEventListener("click", async () => {
+  if (leaving) return;
+  leaving = true;
+  try { await kidLeave(); } finally { leaving = false; }
 });
 
 // Hors connexion : un bandeau sur les écrans de l'enfant tant que le réseau ne répond pas.
