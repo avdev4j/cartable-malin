@@ -1,7 +1,7 @@
 // Révisions des calculs, stats séparées, album gardé, lecture reprise, export complet, écran de jeu sur téléphone.
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
-import { signup, trackErrors, acceptDialogs } from "./helpers.mjs";
+import { signup, trackErrors, acceptDialogs, openFolds } from "./helpers.mjs";
 
 async function family(page, texts = []) {
   await signup(page);
@@ -42,6 +42,7 @@ test("calculs ratés : ils reviennent dans « Calculs du jour », à part des mo
   expect(st.mult_due_today).toBe(0);
 
   await page.goto(`/#/child/${child.id}`);
+  await openFolds(page);
   await page.click("text=⏩ Passer au lendemain");
   await expect(page.locator("text=Jouer la mission du jour (1 mot)")).toBeVisible();
   st = await stats(page, child.id);
@@ -99,6 +100,7 @@ test("stats : mots et calculs séparés, mots avec aide à part, lettre oubliée
   expect(st.errors.length.n).toBe(2);
 
   await page.goto(`/#/child/${child.id}`);
+  await openFolds(page);
   const tiles = page.locator(".stat-tiles");
   await expect(tiles).toContainText("25 %");
   await expect(tiles).toContainText("sur 4 mots joués · 1 réussi avec aide");
@@ -113,6 +115,7 @@ test("remise à zéro : l'album d'autocollants reste", async ({ page }) => {
   await send(page, s.id, [{ word_id: ids[0], success: true, attempts: 1 }]);
   acceptDialogs(page);
   await page.goto(`/#/child/${child.id}`);
+  await openFolds(page);
   await page.click("text=🗑 Remettre les stats à zéro");
   await expect(page.locator(".stat-tiles")).toContainText("pas encore de mot joué");
   expect((await stats(page, child.id)).stickers).toEqual({ days: 1, today: true });

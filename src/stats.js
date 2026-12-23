@@ -44,8 +44,8 @@ export async function childStats(db, child) {
   const [sessions, played, totals, hardest, evals] = await db.batch([
     db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE child_id = ?").bind(child.id),
     db.prepare("SELECT COUNT(DISTINCT session_id) AS n FROM word_results WHERE child_id = ?").bind(child.id),
-    db.prepare(`SELECT CASE WHEN word_id LIKE 'mult:%' OR word_id LIKE 'calc:%' THEN 1 WHEN word_id LIKE 'phrase:%' THEN 2 ELSE 0 END AS mult, COUNT(*) AS n, SUM(success) AS ok, SUM(success = 1 AND hints > 0) AS helped
-      FROM word_results WHERE child_id = ? AND word_id <> 'read' GROUP BY 1`).bind(child.id),
+    db.prepare(`SELECT CASE WHEN word_id LIKE 'mult:%' OR word_id LIKE 'calc:%' THEN 1 WHEN word_id LIKE 'phrase:%' THEN 2 ELSE 0 END AS mult, COUNT(*) AS n, SUM(success) AS ok, SUM(success = 1 AND hints > 0) AS helped, SUM(created_at > ?2) AS recent
+      FROM word_results WHERE child_id = ?1 AND word_id <> 'read' GROUP BY 1`).bind(child.id, Date.now() - 7 * 86400000),
     db.prepare(
       `SELECT w.id, w.text, w.silent, COUNT(*) AS tries, SUM(1 - r.success) AS fails, AVG(r.attempts) AS avg_attempts
        FROM word_results r JOIN words w ON w.id = r.word_id
@@ -55,8 +55,8 @@ export async function childStats(db, child) {
   ]);
   // Mots, calculs et phrases comptés à part. « Seul » : juste du premier coup, sans ampoule. « Avec aide » : juste, avec l'ampoule.
   const total = (mult) => {
-    const { n, ok, helped } = totals.results.find((x) => x.mult === mult) || { n: 0, ok: 0, helped: 0 };
-    return { n, alone: ok - helped, helped };
+    const { n, ok, helped, recent } = totals.results.find((x) => x.mult === mult) || { n: 0, ok: 0, helped: 0, recent: 0 };
+    return { n, alone: ok - helped, helped, recent };
   };
   const words = total(0), mults = total(1), phrases = total(2);
   const evalCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
@@ -73,6 +73,7 @@ export async function childStats(db, child) {
     mults_played: mults.n,
     mults_success_rate: mults.n ? mults.alone / mults.n : null,
     phrases_played: phrases.n,
+    phrases_recent: phrases.recent,
     phrases_success_rate: phrases.n ? phrases.alone / phrases.n : null,
     hardest: hardest.results.map((h) => ({
       id: h.id, text: h.text, silent: JSON.parse(h.silent || "[]"), tries: h.tries, fails: h.fails,

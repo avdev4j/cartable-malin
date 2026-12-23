@@ -18,6 +18,12 @@ export function acceptDialogs(page) {
   page.addLocatorHandler(page.locator(".confirm-overlay"), async (overlay) => { await overlay.locator(".confirm-ok").click(); }, { noWaitAfter: false });
 }
 
+/** Fiche d'un enfant : ouvre toutes les parties repliées sous le bilan. */
+export async function openFolds(page) {
+  await page.locator("#summary-card").waitFor();
+  await page.locator("#stats-body > .fold:not([open]) > summary").evaluateAll((all) => all.forEach((x) => x.click()));
+}
+
 /** Erreurs JavaScript de la page : le test échoue s'il y en a. */
 export function trackErrors(page) {
   const errors = [];

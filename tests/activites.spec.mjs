@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signup, trackErrors, solveWithHints } from "./helpers.mjs";
+import { signup, trackErrors, solveWithHints, openFolds } from "./helpers.mjs";
 
 async function mission(page, data) {
   await signup(page);
@@ -257,6 +257,7 @@ test("fin de mission : pas d'enchaînement, la mission du jour se teste depuis l
   // Les mots ratés ou aidés reviennent demain : « Passer au lendemain » la met dans la mission du jour.
   await page.goto(`/#/child/${child.id}`);
   await expect(page.locator("#stats-body")).toContainText("Rien à revoir aujourd'hui");
+  await openFolds(page);
   await page.click("text=⏩ Passer au lendemain");
   // La girafe (ratée) et le chat (réussi avec l'ampoule, donc à revoir aussi).
   await page.click("text=Jouer la mission du jour (2 mots)");

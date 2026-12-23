@@ -1,6 +1,6 @@
 // La Récré : jeux en accès libre de l'enfant, à part des missions. Le guide peut désinstaller une appli.
 import { test, expect } from "@playwright/test";
-import { signup, trackErrors, acceptDialogs } from "./helpers.mjs";
+import { signup, trackErrors, acceptDialogs, openFolds } from "./helpers.mjs";
 
 /** Un guide, un enfant avec une mission de mots, et la page de l'enfant connectée avec son code. */
 async function setup(page, browser, testInfo, ip, settings = {}) {
@@ -68,6 +68,7 @@ test("La Récré : le guide désinstalle et réinstalle une appli pour un enfant
   const { child, kid } = await setup(page, browser, testInfo, "10.0.1.2");
   const errors = trackErrors(page);
   await page.goto(`/#/child/${child.id}`);
+  await openFolds(page);
   const card = page.locator(".recre-card");
   // Une ligne par appli : on prend celle du Jardin des mots.
   const row = card.locator(".recre-guide li").filter({ hasText: "Le Jardin des mots" });
@@ -142,6 +143,7 @@ test("La Récré : en anglais, sans texte oublié, avec les mots de départ quan
 
   await page.addInitScript(() => localStorage.setItem("cm-lang", "en"));
   await page.goto(`/#/child/${child.id}`);
+  await openFolds(page);
   await expect(page.locator(".recre-card")).toContainText("Playtime");
   await expect(page.locator(".recre-card")).toContainText("Opened once");
   await page.locator(".recre-info > summary").click();

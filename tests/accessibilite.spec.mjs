@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { createRequire } from "node:module";
 import fs from "node:fs";
-import { signup } from "./helpers.mjs";
+import { signup, openFolds } from "./helpers.mjs";
 
 const AXE = fs.readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
@@ -35,6 +35,8 @@ test("accessibilité : zoom permis, contrastes et rôles corrects", async ({ pag
   await page.goto(`/#/child/${child.id}`);
   await page.waitForTimeout(600);
   expect(await axeViolations(page), "stats").toEqual([]);
+  await openFolds(page);
+  expect(await axeViolations(page), "stats dépliées").toEqual([]);
   await page.goto(`/#/play/${s.id}`);
   await page.click("#play-intro-start");
   await page.waitForTimeout(400);

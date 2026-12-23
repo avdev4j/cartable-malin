@@ -3,7 +3,7 @@
 // Une capture de chaque page est gardée (rapport Playwright et dossier captures/), même quand tout va bien.
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
-import { signup, PASSWORD } from "./helpers.mjs";
+import { signup, PASSWORD, openFolds } from "./helpers.mjs";
 
 const SCREENS = {
   mobile: { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
@@ -147,6 +147,8 @@ for (const [screen, options] of Object.entries(SCREENS)) {
       }
       await page.goto(`/#/child/${child.id}`);
       await check(page, testInfo, `${screen}-stats-enfant`);
+      await openFolds(page);
+      await check(page, testInfo, `${screen}-stats-detail`);
       await page.locator(".recre-info > summary").click();
       await check(page, testInfo, `${screen}-fiche-recre`);
       await page.goto(`/#/play/${session.id}`);
