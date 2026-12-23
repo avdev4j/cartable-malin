@@ -200,3 +200,13 @@ test("lectures regroupées : un seul appel à la base, et pas deux fois la même
   expect((await b.prepare("SELECT").bind(2).first()).n).toBe(2);
   expect(calls).toEqual([3, "run", 1]);
 });
+
+test("réponse coupée en route : traitée comme une panne de réseau, pas comme une réponse vide", async ({ page }) => {
+  const errors = trackErrors(page);
+  await signup(page);
+  await page.route("**/api/children", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[{" }));
+  await page.goto("/#/sessions");
+  await page.reload();
+  await expect(page.locator("#toast")).toContainText("Pas de connexion internet");
+  expect(errors).toEqual([]);
+});
