@@ -35,6 +35,10 @@ test("accessibilité : zoom permis, contrastes et rôles corrects", async ({ pag
   await page.goto(`/#/child/${child.id}`);
   await page.waitForTimeout(600);
   expect(await axeViolations(page), "stats").toEqual([]);
+  await page.goto("/confidentialite.html");
+  await page.locator("h1:visible").waitFor();
+  expect(await axeViolations(page), "confidentialité").toEqual([]);
+  await page.goto(`/#/child/${child.id}`);
   await openFolds(page);
   expect(await axeViolations(page), "stats dépliées").toEqual([]);
   await page.goto(`/#/play/${s.id}`);

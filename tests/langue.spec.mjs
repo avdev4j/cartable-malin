@@ -79,3 +79,23 @@ test("langue : un enfant en français garde ses écrans en français chez un adu
   await expect(page.locator("#progress-bar")).toHaveAttribute("aria-valuetext", "Mot 1 sur 1");
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
 });
+
+test("page de confidentialité : la langue de l'appareil, et l'autre d'un clic", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/");
+  await expect(page.locator(".privacy-link")).toHaveAttribute("href", "/confidentialite.html");
+  await page.goto("/confidentialite.html");
+  await expect(page.locator("h1:visible")).toHaveText("🔒 Confidentialité");
+  await expect(page.locator("#fr")).toContainText("Si tu connectes un assistant IA");
+  await page.click("text=English");
+  await expect(page.locator("h1:visible")).toHaveText("🔒 Privacy");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page).toHaveTitle("Privacy · Cartable Malin");
+  // Les deux langues disent la même chose : autant de titres, de paragraphes et de points.
+  const shape = (lang) => page.locator(`#${lang} :is(h2, p, li)`).evaluateAll((all) => all.map((x) => x.tagName).join(" "));
+  expect(await shape("en")).toBe(await shape("fr"));
+  await page.evaluate(() => localStorage.setItem("cm-lang", "en"));
+  await page.goto("/confidentialite.html");
+  await expect(page.locator("h1:visible")).toHaveText("🔒 Privacy");
+  expect(errors).toEqual([]);
+});
