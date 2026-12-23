@@ -1621,3 +1621,5 @@ body.theme-contrast .read-band { background: #e6e6e6; }
   #screen-play-intro .intro-step-icon { font-size: 32px; }
   #screen-play-intro .btn-giant { padding: 16px 24px; }
 }
+/* Un peu d'air au-dessus du calcul quand la page défile jusqu'à lui (téléphone couché). */
+#prompt { scroll-margin-top: 6px; }

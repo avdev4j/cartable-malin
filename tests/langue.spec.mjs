@@ -106,8 +106,9 @@ test("page de confidentialité : gardée hors connexion, sans prendre la place d
   await page.evaluate(async () => {
     await navigator.serviceWorker.register("/sw.js");
     await navigator.serviceWorker.ready;
-    if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener("controllerchange", r, { once: true }));
   });
+  // Attendu en regardant la page : l'événement « controllerchange » peut être passé avant qu'on l'écoute.
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await page.goto("/confidentialite.html");
   await expect(page.locator("#fr h1")).toBeVisible();
   await context.setOffline(true);
