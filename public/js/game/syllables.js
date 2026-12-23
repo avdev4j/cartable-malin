@@ -302,7 +302,7 @@ export function sylAnswerRow(parts) {
   return el("div", { className: "result-syl" },
     el("span", { className: "result-label", textContent: t("Ta réponse") }),
     el("div", { className: "result-word" }, ...parts.map((p) => (p.fixed
-      ? el("span", { className: "result-fixed", textContent: p.fixed })
+      ? el("span", { className: "result-fixed", textContent: p.text })
       : el("span", { className: "mini syl-mini" + (p.ok ? "" : " err") }, ...Array.from(p.text).map((c, i) => el("span", {
         className: (p.mask[i] === "1" ? "silent" : "") + (mirrorClass(c) ? " " + mirrorClass(c) : ""), textContent: c,
       })))))));

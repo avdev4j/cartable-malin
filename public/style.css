@@ -288,8 +288,10 @@ h2 { margin: 0 0 12px; font-size: 22px; }
 /* Pas de rouge ici : ce n'est pas une copie corrigée */
 .result-list .mini.err { background: #fff3e0; border-color: var(--orange); color: #8a4500; }
 .result-list .err-got { text-decoration-color: var(--orange); }
-.result-part { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: inherit; max-width: 100%; min-width: 0; }
-.result-list .result-part .mini { flex: 0 1 34px; min-width: 0; }
+.result-part { display: contents; }
+/* Dans la liste, un mot ne se coupe que s'il est plus long que la ligne. */
+.result-list .result-part { display: inline-flex; flex-wrap: wrap; align-items: center; gap: inherit; row-gap: 14px; max-width: 100%; }
+.result-list .result-part .mini:not(.syl-mini) { flex: 0 0 auto; width: 1.3em; min-width: 0; padding: 0; }
 .result-icon { font-size: 28px; }
 .result-word { display: flex; gap: 3px; flex-wrap: wrap; align-items: center; font-family: var(--font-letters); }
 .mini {
@@ -306,11 +308,15 @@ h2 { margin: 0 0 12px; font-size: 22px; }
 .result-actions .btn-big { width: 100%; max-width: 520px; }
 .result-more { width: min(520px, 100%); margin: 0 auto; }
 .result-actions-small { flex-flow: row wrap; justify-content: center; }
+.result-actions-small .btn { min-height: 48px; }
 @media (max-width: 600px) {
   .result-list .result-word { gap: 2px; }
   .result-list .result-item > div { max-width: 100%; }
-  .result-list .result-part.long .mini { padding: 0 1px; border-width: 1px; font-size: 19px; }
+  .result-list .result-part .mini:not(.syl-mini) { width: 1.15em; }
+  .result-list .result-part.long .mini { border-width: 1px; font-size: 19px; }
+  .result-list .result-part.long { gap: 2px; row-gap: 14px; }
 }
+@media (max-height: 420px) { #result-mascot { display: none; } }
 
 /* ---------- Confettis ---------- */
 .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 2000; }

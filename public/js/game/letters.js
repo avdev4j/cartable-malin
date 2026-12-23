@@ -106,7 +106,7 @@ export function wordRow(chars, word, answer, ok, label) {
     let end = i;
     while (end < items.length && !isGap(items[end])) end++;
     const part = items.slice(i, end);
-    row.append(el("span", { className: "result-part" + (part.length > 8 ? " long" : "") }, ...(marks ? gphGroup(part, marks) : part.map((x) => x[1]))));
+    row.append(el("span", { className: "result-part" + (part.length > 7 ? " long" : "") }, ...(marks ? gphGroup(part, marks) : part.map((x) => x[1]))));
     i = end;
   }
   wrap.appendChild(row);

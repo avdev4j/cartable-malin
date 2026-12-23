@@ -63,7 +63,7 @@ The app works in French and in English.
 - The article is already written (« La » followed by slots for « girafe », or « A » followed by slots for « dog »): the child builds the noun, unless the mission asks to build the article too.
 - On a computer keyboard: typing a letter drops it into the first empty slot, Backspace removes it, Enter checks.
 - Wrong letters are marked ✗ (dotted border) and correct ones ✓, so color is not the only cue.
-- At the end of each set: a summary, then **➡ Next set**, **✏️ Fix the missed words** or **🔁 Try everything again**. At the end of the mission, **🏁 Finish** leads to the feeling check. Missed words come back in Today's mission.
+- At the end of each set: a short summary (the answers unfold with **👀 Look at the words**), then **➡ Next set**, **✏️ Redo the tricky words** or **🔁 Try everything again**. At the end of the mission, **🏁 Finish** leads to the feeling check. Missed words come back in Today's mission.
 - At the end of the mission: self-assessment on 5 levels (very hard to very easy).
 
 **Playtime** (« 🛝 Playtime » on the child's screen, next to « 🎯 My missions »)
@@ -205,7 +205,7 @@ L'app fonctionne en français et en anglais.
 - L'article est affiché tout fait (« La » + cases pour « girafe ») : l'enfant recompose le nom (sauf si la mission demande de recomposer l'article).
 - Au clavier (ordinateur) : taper une lettre la pose dans la première case libre, Retour arrière l'enlève, Entrée valide.
 - Les lettres fausses sont marquées ✗ (bord en pointillés) et les bonnes ✓, pas seulement par la couleur.
-- À la fin de chaque série : résumé, puis **Série suivante**, **Corriger les mots ratés** ou **Tout réessayer**. À la fin de la mission, **Terminer** mène au ressenti. Les mots ratés reviennent dans la Mission du jour.
+- À la fin de chaque série : résumé court (les réponses se déplient avec **Regarder les mots**), puis **Série suivante**, **Refaire les mots difficiles** ou **Tout réessayer**. À la fin de la mission, **Terminer** mène au ressenti. Les mots ratés reviennent dans la Mission du jour.
 - À la fin de la mission : auto-évaluation en 5 niveaux (très difficile → très facile).
 
 **La Récré** (« 🛝 La Récré » sur l'écran de l'enfant, à côté de « 🎯 Mes missions »)
