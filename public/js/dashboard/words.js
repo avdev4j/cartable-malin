@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { recorder, speech } from "../audio.js";
 import { renderPanels } from "../dashboard.js";
 import { graphemes, joinsOf } from "../graphemes.js";
-import { locale, t } from "../i18n.js";
+import { locale, t, tn } from "../i18n.js";
 import { $, askConfirm, displayText, el, isLetter, toast } from "../util.js";
 import { LEVELS_ORDER } from "../wordlists.js";
 import { newDraft } from "./mission-form.js";
@@ -11,6 +11,7 @@ import { renderSessions } from "./sessions.js";
 import {
   allTags, audioUrl, bankLang, bankWords, filterWords, plural, run, sameWord, state, tagKey, withFocus, wordExample, wordKey, wordLangChoice,
 } from "./state.js";
+import { cleanItem, cleanQuery, findWord, onPasteList, splitWords, wordsFromList } from "./word-entry.js";
 
 /** Rangée de tags à cocher (filtre). Les niveaux sont toujours visibles, les autres tags sur demande. */
 const tagBarOpen = {};
@@ -184,29 +185,53 @@ export function renderTags() {
     renderPanels();
   } }, nameInput, el("button", { type: "submit", className: "btn btn-small btn-secondary", textContent: t("Renommer") }));
 
-  const q = tv.q.normalize("NFC").replace(/\s+/g, " ").trim();
+  const q = cleanQuery(tv.q);
   const inTag = new Set(mine.map((w) => w.id));
   const matches = q ? filterWords(bankWords(), q, []).filter((w) => !inTag.has(w.id)) : [];
   const exact = q && bankWords().find((w) => wordKey(w.text) === wordKey(q));
-  const addWord = async (w) => { try { await changeTag([w], { add: tag }); } catch (_) { return; } tv.q = ""; renderPanels(); focusTagSearch(); };
+  // La case est vidée tout de suite : le mot suivant se tape pendant l'enregistrement.
+  const clear = () => { tv.q = ""; renderTags(); focusTagSearch(); };
+  const restore = (text) => { if (!tv.q) { tv.q = text; renderTags(); focusTagSearch(); } };
+  const refresh = () => { renderPanels(); focusTagSearch(); };
+  const addWord = async (w) => { clear(); try { await changeTag([w], { add: tag }); } catch (_) { restore(w.text); return; } refresh(); };
+  const createWord = async (text) => {
+    clear();
+    let w;
+    try { w = await run(() => api.post("/api/words", { text, tags: [tag], lang: bankLang() })); } catch (_) { restore(text); return; }
+    upsertWord(w);
+    refresh();
+  };
+  const addList = async (list) => {
+    const known = bankWords();
+    const got = await wordsFromList(list, (text) => findWord(known, text), { lang: bankLang(), tags: [tag] });
+    if (!got) return;
+    try { await changeTag(got.words.filter((w) => !inTag.has(w.id)), { add: tag }); } catch (_) { return; }
+    tv.q = got.missed.join(", ");
+    refresh();
+  };
   const results = [];
-  if (q && !exact && Array.from(q).some(isLetter)) {
-    results.push(el("button", { type: "button", className: "suggestion create", onclick: async () => {
-      let w;
-      try { w = await run(() => api.post("/api/words", { text: q, tags: [tag], lang: bankLang() })); } catch (_) { return; }
-      upsertWord(w);
-      tv.q = "";
-      renderPanels();
-      focusTagSearch();
-    } }, el("span", { textContent: t("＋ Créer ") }), el("strong", { textContent: t("« {q} »", { q }) })));
+  const typed = splitWords(q);
+  if (typed && typed.length) {
+    results.push(el("button", { type: "button", className: "suggestion create", textContent: tn(typed.length, "＋ Ajouter {n} mot", "＋ Ajouter {n} mots"), onclick: () => addList(typed) }));
+  } else if (q && !exact && Array.from(q).some(isLetter)) {
+    results.push(el("button", { type: "button", className: "suggestion create", onclick: () => createWord(q) }, el("span", { textContent: t("＋ Créer ") }), el("strong", { textContent: t("« {q} »", { q }) })));
   }
   results.push(...matches.slice(0, 30).map((w) => el("button", { type: "button", className: "suggestion", onclick: () => addWord(w) },
     el("span", { textContent: "＋" }), " ", displayText(w.text).join(""))));
   const search = el("input", { id: "tag-search", type: "search", value: tv.q, placeholder: t("🔍 Chercher ou créer un mot à ajouter"), autocomplete: "off", autocapitalize: "off", spellcheck: "false",
     oninput: (e) => { tv.q = e.target.value; renderTags(); focusTagSearch(); },
-    onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); (box.querySelector(".tag-results .suggestion:not(.create)") || box.querySelector(".tag-results .create"))?.click(); } } });
+    onkeydown: (e) => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault();
+      if (typed) { if (typed.length) addList(typed); return; }
+      const word = cleanItem(q);
+      if (!Array.from(word).some(isLetter)) return;
+      const w = findWord(bankWords(), word);
+      if (!w) createWord(word); else if (inTag.has(w.id)) { toast(t("« {word} » est déjà dans la famille", { word: w.text })); clear(); } else addWord(w);
+    } });
+  onPasteList(search, addList);
 
-  box.replaceChildren(
+  box.replaceChildren(...[
     el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: t("← Toutes les familles"), onclick: () => { tv.open = null; renderTags(); } }),
     el("h3", { textContent: `🏷 ${tag}` }),
     rename,
@@ -228,7 +253,7 @@ export function renderTags() {
       toast(t("Famille supprimée"));
       renderPanels();
     } }) : null,
-  );
+  ].filter(Boolean));
 }
 renderTags = withFocus(renderTags);
 function focusTagSearch() {

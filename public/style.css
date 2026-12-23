@@ -1141,7 +1141,7 @@ body.mirror-on :is(.write-ch, .write-key).mir-n { color: #00897b; }
 .confirm-overlay { z-index: 60; }
 .confirm-box { width: min(460px, 100%); display: flex; flex-direction: column; gap: 12px; }
 .confirm-box h2 { margin: 0; }
-.confirm-msg { margin: 0; font-size: 18px; line-height: 1.45; }
+.confirm-msg { margin: 0; font-size: 18px; line-height: 1.45; max-height: 45vh; overflow: auto; overflow-wrap: anywhere; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
 /* Superadmin : écart entre les cadres, liens en forme de bouton sans soulignement, valeur absente discrète. */
 #admin-body, #admin-overview, #account-body { display: flex; flex-direction: column; gap: 16px; }

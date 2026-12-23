@@ -7,6 +7,21 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-23",
+    title: "Entrer ses mots plus vite",
+    items: [
+      "📋 Colle une liste de mots, un par ligne ou avec des virgules : ils vont tous dans la mission, dans la famille ou dans tes mots.",
+      "↵ Entrée prend le mot que tu as tapé. « ver » ne donne plus « l'hiver », et la case se vide pour le mot suivant.",
+    ],
+    en: {
+      title: "Enter your words faster",
+      items: [
+        "📋 Paste a list of words, one per line or with commas: they all go into the mission, the group or your words.",
+        "↵ Enter takes the word you typed. « ear » no longer gives « a bear », and the box empties for the next word.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-23",
     title: "Sans internet, avec beaucoup de missions",
     items: [
       "📴 L'appareil de l'enfant garde toutes ses missions pour jouer sans internet, même quand il en a plus de dix.",

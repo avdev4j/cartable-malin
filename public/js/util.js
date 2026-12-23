@@ -453,7 +453,7 @@ export function pictureCode(code) {
  */
 export function askConfirm(message, { ok = t("Confirmer"), cancel = t("Annuler"), danger = false, title = "" } = {}) {
   return new Promise((resolve) => {
-    const overlay = el("div", { className: "overlay confirm-overlay", role: "alertdialog", "aria-modal": "true", "aria-labelledby": "confirm-msg" });
+    const overlay = el("div", { className: "overlay confirm-overlay", role: "alertdialog", "aria-modal": "true", "aria-labelledby": title ? "confirm-title confirm-msg" : "confirm-msg" });
     let release = () => {};
     const close = (answer) => {
       document.removeEventListener("keydown", onKey);
@@ -466,7 +466,7 @@ export function askConfirm(message, { ok = t("Confirmer"), cancel = t("Annuler")
     const yes = el("button", { type: "button", className: "btn confirm-ok " + (danger ? "btn-del" : "btn-go"), textContent: ok, onclick: () => close(true) });
     overlay.addEventListener("click", (e) => { if (e.target === overlay) close(false); });
     overlay.append(el("div", { className: "card confirm-box" },
-      title ? el("h2", { textContent: title }) : null,
+      title ? el("h2", { id: "confirm-title", textContent: title }) : null,
       el("p", { id: "confirm-msg", className: "confirm-msg", textContent: message }),
       el("div", { className: "confirm-actions" }, cancel ? no : null, yes)));
     document.body.append(overlay);
