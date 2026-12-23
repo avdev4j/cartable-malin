@@ -80,7 +80,7 @@ test("fiche de l'enfant : un bilan court en haut, le détail replié dessous", a
   const { child, ids, id } = await setup(page, ["le chat", "la girafe", "le bonbon"]);
   await page.goto(`/#/child/${child.id}`);
   const card = page.locator("#summary-card");
-  await expect(card).toContainText("Pas encore assez de réponses pour le dire.");
+  await expect(card).toContainText("Pas encore assez de réponses pour comparer.");
   await expect(card).toContainText("Prépare une première mission courte");
   await expect(page.locator("#stats-body > .fold[open]")).toHaveCount(0);
 
@@ -92,7 +92,7 @@ test("fiche de l'enfant : un bilan court en haut, le détail replié dessous", a
     ] } });
   }
   await page.reload();
-  await expect(card).toContainText("L'erreur la plus fréquente : l'ordre des lettres, 3 fois. Par exemple « La gifare » pour « La girafe ».");
+  await expect(card).toContainText("Une erreur qui revient : l'ordre des lettres, 3 fois. Par exemple « La gifare » pour « La girafe ».");
   await expect(card).toContainText("Assembler les syllabes");
 
   // Une partie ouverte le reste quand on revient sur la fiche ; l'impression déplie tout puis referme.
@@ -101,7 +101,7 @@ test("fiche de l'enfant : un bilan court en haut, le détail replié dessous", a
   await page.click("#stats-back");
   await page.goto(`/#/child/${child.id}`);
   await expect(page.locator("#stats-body > .fold[open]")).toHaveCount(1);
-  await page.evaluate(() => { window.print = () => { window.openAtPrint = document.querySelectorAll("#stats-body details:not([open])").length; window.dispatchEvent(new Event("afterprint")); }; });
+  await page.evaluate(() => { window.print = () => { window.openAtPrint = document.querySelectorAll("#stats-body details:not([open]):not(.recre-info)").length; window.dispatchEvent(new Event("afterprint")); }; });
   await page.click("text=🖨 Imprimer le bilan");
   expect(await page.evaluate(() => window.openAtPrint)).toBe(0);
   await expect(page.locator("#stats-body > .fold[open]")).toHaveCount(1);
@@ -110,27 +110,33 @@ test("fiche de l'enfant : un bilan court en haut, le détail replié dessous", a
 
 test("bilan court : ce qui progresse et ce qui bloque, d'après les chiffres", async ({ page }) => {
   await page.goto("/");
-  const run = (over, lang) => page.evaluate(async ([o, l]) => {
+  const run = (recent, over = {}) => page.evaluate(async ([r, o]) => {
     const { summaryOf } = await import("/js/summary.js");
-    const { setLang } = await import("/js/i18n.js");
-    if (l) await setLang(l);
-    const weeks = (list) => list.map(([n, ok], i) => ({ week: i, n, ok, helped: 0 }));
-    const none = Array.from({ length: 8 }, () => [0, 0]);
-    const err = { n: 0, examples: [] };
-    const st = { child: { name: "Léo", settings: {} }, words_played: 80, mults_played: 0, phrases_played: 0, phrases_recent: 0, boxes: Array.from({ length: 5 }, () => ({ n: 0 })),
-      by_table: [], by_op: {}, by_tag: [], hardest: [], due_today: 0, mult_due_today: 0, eval_avg: null, errors: { order: err, mirror: err, sound: err, length: err, other: err }, ...o };
-    return summaryOf({ ...st, timeline: weeks(o.timeline || none), mult_timeline: weeks(o.mult_timeline || none) });
-  }, [over, lang]);
-  const week = (n, ok) => Array.from({ length: 4 }, () => [n, ok]);
+    const zero = { n: 0, ok: 0, alone: 0 }, none = { n: 0, examples: [] };
+    const st = { child: { name: "Léo", mirror_colors: true }, boxes: Array.from({ length: 5 }, () => ({ n: 0 })), due_today: 0, mult_due_today: 0, ...o };
+    return summaryOf({ ...st, recent: { last_at: Date.now() - (r.days || 0) * 86400000, words: { now: zero, before: zero }, sums: { now: zero, before: zero },
+      errors: { order: none, mirror: none, sound: none, length: none, other: none }, ops: { add: zero, sub: zero }, tables: [], tags: [], missed: [], phrases: zero, feeling: null, ...r } });
+  }, [recent, over]);
+  const part = (n, ok, alone = ok) => ({ n, ok, alone });
 
-  let s = await run({ timeline: [...week(10, 5), ...week(10, 8)] });
+  let s = await run({ words: { now: part(40, 36, 32), before: part(40, 34, 20) } });
   expect(s.good).toEqual(["Mots réussis sans aide : 80 % ces 4 dernières semaines, contre 50 % avant."]);
   expect(s.hard).toEqual([]);
   expect(s.next).toEqual(["Continue comme ça : quelques minutes, plusieurs fois par semaine."]);
+  // Plus d'ampoule, autant de mots trouvés : ce n'est pas un recul.
+  expect((await run({ words: { now: part(40, 40, 8), before: part(40, 32, 32) } })).hard).toEqual([]);
   // Trop peu de réponses avant : pas de comparaison.
-  expect((await run({ timeline: [...week(3, 1), ...week(10, 8)] })).good).toEqual([]);
-  s = await run({ mult_timeline: [...week(10, 9), ...week(10, 6)], by_table: [{ table: 7, n: 20, ok: 8 }, { table: 2, n: 20, ok: 20 }, { table: 5, n: 10, ok: 9 }] });
+  s = await run({ words: { now: part(40, 36), before: part(5, 1) } });
+  expect([s.good, s.compared, s.enough]).toEqual([[], false, true]);
+  s = await run({ sums: { now: part(40, 24), before: part(40, 36) }, tables: [{ table: 2, n: 9, ok: 9, sure: true }, { table: 5, n: 9, ok: 9, sure: true }, { table: 7, n: 20, ok: 8, sure: false }] });
   expect(s.good).toEqual(["Les tables de 2 et 5 sont presque toujours justes."]);
-  expect(s.hard).toEqual(["Les calculs sont moins réussis : 60 % ces 4 dernières semaines, contre 90 % avant.", "La table de 7 : 40 % de calculs justes."]);
-  expect(s.next[0]).toContain("Pour la table de 7");
+  expect(s.hard).toEqual(["Moins de calculs justes : 60 % ces 4 dernières semaines, contre 90 % avant.", "La table de 7 : 40 % de calculs justes."]);
+  expect(s.next[1]).toContain("Pour la table de 7");
+  // Couleurs déjà allumées : le conseil change. Une classe n'est pas une famille difficile.
+  s = await run({ errors: { order: part(0, 0), mirror: { n: 4, examples: [{ text: "le bonbon", answer: "Le bondon" }] }, sound: part(0, 0), length: part(0, 0), other: part(0, 0) }, tags: [{ tag: "CE1", n: 20, ok: 2 }] });
+  expect(s.hard).toHaveLength(1);
+  expect(s.next).toEqual(["Pour les lettres miroir : une mission « Le bon mot parmi 3 » avec ces mots."]);
+  s = await run({ days: 10, phrases: part(12, 3) });
+  expect(s.hard[0]).toContain("Les phrases à remettre dans l'ordre : 25 %");
+  expect(s.next[0]).toContain("Rien de joué depuis une semaine");
 });
