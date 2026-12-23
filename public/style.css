@@ -746,6 +746,12 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 #admin-guide-title { overflow-wrap: anywhere; }
 #account-body .add-row input { flex: 1 1 200px; }
 .nudge { margin: 0 auto 12px; max-width: 900px; padding: 10px 14px; border-radius: 12px; background: #fff3cd; font-size: 15px; }
+.nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.nudge.hidden { display: none; }
+.drafts { display: flex; flex-direction: column; gap: 10px; margin: 16px 0 14px; }
+.draft-row .session-info { overflow-wrap: anywhere; }
+.draft-row .btn, .nudge .btn { min-height: 44px; }
+.draft-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: #fff3cd; border-radius: 14px; padding: 12px 14px; }
 .nudge a { color: var(--purple-dark); font-weight: 700; }
 #auth-forgot { align-self: center; margin-top: 6px; }
 

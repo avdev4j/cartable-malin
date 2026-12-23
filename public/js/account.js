@@ -5,6 +5,7 @@ import { passkeySupported, addPasskey } from "./passkey.js";
 import { PHRASES, phraseUrl, phraseKey } from "./say.js";
 import { t, tn, locale, getLang, setLang, saveDeviceLang, LANGS } from "./i18n.js";
 import { recordWords } from "./recordall.js";
+import { clearDrafts } from "./dashboard/draft-store.js";
 import { zip } from "./zip.js";
 
 /** La place que prennent les enregistrements du guide, avec un avertissement avant que ce soit plein. */
@@ -46,8 +47,34 @@ function phrasesCard() {
   return card;
 }
 
-/** Affiche le code de secours une seule fois, avec un bouton pour le copier. */
-export function showRecoveryCode(code, onDone) {
+/** Sous les onglets : créer un code de secours, ou confirmer qu'il est noté (la page a pu se fermer avant). */
+export function renderRecoveryNudge(me) {
+  const box = $("recovery-nudge");
+  const visible = !me.has_recovery || !me.recovery_noted;
+  box.classList.toggle("hidden", !visible);
+  if (!visible) return box.replaceChildren();
+  if (!me.has_recovery) {
+    return box.replaceChildren(el("span", { textContent: t("🔑 Pense à créer ton code de secours, pour ne pas perdre ton compte si tu oublies ton mot de passe.") }),
+      el("a", { href: "#/account", textContent: t("Le créer") }));
+  }
+  box.replaceChildren(
+    el("span", { textContent: t("🔑 As-tu noté ton code de secours ? Sans lui, un mot de passe oublié ne peut pas être retrouvé.") }),
+    el("button", { type: "button", className: "btn btn-small btn-go", textContent: t("Oui, c'est noté"), onclick: () => { noteRecovery(me); document.querySelector(".tab.active, .tab")?.focus(); } }),
+    el("a", { href: "#/account", textContent: t("Non, en créer un autre") }));
+}
+async function noteRecovery(me) {
+  me.recovery_noted = true;
+  renderRecoveryNudge(me);
+  // Sans réseau, le rappel revient à la prochaine ouverture.
+  await api.post("/api/account/recovery/noted").catch(() => {});
+}
+
+/** Affiche un code de secours une seule fois, avec un bouton pour le copier. me : le compte à qui il sert (absent pour l'admin). */
+export function showRecoveryCode(code, me, onDone) {
+  if (me) {
+    Object.assign(me, { has_recovery: true, recovery_noted: false });
+    renderRecoveryNudge(me);
+  }
   const overlay = el("div", { className: "overlay", role: "dialog", "aria-modal": "true", "aria-label": t("Code de secours") });
   const copy = el("button", {
     type: "button", className: "btn btn-secondary", textContent: t("📋 Copier"),
@@ -61,7 +88,7 @@ export function showRecoveryCode(code, onDone) {
     el("p", { className: "recovery-code", textContent: code }),
     el("div", { className: "record-nav" },
       copy,
-      el("button", { type: "button", className: "btn btn-go", textContent: t("J'ai noté mon code"), onclick: () => { release(); overlay.remove(); onDone && onDone(); } }))));
+      el("button", { type: "button", className: "btn btn-go", textContent: t("J'ai noté mon code"), onclick: () => { release(); overlay.remove(); if (me) noteRecovery(me); onDone && onDone(); } }))));
   document.body.append(overlay);
   const release = trapFocus(overlay, copy);
 }
@@ -86,9 +113,7 @@ export function renderAccount(me) {
     id: "acc-rec", button: me.has_recovery ? t("Créer un nouveau code") : t("Créer mon code de secours"),
     onSubmit: async (password) => {
       const r = await api.post("/api/account/recovery", { password });
-      me.has_recovery = true;
-      $("recovery-nudge")?.classList.add("hidden");
-      showRecoveryCode(r.recovery_code, () => renderAccount(me));
+      showRecoveryCode(r.recovery_code, me, () => renderAccount(me));
     },
   });
   const newPwd = el("input", { type: "password", required: true, minLength: 8, autocomplete: "new-password" });
@@ -100,9 +125,8 @@ export function renderAccount(me) {
       newPwd.value = "";
       toast(t("Mot de passe changé"), "good");
       me.has_recovery = true;
-      $("recovery-nudge")?.classList.add("hidden");
       renderAccount(me); // les passkeys et les assistants IA viennent d'être retirés : les listes se remettent à jour
-      showRecoveryCode(r.recovery_code);
+      showRecoveryCode(r.recovery_code, me);
     },
   });
   const del = passwordForm({
@@ -110,6 +134,7 @@ export function renderAccount(me) {
     onSubmit: async (pw) => {
       if (!(await askConfirm(t("Supprimer définitivement ton compte, tes enfants, tes mots, tes enregistrements et tous les résultats ?"), { ok: t("Supprimer mon compte"), danger: true }))) return;
       await api.del("/api/account", { password: pw });
+      clearDrafts();
       location.hash = "";
       location.reload();
     },

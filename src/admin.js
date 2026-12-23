@@ -93,7 +93,7 @@ export async function adminRoute(request, seg, m, env, admin) {
     // Guide bloqué : un nouveau code de secours, à lui transmettre ; ses appareils sont déconnectés.
     const recovery = newRecoveryCode();
     await db.batch([
-      db.prepare("UPDATE parents SET recovery_hash = ? WHERE id = ?").bind(await sha256(normCode(recovery)), guide.id),
+      db.prepare("UPDATE parents SET recovery_hash = ?, recovery_noted = 0 WHERE id = ?").bind(await sha256(normCode(recovery)), guide.id),
       db.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(guide.id),
       db.prepare("DELETE FROM known_devices WHERE parent_id = ?").bind(guide.id),
       db.prepare("DELETE FROM api_tokens WHERE parent_id = ?").bind(guide.id),

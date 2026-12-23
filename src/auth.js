@@ -35,7 +35,7 @@ export async function signup(request, env) {
   const hash = await hashPassword(password, salt);
   const id = crypto.randomUUID();
   const recovery = newRecoveryCode();
-  await env.DB.prepare("INSERT INTO parents (id, email, pass_hash, salt, created_at, recovery_hash, catalog_v, shared_catalog, family_code) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)")
+  await env.DB.prepare("INSERT INTO parents (id, email, pass_hash, salt, created_at, recovery_hash, recovery_noted, catalog_v, shared_catalog, family_code) VALUES (?, ?, ?, ?, ?, ?, 0, ?, 1, ?)")
     .bind(id, email, hash, salt, Date.now(), await sha256(normCode(recovery)), CATALOG_VERSION, newFamilyCode()).run();
   return startSession(env, id, email, request, { recovery_code: recovery });
 }
@@ -76,7 +76,7 @@ export async function recover(request, env) {
   const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
   const recovery = newRecoveryCode();
   await env.DB.batch([
-    env.DB.prepare("UPDATE parents SET pass_hash = ?, salt = ?, recovery_hash = ?, must_reset = 0 WHERE id = ?")
+    env.DB.prepare("UPDATE parents SET pass_hash = ?, salt = ?, recovery_hash = ?, recovery_noted = 0, must_reset = 0 WHERE id = ?")
       .bind(await hashPassword(password, salt), salt, await sha256(normCode(recovery)), row.id),
     env.DB.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(row.id),
     env.DB.prepare("DELETE FROM known_devices WHERE parent_id = ?").bind(row.id),
@@ -218,12 +218,12 @@ async function isKnownDevice(request, env, parentId) {
 // ---------------------------------------------------------------------------
 // Serveur MCP : un assistant IA gère le compte d'un guide avec un jeton (Authorization: Bearer cm_…)
 // ---------------------------------------------------------------------------
-export const PARENT_COLUMNS = "p.id, p.email, p.catalog_v, p.recovery_hash, p.shared_catalog, p.must_reset, p.last_login_at, p.family_code";
+export const PARENT_COLUMNS = "p.id, p.email, p.catalog_v, p.recovery_hash, p.recovery_noted, p.shared_catalog, p.must_reset, p.last_login_at, p.family_code";
 
 export async function currentParent(request, env) {
   const token = getCookie(request, SESSION_COOKIE);
   if (!token) return null;
   return env.DB.prepare(
-    `SELECT p.id, p.email, p.catalog_v, p.recovery_hash, p.shared_catalog, p.must_reset, p.last_login_at, p.family_code FROM auth_sessions s JOIN parents p ON p.id = s.parent_id
+    `SELECT p.id, p.email, p.catalog_v, p.recovery_hash, p.recovery_noted, p.shared_catalog, p.must_reset, p.last_login_at, p.family_code FROM auth_sessions s JOIN parents p ON p.id = s.parent_id
      WHERE s.token_hash = ? AND s.expires_at > ? AND p.disabled_at IS NULL`).bind(await sha256(token), Date.now()).first();
 }

@@ -64,6 +64,17 @@ export const EN = {
   "🔑 Pense à créer ton code de secours, pour ne pas perdre ton compte si tu oublies ton mot de passe.":
     "🔑 Remember to create your recovery code, so you don't lose your account if you forget your password.",
   "Le créer": "Create it",
+  "🔑 As-tu noté ton code de secours ? Sans lui, un mot de passe oublié ne peut pas être retrouvé.":
+    "🔑 Have you written down your recovery code? Without it, a forgotten password can't be recovered.",
+  "Oui, c'est noté": "Yes, I have it",
+  "Non, en créer un autre": "No, create another one",
+  "📝 Mission commencée": "📝 Unfinished mission",
+  "📝 Mission commencée : {name}": "📝 Unfinished mission: {name}",
+  "📝 Changements pas enregistrés : {name}": "📝 Unsaved changes: {name}",
+  "sans nom": "no name",
+  "Reprendre": "Resume",
+  "Effacer ce brouillon ?": "Delete this draft?",
+  "Missions commencées": "Unfinished missions",
   "Mes données": "My data",
   "Télécharge tout ce que Cartable Malin garde pour toi : enfants, mots, missions, résultats, révisions et Récré (fichier JSON). Tes enregistrements de voix sont dans un deuxième fichier (ZIP).":
     "Download everything Cartable Malin keeps for you: children, words, missions, results, reviews and Playtime (JSON file). Your voice recordings are in a second file (ZIP).",

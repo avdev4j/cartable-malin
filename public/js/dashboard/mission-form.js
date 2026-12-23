@@ -6,6 +6,7 @@ import { dueText } from "../due.js";
 import { sentenceLines } from "../sentence.js";
 import { $, askConfirm, DEFAULT_STEPS, displayText, el, isLetter, KIND_GROUPS, KINDS, STEP_KINDS, toast } from "../util.js";
 import { openAccess } from "./children.js";
+import { draftOpened, keepDraft, renderDrafts, saveNow } from "./draft-store.js";
 import { homophonesReady, homoText, renderHomophones } from "./mission-homophones.js";
 import { renderSentences, sentencesReady } from "./mission-order.js";
 import { childFormat, renderRead, renderReadPreview } from "./mission-read.js";
@@ -121,6 +122,7 @@ function renderWizard() {
   // Une mission qui existe déjà s'enregistre depuis n'importe quelle page.
   $("session-create").classList.toggle("hidden", !last && !d.id);
   renderOptionsSummary();
+  keepDraft(d);
   // L'aperçu se mesure une fois affiché (lignes sur fond de couleur).
   if (d.kind === "read" && d.page === "settings") renderReadPreview();
 }
@@ -177,8 +179,20 @@ export function openDraft(s, copy, kind = null) {
   $("session-form").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+/** Rouvre une mission commencée. Un réglage ajouté à l'app depuis prend sa valeur de départ. */
+function resumeDraft(d) {
+  saveNow();
+  const fresh = newDraft(d.child_id);
+  state.draft = { ...fresh, ...d, config: { ...fresh.config, ...d.config }, homo: { ...fresh.homo, ...d.homo }, q: "", tags: [], scroll: true };
+  state.next = null;
+  renderSessionNext();
+  renderSessionForm();
+  $("session-form").querySelector(`[data-page="${state.draft.page}"] .wizard-q`)?.focus({ preventScroll: true });
+}
+
 export function renderSessionForm() {
   const form = $("session-form");
+  renderDrafts(resumeDraft);
   form.classList.toggle("hidden", !state.draft);
   if (!state.draft) return;
   const d = state.draft;
@@ -197,6 +211,7 @@ export function renderSessionForm() {
   renderKind();
   renderWordPicker();
   renderWizard();
+  draftOpened(d);
   if (d.scroll && !$("panel-sessions").classList.contains("hidden")) {
     d.scroll = false;
     setTimeout(() => $("session-form").scrollIntoView({ block: "start" }), 0);

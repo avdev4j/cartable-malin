@@ -7,6 +7,21 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-23",
+    title: "Une mission commencée ne se perd plus",
+    items: [
+      "📝 Si tu fermes la page ou touches « Annuler », ta mission reste en brouillon sur cet appareil. Tu la reprends depuis l'onglet Missions.",
+      "🔑 Tant que tu n'as pas confirmé avoir noté ton code de secours, l'app te le rappelle.",
+    ],
+    en: {
+      title: "No more lost missions",
+      items: [
+        "📝 If you close the page or press Cancel, your mission stays on this device as a draft. You can pick it up again in the Missions tab.",
+        "🔑 The app reminds you about your recovery code until you confirm you've written it down.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-23",
     title: "La police de l'enfant, partout",
     items: [
       "📖 La police et la taille choisies par l'enfant s'appliquent aussi aux consignes, aux messages et aux boutons.",

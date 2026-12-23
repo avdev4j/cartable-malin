@@ -70,7 +70,7 @@ export async function route(request, url, env, ctx, viaToken = null) {
     }
     // admin_check : aide à vérifier le réglage SUPERADMIN_EMAIL sans jamais révéler sa valeur.
     const adminSet = !!String(env.SUPERADMIN_EMAIL || "").trim();
-    return json({ email: parent.email, owner: await ownerKey(pid), has_recovery: !!parent.recovery_hash, is_admin: isAdmin(env, parent), must_reset: !!parent.must_reset,
+    return json({ email: parent.email, owner: await ownerKey(pid), has_recovery: !!parent.recovery_hash, recovery_noted: !!parent.recovery_noted, is_admin: isAdmin(env, parent), must_reset: !!parent.must_reset,
       admin_check: !adminSet ? "absent" : isAdmin(env, parent) ? "toi" : "autre" });
   }
   if (seg[0] === "admin") {

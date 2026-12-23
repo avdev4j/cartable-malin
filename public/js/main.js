@@ -8,7 +8,8 @@ import { $, el, show, keepFocus, askConfirm, labelEmojiButtons, toast, applyChil
 import { initDashboard, showDashboard } from "./dashboard.js";
 import { showChildStats } from "./dashboard/stats.js";
 import { initGame, startPlay } from "./game.js";
-import { renderAccount, showRecoveryCode, showAuthorize } from "./account.js";
+import { renderAccount, renderRecoveryNudge, showRecoveryCode, showAuthorize } from "./account.js";
+import { clearDrafts, setDraftOwner } from "./dashboard/draft-store.js";
 import { passkeySupported, loginWithPasskey } from "./passkey.js";
 import { renderAdmin, renderAdminGuide } from "./admin.js";
 import { byUrgency, kidDueText } from "./due.js";
@@ -31,7 +32,8 @@ async function route() {
       me = await api.get("/api/me");
       await keepVoicesOf(me.owner);
       showMe();
-      $("recovery-nudge").classList.toggle("hidden", !!me.has_recovery);
+      setDraftOwner(me.owner);
+      renderRecoveryNudge(me);
       speech.probeServer();
     } catch (_) {
       return show("screen-login");
@@ -451,7 +453,7 @@ $("auth-form").addEventListener("submit", async (e) => {
     setAuthMode("login");
     me = null; // rechargé par route() (droits, code de secours…)
     await route();
-    if (code) showRecoveryCode(code);
+    if (code && me) showRecoveryCode(code, me);
   } catch (err) {
     $("auth-error").textContent = err.message;
   } finally {
@@ -492,7 +494,7 @@ $("first-pwd-form").addEventListener("submit", async (e) => {
     $("first-pwd2").value = "";
     me = null;
     await route();
-    showRecoveryCode(r.recovery_code);
+    showRecoveryCode(r.recovery_code, me);
   } catch (err) {
     $("first-pwd-error").textContent = err.message;
   } finally {
@@ -505,6 +507,7 @@ $("first-pwd-logout").addEventListener("click", () => $("logout-btn").click());
 $("logout-btn").addEventListener("click", async () => {
   await api.post("/api/auth/logout").catch(() => {});
   await clearSavedVoices();
+  clearDrafts();
   me = null;
   location.hash = "";
   show("screen-login");

@@ -134,7 +134,7 @@ test("mcp : la carte Assistant IA de Mon compte crée et retire un accès", asyn
   await card.getByRole("button", { name: "Créer un accès" }).click();
   await expect(page.locator(".token-code")).toHaveText(/^cm_[0-9a-f]{64}$/);
   await expect(page.locator(".token-command")).toContainText("claude mcp add");
-  await page.getByRole("button", { name: "C'est noté" }).click();
+  await page.getByRole("button", { name: "C'est noté", exact: true }).click();
   await expect(card.locator(".row-title")).toHaveText("Claude");
   await card.getByRole("button", { name: "Retirer" }).click();
   await expect(card.locator(".row-title")).toHaveCount(0);
