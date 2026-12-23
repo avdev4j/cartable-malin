@@ -25,6 +25,7 @@ async function route() {
   const hash = location.hash.replace(/^#\/?/, "");
   const [page, id, sub] = hash.split("/");
   if (page === "enfant" || page === "kid") return kidRoute(page, id, sub);
+  applyChildSettings(null); // après l'espace d'un enfant, le QG reprend sa police
   if (!me) {
     try {
       me = await api.get("/api/me");

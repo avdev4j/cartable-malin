@@ -300,3 +300,26 @@ for (const [name, data] of [
     expect(errors).toEqual([]);
   });
 }
+
+test("la police et la taille de l'enfant s'appliquent aux consignes, aux messages et aux boutons", async ({ page }) => {
+  await signup(page);
+  const child = await (await page.request.post("/api/children", { data: { name: "Léo", settings: { font: "opendyslexic", size: "xlarge" } } })).json();
+  const { id } = await (await page.request.post("/api/sessions", { data: { child_id: child.id, name: "Calculs", kind: "mult", config: { tables: [2], count: 3 } } })).json();
+  const look = (sel) => page.locator(sel).first().evaluate((e) => { const s = getComputedStyle(e); return { font: s.fontFamily.split(",")[0].replace(/"/g, ""), size: parseFloat(s.fontSize) }; });
+  await page.goto(`/#/play/${id}`);
+  await expect(page.locator("#play-intro-start")).toBeVisible();
+  for (const sel of ["#play-intro-title", "#play-intro-text", "#play-intro-start"]) expect((await look(sel)).font).toBe("OpenDyslexic");
+  await page.click("#play-intro-start");
+  const big = await look("#instruction");
+  expect(big.font).toBe("OpenDyslexic");
+  expect((await look("#skip-btn")).font).toBe("OpenDyslexic");
+  // Plus petit quand l'enfant choisit A.
+  await page.click("#font-btn");
+  await page.locator(".size-choice").first().click();
+  expect((await look("#instruction")).size).toBeLessThan(big.size);
+  await page.click("#font-close");
+  // De retour dans le QG, l'adulte retrouve la police de l'app.
+  await page.click("#quit-btn");
+  await expect(page.locator("#screen-dashboard")).toBeVisible();
+  expect((await look("#screen-dashboard .btn")).font).toBe("Fredoka");
+});
