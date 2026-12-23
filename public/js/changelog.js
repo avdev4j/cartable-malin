@@ -7,6 +7,21 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-23",
+    title: "Sans internet, avec beaucoup de missions",
+    items: [
+      "📴 L'appareil de l'enfant garde toutes ses missions pour jouer sans internet, même quand il en a plus de dix.",
+      "🚪 Sans internet, « Sortir » ne marche plus : l'enfant perdait ses missions et ne pouvait pas revenir.",
+    ],
+    en: {
+      title: "Offline, with many missions",
+      items: [
+        "📴 The child's device keeps all their missions to play offline, even when they have more than ten.",
+        "🚪 « Leave » no longer works offline: the child lost their missions and could not come back.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-23",
     title: "a ou à, et ou est, son ou sont…",
     items: [
       "🔀 Nouvelle activité « Choisir le mot » : l'enfant lit une phrase courte où il manque un mot, et choisit entre deux ou trois mots qui se disent pareil.",

@@ -208,7 +208,7 @@ async function sendQueue() {
     } catch (err) {
       // Pas de réponse, serveur en panne ou plus connecté : on garde l'envoi pour plus tard.
       if (err.status === 0 || err.status >= 500 || err.status === 401 || err.status === 429) {
-        if (err.status === 0) setDown(true);
+        setDown(err.status === 0); // une erreur du serveur n'est pas une coupure d'internet
         return markLate(queue);
       }
       // Refusé pour de bon (mission supprimée entre-temps…) : on ne le renvoie pas.

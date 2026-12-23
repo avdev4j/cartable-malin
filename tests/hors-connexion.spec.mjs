@@ -1,5 +1,6 @@
 // Hors connexion : l'appareil de l'enfant garde ses missions et La Récré, et envoie ce qu'il a fait au retour d'internet.
 import { test, expect } from "@playwright/test";
+import { batched } from "../src/batched.js";
 import { signup, trackErrors } from "./helpers.mjs";
 
 const STEPS = [{ kind: "choose", level: "help" }, { kind: "missing", level: "help" }, { kind: "spell", level: "normal" }];
@@ -98,12 +99,13 @@ test("hors connexion : l'enfant joue une mission et La Récré sans réseau, pui
   await expect(kid.getByText("Ton jardin est encore vide")).toBeVisible();
   await expect(kid.locator(".jardin-bag .jardin-seed").first()).toBeVisible();
 
-  // Sortir maintenant perdrait la partie : l'app prévient.
+  // Sans internet, on ne sort pas : l'enfant perdrait ses missions et ne pourrait pas revenir.
   await kid.goto("/#/kid");
   await kid.click("#kid-logout");
+  await expect(kid.locator(".confirm-overlay")).toContainText("tu ne peux pas sortir maintenant");
+  await expect(kid.locator(".confirm-cancel")).toHaveCount(0);
   await kid.locator(".confirm-ok").click();
-  await expect(kid.locator(".confirm-overlay")).toContainText("pas encore envoyées");
-  await kid.locator(".confirm-cancel").click();
+  await expect(kid.locator(".kid-done")).toContainText("Dictée");
 
   // Internet revient : la partie et le ressenti partent, à l'heure où l'enfant a joué.
   await kid.context().setOffline(false);
@@ -137,5 +139,74 @@ test("hors connexion : un parcours s'enchaîne d'une étape à l'autre sans rés
   await expect(kid.locator(".kid-session", { hasText: "Parcours" })).toContainText("étape 2 sur 3");
   await kid.context().setOffline(false);
   await expect.poll(async () => (await (await page.request.get(`/api/children/${child.id}/history`)).json()).length, { timeout: 15000 }).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test("hors connexion : « Sortir » avec un réseau qui ne répond pas garde les missions", async ({ page, browser }, testInfo) => {
+  const { kid } = await setup(page, browser, testInfo, "10.0.3.4");
+  const packed = kid.waitForResponse((r) => r.url().endsWith("/api/kid/offline") && r.ok());
+  await kid.goto("/#/kid");
+  await packed;
+  // Le navigateur se croit en ligne, mais le serveur ne répond pas.
+  await kid.route("**/api/**", (r) => r.abort());
+  await kid.click("#kid-logout");
+  await kid.locator(".confirm-ok").click();
+  await expect(kid.locator(".confirm-overlay")).toContainText("tu ne peux pas sortir maintenant");
+  await kid.locator(".confirm-ok").click();
+  await kid.reload();
+  await expect(kid.locator("#kid-sessions")).toContainText("Dictée");
+  // Le serveur répond, mais en erreur : l'enfant reste, avec ses missions.
+  await kid.unroute("**/api/**");
+  await kid.route("**/api/kid/logout", (r) => r.fulfill({ status: 500, json: {} }));
+  await kid.click("#kid-logout");
+  await kid.locator(".confirm-ok").click();
+  await expect(kid.locator("#toast")).toContainText("Erreur 500");
+  await expect(kid.locator("#kid-sessions")).toContainText("Dictée");
+  // Le réseau revient : on peut sortir.
+  await kid.unroute("**/api/kid/logout");
+  await kid.click("#kid-logout");
+  await kid.locator(".confirm-ok").click();
+  await expect(kid.locator("#screen-kid-login")).toBeVisible();
+});
+
+test("hors connexion : le paquet garde toutes les missions quand il y en a beaucoup", async ({ page, browser }, testInfo) => {
+  const { child, kid, ids } = await setup(page, browser, testInfo, "10.0.3.5");
+  for (let n = 0; n < 12; n++) {
+    await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: ids, name: `Mission ${n}`, ...(n % 2 ? { kind: "path", config: { steps: STEPS } } : {}) } });
+  }
+  const pack = await (await kid.request.get("/api/kid/offline")).json();
+  expect(pack.sessions).toHaveLength(14);
+  for (const s of pack.sessions) {
+    expect(pack.payloads[s.id].current.lists[0].words.map((w) => w.text)).toEqual(["le chat"]);
+    expect(Object.keys(pack.payloads[s.id].steps || {})).toEqual(s.path ? ["1", "2", "3"] : []);
+  }
+});
+
+test("lectures regroupées : un seul appel à la base, et pas deux fois la même lecture", async () => {
+  const calls = [];
+  const db = {
+    prepare: (sql) => ({ bind: (...args) => ({ sql, args, all: async () => { calls.push(1); return { results: [{ sql, n: args[0] }] }; }, run: async () => { calls.push("run"); } }) }),
+    batch: async (list) => { calls.push(list.length); return list.map((s) => ({ results: s.args[0] === 0 ? [] : [{ sql: s.sql, n: s.args[0] }] })); },
+  };
+  const b = batched(db);
+  const rows = await Promise.all([1, 2, 2, 0].map((n) => b.prepare("SELECT").bind(n).first()));
+  expect(rows.map((r) => r && r.n)).toEqual([1, 2, 2, null]);
+  expect(calls).toEqual([3]);
+  rows[1].n = 9; // une ligne modifiée ne change pas celle des autres
+  expect((await b.prepare("SELECT").bind(2).first()).n).toBe(2);
+  expect(calls).toEqual([3]);
+  // Après une écriture, on relit.
+  await b.prepare("UPDATE").bind(1).run();
+  expect((await b.prepare("SELECT").bind(2).first()).n).toBe(2);
+  expect(calls).toEqual([3, "run", 1]);
+});
+
+test("réponse coupée en route : traitée comme une panne de réseau, pas comme une réponse vide", async ({ page }) => {
+  const errors = trackErrors(page);
+  await signup(page);
+  await page.route("**/api/children", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[{" }));
+  await page.goto("/#/sessions");
+  await page.reload();
+  await expect(page.locator("#toast")).toContainText("Pas de connexion internet");
   expect(errors).toEqual([]);
 });
