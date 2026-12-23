@@ -25,11 +25,14 @@ export function showDemo() {
   hand.style.left = `${a.left + a.width / 2}px`;
   hand.style.top = `${a.top + a.height / 2}px`;
   document.body.append(hand);
-  const stop = () => {
+  const stop = (e) => {
     hand.remove();
     document.removeEventListener("pointerdown", stop, true);
     document.removeEventListener("keydown", stop, true);
-    if ($("feedback").textContent === demoText) setFeedback("");
+    // Le texte part une fois le doigt relevé : plus tôt, la page remonte et le bouton touché n'est plus dessous.
+    const clear = () => setTimeout(() => { if ($("feedback").textContent === demoText) setFeedback(""); }, 50);
+    if (e && e.type === "pointerdown") ["pointerup", "pointercancel"].forEach((ev) => document.addEventListener(ev, clear, { capture: true, once: true }));
+    else clear();
   };
   document.addEventListener("pointerdown", stop, true);
   document.addEventListener("keydown", stop, true);

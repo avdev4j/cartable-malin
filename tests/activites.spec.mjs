@@ -276,3 +276,12 @@ test("page Missions : les missions sont rangées sous Mots et Maths", async ({ p
   await expect(groups.nth(1)).toContainText("Tables du 3");
   if (process.env.SHOT) await groups.first().locator("xpath=..").screenshot({ path: process.env.SHOT });
 });
+
+test("première démonstration : le bouton touché pendant qu'elle s'affiche répond bien", async ({ page }) => {
+  const { id } = await mission(page, { texts: ["le chat"] });
+  await page.goto(`/#/play/${id}`);
+  await page.click("#play-intro-start");
+  await expect(page.locator("#feedback")).toContainText("Touche une lettre");
+  await page.click("#skip-btn");
+  await expect(page.locator("#feedback")).toContainText("Voici le mot");
+});
