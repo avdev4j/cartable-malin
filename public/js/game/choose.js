@@ -53,6 +53,7 @@ function renderSentence() {
 
 export function renderChoices() {
   const right = rightOption();
+  $("choices").classList.toggle("side", gap());
   if (gap()) renderSentence();
   $("choices").replaceChildren(...round.options.map((o) => el("button", {
     type: "button",
@@ -60,7 +61,7 @@ export function renderChoices() {
     disabled: round.done || o.wrong,
     "aria-label": (o.wrong ? t("Faux : ") : "") + o.text,
     onclick: () => pickChoice(o),
-  }, ...(play.kind === "mult" ? [o.text] : choiceLetters(o.text, wordLang(round.word))))));
+  }, ...(play.kind === "mult" ? [o.text] : gap() ? choiceLetters(o.text, wordLang(round.word), Array.from(o.text)) : choiceLetters(o.text, wordLang(round.word))))));
 }
 
 function pickChoice(o) {

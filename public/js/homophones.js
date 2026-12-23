@@ -60,9 +60,11 @@ export const homoSets = (lang) => HOMOPHONES.filter((s) => s.lang === lang);
 export const homoName = (set) => set.words.join(" / ");
 
 const PREFIX = "phrase:h-";
+/** Guillemets et signes doubles restent collés à leur mot en bout de ligne. */
+const glue = (s) => s.replace(/« /g, "«\u00a0").replace(/ (?=[»?!:;])/g, "\u00a0");
 function question(set, i) {
-  const [, before, answer, after] = /^(.*)\{(.+)\}(.*)$/.exec(set.sentences[i]);
-  return { id: `${PREFIX}${set.id}-${i}`, text: before + answer + after, before, after, answer, options: set.words, tip: set.tip, lang: set.lang };
+  const [, before, answer, after] = /^(.*)\{(.+)\}(.*)$/.exec(glue(set.sentences[i]));
+  return { id: `${PREFIX}${set.id}-${i}`, text: before + answer + after, before, after, answer, options: set.words, tip: glue(set.tip), lang: set.lang };
 }
 /** Toutes les questions d'un groupe, dans l'ordre. */
 export const homoQuestions = (set) => set.sentences.map((_, i) => question(set, i));

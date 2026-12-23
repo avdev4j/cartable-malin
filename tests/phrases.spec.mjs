@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { sentenceIssue, sentenceLines, sentenceParts, splitText } from "../public/js/sentence.js";
+import { HOMOPHONES, homoQuestion, homoQuestions } from "../public/js/homophones.js";
 import { signup, trackErrors } from "./helpers.mjs";
 
 const SENTENCES = ["Le petit chat dort.", "Où vas-tu ce soir ?"];
@@ -113,4 +114,97 @@ test("phrases : le guide colle un texte, corrige une phrase trop courte et crée
   const bad = (sentences) => page.request.post("/api/sessions", { data: { child_id: s.child_id, kind: "order", config: { sentences } } });
   for (const x of [[], "abc", ["Il dort."], Array.from({ length: 21 }, (_, i) => `Le chat ${i} dort.`)]) expect((await bad(x)).status()).toBe(400);
   expect(errors).toEqual([]);
+});
+
+test("homophones : la banque est bien formée", () => {
+  const ids = new Set();
+  for (const set of HOMOPHONES) {
+    expect(set.id).toMatch(/^[a-z]+$/);
+    for (const q of homoQuestions(set)) {
+      expect(set.words, q.text).toContain(q.answer);
+      expect(q.text).not.toMatch(/[{}]/);
+      expect(q.text.length).toBeLessThanOrEqual(80); // limite de la voix du serveur
+      expect(homoQuestion(q.id)).toEqual(q);
+      ids.add(q.id);
+    }
+    // Chaque mot du groupe sert au moins deux fois.
+    for (const w of set.words) expect(homoQuestions(set).filter((q) => q.answer === w).length, w).toBeGreaterThanOrEqual(2);
+  }
+  expect(ids.size).toBe(HOMOPHONES.reduce((n, s) => n + s.sentences.length, 0));
+  expect(homoQuestion("phrase:h-a-99")).toBe(null);
+});
+
+test("homophones : le guide choisit les groupes, l'enfant se trompe, voit l'astuce, puis tout est dans l'historique", async ({ page }) => {
+  const errors = trackErrors(page);
+  await signup(page);
+  const child = await (await page.request.post("/api/children", { data: { name: "Léo" } })).json();
+  await page.goto("/#/sessions");
+  await page.click("#new-session-btn");
+  await page.click("text=Choisir le mot (a ou à)");
+  await page.click("#session-forward");
+  await expect(page.locator("#session-homo-sets .active")).toHaveText("a / à");
+  await expect(page.locator("#session-homo-hint")).toContainText("la mission a 8 phrases");
+  await page.click("#session-homo-all > summary");
+  await expect(page.locator("#session-homo-list")).toContainText("Il a faim.");
+  await page.locator("#session-homo-sets button", { hasText: "a / à" }).click();
+  await expect(page.locator("#session-forward")).toBeDisabled();
+  await page.locator("#session-homo-sets button", { hasText: "et / est" }).click();
+  await page.selectOption("#session-homo-count", "5");
+  await page.click("#session-forward");
+  await expect(page.locator("#session-recap")).toContainText("et / est · 5 phrases");
+  await page.click("#session-create");
+  await expect(page.locator(".session-card")).toContainText("et / est · 5 phrases");
+
+  const [s] = await (await page.request.get("/api/sessions")).json();
+  await page.goto(`/#/play/${s.id}`);
+  await expect(page.locator("#play-intro-text")).toHaveText("5 phrases où il manque un mot.");
+  await page.click("#play-intro-start");
+  await expect(page.locator("#gap-tip-row")).toBeHidden();
+  const right = async () => { const start = (await page.locator("#prompt").innerText()).trim(); return HOMOPHONES.find((x) => x.id === "et").sentences.map((x) => x.replace(/\{.*\}/, "").replace(/\s+/g, "")).indexOf(start.replace(/\s+/g, "")); };
+  const answer = (i) => /\{(.*)\}/.exec(HOMOPHONES.find((x) => x.id === "et").sentences[i])[1];
+  const pick = (w) => page.locator("#choices button").filter({ hasText: new RegExp(`^${w}$`) }).click();
+  const first = answer(await right());
+  await pick(first === "et" ? "est" : "et");
+  await expect(page.locator("#gap-tip")).toContainText("Essaie avec « était »");
+  await pick(first);
+  await expect(page.locator(".gap.filled")).toHaveText(first);
+  for (let k = 2; k <= 5; k++) {
+    await expect(page.locator("#progress-text")).toHaveText(`${k}/5`, { timeout: 8000 });
+    await expect(page.locator("#gap-tip-row")).toBeHidden();
+    await pick(answer(await right()));
+  }
+  await expect(page.locator("#screen-results")).toBeVisible({ timeout: 8000 });
+  await expect(page.locator("#result-list")).toContainText("Ta réponse : ");
+  const [play] = await (await page.request.get(`/api/children/${child.id}/history`)).json();
+  const words = play.groups[0].words;
+  expect(words.map((w) => w.success)).toEqual([false, true, true, true, true]);
+  expect(words[0].text).not.toBe(words[0].answer);
+  const stats = await (await page.request.get(`/api/children/${child.id}/stats`)).json();
+  expect([stats.phrases_played, stats.words_played, stats.recent.phrases.n, stats.recent.homophones]).toEqual([5, 0, 0, { n: 5, ok: 4 }]);
+  expect(errors).toEqual([]);
+});
+
+test("homophones : en anglais avec aide, et réglages refusés", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("cm-lang", "en"));
+  await signup(page);
+  const child = await (await page.request.post("/api/children", { data: { name: "Mia", settings: { lang: "en" } } })).json();
+  const create = (config, extra) => page.request.post("/api/sessions", { data: { child_id: child.id, kind: "homophones", config, ...extra } });
+  expect((await create({ sets: [] })).status()).toBe(400);
+  expect((await create({ sets: ["to"], lang: "fr" })).status()).toBe(400);
+  const { id } = await (await create({ sets: ["to", "its"], lang: "en", count: 20 }, { level: "help" })).json();
+  const { lists } = await (await page.request.get(`/api/sessions/${id}`)).json();
+  const all = lists.flatMap((l) => l.words);
+  expect(all.length).toBe(16);
+  expect(new Set(all.map((w) => w.id)).size).toBe(16);
+  await page.goto(`/#/play/${id}`);
+  await page.click("#play-intro-start");
+  await expect(page.locator("#instruction")).toHaveText("Read the sentence, then tap the missing word.");
+  await expect(page.locator("#gap-tip")).toContainText("If ");
+  await page.click("#skip-btn");
+  await expect(page.locator(".gap.filled")).toBeVisible();
+  await page.goto("/#/sessions");
+  await expect(page.locator(".session-card")).toContainText("16 sentences");
+  await page.locator(".session-card .btn-icon").first().click();
+  await expect(page.locator("#session-homo-sets .active")).toHaveCount(2);
+  expect(await page.evaluate(() => [...(window.__i18nMissing || [])])).toEqual([]);
 });

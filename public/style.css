@@ -772,9 +772,13 @@ body.spacing-on .fixed-char, body.spacing-on .record-word, body.spacing-on .kid-
 .gap-word { display: inline-block; }
 .gap { display: inline-block; min-width: 2.6em; height: 1.1em; line-height: 1.1em; vertical-align: -.15em; border-bottom: 4px solid var(--purple); border-radius: 4px; background: #f1efff; }
 .gap.filled { min-width: 0; padding: 0 .2em; border-color: var(--green); background: #dcfce7; }
-.gap-tip { max-width: 520px; margin: 0 auto 10px; padding: 10px 14px; border-radius: 16px; background: #fff8e1; line-height: 1.5; font-family: var(--font-letters); font-size: 18px; }
+/* Des mots de 1 à 7 lettres : côte à côte, pour garder l'astuce à l'écran */
+.choices-game.side { flex-flow: row wrap; }
+.choices-game.side .choice-answer { flex: 1 1 88px; padding: 12px 10px; }
+.gap-tip { display: flex; align-items: center; gap: 10px; max-width: 520px; margin: 0 auto 10px; padding: 10px 14px; border-radius: 16px; background: #fff8e1; line-height: 1.5; font-family: var(--font-letters); font-size: 18px; }
 .homo-all > summary { cursor: pointer; padding: 10px 0; font-weight: 700; }
 .homo-all ul { margin: 4px 0 14px; padding-left: 22px; line-height: 1.7; }
+.homo-all li { font-weight: 400; }
 .homo-all strong { text-decoration: underline; }
 .choices-game { display: flex; flex-direction: column; gap: 14px; align-items: stretch; width: min(520px, 100%); margin: 18px auto; }
 .choice-answer {

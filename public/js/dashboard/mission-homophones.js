@@ -31,7 +31,7 @@ export function renderHomophones() {
   const total = homoTotal(c.sets, c.count);
   $("session-homo-hint").textContent = c.sets.length && total < c.count ? tn(total, "Avec ce choix, la mission a {n} phrase. Ajoute un groupe pour en avoir plus.", "Avec ce choix, la mission a {n} phrases. Ajoute un groupe pour en avoir plus.") : "";
   $("session-homo-list").replaceChildren(...chosen(d).map((s) => el("div", { lang: d.lang },
-    el("p", { className: "hint", textContent: s.tip }),
+    el("p", { className: "hint", textContent: homoQuestions(s)[0].tip }),
     el("ul", {}, ...homoQuestions(s).map((q) => el("li", {}, q.before, el("strong", { textContent: q.answer }), q.after))))));
   $("session-homo-all").classList.toggle("hidden", !c.sets.length);
   updateCreateButton();

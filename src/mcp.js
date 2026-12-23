@@ -1,4 +1,3 @@
-import { HOMOPHONES, homoName } from "../public/js/homophones.js";
 /**
  * Serveur MCP de Cartable Malin (Model Context Protocol, transport « Streamable HTTP », sans état).
  * Un assistant IA (Claude, ou un autre client MCP) gère le compte d'un guide : enfants, mots, missions, suivi.
@@ -7,6 +6,7 @@ import { HOMOPHONES, homoName } from "../public/js/homophones.js";
  * Chaque outil passe par l'API de l'app (callApi) : mêmes règles, mêmes vérifications, mêmes limites qu'à l'écran.
  * L'accès se fait avec un jeton personnel (Authorization: Bearer …) créé dans « Mon compte ».
  */
+import { HOMOPHONES, homoName } from "../public/js/homophones.js";
 
 const SERVER_INFO = { name: "cartable-malin", title: "Cartable Malin", version: "1.0.0" };
 /** Versions du protocole comprises, de la plus récente à la plus ancienne. */
