@@ -1,4 +1,5 @@
 /* Enfants du guide : fiches, réglages, codes d'accès. */
+import { takeAttempt } from "./auth.js";
 import { dropUnusedVoices } from "./voices.js";
 import { randomCode } from "./crypto.js";
 import { body, cleanName, fail, json, underQuota } from "./http.js";
@@ -84,6 +85,7 @@ export async function childrenRoute(request, seg, m, env, parent) {
     if (!child) fail(404, "Enfant introuvable");
     const b = await body(request);
     const days = Math.max(1, Math.min(30, Number(b.days) | 0 || 1));
+    await takeAttempt(env, "advance:" + pid, 30, 1440); // chaque appel réécrit toutes les boîtes de l'enfant
     await db.prepare("UPDATE word_boxes SET due_at = due_at - ? WHERE child_id = ?").bind(days * 86400000, child.id).run();
     return json({ ok: true, days });
   }

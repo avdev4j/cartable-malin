@@ -7,6 +7,26 @@ import { orderText } from "./order.js";
 import { parseSum, sumText } from "./sums.js";
 import { ownWordIds } from "./words.js";
 
+/**
+ * Réponses gardées par compte et par jour. L'offre gratuite permet 100 000 lignes écrites par jour pour toute l'app, et
+ * une réponse en prend 5 ou 6 : sans limite, un seul compte pourrait arrêter l'app pour tous jusqu'au lendemain.
+ * Une classe de 30 enfants qui font chacun 200 mots en garde 6 000.
+ */
+const ANSWERS_PER_DAY = 8000;
+
+/** Compte n réponses de plus pour aujourd'hui, en une seule requête. Au-delà de la limite, rien n'est écrit. */
+async function countAnswers(db, parentId, n) {
+  if (!n) return;
+  const now = Date.now(), midnight = (Math.floor(now / 86400000) + 1) * 86400000; // le quota de Cloudflare repart à 0 h UTC
+  const row = await db.prepare(
+    `INSERT INTO attempts (key, count, reset_at) VALUES (?1, ?2, ?3)
+     ON CONFLICT(key) DO UPDATE SET count = CASE WHEN reset_at <= ?4 THEN ?2 ELSE count + ?2 END, reset_at = ?3
+       WHERE reset_at <= ?4 OR count + ?2 <= ?5
+     RETURNING count`).bind("answers:" + parentId, n, midnight, now, ANSWERS_PER_DAY).first();
+  // 429 : l'appareil de l'enfant garde l'envoi et le renvoie plus tard, avec la date de la partie.
+  if (!row) fail(429, "Ce compte a gardé 8 000 réponses aujourd'hui, c'est le maximum. Les suivantes pourront être gardées demain.");
+}
+
 export async function saveResults(db, s, b) {
   // Parcours : on garde le numéro d'étape ; seule la dernière (le mot écrit en entier) fait changer les boîtes.
   let steps = pathSteps(s);
@@ -19,6 +39,7 @@ export async function saveResults(db, s, b) {
   if (steps) s = daily ? { ...s, kind: daily.kind } : stepSession(s, steps, step);
   const moveBoxes = !steps || step === steps.length;
   const words = await ownWordIds(db, s.parent_id, Array.isArray(b.words) ? b.words.slice(0, 200) : []);
+  await countAnswers(db, s.parent_id, words.length);
   const now = playedAt(b);
   const offline = playedOffline(b) ? 1 : 0;
   const listId = String(b.list_id || "").slice(0, 64);
@@ -206,6 +227,7 @@ export const DAILY = Object.assign(Object.create(null), { daily: dailySession, "
 export async function saveEval(db, s, b) {
   const level = Number(b.level);
   if (!Number.isInteger(level) || level < 1 || level > 5) fail(400, "Niveau invalide");
+  await countAnswers(db, s.parent_id, 1);
   await db.prepare("INSERT INTO evals (id, session_id, child_id, level, created_at, play_id) VALUES (?, ?, ?, ?, ?, ?)")
     .bind(crypto.randomUUID(), s.id, s.child_id, level, playedAt(b), String(b.play_id || "").slice(0, 64) || null).run();
   return json({ ok: true }, 201);

@@ -193,10 +193,12 @@ export function flush() { return locked(sendQueue); }
 async function sendQueue() {
   let queue = (await read("queue")) || [];
   let sentLate = false;
-  while (queue.length) {
-    const item = queue[0];
+  let held = 0; // réponses refusées pour aujourd'hui (limite du jour du compte), gardées en tête de file
+  while (queue.length > held) {
+    const item = queue[held];
+    if (held && item.url.startsWith("/api/kid/sessions/")) { held++; continue; } // les parties partent dans l'ordre
     // Envoi d'un autre enfant (l'appareil a changé d'enfant sans « Sortir ») : il n'est jamais envoyé sous ce nom.
-    if (item.child && childId && item.child !== childId) { queue.shift(); await write("queue", queue); continue; }
+    if (item.child && childId && item.child !== childId) { queue.splice(held, 1); await write("queue", queue); continue; }
     if (navigator.onLine === false) { setDown(true); return markLate(queue); }
     const body = { ...item.body, send_id: item.id, played_ago: item.late ? Math.max(1, Date.now() - item.at) : 0 };
     try {
@@ -206,6 +208,14 @@ async function sendQueue() {
       if (item.late) sentLate = true;
       else responses.set(item.id, res);
     } catch (err) {
+      // Limite du jour : les parties attendent demain, mais les réglages et La Récré passent quand même.
+      if (err.status === 429 && item.url.startsWith("/api/kid/sessions/")) {
+        setDown(false);
+        item.late = true; // noté tout de suite : la page peut être fermée avant la fin de la file
+        await write("queue", queue);
+        held++;
+        continue;
+      }
       // Pas de réponse, serveur en panne ou plus connecté : on garde l'envoi pour plus tard.
       if (err.status === 0 || err.status >= 500 || err.status === 401 || err.status === 429) {
         setDown(err.status === 0); // une erreur du serveur n'est pas une coupure d'internet
@@ -213,9 +223,10 @@ async function sendQueue() {
       }
       // Refusé pour de bon (mission supprimée entre-temps…) : on ne le renvoie pas.
     }
-    queue.shift();
+    queue.splice(held, 1);
     await write("queue", queue);
   }
+  if (held) return markLate(queue);
   // Tout est parti : la copie est reprise du serveur, qui sait maintenant ce que l'enfant a fait.
   if (sentLate) await refreshNow();
 }

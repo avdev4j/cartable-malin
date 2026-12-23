@@ -1367,6 +1367,7 @@ export const EN = {
 export const EN_PATTERNS = [
   [/^Tu as atteint la limite de ([\d ]+) mots\. Supprime ceux qui ne servent plus pour en ajouter d'autres\.$/, (m, n) => `You've reached the limit of ${n.replace(/ /g, ",")} words. Delete the ones you no longer use to add more.`],
   [/^Le mot « (.+) » existe déjà$/, "The word \"$1\" already exists"],
+  [/^Ce compte a gardé 8 000 réponses aujourd'hui, c'est le maximum\. Les suivantes pourront être gardées demain\.$/, () => "This account has saved 8,000 answers today, which is the most it can save. The next ones can be saved tomorrow."],
   [/^Trop d'essais\. Réessaie dans (\d+) minutes?\.$/, (m, n) => `Too many attempts. Try again in ${n} minute${n === "1" ? "" : "s"}.`],
   [/^Le prénom est obligatoire$/, "The first name is required"],
   [/^Le nom est obligatoire$/, "The name is required"],
