@@ -1,6 +1,7 @@
 /* Missions : contenu à jouer, parcours, tables, lecture, vérification avant l'enregistrement. */
 import { cleanText, readPages } from "../public/js/sentence.js";
 import { phraseVersions } from "./audio.js";
+import { batched } from "./batched.js";
 import { childOut } from "./children.js";
 import { body, cleanName, fail, json, underQuota } from "./http.js";
 import { homoConfig, homoItems } from "./homophones.js";
@@ -22,12 +23,9 @@ export async function sessionsRoute(request, seg, m, env, parent) {
          (SELECT COUNT(DISTINCT r.play_id) FROM word_results r WHERE r.session_id = s.id AND ${FINISHED}) AS plays
        FROM sessions s WHERE s.parent_id = ? ORDER BY s.created_at DESC`).bind(pid).all();
     const live = await liveWordIds(db, pid, results); // ignore les mots supprimés
-    const out = [];
-    for (const s of results) {
-      out.push({ ...s, config: JSON.parse(s.config || "{}"), word_ids: JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)),
-        path: s.kind === "path" ? await pathInfo(db, { ...s, parent_id: pid }) : null });
-    }
-    return json(out);
+    const paths = batched(db);
+    return json(await Promise.all(results.map(async (s) => ({ ...s, config: JSON.parse(s.config || "{}"), word_ids: JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)),
+      path: s.kind === "path" ? await pathInfo(paths, { ...s, parent_id: pid }) : null }))));
   }
   if (seg.length === 1 && m === "POST") {
     const v = await validSession(db, parent, await body(request));

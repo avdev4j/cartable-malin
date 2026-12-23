@@ -357,12 +357,17 @@ function clearPauses() {
   try { for (const k of Object.keys(localStorage)) if (k.startsWith("cm-pause-")) localStorage.removeItem(k); } catch (_) { /* pas de stockage */ }
 }
 
+/** Sans internet, l'enfant qui sort perd ses missions et ne peut pas revenir : le code se vérifie en ligne. */
+const cannotLeave = () => askConfirm(t("Pas d'internet : tu ne peux pas sortir maintenant, car tu ne pourrais plus revenir. Attends qu'internet marche."), { ok: t("D'accord"), cancel: "" });
+
 $("kid-logout").addEventListener("click", async () => {
+  if (navigator.onLine === false) return cannotLeave();
   if (!(await askConfirm(t("Sortir ? Il faudra retaper le code pour revenir."), { ok: t("Sortir"), cancel: t("Rester") }))) return;
   // Des parties jouées sans internet attendent encore : sortir les effacerait.
   await flush();
+  if (isOffline() && await pending()) return cannotLeave();
   if (await pending() && !(await askConfirm(t("Certaines parties jouées sans internet ne sont pas encore envoyées. Si tu sors maintenant, elles seront perdues. Attends d'avoir internet pour sortir."), { ok: t("Sortir quand même"), cancel: t("Rester"), danger: true }))) return;
-  await api.post("/api/kid/logout").catch(() => {});
+  try { await api.post("/api/kid/logout", {}, { timeout: 8000 }); } catch (err) { if (err.status === 0) return cannotLeave(); }
   await clearOffline();
   await clearSavedVoices();
   clearPauses();

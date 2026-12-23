@@ -2,6 +2,7 @@
 import { audioHeaders, PHRASE_KEYS, phraseAudio, phraseVersions, withRange } from "./audio.js";
 import { clientIp, giveBackAttempt, limitKey, takeAttempt } from "./auth.js";
 import { childOut, cleanSettings, FAMILY_LEN, normCode } from "./children.js";
+import { batched } from "./batched.js";
 import { sha256, toHex } from "./crypto.js";
 import { body, fail, getCookie, json, underQuota } from "./http.js";
 import { pageAudio } from "./voices.js";
@@ -78,14 +79,13 @@ async function kidSessions(db, kid) {
   const daily = due ? [{ id: "daily", daily: true, name: "Mission du jour", mode: "immediate", word_count: due, plays: 0, path: await pathInfo(db, ds) }] : [];
   const mults = JSON.parse((await dailyMultSession(db, kid)).config).items.length;
   if (mults) daily.push({ id: "daily-mult", daily: true, kind: "mult", name: "Calculs du jour", mode: "immediate", word_count: mults, plays: 0, path: null });
-  const out = [];
-  for (const s of results) {
+  const out = await Promise.all(results.map(async (s) => {
     const n = isSums(s.kind) ? JSON.parse(s.config || "{}").count || 10 : s.kind === "read" ? 1 : s.kind === "order" ? orderCount(JSON.parse(s.config || "{}")) : s.kind === "homophones" ? homoCount(JSON.parse(s.config || "{}")) : JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)).length;
-    if (!n) continue;
-    out.push({ id: s.id, name: s.name, mode: s.mode, level: s.level, kind: s.kind, created_at: s.created_at, due_on: s.due_on || null, plays: s.plays, word_count: n,
-      path: await pathInfo(db, { ...s, child_id: kid.id, parent_id: kid.parent_id }) });
-  }
-  return daily.concat(out);
+    if (!n) return null;
+    return { id: s.id, name: s.name, mode: s.mode, level: s.level, kind: s.kind, created_at: s.created_at, due_on: s.due_on || null, plays: s.plays, word_count: n,
+      path: await pathInfo(db, { ...s, child_id: kid.id, parent_id: kid.parent_id }) };
+  }));
+  return daily.concat(out.filter(Boolean));
 }
 
 /** Profil de l'enfant tel que son accueil le montre. */
@@ -103,18 +103,15 @@ const OFFLINE_APP_WORDS = 50;
 async function offlinePack(db, kid) {
   const sessions = await kidSessions(db, kid);
   const payloads = {};
-  for (const item of sessions) {
+  await Promise.all(sessions.map(async (item) => {
     const s = item.daily ? await DAILY[item.id](db, kid)
       : await db.prepare("SELECT * FROM sessions WHERE id = ? AND child_id = ?").bind(item.id, kid.id).first();
-    if (!s) continue;
-    const steps = pathSteps(s);
-    const out = { current: await sessionPayload(db, s, "/api/kid/words") };
-    if (steps) {
-      out.steps = {};
-      for (let n = 1; n <= steps.length; n++) out.steps[n] = await sessionPayload(db, s, "/api/kid/words", n);
-    }
-    payloads[item.id] = out;
-  }
+    if (!s) return;
+    const steps = pathSteps(s) || [];
+    const [current, ...each] = await Promise.all([0, ...steps.map((_, i) => i + 1)].map((n) => sessionPayload(db, s, "/api/kid/words", n)));
+    payloads[item.id] = { current };
+    if (each.length) payloads[item.id].steps = Object.fromEntries(each.map((p, i) => [i + 1, p]));
+  }));
   const { results } = await db.prepare("SELECT app_id, off, data FROM child_apps WHERE child_id = ?").bind(kid.id).all();
   const progress = {};
   for (const r of results) { try { progress[r.app_id] = JSON.parse(r.data || "{}"); } catch (_) { progress[r.app_id] = {}; } }
@@ -171,8 +168,8 @@ export async function kidRoute(request, seg, m, env) {
     await db.prepare("UPDATE children SET settings = ? WHERE id = ?").bind(JSON.stringify(merged), kid.id).run();
     return json(merged);
   }
-  if (seg[0] === "sessions" && seg.length === 1 && m === "GET") return json(await kidSessions(db, kid));
-  if (seg[0] === "offline" && seg.length === 1 && m === "GET") return json(await offlinePack(db, kid));
+  if (seg[0] === "sessions" && seg.length === 1 && m === "GET") return json(await kidSessions(batched(db), kid));
+  if (seg[0] === "offline" && seg.length === 1 && m === "GET") return json(await offlinePack(batched(db), kid));
   if (seg[0] === "sessions" && seg[1]) {
     const s = DAILY[seg[1]] ? await DAILY[seg[1]](db, kid)
       : await db.prepare("SELECT * FROM sessions WHERE id = ? AND child_id = ?").bind(seg[1], kid.id).first();

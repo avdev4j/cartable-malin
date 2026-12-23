@@ -468,10 +468,10 @@ export function askConfirm(message, { ok = t("Confirmer"), cancel = t("Annuler")
     overlay.append(el("div", { className: "card confirm-box" },
       title ? el("h2", { textContent: title }) : null,
       el("p", { id: "confirm-msg", className: "confirm-msg", textContent: message }),
-      el("div", { className: "confirm-actions" }, no, yes)));
+      el("div", { className: "confirm-actions" }, cancel ? no : null, yes)));
     document.body.append(overlay);
     document.addEventListener("keydown", onKey);
     // Le focus va sur « Annuler » : Entrée par réflexe ne lance pas une action qu'on ne peut pas défaire.
-    release = trapFocus(overlay, danger ? no : yes);
+    release = trapFocus(overlay, danger && cancel ? no : yes);
   });
 }
