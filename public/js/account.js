@@ -15,7 +15,7 @@ function spaceCard() {
     card.replaceChildren(card.firstChild,
       el("p", { className: "row-meta", textContent: text + " · " + tn(recordings, "{n} enregistrement", "{n} enregistrements") }),
       spaceBar(used, max, text),
-      used > max * 0.8 ? el("p", { className: "row-meta warn", textContent: t("⚠️ Il reste peu de place. Dans l'onglet Mots, supprime les mots enregistrés qui ne servent plus.") }) : null);
+      ...(used > max * 0.8 ? [el("p", { className: "row-meta warn", textContent: t("⚠️ Il reste peu de place. Dans l'onglet Mots, supprime les mots enregistrés qui ne servent plus.") })] : []));
   }).catch((err) => { card.lastChild.textContent = err.message; });
   return card;
 }
@@ -34,7 +34,7 @@ function phrasesCard() {
         onclick: () => {
           // Les consignes s'enregistrent dans la langue de l'interface (une voix par langue).
           const items = PHRASES.map((p) => ({ id: phraseKey(p.key), text: t(p.text), has_audio: !!versions[phraseKey(p.key)], audio_v: versions[phraseKey(p.key)] || 0 }));
-          recordWords(items, async () => render(await api.get("/api/phrases").catch(() => versions)), {
+          recordWords(items, async () => { $("space-card")?.replaceWith(spaceCard()); render(await api.get("/api/phrases").catch(() => versions)); }, {
             unit: t("Phrase"), show: (w) => w.text, lang: getLang(),
             audioUrl: (w) => (w.has_audio ? phraseUrl(w.id, w.audio_v, "/api/phrases") : null),
             putUrl: (w) => `/api/phrases/${w.id}/audio`,

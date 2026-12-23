@@ -13,6 +13,7 @@ test("place des voix : le guide et l'admin voient ce qui est utilisé", async ({
   expect(space).toEqual({ recordings: 2, used: 1_000_000, max: 60 * 1024 * 1024 });
   await page.goto("/#/account");
   await expect(page.locator("#space-card")).toContainText("1 Mo utilisés sur 60 Mo · 2 enregistrements");
+  await expect(page.locator("#space-card")).not.toContainText("null");
   expect((await page.request.get("/api/admin/space")).status()).toBe(403);
 
   const admin = await browser.newPage();

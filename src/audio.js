@@ -121,10 +121,12 @@ export async function readAudio(request, db, pid, { word, phrase }) {
   if (buf.byteLength > MAX_AUDIO_BYTES) fail(413, "Enregistrement trop long");
   // Place déjà prise, sans compter l'enregistrement qui sera remplacé. D1 donne aussi la taille de toute la base.
   const { results, meta } = await db.prepare(
-    `SELECT (SELECT COALESCE(SUM(LENGTH(audio)), 0) FROM words WHERE parent_id = ?1 AND audio IS NOT NULL AND id <> ?2)
+    `SELECT (SELECT COALESCE((SELECT LENGTH(audio) FROM words WHERE id = ?2), (SELECT LENGTH(audio) FROM phrases WHERE parent_id = ?1 AND key = ?3), 0)) AS old,
+            (SELECT COALESCE(SUM(LENGTH(audio)), 0) FROM words WHERE parent_id = ?1 AND audio IS NOT NULL AND id <> ?2)
           + (SELECT COALESCE(SUM(LENGTH(audio)), 0) FROM phrases WHERE parent_id = ?1 AND key <> ?3) AS n`)
     .bind(pid, word || "", phrase || "").all();
-  if (dbFull(meta && meta.size_after)) {
+  // Base presque pleine : refaire un enregistrement sans prendre plus de place reste possible.
+  if (dbFull(meta && meta.size_after) && buf.byteLength > results[0].old) {
     log("db_almost_full", { size: meta.size_after });
     fail(507, "L'app n'a plus de place pour de nouveaux enregistrements. Tout le reste marche comme avant.");
   }
