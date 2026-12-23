@@ -12,6 +12,8 @@ export const sameWord = (a, b) => langOf(a) === langOf(b) && wordKey(a.text) ===
 export const LEVELS = { get help() { return t("💡 Avec aide"); }, get normal() { return t("✏️ Normal"); }, get advanced() { return t("🚀 Avancé"); } };
 /** Niveaux du bon mot parmi 3, dans un parcours : le nombre de mots proposés. */
 export const CHOICE_LEVELS = { get help() { return t("💡 Avec aide (2 mots)"); }, get normal() { return t("✏️ Normal (3 mots)"); }, get advanced() { return t("🚀 Avancé (4 mots)"); } };
+/** Écrire le mot : avec aide ou sans, pas de niveau avancé. */
+export const WRITE_LEVELS = { get help() { return LEVELS.help; }, get normal() { return LEVELS.normal; } };
 export const FONTS = [
   { v: "andika", label: "Andika", css: "Andika" },
   { v: "opendyslexic", label: "OpenDyslexic", css: "OpenDyslexic" },

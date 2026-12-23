@@ -6,6 +6,25 @@ import { t, getLang, locale } from "./i18n.js";
 /* Chaque entrée peut avoir sa version anglaise (en : { title, items }). Sans elle, l'entrée reste en français. */
 export const CHANGELOG = [
   {
+    date: "2026-12-23",
+    title: "Écrire le mot au clavier",
+    items: [
+      "✍️ Nouvelle activité : « Écrire le mot ». L'enfant écoute le mot, puis l'écrit seul, sans tuiles et sans modèle.",
+      "⌨️ Le clavier est à l'écran, avec les accents. Il ne propose pas de mots et ne corrige rien tout seul. Sur un ordinateur, le vrai clavier marche aussi.",
+      "💡 Au niveau « Avec aide », l'enfant voit un trait par lettre, et l'ampoule écrit la lettre suivante.",
+      "📚 Dans un parcours, tu peux la mettre en dernière étape : l'enfant reconnaît le mot, le complète, puis l'écrit.",
+    ],
+    en: {
+      title: "Write the word on a keyboard",
+      items: [
+        "✍️ New activity: « Write the word ». The child hears the word, then writes it alone, with no tiles and no model.",
+        "⌨️ The keyboard is on the screen, with accents. It suggests no words and corrects nothing by itself. On a computer, the real keyboard works too.",
+        "💡 At the « With help » level, the child sees one dash per letter, and the light bulb writes the next letter.",
+        "📚 In a path, you can make it the last step: the child recognises the word, completes it, then writes it.",
+      ],
+    },
+  },
+  {
     date: "2026-12-21",
     title: "Les calculs ratés reviennent aussi",
     items: [

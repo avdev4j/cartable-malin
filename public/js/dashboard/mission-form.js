@@ -6,7 +6,7 @@ import { $, askConfirm, DEFAULT_STEPS, displayText, el, isLetter, KIND_GROUPS, K
 import { openAccess } from "./children.js";
 import { childFormat, renderRead, renderReadPreview } from "./mission-read.js";
 import {
-  childLang, CHOICE_LEVELS, draftWords, filterWords, langOf, LEVELS, plural, run, sameWord, state, wordExample, wordKey, wordLangChoice,
+  childLang, CHOICE_LEVELS, draftWords, filterWords, langOf, LEVELS, plural, run, sameWord, state, wordExample, wordKey, wordLangChoice, WRITE_LEVELS,
 } from "./state.js";
 import { renderWordBank, tagBar, upsertWord } from "./words.js";
 
@@ -215,12 +215,12 @@ export function renderSteps() {
     el("span", { className: "path-step-n", textContent: t("Étape {n}", { n: i + 1 }) }),
     el("select", {
       "aria-label": t("Activité de l'étape {n}", { n: i + 1 }),
-      onchange: (e) => { st.kind = e.target.value; st.level = st.level || "normal"; renderSteps(); renderSylField(); renderOptionsSummary(); },
+      onchange: (e) => { st.kind = e.target.value; st.level = !st.level || (st.kind === "write" && st.level === "advanced") ? "normal" : st.level; renderSteps(); renderSylField(); renderOptionsSummary(); },
     }, ...STEP_KINDS.map((k) => el("option", { value: k, selected: st.kind === k, textContent: `${KINDS[k].icon} ${KINDS[k].label}` }))),
     el("select", {
       "aria-label": t("Niveau de l'étape {n}", { n: i + 1 }),
       onchange: (e) => { st.level = e.target.value; },
-    }, ...Object.entries(st.kind === "choose" ? CHOICE_LEVELS : LEVELS).map(([v, label]) => el("option", { value: v, selected: (st.level || "normal") === v, textContent: label }))),
+    }, ...Object.entries(st.kind === "choose" ? CHOICE_LEVELS : st.kind === "write" ? WRITE_LEVELS : LEVELS).map(([v, label]) => el("option", { value: v, selected: (st.level || "normal") === v, textContent: label }))),
     el("button", {
       type: "button", className: "btn btn-icon btn-del", textContent: "✕", "aria-label": t("Retirer l'étape {n}", { n: i + 1 }),
       disabled: steps.length <= 2, onclick: () => { steps.splice(i, 1); renderSteps(); renderSylField(); renderOptionsSummary(); },
@@ -248,6 +248,19 @@ export function renderSylField() {
     + " " + t("Avec aide : l'ampoule place la syllabe suivante. Avancé : quelques syllabes en trop se glissent parmi les bonnes.");
 }
 
+/** « Écrire le mot » n'a pas de tuiles : deux niveaux seulement, avec leurs explications. */
+function renderWriteTexts(d) {
+  const write = d.kind === "write";
+  if (write && d.level === "advanced") {
+    d.level = "normal";
+    document.querySelectorAll('input[name="session-level"]').forEach((r) => (r.checked = r.value === d.level));
+  }
+  $("session-level-advanced").classList.toggle("hidden", write);
+  $("session-level-help-text").textContent = write ? t("Un trait par lettre, et une ampoule qui écrit la lettre suivante.") : t("Seulement les lettres du mot, et une ampoule qui place la lettre suivante.");
+  $("session-level-normal-text").textContent = write ? t("Juste le clavier, sans traits ni ampoule.") : t("Seulement les lettres du mot, sans ampoule.");
+  $("session-article-text").textContent = write ? t("Écrire aussi l'article (« la », « le », « l' »…), pas seulement le nom") : t("Recomposer aussi l'article (« la », « le », « l' »…), pas seulement le nom");
+}
+
 /** Type d'activité : montre seulement les réglages utiles. */
 export function renderKind() {
   const d = state.draft;
@@ -267,10 +280,11 @@ export function renderKind() {
   $("session-level-field").classList.toggle("hidden", mult || read || d.kind === "choose" || d.kind === "path");
   $("session-article-field").classList.toggle("hidden", mult || read || d.kind === "choose");
   if (read) renderRead();
+  renderWriteTexts(d);
   $("session-path").classList.toggle("hidden", d.kind !== "path");
   if (d.kind === "path") renderSteps();
   renderSylField();
-  $("session-model-field").classList.toggle("hidden", mult || read);
+  $("session-model-field").classList.toggle("hidden", mult || read || d.kind === "write");
   $("session-tables").replaceChildren(...Array.from({ length: 10 }, (_, i) => i + 1).map((tb) => {
     const on = d.config.tables.includes(tb);
     return el("button", {

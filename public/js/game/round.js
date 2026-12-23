@@ -12,6 +12,7 @@ import { checkRound, renderRound, startSpellRound, validate } from "./spell.js";
 import { audioUrl, chain, INSTRUCTIONS, play, round, run, setChain, SLOT_KINDS, STAGE_INFO, waitForNext, wordLang } from "./state.js";
 import { renderSylProgress, sayWords, skipSyl, startSylRound } from "./syllables.js";
 import { moveTile } from "./tiles.js";
+import { onWriteKey, renderWrite, skipWrite, startWriteRound } from "./write.js";
 
 /** Façon de jouer en cours (tables) : la consigne change avec elle. */
 export function setMultStage(mode) {
@@ -59,13 +60,16 @@ export function startRound() {
   $("tray").classList.toggle("hidden", choiceKind);
   $("validate-btn").classList.toggle("hidden", choiceKind);
   const multPlay = play.kind === "mult" && play.mult_mode !== "choose";
-  $("choices").classList.toggle("hidden", !choiceKind || multPlay);
+  const write = play.kind === "write";
+  $("screen-game").classList.toggle("writing", write);
+  $("choices").classList.toggle("hidden", !choiceKind || multPlay || write);
   // Tables « Avec aide » : une image des groupes à côté du calcul, pour pouvoir compter si besoin.
   const picture = play.kind === "mult" && play.mult_mode === "choose" && play.level === "help";
-  $("mult-play").classList.toggle("hidden", !multPlay && !picture);
+  $("mult-play").classList.toggle("hidden", !multPlay && !picture && !write);
   if (picture) $("mult-play").replaceChildren(groupsPicture(word));
   $("prompt").classList.toggle("hidden", play.kind !== "mult");
   if (multPlay) return play.mult_mode === "build" ? startBuildRound(word) : startTypeRound(word);
+  if (write) return startWriteRound(word);
   if (choiceKind) return startChoiceRound(word);
   if (play.kind === "syllables") return startSylRound();
   return startSpellRound(word);
@@ -97,6 +101,8 @@ export function onKey(e) {
     else if (e.key === "Enter") { e.preventDefault(); checkTyped(); }
     return;
   }
+  if (round && round.write && !e.ctrlKey && !e.metaKey && !e.altKey && $("screen-game").classList.contains("active")
+    && $("font-panel").classList.contains("hidden") && !(e.target.closest && e.target.closest("input, textarea, select"))) return onWriteKey(e);
   if (!round || round.done || round.choice || e.ctrlKey || e.metaKey || e.altKey) return;
   if (!document.getElementById("screen-game").classList.contains("active")) return;
   if (!$("model-wrap").classList.contains("hidden") || !$("font-panel").classList.contains("hidden")) return;
@@ -131,6 +137,7 @@ export function skipWord() {
   round.done = true;
   if (round.multPlay) return skipMultRound();
   if (round.isSyl) return skipSyl();
+  if (round.write) return skipWrite();
   if (round.choice) {
     run.results.push({ word: round.word, success: false, skipped: true, attempts: Math.max(1, round.attempts), hints: 0, firstAnswer: round.firstAnswer });
     $("skip-btn").disabled = true;
@@ -201,7 +208,8 @@ export function nextWord(delay) {
 export function redrawRound() {
   if (play && play.kind === "read" && play.read.shown) return drawRead();
   if (!round) return;
-  if (round.typed) renderTyped();
+  if (round.write) renderWrite();
+  else if (round.typed) renderTyped();
   else if (round.build) renderBuild();
   else if (round.choice) renderChoices();
   else renderRound();

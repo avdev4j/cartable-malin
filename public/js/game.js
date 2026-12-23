@@ -7,7 +7,7 @@ import { onReadTap, startReading, startReadSettings, turnPage } from "./game/rea
 import { continuePath, renderPathDots, showEnd } from "./game/results.js";
 import { onKey, sayWord, setMultStage, skipWord, startRound } from "./game/round.js";
 import { validate } from "./game/spell.js";
-import { audioUrl, choiceWrong, listName, newId, play, round, run, setChain, setPlay, setRound, setRun, SLOT_KINDS } from "./game/state.js";
+import { audioUrl, choiceWrong, listName, newId, play, round, run, setChain, setPlay, setRound, setRun, HINT_KINDS } from "./game/state.js";
 import { clearAll, giveHint, layoutSize } from "./game/tiles.js";
 import { targetSounds } from "./graphemes.js";
 import { t, tn } from "./i18n.js";
@@ -34,7 +34,7 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   setSfx(play.settings.sounds !== false);
   // Sons en blocs : le son travaillé dans la mission (d'après les tags des mots) prend une couleur.
   play.target = targetSounds(data.lists.flatMap((l) => l.words));
-  $("hint-btn").classList.toggle("hidden", data.level !== "help" || !SLOT_KINDS.includes(play.kind));
+  $("hint-btn").classList.toggle("hidden", data.level !== "help" || !HINT_KINDS.includes(play.kind));
   $("play-intro-avatar").textContent = data.child ? data.child.avatar : "🎒";
   $("play-intro-title").textContent = data.child ? t("Salut {name} !", { name: data.child.name }) : t("C'est parti !");
   const nWords = data.lists.reduce((n, l) => n + l.words.length, 0);
@@ -43,6 +43,7 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     missing: () => tn(nWords, "{n} mot à compléter : trouve les lettres qui manquent.", "{n} mots à compléter : trouve les lettres qui manquent."),
     choose: () => tn(nWords, "{n} mot : écoute, puis trouve le mot bien écrit parmi {k}.", "{n} mots : écoute, puis trouve le mot bien écrit parmi {k}.", { k: choiceWrong() + 1 }),
     syllables: () => tn(nWords, "{n} mot à reconstruire avec ses syllabes, {k} à la fois.", "{n} mots à reconstruire avec leurs syllabes, {k} à la fois.", { k: Math.min(nWords, play.syl_max || 3) }),
+    write: () => tn(nWords, "{n} mot à écrire.", "{n} mots à écrire."),
     mult: () => tn(nWords, "{n} calcul de tables de multiplication.", "{n} calculs de tables de multiplication."),
     read: () => tn(play.read.pages.length, "Un texte à lire.", "Un texte à lire, en {n} parties."),
   }[play.kind]();
@@ -61,6 +62,7 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     missing: [["🔊", "J'écoute le mot"], ["🧩", "J'ajoute les lettres qui manquent"], ["✔", "Je valide"]],
     choose: [["🔊", "J'écoute le mot"], ["👀", "Je touche le mot bien écrit"]],
     syllables: [["🔊", "J'écoute les mots"], ["🧱", "Je range les syllabes"], ["✔", "Je valide"]],
+    write: [["🔊", "J'écoute le mot"], ["✍️", "J'écris le mot avec le clavier"], ["✔", "Je valide"]],
     mult: [["👀", "Je lis le calcul"], ["👆", "Je touche le résultat"]],
     read: [["👀", "Je lis le texte"], ["👆", "Je touche un mot pour l'entendre"], ["✔", "Je touche « J'ai fini de lire »"]],
     mult_type: [["👀", "Je lis le calcul"], ["⌨️", "J'écris le résultat"], ["✔", "Je valide"]],
@@ -179,6 +181,8 @@ export function initGame() {
     startList(p.listIndex, null, true, p);
   });
   $("clear-btn").addEventListener("click", clearAll);
+  // « Écrire le mot » avec un clavier d'ordinateur : après un clic, le bouton rend le focus, sinon Espace et Entrée l'appuieraient encore.
+  $("screen-game").addEventListener("click", (e) => { if (e.detail && round && round.write) e.target.closest("button")?.blur(); });
   $("model-again").addEventListener("click", () => { if (round && !round.done) showModel(); });
   $("play-intro-back").addEventListener("click", exitPlay);
   $("quit-btn").addEventListener("click", exitPlay);

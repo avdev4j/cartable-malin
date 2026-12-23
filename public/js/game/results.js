@@ -50,7 +50,7 @@ export function showListResults() {
   $("result-title").textContent = ratio === 1 ? t("Tout est juste !") : cheer();
   $("result-mascot").textContent = ["🦉", "🏆", "🌈", "🚀", "💪", "🎉"][Math.floor(Math.random() * 6)];
   $("result-score").textContent = t(ratio === 1
-    ? { spell: "Tu as reconstruit tous les mots. 🌟", missing: "Tu as trouvé toutes les lettres. 🌟", choose: "Tu as trouvé tous les bons mots. 🌟", syllables: "Tu as assemblé tous les mots. 🌟", mult: "Tous tes calculs sont justes. 🌟" }[play.kind]
+    ? { spell: "Tu as reconstruit tous les mots. 🌟", missing: "Tu as trouvé toutes les lettres. 🌟", choose: "Tu as trouvé tous les bons mots. 🌟", syllables: "Tu as assemblé tous les mots. 🌟", write: "Tu as bien écrit tous les mots. 🌟", mult: "Tous tes calculs sont justes. 🌟" }[play.kind]
     : play.kind === "mult" ? "Tu as bien travaillé. Regardons les calculs ensemble." : "Tu as bien travaillé. Regardons les mots ensemble.");
   const list = $("result-list");
   list.innerHTML = "";
@@ -62,7 +62,7 @@ export function showListResults() {
     icon.textContent = r.success ? "✅" : r.skipped ? "⏭" : "🔁";
     li.appendChild(icon);
     const chars = displayText(r.word.text);
-    if (r.word.prompt || play.kind === "choose") {
+    if (r.word.prompt || play.kind === "choose" || (play.kind === "write" && r.chosen && !r.success)) {
       // Tables et bon mot parmi 3 : l'énoncé, la bonne réponse et, si besoin, la réponse donnée.
       const good = r.word.prompt ? `${r.word.prompt} = ${r.word.text}` : chars.join("");
       li.appendChild(el("div", { className: "result-choice" },
