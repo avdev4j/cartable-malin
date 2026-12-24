@@ -82,7 +82,7 @@ export async function recordPages(config, lang, onClose = () => {}) {
   const pages = [...new Map(pagesOf(config).map((p) => [pageKey(p), pageText(p)]))];
   recordWords(pages.map(([id, text]) => ({ id, text, has_audio: !!voices[id], audio_v: voices[id] || 0 })), async () => { await loadVoices(); onClose(); }, {
     unit: t("Partie"), show: (w) => w.text, lang, long: true, seconds: 180,
-    audioUrl: (w) => (w.has_audio ? `${url(w)}?v=${w.audio_v}` : null), putUrl: url, deleteUrl: url,
+    audioUrl: (w) => (w.has_audio ? `${url(w)}?v=${w.audio_v}` : null), voiceUrl: url,
   });
 }
 async function renderReadVoice() {

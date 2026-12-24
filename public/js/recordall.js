@@ -6,14 +6,23 @@ import { t } from "./i18n.js";
 
 const wordUrl = (w) => (w.has_audio ? `/api/words/${w.id}/audio?v=${w.audio_v}` : null);
 
+/** Efface la voix du guide (url : son adresse), après confirmation. Renvoie true si elle est effacée ; w est mis à jour. */
+export async function deleteVoice(w, url) {
+  if (!(await askConfirm(t("L'enfant entendra la voix de l'appareil à la place."), { title: t("Effacer ta voix ?"), ok: t("Effacer"), danger: true }))) return false;
+  try { await api.del(url); } catch (err) { toast(err.message, "bad"); return false; }
+  speech.stop();
+  w.has_audio = false;
+  return true;
+}
+
 /**
  * words : les mots à enregistrer (objets de /api/words, mis à jour sur place). onClose est appelé à la fin.
- * opts permet d'enregistrer autre chose que des mots (les consignes) : adresse d'écoute et d'envoi, libellé.
- * seconds : durée au plus ; long : page de texte (pas de réécoute automatique) ; deleteUrl : ajoute « Effacer ma voix ».
+ * opts permet d'enregistrer autre chose que des mots (les consignes) : adresse d'écoute (audioUrl), adresse pour envoyer et effacer (voiceUrl), libellé.
+ * seconds : durée au plus ; long : page de texte (pas de réécoute automatique).
  */
 export function recordWords(words, onClose, opts = {}) {
   const audioUrl = opts.audioUrl || wordUrl;
-  const putUrl = opts.putUrl || ((w) => `/api/words/${w.id}/audio`);
+  const voiceUrl = opts.voiceUrl || ((w) => `/api/words/${w.id}/audio`);
   const unit = opts.unit || t("Mot");
   // Langue de la voix de secours : celle de chaque mot ; pour les consignes, celle de l'interface.
   const langOf = (w) => w.lang || opts.lang || "fr";
@@ -55,7 +64,7 @@ export function recordWords(words, onClose, opts = {}) {
           type: "button", className: "btn btn-big btn-secondary", textContent: "🔊", "aria-label": t("Écouter"), disabled: recording,
           onclick: () => speech.say(w.text, { audioUrl: audioUrl(w), lang: langOf(w) }),
         }),
-        opts.deleteUrl && w.has_audio && !recording ? el("button", { type: "button", className: "btn btn-small btn-del-text", textContent: t("🗑 Effacer ma voix"), onclick: () => remove(w) }) : null),
+        w.has_audio && !recording ? el("button", { type: "button", className: "btn btn-small btn-del-text", textContent: t("🗑 Effacer ma voix"), onclick: () => remove(w) }) : null),
       w.unsent && !recording ? el("div", { className: "record-actions" }, el("button", { type: "button", className: "btn btn-secondary", textContent: t("🔁 Envoyer à nouveau"), onclick: () => send(w, w.unsent) })) : null,
       el("div", { className: "record-nav" },
         el("button", { type: "button", className: "btn btn-ghost", textContent: t("⬅ Précédent"), disabled: i === 0 || recording, onclick: () => { speech.stop(); i--; render(); } }),
@@ -72,7 +81,7 @@ export function recordWords(words, onClose, opts = {}) {
   /** Envoi refusé ou sans réseau : l'enregistrement reste là, pour l'envoyer à nouveau sans relire. */
   async function send(w, blob) {
     try {
-      const r = await api.put(putUrl(w), blob);
+      const r = await api.put(voiceUrl(w), blob);
       if (!w.has_audio) done++;
       w.has_audio = true;
       w.audio_v = r.audio_v;
@@ -87,10 +96,8 @@ export function recordWords(words, onClose, opts = {}) {
   }
 
   async function remove(w) {
-    if (!(await askConfirm(t("L'enfant entendra la voix de l'appareil à la place."), { title: t("Effacer ta voix ?"), ok: t("Effacer"), danger: true }))) return;
-    try { await api.del(opts.deleteUrl(w)); } catch (err) { toast(err.message, "bad"); return; }
-    speech.stop();
-    w.has_audio = false;
+    if (!(await deleteVoice(w, voiceUrl(w)))) return;
+    done--;
     render();
   }
 

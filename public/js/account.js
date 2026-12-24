@@ -38,7 +38,7 @@ function phrasesCard() {
           recordWords(items, async () => { $("space-card")?.replaceWith(spaceCard()); render(await api.get("/api/phrases").catch(() => versions)); }, {
             unit: t("Phrase"), show: (w) => w.text, lang: getLang(),
             audioUrl: (w) => (w.has_audio ? phraseUrl(w.id, w.audio_v, "/api/phrases") : null),
-            putUrl: (w) => `/api/phrases/${w.id}/audio`,
+            voiceUrl: (w) => `/api/phrases/${w.id}/audio`,
           });
         },
       }));
