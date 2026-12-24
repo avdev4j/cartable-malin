@@ -163,4 +163,4 @@ Some files come from other projects and keep their own license, which the AGPL d
 
 - the fonts, in `public/fonts/`;
 - three.js, in `public/apps/shared/vendor/`, and Tesseract.js, in `public/vendor/`;
-- the humanizer skill, in `.claude/skills/humanizer/`: a modified copy of [blader/humanizer](https://github.com/blader/humanizer) 4.0.0, MIT, Copyright (c) 2025 Siqi Chen.
+- the humanizer skill, in `.claude/skills/humanizer/`: an unmodified copy of [blader/humanizer](https://github.com/blader/humanizer) 4.0.0, MIT, Copyright (c) 2025 Siqi Chen.
