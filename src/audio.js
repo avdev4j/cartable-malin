@@ -38,8 +38,8 @@ export async function phrasesRoute(request, seg, m, env, parent) {
   if (m === "GET") return phraseAudio(request, db, pid, seg[1]);
   if (m === "PUT") {
     const { buf, type } = await readAudio(request, db, pid, { phrase: seg[1] });
-    const old = await db.prepare("SELECT v FROM phrases WHERE parent_id = ? AND key = ?").bind(pid, seg[1]).first();
-    const v = (old ? old.v : 0) + 1;
+    // La version est l'heure : une voix effacée puis refaite n'a jamais l'adresse de l'ancienne, gardée par les appareils.
+    const v = Date.now();
     await db.prepare(`INSERT INTO phrases (parent_id, key, audio, audio_type, v) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(parent_id, key) DO UPDATE SET audio = excluded.audio, audio_type = excluded.audio_type, v = excluded.v`)
       .bind(pid, seg[1], buf, type, v).run();

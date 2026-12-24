@@ -934,6 +934,7 @@ export const EN = {
   "Partie": "Part",
   "Touche 🎙 et lis la page. Trois minutes au plus.": "Tap 🎙 and read the page. Three minutes at most.",
   "🗑 Effacer ma voix": "🗑 Delete my voice",
+  "Effacer ma voix": "Delete my voice",
   "🎙 Lire le texte avec ma voix": "🎙 Read the text with my voice",
   "Lire le texte avec ma voix": "Read the text with my voice",
   "Enregistrer ma voix pour {name}": "Record my voice for {name}",

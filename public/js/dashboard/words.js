@@ -4,6 +4,7 @@ import { recorder, speech } from "../audio.js";
 import { renderPanels } from "../dashboard.js";
 import { graphemes, joinsOf } from "../graphemes.js";
 import { locale, t, tn } from "../i18n.js";
+import { deleteVoice } from "../recordall.js";
 import { $, askConfirm, displayText, el, isLetter, toast } from "../util.js";
 import { LEVELS_ORDER } from "../wordlists.js";
 import { newDraft } from "./mission-form.js";
@@ -307,9 +308,15 @@ function wordItem(w, index, { rerender, remove, meta, extra }) {
   });
   gphBtn.setAttribute("aria-label", t("{action} pour {word}", { action: gphBtn.title, word: w.text }));
 
+  const delVoice = w.has_audio && !recording ? el("button", {
+    type: "button", className: "btn btn-small btn-ghost btn-del-voice", textContent: t("🗑 Effacer ma voix"),
+    "aria-label": t("{action} pour {word}", { action: t("Effacer ma voix"), word: w.text }),
+    onclick: async () => { if (await deleteVoice(w, `/api/words/${w.id}/audio`)) rerender(); },
+  }) : null;
+
   return el("li", { className: "word-item" },
     el("span", { className: "word-num", textContent: index + 1 }),
-    el("div", { className: "word-main" }, chips, extra || null, gphOpen.has(w.id) ? gphEditor(w, rerender) : null),
+    el("div", { className: "word-main" }, chips, delVoice, extra || null, gphOpen.has(w.id) ? gphEditor(w, rerender) : null),
     el("div", { className: "word-actions" },
       gphBtn,
       mic,

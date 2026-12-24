@@ -222,7 +222,7 @@ test("ma voix pour les consignes : enregistrer une phrase, elle est jouée comme
   const put = await page.request.put("/api/phrases/instr_spell/audio", { headers: { "Content-Type": "audio/wav" }, data: Buffer.from("RIFF0000WAVEfmt ") });
   expect(put.ok()).toBeTruthy();
   expect((await page.request.put("/api/phrases/inconnue/audio", { headers: { "Content-Type": "audio/wav" }, data: Buffer.from("x") })).status()).toBe(404);
-  expect(await (await page.request.get("/api/phrases")).json()).toEqual({ instr_spell: 1 });
+  expect(await (await page.request.get("/api/phrases")).json()).toEqual({ instr_spell: expect.any(Number) });
   await page.goto("/#/account");
   await expect(page.locator("#phrases-count")).toHaveText("1 phrase enregistrée sur 23");
 
@@ -230,7 +230,7 @@ test("ma voix pour les consignes : enregistrer une phrase, elle est jouée comme
   const words = await (await page.request.get("/api/words")).json();
   const s = await (await page.request.post("/api/sessions", { data: { child_id: child.id, word_ids: [words[0].id] } })).json();
   const data = await (await page.request.get(`/api/sessions/${s.id}`)).json();
-  expect(data.phrases).toEqual({ instr_spell: 1 });
+  expect(data.phrases).toEqual({ instr_spell: expect.any(Number) });
   expect(data.phrases_base).toBe("/api/phrases");
   // L'enfant y a accès avec son code, pas aux autres phrases.
   const { access_code, family_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
