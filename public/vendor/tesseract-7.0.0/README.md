@@ -1,4 +1,4 @@
-# Tesseract.js (lecture de photos / photo text recognition)
+# Tesseract.js (photo text recognition)
 
 Used by the guide to scan a page for a reading mission. Everything runs in the browser: the photo never leaves the device.
 

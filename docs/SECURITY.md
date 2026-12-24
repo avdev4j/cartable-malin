@@ -1,65 +1,65 @@
-# Protection des données
+# Data protection
 
-L'app garde des données sur des enfants : prénoms, réglages, réponses, et parfois la voix de l'adulte qui les accompagne. Ce fichier dit comment elles sont protégées et quoi vérifier avant un changement. Pour signaler une faille, voir [SECURITY.md](../SECURITY.md). La version destinée aux familles est la page `public/confidentialite.html`.
+The app stores data about children: first names, settings, answers, and sometimes the voice of the adult who supports them. This file says how that data is protected and what to check before a change. To report a vulnerability, see [SECURITY.md](../SECURITY.md). The version written for families is the `public/confidentialite.html` page.
 
-## Ce qu'on garde
+## What we keep
 
-- **Le moins possible.** Un prénom ou un surnom suffit pour un enfant : pas de nom de famille, de date de naissance, d'école ni de diagnostic. On n'ajoute pas de donnée « au cas où ».
-- **Pas de compte pour l'enfant.** Il entre avec un code donné par son guide.
-- **Pas de pistage**, de publicité ni de script, de police ou d'image venant d'un autre site.
-- **La photo d'un texte à lire reste sur l'appareil.** Seul le texte gardé par le guide est envoyé.
-- **Les journaux ne contiennent aucune donnée personnelle** (`log` dans `src/http.js`) : ni e-mail, ni prénom, ni réponse, ni identifiant dans les adresses.
+- **As little as possible.** A first name or a nickname is enough for a child: no last name, date of birth, school or diagnosis. Don't add data "just in case".
+- **No account for the child.** They come in with a code given by their guide.
+- **No tracking**, ads, or scripts, fonts or images from another site.
+- **The photo of a text to read stays on the device.** Only the text the guide keeps is sent.
+- **Logs hold no personal data** (`log` in `src/http.js`): no email, first name or answer, and no identifier in the paths.
 
-## Qui a accès à quoi
+## Who can access what
 
-| Qui | Comment | Limites |
+| Who | How | Limits |
 | --- | --- | --- |
-| Guide | E-mail et mot de passe, ou passkey | Seulement ses enfants, ses mots et ses missions |
-| Enfant | Code famille et code de l'enfant | Ses missions, ses mots, ses réglages (`src/kid.js`) |
-| Assistant IA | Jeton ou OAuth, accepté par le guide avec son mot de passe | Lit l'e-mail du guide, les codes d'accès, les réponses des enfants, les mots et les missions. Peut aussi créer, modifier et supprimer enfants, mots et missions. N'atteint ni les réglages du compte, ni les voix, ni l'administration |
-| Superadmin | Compte dont l'e-mail est dans `SUPERADMIN_EMAIL` | L'écran d'administration montre les e-mails, les prénoms et des chiffres, sans les voix ni les réponses. Il permet de désactiver ou de supprimer un compte, et de créer un code de secours, qui ouvre l'accès complet au compte |
+| Guide | Email and password, or passkey | Only their own children, words and missions |
+| Child | Family code and child's code | Their missions, words and settings (`src/kid.js`) |
+| AI assistant | Token or OAuth, accepted by the guide with their password | Reads the guide's email, the access codes, the children's answers, the words and the missions. Can also create, change and delete children, words and missions. Can't reach the account settings, the voices or the administration |
+| Superadmin | Account whose email is in `SUPERADMIN_EMAIL` | The admin screen shows emails, first names and figures, but no voices or answers. It can disable or delete an account, and create a recovery code, which opens full access to the account |
 
-Chaque requête SQL sur une donnée de guide ou d'enfant filtre par `parent_id` ou `child_id`, pris dans la session et jamais dans ce que le client envoie. Une donnée d'un autre guide répond comme si elle n'existait pas (404).
+Every SQL query on a guide's or a child's data filters by `parent_id` or `child_id`, taken from the session and never from what the client sends. Another guide's data answers as if it did not exist (404).
 
-## Secrets et essais
+## Secrets and attempts
 
-- Mots de passe hachés avec PBKDF2 et un sel par compte. Le nombre de tours ne se baisse pas pour gagner du temps de calcul.
-- Codes de secours, sessions et jetons sont gardés sous forme d'empreinte SHA-256. Les codes d'accès des enfants et le code famille restent lisibles, car le guide doit pouvoir les retrouver.
-- Les secrets sont tirés avec `crypto.getRandomValues` et comparés avec `timingSafeEqual`.
-- Cookies `HttpOnly` et `SameSite=Lax`, avec `Secure` en HTTPS.
-- Les essais de connexion, de code et de récupération sont comptés avant la vérification (`takeAttempt` dans `src/auth.js`). Une limite ne doit pas permettre de bloquer le compte de quelqu'un d'autre.
-- Une action sensible redemande le mot de passe (`checkPassword`).
-- Changer le mot de passe annule le code de secours, les passkeys, les assistants reliés et les autres sessions.
+- Passwords are hashed with PBKDF2 and one salt per account. Don't lower the number of rounds to save computing time.
+- Recovery codes, sessions and tokens are stored as SHA-256 hashes. Children's access codes and the family code stay readable, because the guide has to be able to look them up.
+- Secrets are drawn with `crypto.getRandomValues` and compared with `timingSafeEqual`.
+- Cookies are `HttpOnly` and `SameSite=Lax`, and `Secure` over HTTPS.
+- Sign-in, code and recovery attempts are counted before the check (`takeAttempt` in `src/auth.js`). A limit must not let someone lock another person's account.
+- A sensitive action asks for the password again (`checkPassword`).
+- Changing the password cancels the recovery code, the passkeys, the connected assistants and the other sessions.
 
-## Entrées et navigateur
+## Input and browser
 
-- L'API n'accepte que du JSON, sauf les enregistrements audio (1 Mo au plus, type vérifié) et l'échange de jetons OAuth, qui suit sa norme.
-- Une écriture envoyée depuis un autre site est refusée (`crossSite` dans `src/router.js`).
-- Les valeurs passent par `bind()`, jamais collées dans le SQL.
-- Les textes saisis s'affichent avec `textContent`, jamais comme du HTML.
-- La CSP de `public/_headers` reste stricte. `/vendor/*` a seul le droit de lancer du WebAssembly.
-- Chaque compte a des limites (mots, voix, réponses par jour) : la base gratuite est partagée par tous.
+- The API only accepts JSON, except for voice recordings (1 MB at most, type checked) and the OAuth token exchange, which follows its standard.
+- A write sent from another site is refused (`crossSite` in `src/router.js`).
+- Values go through `bind()` and are never pasted into the SQL.
+- Typed texts are displayed with `textContent`, never as HTML.
+- The CSP in `public/_headers` stays strict. Only `/vendor/*` may run WebAssembly.
+- Every account has limits (words, voices, answers per day), because everyone shares the free database.
 
-## Services extérieurs
+## Outside services
 
-L'app tourne chez Cloudflare et n'envoie rien ailleurs par défaut. Selon le navigateur, la voix de l'appareil peut passer par les serveurs de son éditeur ; la page de confidentialité le dit. La voix serveur de Google existe dans le code, éteinte tant que `GOOGLE_TTS_API_KEY` n'est pas définie : elle demande un compte avec facturation, et le mot à dire partirait chez Google. Tout nouveau service extérieur se décide avec Anthony.
+The app runs on Cloudflare and sends nothing elsewhere by default. Depending on the browser, the device's voice may go through its vendor's servers; the privacy page says so. Google's server voice exists in the code but stays off until `GOOGLE_TTS_API_KEY` is set: it needs an account with billing, and the word to say would go to Google. Any new outside service is decided with Anthony.
 
-## Avant un changement
+## Before a change
 
-**Nouvelle donnée ou nouvelle table**
+**New data or new table**
 
-- [ ] Elle est vraiment nécessaire à l'exercice ou au suivi.
-- [ ] Elle s'efface avec le compte (`deleteGuide` dans `src/account.js`) et avec l'enfant (`DELETE` dans `src/children.js`).
-- [ ] La remise à zéro des stats l'efface, si c'est un résultat.
-- [ ] Elle est dans l'export du compte.
-- [ ] Si elle reste sur l'appareil, elle s'efface quand l'enfant sort ou que le guide se déconnecte.
-- [ ] `public/confidentialite.html` la mentionne, en français et en anglais.
+- [ ] The exercise or the progress tracking really needs it.
+- [ ] It is deleted with the account (`deleteGuide` in `src/account.js`) and with the child (`DELETE` in `src/children.js`).
+- [ ] Resetting the stats deletes it, if it is a result.
+- [ ] It is part of the account export.
+- [ ] If it stays on the device, it is erased when the child leaves or the guide signs out.
+- [ ] `public/confidentialite.html` mentions it, in French and in English.
 
-**Nouvelle route**
+**New route**
 
-- [ ] Elle vérifie la session et filtre par guide ou par enfant.
-- [ ] On a décidé si un assistant IA peut l'appeler (`viaToken` dans `src/router.js`).
-- [ ] Elle a une limite si elle crée des lignes ou vérifie un secret.
-- [ ] Un test montre qu'un autre guide n'y a pas accès (`tests/securite-acces.spec.mjs`).
+- [ ] It checks the session and filters by guide or by child.
+- [ ] We decided whether an AI assistant may call it (`viaToken` in `src/router.js`).
+- [ ] It has a limit if it creates rows or checks a secret.
+- [ ] A test shows that another guide has no access to it (`tests/securite-acces.spec.mjs`).
 
-Lancer ensuite `securite`, `securite-acces`, `passkey`, `mcp` et `mcp-oauth`, comme l'indique le skill `verify`.
+Then run `securite`, `securite-acces`, `passkey`, `mcp` and `mcp-oauth`, as the `verify` skill says.
