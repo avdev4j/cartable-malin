@@ -10,7 +10,7 @@ import { wordKey } from "./words.js";
 // ---------------------------------------------------------------------------
 let schemaReady = false;
 /** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
-const SCHEMA_VERSION = 26;
+const SCHEMA_VERSION = 27;
 
 export async function ensureSchema(env) {
   if (schemaReady) return;
@@ -298,5 +298,9 @@ async function migrate(db, version) {
   if (version < 26) {
     // Résumés par jour et par partie. Sans tryRun : si la reprise échoue, la version n'avance pas et elle est refaite.
     await db.batch([...TABLES, ...BACKFILL].map((sql) => db.prepare(sql)));
+  }
+  if (version < 27) {
+    // Le nettoyage des appareils oubliés, à chaque connexion d'un guide, ne parcourt plus ceux de tous les guides.
+    await tryRun("CREATE INDEX IF NOT EXISTS known_devices_expires ON known_devices(expires_at)");
   }
 }

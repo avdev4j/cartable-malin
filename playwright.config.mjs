@@ -19,13 +19,23 @@ export default defineConfig({
       name: "safari",
       use: { ...devices["iPhone 14"] },
       // Passkeys : l'authentificateur virtuel des tests n'existe que dans Chromium.
-      testIgnore: "passkey.spec.mjs",
+      // Quotas : seulement des appels à l'API, le moteur du navigateur n'y change rien.
+      testIgnore: ["passkey.spec.mjs", "quotas.spec.mjs"],
     },
   ],
-  webServer: {
-    command: `rm -rf .wrangler/e2e-${PORT} && npx wrangler dev --port ${PORT} --persist-to .wrangler/e2e-${PORT} --inspector-port ${PORT + 1000} --var SIGNUP_LIMIT:200 --var WORD_LIMIT:40 --var SUPERADMIN_EMAIL:admin-test@example.com --var ALLOW_ADMIN_SIGNUP:1`,
-    url: `http://localhost:${PORT}/`,
-    reuseExistingServer: false,
-    timeout: 60000,
-  },
+  webServer: [
+    {
+      command: `rm -rf .wrangler/e2e-${PORT} && npx wrangler dev --port ${PORT} --persist-to .wrangler/e2e-${PORT} --inspector-port ${PORT + 1000} --var SIGNUP_LIMIT:200 --var WORD_LIMIT:40 --var SUPERADMIN_EMAIL:admin-test@example.com --var ALLOW_ADMIN_SIGNUP:1`,
+      url: `http://localhost:${PORT}/`,
+      reuseExistingServer: false,
+      timeout: 60000,
+    },
+    // Le banc de mesure (bench/), pour tests/quotas.spec.mjs : la même app, qui compte les lignes lues et écrites dans D1.
+    {
+      command: `rm -rf .wrangler/bench-${PORT} && npx wrangler dev -c bench/wrangler.jsonc --port ${PORT + 2000} --persist-to .wrangler/bench-${PORT} --inspector-port ${PORT + 3000}`,
+      url: `http://localhost:${PORT + 2000}/`,
+      reuseExistingServer: false,
+      timeout: 60000,
+    },
+  ],
 });
