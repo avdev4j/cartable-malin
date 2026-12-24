@@ -32,7 +32,13 @@ test("« Nouvelle mission » attend que les enfants soient chargés", async ({ p
   await page.goto("/#/sessions");
   await expect(page.locator("#screen-dashboard")).toBeVisible();
   await expect(page.locator("#new-session-btn")).toBeDisabled();
+  // Full colour as soon as it can be used: during a fade, its text would lack contrast.
+  const opacity = page.evaluate(() => new Promise((done) => {
+    const btn = document.getElementById("new-session-btn");
+    new MutationObserver(() => { if (!btn.disabled) done(getComputedStyle(btn).opacity); }).observe(btn, { attributes: true });
+  }));
   release();
+  expect(await opacity).toBe("1");
   await page.click("#new-session-btn");
   await page.click("#session-forward");
   await expect(page.locator("#session-search")).toBeVisible();
