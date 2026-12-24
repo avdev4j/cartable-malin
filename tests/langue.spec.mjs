@@ -83,7 +83,7 @@ test("langue : un enfant en français garde ses écrans en français chez un adu
 test("page de confidentialité : la langue de l'appareil, et l'autre d'un clic", async ({ page }) => {
   const errors = trackErrors(page);
   await page.goto("/");
-  await expect(page.locator(".privacy-link")).toHaveAttribute("href", "/confidentialite.html");
+  await expect(page.locator(".privacy-link", { hasText: "Confidentialité" })).toHaveAttribute("href", "/confidentialite.html");
   await page.goto("/confidentialite.html");
   await expect(page.locator("h1:visible")).toHaveText("🔒 Confidentialité");
   await expect(page.locator("#fr")).toContainText("Si tu connectes un assistant IA");
