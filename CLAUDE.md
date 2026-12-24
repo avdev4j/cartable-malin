@@ -1,5 +1,21 @@
 # Consignes pour travailler sur ce dépôt
 
+## Où sont les informations
+
+Chaque information a une seule place. Ailleurs, on met un lien.
+
+| Sujet | Fichier |
+| --- | --- |
+| Ce que fait l'app et comment elle est construite | `README.md` |
+| Vision, principes du produit, façon de contribuer | `CONTRIBUTING.md` |
+| Règles visuelles et ton des textes | `docs/DESIGN.md` |
+| Protection des données, accès | `docs/SECURITY.md` |
+| Ce que l'app dit aux familles sur leurs données | `public/confidentialite.html` |
+| Tests à lancer selon le changement | `.claude/skills/verify/SKILL.md` |
+| Règles de travail et de commit | ce fichier |
+
+Le dépôt est public : aucune information personnelle sur Anthony, sa famille ou les utilisateurs, ni dans les fichiers, ni dans les commits, ni dans les pull requests.
+
 ## Avant de changer quelque chose
 
 Les principes du produit sont dans [CONTRIBUTING.md](CONTRIBUTING.md) (« Les principes à respecter ») : gratuit à faire tourner, pas de notation côté enfant, un seul type d'exercice par mission, jamais « parent » pour désigner l'adulte, lisible pour les enfants dys, pas de pistage. Un changement qui en contredit un ne se fait pas sans l'accord d'Anthony.
@@ -13,6 +29,7 @@ Les principes du produit sont dans [CONTRIBUTING.md](CONTRIBUTING.md) (« Les pr
 - **Nouveau fichier dans `public/js/`** : l'ajouter à la liste `modulepreload` de `public/index.html` et à la liste `SHELL` de `public/sw.js`. Une appli de La Récré suit « Créer une appli pour La Récré » dans le README.
 - **Schéma D1** : ajouter une migration à la fin de `src/schema.js` et augmenter `SCHEMA_VERSION`. Ne pas modifier une migration déjà en ligne.
 - **Changement visible par les guides ou les enfants** : ajouter une entrée en français et en anglais dans `public/js/changelog.js`.
+- **Documentation** : la mettre à jour dans la même pull request que le code. Chercher dans les fichiers du tableau ci-dessus ce que le changement rend faux, et le corriger. S'il n'y a rien à changer, le dire dans la pull request.
 - **Comportement** : ajouter ou adapter un test dans `tests/`.
 
 ## Vérifier et relire

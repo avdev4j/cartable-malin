@@ -7,5 +7,5 @@
 - [ ] `npm test` passes / passe
 - [ ] Tested on a phone screen / Testé sur un écran de téléphone
 - [ ] New app texts have their English version in `public/js/i18n-en.js` / Les nouveaux textes ont leur version anglaise
-- [ ] README updated in both languages, if changed / README mis à jour dans les deux langues, s'il a changé
+- [ ] Documentation still matches the code (README in both languages, `docs/`, privacy page) / La documentation correspond toujours au code (README dans les deux langues, `docs/`, page de confidentialité)
 - [ ] Follows the principles in [CONTRIBUTING.md](https://github.com/avdev4j/cartable-malin/blob/main/CONTRIBUTING.md): no paid service, no scoring for children, one kind of exercise per mission / Respecte les principes : aucun service payant, pas de notation côté enfant, un seul type d'exercice par mission
