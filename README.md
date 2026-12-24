@@ -4,6 +4,8 @@ Your clever school bag: homework, made fun. A playful homework helper for childr
 
 The app is online at https://cartable-malin.anth-viard.workers.dev, on Cloudflare Workers. Data is stored online, in the adult's account.
 
+To learn how to use it, read the [public documentation](https://cartable-malin.anth-viard.workers.dev/docs/), in French and English, open to everyone. This README describes the project for the people who work on it.
+
 ## Languages
 
 The app works in French and in English.

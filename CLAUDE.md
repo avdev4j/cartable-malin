@@ -4,7 +4,10 @@
 
 Everything in the repository is written in English: documentation, Markdown files, commit messages, pull requests, file names, code comments and test titles.
 
-The one exception is what the app shows to its users. App texts are written in French in the code, with their English version in `public/js/i18n-en.js`, and the word lists exist in both languages.
+The exceptions are what people read on the site, always in French and in English:
+
+- the app: texts are written in French in the code, with their English version in `public/js/i18n-en.js`, and the word lists exist in both languages;
+- the public documentation: `public/docs/fr.html` and `public/docs/en.html`.
 
 ## Where information lives
 
@@ -16,6 +19,7 @@ Each piece of information has one home. Anywhere else, link to it.
 | Vision, product principles, how to contribute | `CONTRIBUTING.md` |
 | Visual rules and tone of the texts | `docs/DESIGN.md` |
 | Data protection, access | `docs/SECURITY.md` |
+| How to use the app, for guides (French and English, with screenshots) | `public/docs/`, online at [/docs/](https://cartable-malin.anth-viard.workers.dev/docs/) |
 | What the app tells families about their data | `public/confidentialite.html` |
 | Which tests to run for a change | `.claude/skills/verify/SKILL.md` |
 | Working and commit rules | this file |
@@ -35,7 +39,8 @@ The product principles are in [CONTRIBUTING.md](CONTRIBUTING.md) ("Principles to
 - **New file in `public/js/`**: add it to the `modulepreload` list in `public/index.html` and to the `SHELL` list in `public/sw.js`. A Playtime app follows "Making an app for Playtime" in the README.
 - **D1 schema**: add a migration at the end of `src/schema.js` and raise `SCHEMA_VERSION`. Never edit a migration that is already online.
 - **Change that guides or children can see**: add an entry in French and English to `public/js/changelog.js`.
-- **Documentation**: update it in the same pull request as the code. Look in the files of the table above for anything the change makes wrong, and fix it. If there is nothing to change, say so in the pull request.
+- **Public documentation**: a new feature, or a change to one it describes, is added in the same pull request to both `public/docs/fr.html` and `public/docs/en.html`, which keep the same sections. If a screen shown there changed, retake the screenshots with `scripts/docs-screenshots.mjs` (made-up data only). Run the humanizer skill on these texts too.
+- **Repository documentation**: update it in the same pull request as the code. Look in the files of the table above for anything the change makes wrong, and fix it. If there is nothing to change, say so in the pull request.
 - **Behaviour**: add or adapt a test in `tests/`.
 
 ## Checking and reviewing
