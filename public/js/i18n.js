@@ -1,74 +1,74 @@
-/* Langue de l'interface : français (langue d'écriture de l'app) ou anglais.
- * Les textes restent écrits en français dans le code : t("Se connecter") renvoie la traduction
- * anglaise (i18n-en.js) quand l'interface est en anglais, sinon le texte tel quel.
- * Une traduction qui manque retombe sur le français : rien ne casse.
- * Le serveur renvoie ses messages d'erreur en français : api.js les fait passer par t() aussi. */
+/* Interface language: French (the language the app is written in) or English.
+ * Texts stay written in French in the code: t("Se connecter") returns the English
+ * translation (i18n-en.js) when the interface is in English, otherwise the text as is.
+ * A missing translation falls back to French: nothing breaks.
+ * The server returns its error messages in French: api.js passes them through t() too. */
 import { EN, EN_PATTERNS } from "./i18n-en.js";
 
 export const LANGS = { fr: "Français", en: "English" };
 const STORE = "cm-lang";
 let lang = "fr";
 
-/** Langue de l'appareil : celle choisie par l'adulte sur cet appareil, sinon celle du navigateur. */
+/** Language of the device: the one the adult picked on this device, otherwise the browser's. */
 export function deviceLang() {
   let saved = null;
-  try { saved = localStorage.getItem(STORE); } catch (_) { /* stockage bloqué */ }
+  try { saved = localStorage.getItem(STORE); } catch (_) { /* storage blocked */ }
   if (saved && LANGS[saved]) return saved;
   const nav = (navigator.languages && navigator.languages[0]) || navigator.language || "fr";
   return /^fr/i.test(nav) ? "fr" : /^en/i.test(nav) ? "en" : "fr";
 }
-/** Retient la langue choisie par l'adulte sur cet appareil. */
+/** Remembers the language the adult picked on this device. */
 export function saveDeviceLang(l) {
-  try { localStorage.setItem(STORE, l); } catch (_) { /* tant pis */ }
+  try { localStorage.setItem(STORE, l); } catch (_) { /* never mind */ }
 }
 
 export const getLang = () => lang;
-/** Pour les dates et les tris (toLocaleDateString, localeCompare). */
+/** For dates and sorting (toLocaleDateString, localeCompare). */
 export const locale = () => (lang === "en" ? "en-GB" : "fr-FR");
-/** Pour la voix (synthèse du navigateur ou du serveur). */
+/** For the voice (browser or server speech). */
 export const voiceLang = (l = lang) => (l === "en" ? "en-GB" : "fr-FR");
 
-/** Textes sans traduction anglaise, vus pendant l'utilisation (lus par les tests). */
+/** Texts without an English translation, seen while the app is used (read by the tests). */
 export const missing = new Set();
 if (typeof window !== "undefined") window.__i18nMissing = missing;
 
 const fill = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? String(vars[k]) : m)) : s);
 const norm = (s) => s.replace(/\s+/g, " ").trim();
 
-/** Traduit un texte écrit en français. vars remplace les {nom} du texte. */
+/** Translates a text written in French. vars replaces the {nom} parts of the text. */
 export function t(fr, vars) {
   if (lang === "fr" || fr == null) return fill(String(fr ?? ""), vars);
   const s = String(fr);
   let out = EN[s];
   if (out === undefined && EN[norm(s)] !== undefined) {
-    // Clé trouvée sans les espaces du bord : on les remet (« Connecté avec  » + e-mail).
+    // Key found without the spaces at the edges: we put them back (« Connecté avec  » + email).
     out = s.match(/^\s*/)[0] + EN[norm(s)] + s.match(/\s*$/)[0];
   }
   if (out === undefined) {
-    // Textes déjà assemblés (messages du serveur avec un mot ou un nombre dedans).
+    // Texts already put together (server messages with a word or a number in them).
     for (const [re, en] of EN_PATTERNS) if (re.test(s)) { out = s.replace(re, en); break; }
   }
-  // Sans lettre minuscule (emoji, nombre, « XXXX-XXXX »), le texte est le même dans les deux langues.
+  // Without a lowercase letter (emoji, number, « XXXX-XXXX »), the text is the same in both languages.
   if (out === undefined && /\p{Ll}/u.test(s)) missing.add(s);
   return fill(out ?? s, vars);
 }
 
-/** Singulier ou pluriel selon n (« 1 mot », « 0 mot », « 2 mots » ; en anglais « 0 words »). */
+/** Singular or plural depending on n (« 1 mot », « 0 mot », « 2 mots »; in English "0 words"). */
 export function tn(n, one, many, vars = {}) {
   const single = lang === "fr" ? n <= 1 : n === 1;
   return t(single ? one : many, { n, ...vars });
 }
 
-// --- Textes écrits dans index.html ---------------------------------------------------------
-// Chaque nœud de texte garde son texte français d'origine : on peut changer de langue autant de fois qu'on veut.
+// --- Texts written in index.html -----------------------------------------------------------
+// Each text node keeps its original French text: the language can be changed as many times as we like.
 const ATTRS = ["placeholder", "aria-label", "title"];
-const original = new WeakMap(); // nœud de texte -> { fr, out }
-const originalAttr = new WeakMap(); // élément -> { attr: { fr, out } }
+const original = new WeakMap(); // text node -> { fr, out }
+const originalAttr = new WeakMap(); // element -> { attr: { fr, out } }
 
 function translateText(node) {
   const cur = node.data;
   let rec = original.get(node);
-  if (!rec || rec.out !== cur) rec = { fr: cur }; // texte changé par le code : il devient la nouvelle référence
+  if (!rec || rec.out !== cur) rec = { fr: cur }; // text changed by the code: it becomes the new reference
   const core = norm(rec.fr);
   if (!core) return;
   const lead = rec.fr.match(/^\s*/)[0], trail = rec.fr.match(/\s*$/)[0];
@@ -91,7 +91,7 @@ function translateAttrs(elm) {
   originalAttr.set(elm, recs);
 }
 
-/** Traduit les textes fixes de la page (ceux d'index.html). */
+/** Translates the page's fixed texts (those of index.html). */
 export function translateDom(root = document.body) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
     acceptNode: (n) => (n.nodeType === 1 && (n.tagName === "SCRIPT" || n.tagName === "STYLE" || n.hasAttribute("data-no-i18n"))
@@ -103,7 +103,7 @@ export function translateDom(root = document.body) {
   }
 }
 
-/** Change la langue de l'interface (sans recharger) et traduit les textes fixes de la page. */
+/** Changes the interface language (without reloading) and translates the page's fixed texts. */
 export function setLang(l) {
   const next = LANGS[l] ? l : "fr";
   document.documentElement.lang = next;

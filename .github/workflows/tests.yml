@@ -24,14 +24,14 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
-      # Captures de chaque page (téléphone et ordinateur) faites par tests/visuel.spec.mjs, gardées à chaque passage.
+      # Screenshots of each page (phone and computer) taken by tests/visual.spec.mjs, kept on every run.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: captures-ecran
-          path: captures/
+          name: screenshots
+          path: screenshots/
           retention-days: 14
-  # Les mêmes tests avec WebKit, le moteur de Safari, au format iPhone. Le son et la 3D restent à vérifier sur un vrai iPhone.
+  # The same tests with WebKit, Safari's engine, in iPhone format. Sound and 3D still have to be checked on a real iPhone.
   safari:
     runs-on: ubuntu-latest
     timeout-minutes: 25

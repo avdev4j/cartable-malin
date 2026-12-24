@@ -1,7 +1,7 @@
-import { test, expect } from "@playwright/test";
-import { signup, trackErrors, acceptDialogs, solveWithHints } from "./helpers.mjs";
+import { expect } from "@playwright/test";
+import { test, signup, trackErrors, acceptDialogs, solveWithHints } from "./helpers.mjs";
 
-test("créer une mission et la jouer jusqu'au bout", async ({ page }) => {
+test("creating a mission and playing it to the end", async ({ page }) => {
   const errors = trackErrors(page);
   acceptDialogs(page);
   await signup(page);
@@ -9,14 +9,14 @@ test("créer une mission et la jouer jusqu'au bout", async ({ page }) => {
 
   await page.goto("/#/sessions");
   await page.click("#new-session-btn");
-  await page.click("#session-forward"); // activité : recomposer le mot, déjà choisie
+  await page.click("#session-forward"); // activity: build the word, already chosen
   for (const w of ["le chat", "la girafe"]) {
     await page.fill("#session-search", w);
     await page.press("#session-search", "Enter");
   }
   await expect(page.locator("#session-chosen .picked-word")).toHaveCount(2);
   await expect(page.locator("#session-novoice")).toContainText("ta voix");
-  await page.click("#session-forward"); // dernière page : les réglages
+  await page.click("#session-forward"); // last page: the settings
   await page.check('input[name="session-level"][value="help"]', { force: true });
   await page.fill("#session-name", "Test");
   await page.click("#session-form button[type=submit]");
@@ -32,7 +32,7 @@ test("créer une mission et la jouer jusqu'au bout", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("l'enfant entre avec son code et voit ses missions", async ({ page, browser }) => {
+test("the child gets in with their code and sees their missions", async ({ page, browser }) => {
   await signup(page);
   const child = await (await page.request.post("/api/children", { data: { name: "Mia" } })).json();
   const words = await (await page.request.get("/api/words")).json();
@@ -42,7 +42,7 @@ test("l'enfant entre avec son code et voit ses missions", async ({ page, browser
 
   const kid = await browser.newPage();
   await kid.goto("/#/enfant");
-  // Appareil neuf : le code de famille d'abord (une seule fois), puis le code de l'enfant.
+  // New device: the family code first (only once), then the child's code.
   await kid.fill("#kid-family", family_code);
   await kid.click("#kid-family-form button[type=submit]");
   await kid.click(".kid-letters > summary");
@@ -52,7 +52,7 @@ test("l'enfant entre avec son code et voit ses missions", async ({ page, browser
   await expect(kid.locator("#kid-sessions")).toContainText("3 mots");
 });
 
-/** Colle un texte dans une case, comme depuis un document. */
+/** Pastes a text into a box, as from a document. */
 const paste = (page, selector, text) => page.locator(selector).evaluate((input, value) => {
   const data = new DataTransfer();
   data.setData("text", value);
@@ -61,7 +61,7 @@ const paste = (page, selector, text) => page.locator(selector).evaluate((input, 
   input.dispatchEvent(e);
 }, text);
 
-test("entrer les mots : Entrée prend le mot tapé, et une liste collée s'ajoute d'un coup", async ({ page }) => {
+test("entering words: Enter takes the typed word, and a pasted list is added in one go", async ({ page }) => {
   const errors = trackErrors(page);
   await signup(page);
   await page.request.post("/api/children", { data: { name: "Léo" } });
@@ -72,31 +72,31 @@ test("entrer les mots : Entrée prend le mot tapé, et une liste collée s'ajout
   const chosen = page.locator("#session-chosen .picked-word");
   const enter = async (word) => { await search.pressSequentially(word); await search.press("Enter"); };
 
-  // « jaune » existe déjà : la case se vide, le mot suivant ne s'y colle pas.
+  // « jaune » already exists: the box is cleared, the next word does not stick to it.
   await enter("jaune");
   await expect(chosen).toHaveText([/jaune/i]);
   await expect(search).toHaveValue("");
   await enter("sept");
   await expect(chosen).toHaveText([/jaune/i, /sept/i]);
-  // « ver » ne donne pas « l'hiver » : le mot est créé. « chat » donne « le chat ».
+  // « ver » does not give « l'hiver »: the word is created. « chat » gives « le chat ».
   await enter("ver");
   await expect(chosen).toHaveText([/jaune/i, /sept/i, /^3 ver×$/i]);
   await enter("chat");
   await expect(chosen.nth(3)).toContainText(/le chat/i);
   await expect(chosen).toHaveCount(4);
-  // Déjà choisi : dit, sans doublon.
+  // Already chosen: said, without a duplicate.
   await enter("le chat");
   await expect(page.locator("#toast")).toContainText("déjà dans la mission");
   await expect(chosen).toHaveCount(4);
 
-  // Une liste numérotée, avec un doublon, un mot déjà choisi et deux nouveaux.
+  // A numbered list, with a duplicate, a word already chosen and two new ones.
   await paste(page, "#session-search", "Mots de la semaine :\n1. la girafe\n2) le chat\n- xylophage\nLa girafe\no\t« zinzoliner »\n\n");
   const box = page.locator(".confirm-overlay");
   await expect(box.locator("h2")).toHaveText("Ajouter 4 mots ? (2 nouveaux)");
   await box.locator(".confirm-ok").click();
   await expect(chosen).toHaveCount(7);
   await expect(chosen.nth(6)).toContainText(/zinzoliner/i);
-  // Avec des virgules, à la main ; refuser ne change rien.
+  // With commas, by hand; refusing changes nothing.
   await enter("rouge, vert");
   await box.locator(".confirm-cancel").click();
   await expect(chosen).toHaveCount(7);
@@ -105,7 +105,7 @@ test("entrer les mots : Entrée prend le mot tapé, et une liste collée s'ajout
   await expect(chosen).toHaveCount(9);
   await expect(search).toHaveValue("");
 
-  // Frappe rapide avec un réseau lent : chaque mot reste entier.
+  // Fast typing with a slow network: each word stays whole.
   await page.route("**/api/words", async (r) => { if (r.request().method() === "POST") await new Promise((ok) => setTimeout(ok, 400)); await r.continue(); });
   await enter("zorglub");
   await enter("2. zirkon");
@@ -113,7 +113,7 @@ test("entrer les mots : Entrée prend le mot tapé, et une liste collée s'ajout
   await expect(chosen).toHaveCount(12);
   const names = (await chosen.allTextContents()).join(" ").toLowerCase();
   for (const w of ["zorglub", "zirkon", "le lapin"]) expect(names).toContain(` ${w}×`);
-  // Réseau coupé pendant une liste : les mots qui existent s'ajoutent, les autres restent dans la case.
+  // Network cut during a list: the words that exist are added, the others stay in the box.
   await page.route("**/api/words", (r) => (r.request().method() === "POST" ? r.abort() : r.continue()));
   await paste(page, "#session-search", "zigomar\nle cheval\nzazou");
   await box.locator(".confirm-ok").click();
@@ -121,12 +121,12 @@ test("entrer les mots : Entrée prend le mot tapé, et une liste collée s'ajout
   await expect(chosen).toHaveCount(13);
   await page.unroute("**/api/words");
 
-  // Dans « Mots et familles » : la liste collée arrive dans les mots du guide.
+  // In « Mots et familles »: the pasted list goes into the guide's words.
   await page.goto("/#/words");
   await paste(page, "#bank-input", "un zébulon\nun zigoto");
   await box.locator(".confirm-ok").click();
   await expect(page.locator("#toast")).toContainText("2 mots dans ta liste");
-  // Dans une famille : Entrée range le mot tapé, une liste s'y ajoute.
+  // In a word group: Enter files the typed word, a list is added to it.
   await page.request.post("/api/words", { data: { text: "un zeste", tags: ["dictée 12"] } });
   await page.reload();
   await page.getByText("Mes familles de mots").click();
@@ -146,10 +146,10 @@ test("entrer les mots : Entrée prend le mot tapé, et une liste collée s'ajout
   expect(errors).toEqual([]);
 });
 
-test("listes de mots : numéros, puces et titres retirés, mots gardés entiers", async () => {
-  // Les règles de word-entry.js, sans la page.
+test("word lists: numbers, bullets and titles removed, words kept whole", async () => {
+  // The rules of word-entry.js, without the page.
   const src = (await import("node:fs")).readFileSync(new URL("../public/js/dashboard/word-entry.js", import.meta.url), "utf8");
-  const code = src.slice(src.indexOf("export const cleanQuery"), src.indexOf("/** Coller une liste dans")).replace(/^export /gm, "");
+  const code = src.slice(src.indexOf("export const cleanQuery"), src.indexOf("/** Pasting a list into")).replace(/^export /gm, "");
   const { cleanItem, splitWords } = new Function("isLetter", "wordKey", "langOf", `${code}; return { cleanItem, splitWords };`)(
     (c) => /\p{L}/u.test(c), (w) => String(w).trim().toLowerCase(), (w) => w.lang || "fr");
   for (const [from, to] of [["1. bizut", "bizut"], ["12) l'eau", "l'eau"], ["(3) un œuf", "un œuf"], ["a) chat", "chat"], ["- bizou", "bizou"], ["▪ mer", "mer"], ["« lune »", "lune"],

@@ -1,16 +1,16 @@
-// Tests de bout en bout : un Worker local (wrangler dev, base D1 vide à chaque lancement), dans Chromium (Android, ordinateur)
-// et dans WebKit, le moteur de Safari, au format iPhone. Un seul moteur : npx playwright test --project=chromium (ou safari).
+// End-to-end tests: a local Worker (wrangler dev, empty D1 database at each start), in Chromium (Android, computer)
+// and in WebKit, Safari's engine, in iPhone format. One engine only: npx playwright test --project=chromium (or safari).
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = Number(process.env.PW_PORT) || 8788; // PW_PORT : lancer plusieurs parties des tests en même temps (--shard)
+const PORT = Number(process.env.PW_PORT) || 8788; // PW_PORT: run several parts of the tests at the same time (--shard)
 export default defineConfig({
   testDir: "tests",
   timeout: 60000,
-  workers: 1, // une seule base locale : les tests passent l'un après l'autre
+  workers: 1, // a single local database: the tests run one after the other
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: `http://localhost:${PORT}`,
-    locale: "fr-FR", // l'app suit la langue de l'appareil : les tests sont écrits en français
+    locale: "fr-FR", // the app follows the device's language: the tests expect the French texts
     trace: "off",
   },
   projects: [
@@ -18,8 +18,8 @@ export default defineConfig({
     {
       name: "safari",
       use: { ...devices["iPhone 14"] },
-      // Passkeys : l'authentificateur virtuel des tests n'existe que dans Chromium.
-      // Quotas : seulement des appels à l'API, le moteur du navigateur n'y change rien.
+      // Passkeys: the tests' virtual authenticator only exists in Chromium.
+      // Quotas: only API calls, the browser engine makes no difference.
       testIgnore: ["passkey.spec.mjs", "quotas.spec.mjs"],
     },
   ],
@@ -30,7 +30,7 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 60000,
     },
-    // Le banc de mesure (bench/), pour tests/quotas.spec.mjs : la même app, qui compte les lignes lues et écrites dans D1.
+    // The measuring bench (bench/), for tests/quotas.spec.mjs: the same app, counting the rows read and written in D1.
     {
       command: `rm -rf .wrangler/bench-${PORT} && npx wrangler dev -c bench/wrangler.jsonc --port ${PORT + 2000} --persist-to .wrangler/bench-${PORT} --inspector-port ${PORT + 3000}`,
       url: `http://localhost:${PORT + 2000}/`,

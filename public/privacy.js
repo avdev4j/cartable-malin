@@ -1,4 +1,4 @@
-/* Page de confidentialité : une seule langue à la fois, celle de l'appareil ou celle du lien (#fr, #en). */
+/* Privacy page: one language at a time, the device's or the link's (#fr, #en). */
 import { deviceLang, LANGS } from "./js/i18n.js";
 
 function show() {

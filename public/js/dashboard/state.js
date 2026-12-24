@@ -1,18 +1,18 @@
-/* Données et petits outils partagés par les onglets de l'espace du guide. */
+/* Data and small tools shared by the tabs of the guide's area. */
 import { getLang, LANGS, locale, t, tn } from "../i18n.js";
 import { $, el, keepFocus, toast } from "../util.js";
 import { LEVELS_ORDER } from "../wordlists.js";
 
-/** Même règle que le serveur : un mot ne diffère pas d'un autre par les majuscules ou les espaces. */
+/** Same rule as the server: capitals or spaces don't make a word different from another. */
 export const wordKey = (s) => String(s || "").normalize("NFC").replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
-/** Langue d'un mot : le même texte peut exister en français et en anglais. */
+/** A word's language: the same text can exist in French and in English. */
 export const langOf = (w) => w.lang || "fr";
 export const sameWord = (a, b) => langOf(a) === langOf(b) && wordKey(a.text) === wordKey(b.text);
-// Les libellés sont des accesseurs : ils sont traduits au moment où on les lit, dans la langue du moment.
+// Labels are getters: they are translated when they are read, in the language of the moment.
 export const LEVELS = { get help() { return t("💡 Avec aide"); }, get normal() { return t("✏️ Normal"); }, get advanced() { return t("🚀 Avancé"); } };
-/** Niveaux du bon mot parmi 3, dans un parcours : le nombre de mots proposés. */
+/** Levels of the right word out of 3, in a path: the number of words offered. */
 export const CHOICE_LEVELS = { get help() { return t("💡 Avec aide (2 mots)"); }, get normal() { return t("✏️ Normal (3 mots)"); }, get advanced() { return t("🚀 Avancé (4 mots)"); } };
-/** Écrire le mot : avec aide ou sans, pas de niveau avancé. */
+/** Write the word: with or without help, no advanced level. */
 export const WRITE_LEVELS = { get help() { return LEVELS.help; }, get normal() { return LEVELS.normal; } };
 export const FONTS = [
   { v: "andika", label: "Andika", css: "Andika" },
@@ -27,35 +27,35 @@ export const THEMES = [
 export const state = {
   children: [], sessions: [], words: [], sessView: { q: "", filter: "all", shown: {} },
   tab: "sessions", draft: null, editChild: null,
-  bank: { q: "", tags: [], shown: 40, tagEdit: null }, // filtres de l'onglet Mots
-  wordLang: null,                                       // langue des mots montrés dans l'onglet Mots (fr ou en)
-  tagView: { open: null, q: "" },                       // onglet Tags : tag ouvert
+  bank: { q: "", tags: [], shown: 40, tagEdit: null }, // filters of the Words tab
+  wordLang: null,                                       // language of the words shown in the Words tab (fr or en)
+  tagView: { open: null, q: "" },                       // Tags tab: open tag
 };
 
 export const audioUrl = (w) => (w.has_audio ? `/api/words/${w.id}/audio?v=${w.audio_v}` : null);
 export const NEW_CODE_MSG = "Un nouveau code déconnecte les appareils déjà ouverts. Continuer ?";
-/** « 1 mot », « 3 mots » : traduit ensemble (« {n} mot », « {n} mots »). */
+/** « 1 mot », « 3 mots »: translated together (« {n} mot », « {n} mots »). */
 export const plural = (n, s, p = s + "s") => tn(n, "{n} " + s, "{n} " + p);
 
-// Les listes (enfants, mots, tags, missions) sont redessinées après chaque action : au clavier, le focus reste sur l'élément touché
-// (ou à sa place) au lieu de repartir en haut de la page.
+// Lists (children, words, tags, missions) are redrawn after each action: with the keyboard, the focus stays on the element used
+// (or in its place) instead of going back to the top of the page.
 export const withFocus = (fn) => (...args) => keepFocus($("screen-dashboard"), () => fn(...args));
 
-/** Mots de l'onglet Mots : ceux de la langue choisie (celle de l'interface au départ). */
+/** Words of the Words tab: those of the chosen language (the interface language at first). */
 export const bankLang = () => state.wordLang || getLang();
 export const bankWords = () => state.words.filter((w) => langOf(w) === bankLang());
-/** Mots qu'on peut mettre dans la mission : une mission ne mélange pas les langues. */
+/** Words that can go into the mission: a mission does not mix languages. */
 export const draftWords = () => state.words.filter((w) => langOf(w) === state.draft.lang);
-/** « 🐼 Léo, 🦄 Mia », ou « 12 enfants » quand il y en a trop pour une ligne. */
+/** « 🐼 Léo, 🦄 Mia », or « 12 enfants » when there are too many for one line. */
 export function childNames(ids) {
   const kids = state.children.filter((c) => ids.includes(c.id));
   return kids.length > 3 ? plural(kids.length, "enfant") : kids.map((c) => `${c.avatar} ${c.name}`).join(", ");
 }
 export const childLang = (id) => state.children.find((c) => c.id === id)?.settings?.lang || getLang();
-/** Exemple de mot dans les champs de saisie, dans la langue des mots. */
+/** Sample word in the input fields, in the language of the words. */
 export const wordExample = (lang) => (lang === "en" ? "a giraffe" : "la girafe");
 
-/** Choix de la langue des mots : Français / English. */
+/** Choice of the words' language: Français / English. */
 export function wordLangChoice(current, onPick) {
   return el("div", { className: "choices lang-choice", role: "group", "aria-label": t("Langue des mots") },
     el("span", { className: "lang-choice-label", textContent: t("🌍 Mots en") }),
@@ -65,9 +65,9 @@ export function wordLangChoice(current, onPick) {
     })));
 }
 
-// --- Tags et recherche -------------------------------------------------------
+// --- Tags and search ---------------------------------------------------------
 export const tagKey = (s) => String(s || "").normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
-/** Recherche sans accents ni majuscules : « ecole » trouve « l'école ». */
+/** Search without accents or capitals: « ecole » finds « l'école ». */
 export const fold = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export function allTags(words) {

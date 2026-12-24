@@ -1,14 +1,14 @@
-/* Entrer des mots au clavier : la touche Entrée prend le mot tapé (jamais un autre qui lui ressemble), et une liste collée
-   (un mot par ligne, ou séparés par des virgules) s'ajoute d'un coup. */
+/* Typing words with the keyboard: Enter takes the typed word (never another one that looks like it), and a pasted list
+   (one word per line, or separated by commas) is added in one go. */
 import { api } from "../api.js";
 import { t, tn } from "../i18n.js";
 import { askConfirm, el, isLetter, toast } from "../util.js";
 import { langOf, wordKey } from "./state.js";
 import { upsertWord } from "./words.js";
 
-/** Une mission garde 200 mots au plus. */
+/** A mission holds 200 words at most. */
 export const MAX_LIST = 200;
-/** Au-delà, un « mot » est plutôt une phrase : le serveur le refuserait. */
+/** Beyond this, a "word" is more of a sentence: the server would refuse it. */
 const MAX_LEN = 60;
 
 export const cleanQuery = (s) => String(s || "").normalize("NFC").replace(/\s+/g, " ").trim();
@@ -18,7 +18,7 @@ const ARTICLES = { fr: /^(?:(?:le|la|les|un|une|des)\s+|l')/, en: /^(?:the|an?)\
 const bare = (key, lang) => key.replace(ARTICLES[lang] || ARTICLES.fr, "");
 
 export const findExact = (words, text) => words.find((w) => wordKey(w.text) === wordKey(text)) || null;
-/** Le mot tapé : le même texte, ou le seul mot qui ne diffère que par son article (« chat » pour « le chat »). */
+/** The typed word: the same text, or the only word that differs just by its article (« chat » for « le chat »). */
 export function findWord(words, text) {
   const key = wordKey(text);
   const exact = findExact(words, text);
@@ -27,18 +27,18 @@ export function findWord(words, text) {
   return same.length === 1 ? same[0] : null;
 }
 
-/** Un élément d'une liste, sans son numéro (« 1. », « a) »), sa puce ni ses guillemets. « 4-leaf clover » et « 1er » ne changent pas. */
+/** An item of a list, without its number ("1. ", "a) "), its bullet or its quotes. "4-leaf clover" and « 1er » don't change. */
 export const cleanItem = (s) => cleanQuery(cleanQuery(s)
   .replace(/^(?:[-–—*·•▪◦‣➢✓✔]\s*|\(?(?:\d+|[a-z])[.)]\s*(?=\p{L}{2}|\p{L}['’])|\d+\s?[/°]\s+)+/iu, "")
   .replace(/^[«"“]\s*(.*?)\s*[»"”]$/, "$1").replace(/\.$/, ""));
 
-/** Une liste collée ou tapée avec des virgules : ses mots, sans doublons ni titres. Null si c'est un seul mot. */
+/** A list pasted or typed with commas: its words, without duplicates or titles. Null if it is a single word. */
 export function splitWords(text) {
   if (!/[\n\r\t,;]/.test(String(text || "").trim())) return null;
   const seen = new Set();
   const out = [];
   for (const part of String(text).split(/[\n\r\t,;]+/)) {
-    // « Mots de la semaine : » est un titre ; « o » seul est une puce de traitement de texte.
+    // « Mots de la semaine : » is a title; a lone "o" is a word processor's bullet.
     if (/:\s*$/.test(part) || part.trim() === "o") continue;
     const word = cleanItem(part);
     if (!hasLetter(word) || seen.has(wordKey(word))) continue;
@@ -48,7 +48,7 @@ export function splitWords(text) {
   return out;
 }
 
-/** Coller une liste dans une case de mot : le navigateur collerait tout à la suite. */
+/** Pasting a list into a word box: the browser would paste everything in one run. */
 export function onPasteList(input, handle) {
   input.addEventListener("paste", (e) => {
     const list = splitWords(e.clipboardData && e.clipboardData.getData("text"));
@@ -58,7 +58,7 @@ export function onPasteList(input, handle) {
   });
 }
 
-/** Pendant l'ajout, un voile : rien ne se tape ni ne s'enregistre avant que la liste soit complète. */
+/** During the adding, a veil: nothing can be typed or saved before the list is complete. */
 function busy(total) {
   const text = el("p", { className: "confirm-msg", textContent: t("Ajout des mots…") });
   const card = el("div", { className: "card confirm-box", tabIndex: -1 }, text);
@@ -71,11 +71,11 @@ function busy(total) {
 
 let asking = false;
 /**
- * Demande confirmation, puis prend les mots de la liste : ceux qui existent, et les autres créés.
- * Renvoie { words, missed } : les mots, et le texte de ceux qui n'ont pas pu être créés (à remettre dans la case). Null si rien n'est fait.
+ * Asks for confirmation, then takes the words of the list: the existing ones, and the others once created.
+ * Returns { words, missed }: the words, and the text of those that could not be created (to put back in the box). Null if nothing is done.
  */
 export async function wordsFromList(list, find, { lang, tags, max = MAX_LIST }) {
-  if (asking) return null; // Entrée tapée deux fois : une seule fenêtre
+  if (asking) return null; // Enter pressed twice: a single window
   const tooLong = list.find((w) => w.length > MAX_LEN);
   if (tooLong) { toast(t("Trop long pour un mot : « {word} »", { word: tooLong.slice(0, 40) + "…" }), "bad"); return null; }
   if (list.length > max) {
@@ -95,7 +95,7 @@ export async function wordsFromList(list, find, { lang, tags, max = MAX_LIST }) 
     try {
       for (const [i, f] of found.entries()) {
         if (veil) veil.step(i + 1);
-        // Après un échec (compte plein, réseau coupé), les autres mots nouveaux échoueraient aussi ; ceux qui existent s'ajoutent.
+        // After a failure (account full, network down), the other new words would fail too; the existing ones are added.
         if (!f.word && !missed.length) {
           try { f.word = await api.post("/api/words", { text: f.text, tags, lang }); upsertWord(f.word); } catch (err) {
             if (err.status === 401) return null;

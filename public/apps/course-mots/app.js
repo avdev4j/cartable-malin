@@ -1,8 +1,8 @@
-/* La Route des lettres : on écoute un mot, et la voiture prend la route de la bonne lettre, puis de la suivante…
-   À la fin de la partie, la voiture arrive quelque part : une carte postale de plus. Pas de score ni de chrono. */
-import { runAction, EN as ENGINE } from "../commun/moteur.js";
-import { createCourse, EN as GAME, LEVEL_SIZE, levelName } from "../commun/course.js";
-import { spellRound, EN as SOURCES } from "../commun/sources.js";
+/* The Letter Road: the child hears a word, and the car takes the road of the right letter, then the next one…
+   At the end of the game, the car arrives somewhere: one more postcard. No score or timer. */
+import { runAction, EN as ENGINE } from "../shared/engine.js";
+import { createRoad, EN as GAME, LEVEL_SIZE, levelName } from "../shared/road.js";
+import { spellRound, EN as SOURCES } from "../shared/sources.js";
 
 export const manifest = {
   id: "course-mots",
@@ -26,7 +26,7 @@ export function start(ctx) {
     instr: "Passe sous le bon portique. Tourne avec les flèches, ton doigt ou les boutons.",
     levelSize: LEVEL_SIZE,
     levelName: levelName(ctx.t),
-    createGame: createCourse,
+    createGame: createRoad,
     prepare: () => spellRound(ctx),
   });
 }

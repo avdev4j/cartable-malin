@@ -1,11 +1,11 @@
-/* Mission « choisir le mot » : les groupes d'homophones, le nombre de phrases, et toutes les phrases à relire. */
+/* "Choose the word" mission: the groups of homophones, the number of sentences, and all the sentences to read over. */
 import { HOMO_COUNTS, homoName, homoQuestions, homoSets, homoTotal } from "../homophones.js";
 import { t, tn } from "../i18n.js";
 import { $, el } from "../util.js";
 import { renderOptionsSummary, updateCreateButton } from "./mission-form.js";
 import { state, wordLangChoice } from "./state.js";
 
-/** Groupes choisis, dans la langue de la mission. */
+/** Chosen groups, in the mission's language. */
 const chosen = (d) => homoSets(d.lang).filter((s) => d.homo.sets.includes(s.id));
 export const homophonesReady = (d) => chosen(d).length > 0;
 /** « a / à, et / est · 10 phrases » */
@@ -14,7 +14,7 @@ export const homoText = (sets, lang, count) => homoSets(lang).filter((s) => sets
 export function renderHomophones() {
   const d = state.draft, c = d.homo;
   const sets = homoSets(d.lang);
-  // Première ouverture, ou langue changée : le premier groupe est choisi.
+  // First opening, or language changed: the first group is selected.
   if (!chosen(d).length && (!c.touched || c.touched !== d.lang)) c.sets = [sets[0].id];
   else c.sets = chosen(d).map((s) => s.id);
   $("session-homo-lang").replaceChildren(wordLangChoice(d.lang, (lang) => { d.lang = lang; renderHomophones(); }));

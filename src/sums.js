@@ -1,21 +1,21 @@
-/* Calculs des missions : tables de multiplication (avec ou sans nombre qui manque), additions et soustractions. */
+/* The missions' sums: times tables (with or without a missing number), additions and subtractions. */
 
-/** Missions de calcul : tables, additions et soustractions. */
+/** Sums missions: tables, additions and subtractions. */
 export const isSums = (kind) => kind === "mult" || kind === "calc";
 
-/** Façons de jouer un calcul, toujours dans cet ordre : construire les groupes, trouver parmi 3, écrire le résultat. */
+/** Ways to play a sum, always in this order: build the groups, pick out of 3, write the result. */
 export const MULT_STEPS = ["build", "choose", "type"];
-/** Nombres de calculs proposés, et jusqu'où va le second nombre (10 : pas plus haut que 4 × 10). */
+/** Numbers of sums offered, and how far the second number goes (10: no higher than 4 × 10). */
 export const MULT_COUNTS = [3, 5, 10, 15, 20, 30];
 export const MULT_MAX = [5, 10, 12];
-/** Additions et soustractions : opérations, et plus grand nombre du calcul. */
+/** Additions and subtractions: operations, and the sum's largest number. */
 export const SUM_OPS = ["add", "sub"];
 export const SUM_MAX = [10, 20, 50, 100];
 
 const SIGN = { x: "×", "+": "+", "-": "−" };
 const RESULT = { x: (a, b) => a * b, "+": (a, b) => a + b, "-": (a, b) => a - b };
 
-/** Un identifiant de calcul (« mult:7x8 », « calc:7+5 », « calc:12-5 ») : { op, a, b }, ou null s'il ne vient pas de l'app. */
+/** A sum's id ("mult:7x8", "calc:7+5", "calc:12-5"): { op, a, b }, or null if it does not come from the app. */
 export function parseSum(id) {
   const m = /^(mult|calc):([1-9]\d{0,2})([x+-])([1-9]\d{0,2})$/.exec(String(id || ""));
   if (!m || (m[1] === "mult") !== (m[3] === "x")) return null;
@@ -24,10 +24,10 @@ export function parseSum(id) {
   return { op, a, b };
 }
 export const sumId = ({ op, a, b }) => (op === "x" ? `mult:${a}x${b}` : `calc:${a}${op}${b}`);
-/** Le calcul tel qu'il est écrit dans l'historique : « 7 × 8 », « 12 − 5 », « 7 × ? = 56 ». */
+/** The sum as written in the history: « 7 × 8 », « 12 − 5 », « 7 × ? = 56 ». */
 export const sumText = ({ op, a, b }, hole = false) => (hole && op === "x" ? `${a} × ? = ${a * b}` : `${a} ${SIGN[op]} ${b}`);
 
-/** La question envoyée au jeu. hole (tables seulement) : l'enfant cherche le nombre qui manque, pas le résultat. */
+/** The question sent to the game. hole (tables only): the child looks for the missing number, not the result. */
 function question(s, hole) {
   const total = RESULT[s.op](s.a, s.b);
   const holed = !!hole && s.op === "x";
@@ -35,7 +35,7 @@ function question(s, hole) {
     asked: holed ? sumText(s, true) : `${sumText(s)} = ?`, solved: `${sumText(s)} = ${total}`, silent: [], has_audio: false, audio_v: 0 };
 }
 
-/** Tous les calculs possibles d'une mission. */
+/** All the sums possible in a mission. */
 function allSums(kind, config) {
   const all = [];
   if (kind === "mult") {
@@ -46,7 +46,7 @@ function allSums(kind, config) {
   }
   const ops = SUM_OPS.filter((o) => (config.ops || []).includes(o));
   const max = SUM_MAX.includes(config.sum_max) ? config.sum_max : 20;
-  // Sans retenue : les unités s'ajoutent sans dépasser 9, ou se retirent sans emprunter une dizaine ; pareil pour les dizaines, donc jamais 100. Jusqu'à 10, la question ne se pose pas.
+  // Without carrying: the ones add up without going past 9, or are taken away without borrowing a ten; same for the tens, so never 100. Up to 10, the question does not arise.
   const plain = config.carry === false && max > 10;
   for (let a = 1; a <= max; a++) {
     if (!ops.length || ops.includes("add")) for (let b = 1; a + b <= max; b++) if (!plain || ((a % 10) + (b % 10) < 10 && a + b < 100)) all.push({ op: "+", a, b });
@@ -60,14 +60,14 @@ function shuffle(list) {
   return list;
 }
 
-/** Les calculs d'une partie, tirés au hasard (sans doublon tant que possible), ou la liste fixe des calculs du jour. */
+/** The sums of a game, drawn at random (without duplicates as far as possible), or the fixed list of today's sums. */
 export function sumQuestions(kind, config) {
   if (Array.isArray(config.items)) return config.items.map((s) => question(s, config.hole));
   const count = config.count || 10;
   const all = allSums(kind, config);
   const out = [];
   if (kind === "calc" && config.ops && config.ops.length > 1) {
-    // Additions et soustractions : autant des unes que des autres.
+    // Additions and subtractions: as many of one as of the other.
     const plus = shuffle(all.filter((s) => s.op === "+")), minus = shuffle(all.filter((s) => s.op === "-"));
     for (let i = 0; out.length < count; i++) { const from = i % 2 ? minus : plus; out.push(from[(i >> 1) % from.length]); }
     shuffle(out);
@@ -82,13 +82,13 @@ export function multSteps(config) {
   return steps.length ? steps : ["choose"];
 }
 
-/** Réglages communs aux missions de calcul, vérifiés. wrong(message) refuse la demande. */
+/** Settings common to the sums missions, checked. wrong(message) refuses the request. */
 export function sumConfig(kind, c, wrong) {
   const raw = Array.isArray(c.mult_steps) ? c.mult_steps : [c.mult_mode || "choose"];
   const hole = kind === "mult" && c.hole === true;
   let steps = MULT_STEPS.filter((m) => raw.includes(m));
   if (!steps.length) wrong("Choisis au moins une façon de jouer");
-  // Construire des groupes montre le résultat d'une table : pas pour un nombre qui manque, ni pour une addition.
+  // Building groups shows the result of a table: not for a missing number, nor for an addition.
   if (hole || kind === "calc") steps = steps.filter((m) => m !== "build");
   if (!steps.length) steps = ["choose"];
   const count = MULT_COUNTS.includes(Number(c.count)) ? Number(c.count) : 10;
@@ -97,7 +97,7 @@ export function sumConfig(kind, c, wrong) {
     if (!ops.length) wrong("Choisis les additions, les soustractions, ou les deux");
     return { ops, sum_max: SUM_MAX.includes(Number(c.sum_max)) ? Number(c.sum_max) : 20, carry: c.carry !== false, count, mult_mode: steps[0], mult_steps: steps };
   }
-  // Tables de multiplication : les tables choisies (1 à 10) et le nombre de questions.
+  // Times tables: the chosen tables (1 to 10) and the number of questions.
   const tables = Array.isArray(c.tables) ? [...new Set(c.tables.map(Number))].filter((t) => Number.isInteger(t) && t >= 1 && t <= 10).sort((x, y) => x - y) : [];
   if (!tables.length) wrong("Choisis au moins une table");
   const max = MULT_MAX.includes(Number(c.max)) ? Number(c.max) : 10;

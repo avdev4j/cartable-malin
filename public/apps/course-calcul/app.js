@@ -1,8 +1,8 @@
-/* La Route des calculs : un calcul s'affiche, et la voiture prend la route du bon résultat.
-   Additions, soustractions ou tables, au choix de l'enfant. Pas de score ni de chrono. */
-import { runAction, EN as ENGINE } from "../commun/moteur.js";
-import { createCourse, EN as GAME, LEVEL_SIZE, levelName } from "../commun/course.js";
-import { chooseCalc, calcRound, EN as SOURCES } from "../commun/sources.js";
+/* The Sum Road: a sum is shown, and the car takes the road of the right result.
+   Additions, subtractions or times tables, as the child likes. No score or timer. */
+import { runAction, EN as ENGINE } from "../shared/engine.js";
+import { createRoad, EN as GAME, LEVEL_SIZE, levelName } from "../shared/road.js";
+import { chooseCalc, calcRound, EN as SOURCES } from "../shared/sources.js";
 
 export const manifest = {
   id: "course-calcul",
@@ -26,7 +26,7 @@ export function start(ctx) {
     instr: "Passe sous le bon portique. Tourne avec les flèches, ton doigt ou les boutons.",
     levelSize: LEVEL_SIZE,
     levelName: levelName(ctx.t),
-    createGame: createCourse,
+    createGame: createRoad,
     prepare: async (box) => {
       const cfg = await chooseCalc(ctx, box, ctx.progress.calc);
       ctx.save({ ...ctx.progress, calc: cfg });

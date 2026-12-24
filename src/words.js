@@ -1,25 +1,25 @@
-/* Mots du guide, mots de départ partagés et tags. */
+/* The guide's words, shared starter words and tags. */
 import { isSums } from "./sums.js";
 import { CATALOG_VERSION, catalogWords } from "../public/js/wordlists.js";
 import { audioHeaders, readAudio, withRange } from "./audio.js";
 import { body, fail, json } from "./http.js";
 
-const MAX_WORDS = 5000; // mots par guide (le catalogue en apporte un peu plus de 400)
+const MAX_WORDS = 5000; // words per guide (the catalog brings a little over 400)
 const MAX_WORD_LEN = 60;
 
 /**
- * Deux mots sont le même mot s'ils ne diffèrent que par les majuscules, les espaces ou l'apostrophe.
- * Un mot anglais a sa clé à part (« en:orange » n'est pas « orange ») : le même texte peut exister dans les deux langues.
+ * Two words are the same word if they only differ by capitals, spaces or the apostrophe.
+ * An English word has its own key ("en:orange" is not "orange"): the same text can exist in both languages.
  */
 export function wordKey(text, lang = "fr") {
   const key = String(text || "").normalize("NFC").replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
   return lang === "en" ? "en:" + key : key;
 }
-/** Langues possibles pour un mot. */
+/** Languages possible for a word. */
 const WORD_LANGS = ["fr", "en"];
 export const cleanLang = (v) => (WORD_LANGS.includes(v) ? v : "fr");
 
-/** Les mots du guide : liste, ajout, tags, lettres muettes, voix. */
+/** The guide's words: list, adding, tags, silent letters, voice. */
 export async function wordsRoute(request, seg, m, env, parent) {
   const db = env.DB;
   const pid = parent.id;
@@ -31,7 +31,7 @@ export async function wordsRoute(request, seg, m, env, parent) {
       sessionCounts(db, pid),
     ]);
     for (const w of results) w.session_count = counts.get(w.id) || 0;
-    // Doublons créés avant la vérification d'unicité : signalés pour que le parent en supprime un.
+    // Duplicates created before the uniqueness check: flagged so that the guide deletes one.
     const seen = new Map();
     for (const w of results) { const k = wordKey(w.text, w.lang); seen.set(k, (seen.get(k) || 0) + 1); }
     const out = results.map((w) => ({ ...wordOut(w), duplicate: seen.get(wordKey(w.text, w.lang)) > 1 }));
@@ -42,10 +42,10 @@ export async function wordsRoute(request, seg, m, env, parent) {
   }
   if (seg.length === 1 && m === "POST") {
     const b = await body(request);
-    const w = await findOrCreateWord(db, parent, b.text, b.silent, b.tags, cleanLang(b.lang), Number(env.WORD_LIMIT) || MAX_WORDS); // WORD_LIMIT : seulement pour les tests locaux
+    const w = await findOrCreateWord(db, parent, b.text, b.silent, b.tags, cleanLang(b.lang), Number(env.WORD_LIMIT) || MAX_WORDS); // WORD_LIMIT: only for local tests
     return json({ ...(await getWord(db, w.id)), created: w.created }, w.created ? 201 : 200);
   }
-  // Ajoute (ou retire) un tag à plusieurs mots d'un coup.
+  // Adds (or removes) a tag on several words at once.
   if (seg[1] === "tags" && seg.length === 2 && m === "POST") {
     const b = await body(request);
     let ids = Array.isArray(b.ids) ? b.ids.map(String).slice(0, 500) : [];
@@ -53,7 +53,7 @@ export async function wordsRoute(request, seg, m, env, parent) {
     const [remove] = cleanTags([b.remove]);
     if (!ids.length || (!add && !remove)) fail(400, "Rien à changer");
     ids = await materialize(db, parent, ids);
-    // « +parent_id » : SQLite passe alors par la clé primaire (quelques lignes lues) au lieu de parcourir tous les mots du guide.
+    // "+parent_id": SQLite then goes through the primary key (a few rows read) instead of all the guide's words.
     const { results } = await db.prepare("SELECT id, tags FROM words WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))")
       .bind(pid, JSON.stringify(ids)).all();
     const ops = results.map((w) => {
@@ -61,7 +61,7 @@ export async function wordsRoute(request, seg, m, env, parent) {
       let tags = before;
       if (remove) tags = tags.filter((t) => tagKey(t) !== tagKey(remove));
       if (add) tags = cleanTags([...tags, add]);
-      if (tags.join("\n") === before.join("\n")) return null; // déjà fait : rien à écrire
+      if (tags.join("\n") === before.join("\n")) return null; // already done: nothing to write
       return db.prepare("UPDATE words SET tags = ? WHERE id = ?").bind(JSON.stringify(tags), w.id);
     }).filter(Boolean);
     if (ops.length) await db.batch(ops);
@@ -70,7 +70,7 @@ export async function wordsRoute(request, seg, m, env, parent) {
   if (seg[1]) {
     let wordId = seg[1];
     if (isCatalogId(wordId)) {
-      // Mot de départ : lire sa voix ou le supprimer ne demande pas de le copier dans le compte.
+      // Starter word: reading its voice or deleting it does not require copying it into the account.
       const c = catalog().byId.get(wordId);
       const own = c && await db.prepare("SELECT id FROM words WHERE parent_id = ? AND text_key = ?").bind(pid, c.key).first();
       if (own) wordId = own.id;
@@ -88,7 +88,7 @@ export async function wordsRoute(request, seg, m, env, parent) {
     if (seg.length === 2 && m === "PATCH") {
       const b = await body(request);
       if (b.text !== undefined) {
-        // Changer le texte décale les lettres : on efface les lettres muettes et la découpe en sons.
+        // Changing the text shifts the letters: we clear the silent letters and the split into sounds.
         const text = cleanWord(b.text);
         const key = wordKey(text, word.lang);
         const dup = await db.prepare("SELECT text FROM words WHERE parent_id = ? AND text_key = ? AND id <> ?").bind(pid, key, word.id).first();
@@ -103,7 +103,7 @@ export async function wordsRoute(request, seg, m, env, parent) {
         await db.prepare("UPDATE words SET silent = ? WHERE id = ?").bind(JSON.stringify(silent), word.id).run();
       }
       if (b.graphemes !== undefined) {
-        // Lettres reliées à la suivante (sons en blocs) ; null : retour à la découpe automatique.
+        // Letters joined to the next one (sound blocks); null: back to the automatic split.
         const joins = Array.isArray(b.graphemes) ? [...new Set(b.graphemes.filter((n) => Number.isInteger(n) && n >= 0 && n < 100))].sort((x, y) => x - y) : null;
         await db.prepare("UPDATE words SET graphemes = ? WHERE id = ?").bind(joins ? JSON.stringify(joins) : null, word.id).run();
       }
@@ -113,7 +113,7 @@ export async function wordsRoute(request, seg, m, env, parent) {
       return json(await getWord(db, word.id));
     }
     if (seg.length === 2 && m === "DELETE") {
-      // Le mot est aussi retiré des sessions qui le contenaient.
+      // The word is also removed from the sessions that contained it.
       const { results: using } = await db.prepare("SELECT id, word_ids FROM sessions WHERE parent_id = ? AND word_ids LIKE ?")
         .bind(pid, `%"${word.id}"%`).all();
       await db.batch([
@@ -149,12 +149,12 @@ export async function wordsRoute(request, seg, m, env, parent) {
 }
 
 // ---------------------------------------------------------------------------
-// Mots de départ partagés (comptes avec shared_catalog = 1)
-// Les ~400 mots intégrés ne sont pas copiés à l'inscription : ils viennent du code (wordlists.js), avec un
-// identifiant « c-… ». Un mot n'est copié dans le compte que quand le guide y touche (tags, lettres muettes,
-// voix, mission). Supprimer ou renommer un mot de départ le note dans catalog_hidden.
+// Shared starter words (accounts with shared_catalog = 1)
+// The ~400 built-in words are not copied at sign-up: they come from the code (wordlists.js), with a
+// "c-…" id. A word is only copied into the account when the guide touches it (tags, silent letters,
+// voice, mission). Deleting or renaming a starter word is noted in catalog_hidden.
 // ---------------------------------------------------------------------------
-/** Empreinte courte et stable d'une clé de mot (FNV-1a sur 2 × 32 bits). */
+/** Short and stable fingerprint of a word key (FNV-1a on 2 × 32 bits). */
 function keyHash(key) {
   let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
   for (const ch of key) {
@@ -164,7 +164,7 @@ function keyHash(key) {
   }
   return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
 }
-/** Construit une fois par Worker, au premier besoin. */
+/** Built once per Worker, when first needed. */
 let catalogCache = null;
 export function catalog() {
   if (!catalogCache) {
@@ -186,22 +186,22 @@ async function hiddenKeys(db, pid, keys) {
   return new Set(results.map((r) => r.key));
 }
 
-/** Mots de départ que le guide voit sans les avoir copiés : ni dans son compte, ni cachés. */
+/** Starter words the guide sees without having copied them: neither in their account, nor hidden. */
 export async function virtualCatalog(db, parent, ownKeys) {
   if (!parent.shared_catalog) return [];
   const hidden = await hiddenKeys(db, parent.id);
   return catalog().list.filter((c) => !ownKeys.has(c.key) && !hidden.has(c.key));
 }
 
-/** Note qu'un mot de départ ne doit plus être montré au guide (supprimé ou renommé). */
+/** Notes that a starter word must no longer be shown to the guide (deleted or renamed). */
 function hideCatalogKey(db, parent, key) {
   return parent.shared_catalog && catalog().byKey.has(key)
     ? [db.prepare("INSERT OR IGNORE INTO catalog_hidden (parent_id, key) VALUES (?, ?)").bind(parent.id, key)] : [];
 }
 
 /**
- * Remplace les identifiants « c-… » par ceux des mots du compte, en copiant les mots de départ pas encore copiés.
- * Un mot de départ caché garde son identifiant « c-… » (il sera refusé plus loin comme mot introuvable).
+ * Replaces the "c-…" ids with those of the account's words, copying the starter words not copied yet.
+ * A hidden starter word keeps its "c-…" id (it will be refused further on as a word not found).
  */
 export async function materialize(db, parent, ids, extraTags = {}) {
   const wanted = [...new Set(ids.filter(isCatalogId))].map((id) => catalog().byId.get(id)).filter(Boolean);
@@ -212,7 +212,7 @@ export async function materialize(db, parent, ids, extraTags = {}) {
   const hidden = await hiddenKeys(db, parent.id, keys);
   const missing = wanted.filter((c) => !own.has(c.key) && !hidden.has(c.key));
   if (missing.length) {
-    // INSERT … WHERE NOT EXISTS : deux requêtes en même temps ne créent pas deux fois le même mot.
+    // INSERT … WHERE NOT EXISTS: two requests at the same time don't create the same word twice.
     const ops = missing.map((c) => db.prepare(
       `INSERT INTO words (id, list_id, parent_id, position, text, lang, silent, text_key, tags)
        SELECT ?, '', ?, 0, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM words WHERE parent_id = ? AND text_key = ?)`)
@@ -225,7 +225,7 @@ export async function materialize(db, parent, ids, extraTags = {}) {
   return ids.map((id) => (isCatalogId(id) && catalog().byId.has(id) && own.has(catalog().byId.get(id).key) ? own.get(catalog().byId.get(id).key) : id));
 }
 
-/** Résultats envoyés avec un identifiant de départ « c-… » : rattachés au mot du compte qui porte ce texte. */
+/** Results sent with a "c-…" starter id: attached to the account's word that has this text. */
 export async function ownWordIds(db, pid, words) {
   const keys = [...new Set(words.map((w) => catalog().byId.get(String(w && w.word_id || ""))).filter(Boolean).map((c) => c.key))];
   if (!keys.length) return words;
@@ -238,12 +238,12 @@ export async function ownWordIds(db, pid, words) {
   });
 }
 
-/** Ajoute les mots intégrés au compte : nouveaux mots créés, mots existants complétés avec les tags. */
+/** Adds the built-in words to the account: new words created, existing words completed with the tags. */
 export async function seedCatalog(db, pid) {
-  // Comptes récents : les mots de départ ne sont pas copiés (voir catalogFor), rien à faire.
+  // Recent accounts: the starter words are not copied (see catalogFor), nothing to do.
   const p = await db.prepare("SELECT shared_catalog FROM parents WHERE id = ?").bind(pid).first();
   if (!p || p.shared_catalog) return;
-  // Un seul appel fait le travail, même si deux requêtes arrivent en même temps.
+  // A single call does the work, even if two requests arrive at the same time.
   const claim = await db.prepare("UPDATE parents SET catalog_v = ? WHERE id = ? AND catalog_v < ?").bind(CATALOG_VERSION, pid, CATALOG_VERSION).run();
   if (!claim.meta || !claim.meta.changes) return;
   const { results } = await db.prepare("SELECT id, text_key, tags FROM words WHERE parent_id = ?").bind(pid).all();
@@ -263,17 +263,17 @@ export async function seedCatalog(db, pid) {
   try {
     for (let i = 0; i < ops.length; i += 100) await db.batch(ops.slice(i, i + 100));
   } catch (err) {
-    await db.prepare("UPDATE parents SET catalog_v = 0 WHERE id = ?").bind(pid).run(); // on réessaiera
+    await db.prepare("UPDATE parents SET catalog_v = 0 WHERE id = ?").bind(pid).run(); // we will try again
     throw err;
   }
 }
 
-/** Mots encore présents parmi ceux des missions données : on ne lit que ces mots-là, pas tous ceux du guide. */
+/** Words still present among those of the given missions: we only read those words, not all the guide's. */
 export async function liveWordIds(db, parentId, sessions) {
   const wanted = new Set();
   for (const s of sessions) {
     if (isSums(s.kind)) continue;
-    try { for (const id of JSON.parse(s.word_ids || "[]")) wanted.add(String(id)); } catch (_) { /* mission abîmée */ }
+    try { for (const id of JSON.parse(s.word_ids || "[]")) wanted.add(String(id)); } catch (_) { /* damaged mission */ }
   }
   if (!wanted.size) return new Set();
   const { results } = await db.prepare("SELECT id FROM words WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))")
@@ -289,7 +289,7 @@ export function wordOut(w) {
   return out;
 }
 
-/** Tags d'un mot (« animaux », « CP », « son oi »…) : 30 caractères au plus, sans doublon (majuscules ignorées). */
+/** A word's tags (« animaux », « CP », « son oi »…): 30 characters at most, without duplicates (capitals ignored). */
 const tagKey = (t) => String(t || "").normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
 function cleanTags(v) {
   const out = [];
@@ -309,19 +309,19 @@ async function getWord(db, id) {
   return wordOut(w);
 }
 
-/** Nombre de missions qui utilisent chaque mot du guide : une lecture des missions du guide, comptée ici. */
+/** Number of missions that use each of the guide's words: one read of the guide's missions, counted here. */
 async function sessionCounts(db, pid) {
   const { results } = await db.prepare("SELECT word_ids FROM sessions WHERE parent_id = ?").bind(pid).all();
   const counts = new Map();
   for (const s of results) {
     let ids = [];
-    try { ids = JSON.parse(s.word_ids || "[]"); } catch (_) { /* mission abîmée : ignorée */ }
+    try { ids = JSON.parse(s.word_ids || "[]"); } catch (_) { /* damaged mission: ignored */ }
     for (const id of new Set(ids)) counts.set(id, (counts.get(id) || 0) + 1);
   }
   return counts;
 }
 
-/** Un même mot (sans tenir compte des majuscules ni des espaces) n'est créé qu'une fois. */
+/** The same word (ignoring capitals and spaces) is only created once. */
 async function findOrCreateWord(db, parent, rawText, rawSilent, rawTags, lang = "fr", maxWords = MAX_WORDS) {
   const pid = parent.id;
   const text = cleanWord(rawText);
@@ -329,7 +329,7 @@ async function findOrCreateWord(db, parent, rawText, rawSilent, rawTags, lang = 
   const tags = cleanTags(rawTags);
   const c = catalog().byKey.get(key);
   if (c && parent.shared_catalog) {
-    // Mot de départ que le guide voit déjà : on le copie dans son compte, avec les nouveaux tags.
+    // Starter word the guide already sees: we copy it into their account, with the new tags.
     const [id] = await materialize(db, parent, [c.id], { [c.id]: tags });
     if (id !== c.id) {
       const own = await db.prepare("SELECT id, tags FROM words WHERE id = ?").bind(id).first();
@@ -340,7 +340,7 @@ async function findOrCreateWord(db, parent, rawText, rawSilent, rawTags, lang = 
   }
   const existing = await db.prepare("SELECT id, tags FROM words WHERE parent_id = ? AND text_key = ?").bind(pid, key).first();
   if (existing) {
-    // Mot déjà là : on lui ajoute seulement les nouveaux tags.
+    // Word already there: we only add the new tags to it.
     if (tags.length) {
       const merged = cleanTags([...JSON.parse(existing.tags || "[]"), ...tags]);
       await db.prepare("UPDATE words SET tags = ? WHERE id = ?").bind(JSON.stringify(merged), existing.id).run();
@@ -350,7 +350,7 @@ async function findOrCreateWord(db, parent, rawText, rawSilent, rawTags, lang = 
   const n = Array.from(text).length;
   const silent = Array.isArray(rawSilent) ? [...new Set(rawSilent.filter((i) => Number.isInteger(i) && i >= 0 && i < n))] : [];
   const id = crypto.randomUUID();
-  // Le compte et l'ajout se font dans la même requête : des envois en rafale ne peuvent pas dépasser la limite.
+  // The count and the insertion are done in the same query: a burst of requests can't go past the limit.
   const res = await db.prepare(
     `INSERT INTO words (id, list_id, parent_id, position, text, lang, silent, text_key, tags)
      SELECT ?, '', ?, 0, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM words WHERE parent_id = ?) < ?`)

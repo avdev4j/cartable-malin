@@ -1,4 +1,4 @@
-/* Enregistrer sa voix pour plusieurs mots à la suite : un mot à l'écran, 🎙 puis « Suivant ». */
+/* Recording one's voice for several words in a row: a word on the screen, 🎙 then "Next". */
 import { api } from "./api.js";
 import { speech, recorder } from "./audio.js";
 import { askConfirm, el, displayText, toast, trapFocus } from "./util.js";
@@ -6,7 +6,7 @@ import { t } from "./i18n.js";
 
 const wordUrl = (w) => (w.has_audio ? `/api/words/${w.id}/audio?v=${w.audio_v}` : null);
 
-/** Efface la voix du guide (url : son adresse), après confirmation. Renvoie true si elle est effacée ; w est mis à jour. */
+/** Deletes the guide's voice (url: its address), after confirmation. Returns true if it is deleted; w is updated. */
 export async function deleteVoice(w, url) {
   if (!(await askConfirm(t("L'enfant entendra la voix de l'appareil à la place."), { title: t("Effacer ta voix ?"), ok: t("Effacer"), danger: true }))) return false;
   try { await api.del(url); } catch (err) { toast(err.message, "bad"); return false; }
@@ -16,15 +16,15 @@ export async function deleteVoice(w, url) {
 }
 
 /**
- * words : les mots à enregistrer (objets de /api/words, mis à jour sur place). onClose est appelé à la fin.
- * opts permet d'enregistrer autre chose que des mots (les consignes) : adresse d'écoute (audioUrl), adresse pour envoyer et effacer (voiceUrl), libellé.
- * seconds : durée au plus ; long : page de texte (pas de réécoute automatique).
+ * words: the words to record (objects from /api/words, updated in place). onClose is called at the end.
+ * opts makes it possible to record something other than words (the instructions): address to listen (audioUrl), address to send and delete (voiceUrl), label.
+ * seconds: maximum length; long: page of text (no automatic replay).
  */
 export function recordWords(words, onClose, opts = {}) {
   const audioUrl = opts.audioUrl || wordUrl;
   const voiceUrl = opts.voiceUrl || ((w) => `/api/words/${w.id}/audio`);
   const unit = opts.unit || t("Mot");
-  // Langue de la voix de secours : celle de chaque mot ; pour les consignes, celle de l'interface.
+  // Language of the fallback voice: each word's own; for the instructions, the interface's.
   const langOf = (w) => w.lang || opts.lang || "fr";
   const show = opts.show || ((w) => displayText(w.text).join(""));
   if (!words.length) return;
@@ -33,7 +33,7 @@ export function recordWords(words, onClose, opts = {}) {
   let done = 0;
   const overlay = el("div", { className: "overlay", role: "dialog", "aria-modal": "true", "aria-label": t("Enregistrer ma voix") });
   const close = () => {
-    recorder.cancel(); // fermer pendant un enregistrement : il est abandonné, l'ancienne voix reste
+    recorder.cancel(); // closing during a recording: it is dropped, the old voice stays
     speech.stop();
     release();
     overlay.remove();
@@ -74,11 +74,11 @@ export function recordWords(words, onClose, opts = {}) {
           onclick: () => { if (i === words.length - 1) close(); else { speech.stop(); i++; render(); } },
         })));
     overlay.replaceChildren(box);
-    // Le bouton touché a été redessiné : le focus revient sur le micro, l'action principale.
+    // The tapped button was redrawn: the focus goes back to the microphone, the main action.
     if (!overlay.contains(document.activeElement)) box.querySelector(".btn-mic")?.focus({ preventScroll: true });
   }
 
-  /** Envoi refusé ou sans réseau : l'enregistrement reste là, pour l'envoyer à nouveau sans relire. */
+  /** Sending refused or no network: the recording stays there, to send it again without reading it again. */
   async function send(w, blob) {
     try {
       const r = await api.put(voiceUrl(w), blob);

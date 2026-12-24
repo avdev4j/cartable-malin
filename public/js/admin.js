@@ -1,5 +1,5 @@
-/* Superadmin : vue d'ensemble, création de compte, liste et fiche des guides (enfants, stats),
-   désactivation, nouveau code de secours, suppression. */
+/* Superadmin: overview, account creation, list and pages of guides (children, stats),
+   deactivation, new recovery code, deletion. */
 import { api } from "./api.js";
 import { $, el, toast, askConfirm, KINDS, FEELINGS, megas, spaceBar } from "./util.js";
 import { showRecoveryCode } from "./account.js";
@@ -11,7 +11,7 @@ const plural = (n, s, p = s + "s") => `${n} ${n > 1 ? p : s}`;
 const view = { q: "", page: 1 };
 let searchTimer = null;
 
-/** Accueil de l'admin : vue d'ensemble, création de compte, liste des guides (recherche par e-mail, pages de 50). */
+/** Admin home: overview, account creation, list of guides (search by email, pages of 50). */
 export async function renderAdmin() {
   const box = $("admin-body");
   if (!$("admin-q")) {
@@ -36,10 +36,10 @@ export async function renderAdmin() {
   return loadGuides();
 }
 
-/** Place prise dans la base gratuite (500 Mo pour toute l'app) : surtout des voix. */
+/** Space taken in the free database (500 MB for the whole app): mostly voices. */
 async function loadSpace() {
   let s;
-  try { s = await api.get("/api/admin/space"); } catch (_) { return; } // le reste de la page suffit
+  try { s = await api.get("/api/admin/space"); } catch (_) { return; } // the rest of the page is enough
   const box = $("admin-space");
   if (!box) return;
   const text = `${megas(s.used)} utilisés sur ${megas(s.max)}, dont ${megas(s.voices)} de voix`;
@@ -73,7 +73,7 @@ async function loadOverview() {
   }
 }
 
-/** Les stats communes (toute l'app ou un guide) : activité, réussite, types de mission, semaines, ressenti. */
+/** The shared stats (whole app or one guide): activity, success, mission types, weeks, feelings. */
 function statsCards(st) {
   const cards = [el("div", { className: "card" },
     el("h2", { textContent: "🎯 Activité" }),
@@ -121,7 +121,7 @@ function statsCards(st) {
   return cards;
 }
 
-/** Mot de passe provisoire facile à dicter : pas de 0/O ni de 1/l/I. */
+/** Temporary password that is easy to dictate: no 0/O or 1/l/I. */
 function tempPassword() {
   const abc = "abcdefghjkmnpqrstuvwxyz23456789";
   const b = crypto.getRandomValues(new Uint8Array(12));
@@ -195,7 +195,7 @@ function guideRow(g) {
       ...guideActions(g, () => loadGuides())));
 }
 
-/** Boutons d'action sur un guide, dans la liste et sur sa fiche. */
+/** Action buttons for a guide, in the list and on their page. */
 function guideActions(g, refresh) {
   return [
     g.is_admin ? null : el("button", { type: "button", className: "btn btn-small btn-secondary", textContent: g.disabled ? "▶ Réactiver" : "⏸ Désactiver", onclick: async () => {
@@ -217,7 +217,7 @@ function guideActions(g, refresh) {
   ];
 }
 
-/** Fiche d'un guide : son compte, ses enfants et ses stats. */
+/** A guide's page: their account, their children and their stats. */
 export async function renderAdminGuide(id) {
   const box = $("admin-body");
   const back = el("a", { className: "btn btn-small btn-ghost", href: "#/admin", textContent: "← Tous les guides" });
@@ -263,7 +263,7 @@ function feelingLabel(avg) {
   return `${f.emoji} ${f.label.toLowerCase()}`;
 }
 
-/** Une tuile de chiffre ; sans valeur (rien de joué), « pas encore » en petit à la place. */
+/** A figure tile; with no value (nothing played), a small "not yet" instead. */
 const tile = (label, value, sub) => el("div", { className: "stat-tile" },
   el("span", { className: "stat-label", textContent: label }),
   el("span", { className: "stat-value" + (value == null ? " none" : ""), textContent: value == null ? "pas encore" : String(value) }),

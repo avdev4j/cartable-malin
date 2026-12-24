@@ -1,4 +1,4 @@
-/* Onglet Mots : banque de mots, tags, recherche, voix, découpe en sons. */
+/* Words tab: word bank, tags, search, voices, splitting into sounds. */
 import { api } from "../api.js";
 import { recorder, speech } from "../audio.js";
 import { renderPanels } from "../dashboard.js";
@@ -14,7 +14,7 @@ import {
 } from "./state.js";
 import { cleanItem, cleanQuery, findWord, onPasteList, splitWords, wordsFromList } from "./word-entry.js";
 
-/** Rangée de tags à cocher (filtre). Les niveaux sont toujours visibles, les autres tags sur demande. */
+/** Row of tags to tick (filter). Levels are always visible, the other tags on request. */
 const tagBarOpen = {};
 export function tagBar(words, selected, onChange, key) {
   const sel = selected.map(tagKey);
@@ -35,7 +35,7 @@ export function tagBar(words, selected, onChange, key) {
   }), toggle);
 }
 
-// --- Banque de mots ----------------------------------------------------------
+// --- Word bank ---------------------------------------------------------------
 export function renderWordBank() {
   const b = state.bank;
   const words = bankWords();
@@ -88,7 +88,7 @@ export function renderWordBank() {
 }
 renderWordBank = withFocus(renderWordBank);
 
-/** Tags d'un mot : × pour retirer, ＋ pour en ajouter (avec la liste des tags existants). */
+/** A word's tags: × to remove, ＋ to add some (with the list of existing tags). */
 function tagEditor(w, rerender) {
   const save = async (tags) => {
     const before = w.tags;
@@ -120,12 +120,12 @@ function tagEditor(w, rerender) {
 }
 
 /**
- * Met à jour un mot dans la liste, ou l'ajoute. Un mot de départ (identifiant « c-… ») copié dans le compte
- * revient avec un nouvel identifiant : on le retrouve par son texte. Renvoie true si le mot est nouveau.
+ * Updates a word in the list, or adds it. A starter word ("c-…" id) copied into the account
+ * comes back with a new id: we find it again by its text. Returns true if the word is new.
  */
 export function upsertWord(w) {
   const old = state.words.find((x) => x.id === w.id) || state.words.find((x) => sameWord(x, w));
-  // Mot de départ modifié : il change d'identifiant, et la mission en cours le garde.
+  // Edited starter word: its id changes, and the current mission keeps it.
   if (old && old.id !== w.id && state.draft) state.draft.word_ids = state.draft.word_ids.map((id) => (id === old.id ? w.id : id));
   if (old) Object.assign(old, w);
   else state.words.push(w);
@@ -134,7 +134,7 @@ export function upsertWord(w) {
 }
 
 // --- Tags --------------------------------------------------------------------
-/** Ajoute / retire / renomme un tag sur des mots, côté serveur puis dans la page. */
+/** Adds / removes / renames a tag on words, on the server then in the page. */
 async function changeTag(words, { add, remove }) {
   if (!words.length) return;
   await run(() => api.post("/api/words/tags", { ids: words.map((w) => w.id), add, remove }));
@@ -174,7 +174,7 @@ export function renderTags() {
     return;
   }
 
-  // Un tag ouvert : renommer, supprimer, ses mots, ajouter des mots.
+  // An open tag: rename, delete, its words, add words.
   const tag = tv.open;
   const mine = wordsWithTag(tag);
   const nameInput = el("input", { type: "text", maxlength: "30", value: tag, "aria-label": t("Nom de la famille") });
@@ -192,7 +192,7 @@ export function renderTags() {
   const inTag = new Set(mine.map((w) => w.id));
   const matches = q ? filterWords(bankWords(), q, []).filter((w) => !inTag.has(w.id)) : [];
   const exact = q && bankWords().find((w) => wordKey(w.text) === wordKey(q));
-  // La case est vidée tout de suite : le mot suivant se tape pendant l'enregistrement.
+  // The box is cleared at once: the next word can be typed while saving.
   const clear = () => { tv.q = ""; renderTags(); focusTagSearch(); };
   const restore = (text) => { if (!tv.q) { tv.q = text; renderTags(); focusTagSearch(); } };
   const refresh = () => { renderPanels(); focusTagSearch(); };
@@ -265,7 +265,7 @@ function focusTagSearch() {
 }
 
 // ---------------------------------------------------------------------------
-// Un mot (chips des lettres, tags, micro, écoute, suppression) : onglet Mots
+// A word (letter chips, tags, microphone, listening, deletion): Words tab
 // ---------------------------------------------------------------------------
 function wordItem(w, index, { rerender, remove, meta, extra }) {
   const chips = el("div", { className: "word-chips" });
@@ -332,7 +332,7 @@ function wordItem(w, index, { rerender, remove, meta, extra }) {
   );
 }
 
-// Sons en blocs : l'adulte relie ou sépare les lettres d'un même son quand la découpe automatique se trompe.
+// Sound blocks: the adult joins or separates the letters of one sound when the automatic split is wrong.
 const gphOpen = new Set();
 function gphEditor(w, rerender) {
   const chars = displayText(w.text);
@@ -345,7 +345,7 @@ function gphEditor(w, rerender) {
     try { await api.patch(`/api/words/${w.id}`, { graphemes: next }); }
     catch (err) { w.graphemes = before; rerender(); toast(err.message, "bad"); }
   };
-  // Aperçu tel que l'enfant le voit : un arc sous chaque bloc de plusieurs lettres.
+  // Preview as the child sees it: an arc under each block of several letters.
   const preview = [];
   chars.forEach((ch, ci) => {
     const u = g.unit[ci] >= 0 ? g.units[g.unit[ci]] : null;
@@ -355,7 +355,7 @@ function gphEditor(w, rerender) {
     else if (ci === u.start) preview.push(el("span", { className: "gph gph-show" }, letter));
     else preview[preview.length - 1].append(letter);
   });
-  // Entre deux lettres d'un même mot : un bouton pour les relier ou les séparer.
+  // Between two letters of the same word: a button to join or separate them.
   const links = [];
   chars.forEach((ch, ci) => {
     if (!isLetter(ch)) { links.push(el("span", { className: "gph-gap", textContent: ch === " " ? "\u00a0" : ch })); return; }

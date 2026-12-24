@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { signup, trackErrors, acceptDialogs, PASSWORD } from "./helpers.mjs";
 
-/** Appel JSON-RPC au serveur MCP avec un jeton. */
+/** JSON-RPC call to the MCP server with a token. */
 async function rpc(request, token, method, params = {}, id = 1) {
   const res = await request.post("/api/mcp", {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -9,12 +9,12 @@ async function rpc(request, token, method, params = {}, id = 1) {
   });
   return { status: res.status(), body: res.status() === 202 ? null : await res.json() };
 }
-/** Appel d'un outil : le texte de la réponse, lu comme du JSON quand c'en est. */
+/** Call of a tool: the text of the answer, read as JSON when it is JSON. */
 async function tool(request, token, name, args = {}) {
   const { body } = await rpc(request, token, "tools/call", { name, arguments: args });
   const text = body.result.content[0].text;
   let data = text;
-  try { data = JSON.parse(text); } catch (_) { /* message d'erreur */ }
+  try { data = JSON.parse(text); } catch (_) { /* error message */ }
   return { data, isError: !!body.result.isError };
 }
 async function newToken(page, name = "Claude") {
@@ -23,17 +23,17 @@ async function newToken(page, name = "Claude") {
   return (await res.json()).token;
 }
 
-test("mcp : sans jeton valide, rien n'est accessible", async ({ page, request }) => {
+test("mcp: without a valid token, nothing can be reached", async ({ page, request }) => {
   await signup(page);
   expect((await rpc(request, null, "tools/list")).status).toBe(401);
   expect((await rpc(request, "cm_" + "0".repeat(64), "tools/list")).status).toBe(401);
-  // Le cookie de session ne suffit pas : le serveur MCP ne lit que le jeton.
+  // The session cookie is not enough: the MCP server only reads the token.
   expect((await page.request.post("/api/mcp", { data: { jsonrpc: "2.0", id: 1, method: "tools/list" } })).status()).toBe(401);
-  // Créer un jeton demande le mot de passe.
+  // Creating a token asks for the password.
   expect((await page.request.post("/api/account/tokens", { data: { password: "mauvais" } })).status()).toBe(403);
 });
 
-test("mcp : un assistant crée un enfant et une mission, puis suit ses progrès", async ({ page, request }) => {
+test("mcp: an assistant creates a child and a mission, then follows their progress", async ({ page, request }) => {
   await signup(page);
   const token = await newToken(page);
 
@@ -51,18 +51,18 @@ test("mcp : un assistant crée un enfant et une mission, puis suit ses progrès"
   const { body } = await rpc(request, token, "tools/list");
   const names = body.result.tools.map((t) => t.name);
   expect(names).toContain("create_mission");
-  expect(names).not.toContain("admin_stats"); // aucun outil d'administration par un assistant
+  expect(names).not.toContain("admin_stats"); // no administration tool through an assistant
 
   const child = (await tool(request, token, "create_child", { name: "Léo" })).data;
   expect(child.name).toBe("Léo");
 
-  // Mots par texte : « la mangouste » n'existe pas encore, il est ajouté au compte.
+  // Words by text: « la mangouste » does not exist yet, it is added to the account.
   const mission = (await tool(request, token, "create_mission", { child_id: "léo", name: "Dictée", words: ["le chat", "la mangouste"], level: "help" })).data;
   expect(mission.child_id).toBe(child.id);
   expect(mission.word_ids).toHaveLength(2);
   expect((await tool(request, token, "list_words", { query: "mangouste" })).data.total).toBe(1);
 
-  // Une mission ne mélange pas les langues : l'erreur de l'app revient à l'assistant.
+  // A mission does not mix languages: the app's error comes back to the assistant.
   const mixed = await tool(request, token, "create_mission", { child_id: child.id, word_ids: [mission.word_ids[0]], words: ["dog"], lang: "en" });
   expect(mixed.isError).toBe(true);
 
@@ -74,7 +74,7 @@ test("mcp : un assistant crée un enfant et une mission, puis suit ses progrès"
   const mult = (await tool(request, token, "create_mission", { child_id: child.id, kind: "mult", tables: [3], count: 5 })).data;
   expect(mult.config.tables).toEqual([3]);
 
-  // L'enfant joue la mission (avec le cookie du guide), l'assistant lit l'historique.
+  // The child plays the mission (with the guide's cookie), the assistant reads the history.
   const play = await page.request.get(`/api/sessions/${mission.id}`);
   const words = (await play.json()).lists[0].words;
   const res = await page.request.post(`/api/sessions/${mission.id}/results`, {
@@ -88,29 +88,29 @@ test("mcp : un assistant crée un enfant et une mission, puis suit ses progrès"
 
   const kids = (await tool(request, token, "update_child", { child_id: child.id, settings: { font: "opendyslexic" } })).data;
   expect(kids.settings.font).toBe("opendyslexic");
-  expect(kids.settings.syllables).toBe(true); // les autres réglages ne bougent pas
+  expect(kids.settings.syllables).toBe(true); // the other settings don't move
 });
 
-test("mcp : le jeton n'atteint pas les réglages du compte, et se retire", async ({ page, request }) => {
+test("mcp: the token does not reach the account's settings, and can be removed", async ({ page, request }) => {
   await signup(page);
   const token = await newToken(page);
-  // Les routes de l'app ne lisent pas le jeton : il ne remplace pas une connexion.
+  // The app's routes don't read the token: it does not replace signing in.
   expect((await request.get("/api/account/export", { headers: { Authorization: `Bearer ${token}` } })).status()).toBe(401);
   expect((await request.get("/api/account/tokens", { headers: { Authorization: `Bearer ${token}` } })).status()).toBe(401);
-  // Un autre site ne peut pas l'appeler depuis un navigateur.
+  // Another site can't call it from a browser.
   const cross = await request.post("/api/mcp", { headers: { Authorization: `Bearer ${token}`, Origin: "https://exemple.net" }, data: { jsonrpc: "2.0", id: 1, method: "tools/list" } });
   expect(cross.status()).toBe(403);
 
   const list = await (await page.request.get("/api/account/tokens")).json();
   expect(list).toHaveLength(1);
-  expect(list[0].token).toBeUndefined(); // jamais renvoyé après sa création
+  expect(list[0].token).toBeUndefined(); // never returned after its creation
   await tool(request, token, "get_account");
   expect((await (await page.request.get("/api/account/tokens")).json())[0].last_used_at).toBeTruthy();
   await page.request.delete(`/api/account/tokens/${list[0].id}`);
   expect((await rpc(request, token, "tools/list")).status).toBe(401);
 });
 
-test("mcp : pas d'outils d'administration, même pour le superadmin", async ({ page, request }) => {
+test("mcp: no administration tools, even for the superadmin", async ({ page, request }) => {
   const res = await page.request.post("/api/auth/signup", { data: { email: "admin-test@example.com", password: PASSWORD } });
   if (res.status() === 409) await page.request.post("/api/auth/login", { data: { email: "admin-test@example.com", password: PASSWORD } });
   const token = await newToken(page);
@@ -118,11 +118,11 @@ test("mcp : pas d'outils d'administration, même pour le superadmin", async ({ p
   expect(names).toContain("list_children");
   expect(names.filter((n) => n.startsWith("admin_"))).toEqual([]);
   expect((await rpc(request, token, "tools/call", { name: "admin_list_guides", arguments: {} })).body.error).toBeTruthy();
-  // Dans l'app, le superadmin garde son onglet Admin.
+  // In the app, the superadmin keeps their Admin tab.
   expect((await page.request.get("/api/admin/stats")).status()).toBe(200);
 });
 
-test("mcp : la carte Assistant IA de Mon compte crée et retire un accès", async ({ page }) => {
+test("mcp: the AI assistant card in My account creates and removes an access", async ({ page }) => {
   const errors = trackErrors(page);
   acceptDialogs(page);
   await signup(page);

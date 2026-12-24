@@ -1,10 +1,10 @@
-/* Regroupe les lectures dans la base : l'offre gratuite de Cloudflare limite le nombre d'appels à D1 par requête (50),
-   et un db.batch() ne compte que pour un, quel que soit le nombre de lectures qu'il contient. */
+/* Groups the reads from the database: Cloudflare's free plan limits the number of calls to D1 per request (50),
+   and a db.batch() only counts as one, however many reads it holds. */
 
 /**
- * Une base à utiliser pour les réponses qui font beaucoup de petites lectures (une par mission, par étape…).
- * Les lectures lancées en même temps (Promise.all) partent ensemble, et une lecture déjà faite n'est pas refaite.
- * Les écritures partent tout de suite, seules.
+ * A database to use for answers that make many small reads (one per mission, per step…).
+ * Reads started at the same time (Promise.all) go together, and a read already done is not done again.
+ * Writes go at once, on their own.
  */
 export function batched(db) {
   const seen = new Map();
@@ -29,7 +29,7 @@ export function batched(db) {
   };
   const statement = (sql, args) => ({
     bind: (...a) => statement(sql, a),
-    // Des copies : deux missions peuvent recevoir les mêmes lignes.
+    // Copies: two missions can receive the same rows.
     all: async () => { const r = await load(sql, args); return { ...r, results: r.results.map((row) => ({ ...row })) }; },
     first: async () => { const [row] = (await load(sql, args)).results; return row ? { ...row } : null; },
     run: () => { seen.clear(); return db.prepare(sql).bind(...args).run(); },

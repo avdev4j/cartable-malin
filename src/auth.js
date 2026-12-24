@@ -1,4 +1,4 @@
-/* Comptes : inscription, connexion, récupération, limites d'essais, sessions. */
+/* Accounts: sign-up, sign-in, recovery, attempt limits, sessions. */
 import { CATALOG_VERSION } from "../public/js/wordlists.js";
 import { isAdmin } from "./admin.js";
 import { newFamilyCode, normCode } from "./children.js";
@@ -8,23 +8,23 @@ import { seedCatalog } from "./words.js";
 
 export const SESSION_COOKIE = "cm_session";
 export const SESSION_DAYS = 90;
-/** Appareil connu : cookie gardé un an, même après la déconnexion. */
+/** Known device: cookie kept for a year, even after sign-out. */
 const DEVICE_COOKIE = "cm_device";
 const DEVICE_DAYS = 365;
 
 // ---------------------------------------------------------------------------
-// Authentification (PBKDF2 + cookie de session)
+// Authentication (PBKDF2 + session cookie)
 // ---------------------------------------------------------------------------
 export async function signup(request, env) {
   const b = await body(request);
   const ipKey = await limitKey("signup", clientIp(request));
   const email = cleanEmail(b.email);
   const password = cleanPassword(b.password);
-  // Compte les créations, pas seulement les échecs (SIGNUP_LIMIT : seulement pour les tests locaux).
+  // Counts the creations, not only the failures (SIGNUP_LIMIT: only for local tests).
   await takeAttempt(env, ipKey, Number(env.SIGNUP_LIMIT) || 10, 60);
-  // L'e-mail du superadmin ne s'inscrit pas depuis l'app : sinon, tant que son compte n'existe pas (ou après l'avoir
-  // supprimé), n'importe qui pourrait le créer et devenir superadmin. Même réponse qu'un e-mail déjà pris.
-  // ALLOW_ADMIN_SIGNUP : seulement pour les tests locaux.
+  // The superadmin's email can't sign up from the app: otherwise, as long as their account does not exist (or after it was
+  // deleted), anyone could create it and become superadmin. Same answer as for an email already taken.
+  // ALLOW_ADMIN_SIGNUP: only for local tests.
   const adminEmail = isAdmin(env, { email }) && env.ALLOW_ADMIN_SIGNUP !== "1";
   const exists = adminEmail || await env.DB.prepare("SELECT id FROM parents WHERE email = ?").bind(email).first();
   if (exists) {
@@ -47,32 +47,32 @@ export async function login(request, env) {
   const mailKey = await limitKey("login-mail", email);
   await takeAttempt(env, ipKey, 20);
   const row = await env.DB.prepare("SELECT id, pass_hash, salt, disabled_at, must_reset FROM parents WHERE email = ?").bind(email).first();
-  // Sur un appareil où ce compte s'est déjà connecté, seule la limite par adresse compte : quelqu'un qui tape de faux
-  // mots de passe avec l'e-mail du guide ne peut bloquer que les nouveaux appareils.
+  // On a device where this account has already signed in, only the limit per address counts: someone typing wrong
+  // passwords with the guide's email can only block new devices.
   if (!(row && (await isKnownDevice(request, env, row.id)))) await takeAttempt(env, mailKey, 10);
   const hash = await hashPassword(String(b.password || ""), row ? row.salt : "00");
   if (!row || !timingSafeEqual(hash, row.pass_hash)) fail(401, "E-mail ou mot de passe incorrect");
   await giveBackAttempt(env, ipKey);
   await env.DB.prepare("DELETE FROM attempts WHERE key = ?").bind(mailKey).run();
-  if (row.disabled_at) fail(403, DISABLED_MESSAGE); // dit seulement à qui a le bon mot de passe
+  if (row.disabled_at) fail(403, DISABLED_MESSAGE); // only told to someone who has the right password
   return startSession(env, row.id, email, request, row.must_reset ? { must_reset: true } : {});
 }
 
-/** Mot de passe oublié : le code de secours (donné à l'inscription) permet d'en choisir un nouveau. */
+/** Forgotten password: the recovery code (given at sign-up) makes it possible to pick a new one. */
 export async function recover(request, env) {
   const b = await body(request);
   const email = cleanEmail(b.email);
   const ipKey = await limitKey("recover", clientIp(request));
   const password = cleanPassword(b.password);
-  // Limite par adresse seulement. Une limite par e-mail laisserait n'importe qui bloquer la récupération d'un compte
-  // avec quelques faux codes, et le code de secours (16 caractères au hasard) ne se devine pas.
+  // Limit per address only. A limit per email would let anyone block the recovery of an account
+  // with a few wrong codes, and the recovery code (16 random characters) can't be guessed.
   await takeAttempt(env, ipKey, 5);
   const row = await env.DB.prepare("SELECT id, recovery_hash, disabled_at FROM parents WHERE email = ?").bind(email).first();
   const given = await sha256(normCode(b.code));
   if (!row || !row.recovery_hash || !timingSafeEqual(given, row.recovery_hash)) fail(401, "E-mail ou code de secours incorrect");
   await giveBackAttempt(env, ipKey);
   if (row.disabled_at) fail(403, DISABLED_MESSAGE);
-  // Le code ne sert qu'une fois : on en donne un nouveau, et on déconnecte tous les appareils.
+  // The code only works once: we give a new one, and sign out all the devices.
   const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
   const recovery = newRecoveryCode();
   await env.DB.batch([
@@ -80,9 +80,9 @@ export async function recover(request, env) {
       .bind(await hashPassword(password, salt), salt, await sha256(normCode(recovery)), row.id),
     env.DB.prepare("DELETE FROM auth_sessions WHERE parent_id = ?").bind(row.id),
     env.DB.prepare("DELETE FROM known_devices WHERE parent_id = ?").bind(row.id),
-    // Les passkeys aussi : une passkey ajoutée par quelqu'un d'autre ne doit pas survivre à la récupération du compte.
+    // Passkeys too: a passkey added by someone else must not survive the recovery of the account.
     env.DB.prepare("DELETE FROM passkeys WHERE parent_id = ?").bind(row.id),
-    // Les jetons d'assistant IA aussi, pour la même raison.
+    // AI assistant tokens too, for the same reason.
     env.DB.prepare("DELETE FROM api_tokens WHERE parent_id = ?").bind(row.id),
     env.DB.prepare("DELETE FROM oauth_codes WHERE parent_id = ?").bind(row.id),
   ]);
@@ -91,7 +91,7 @@ export async function recover(request, env) {
 
 export const DISABLED_MESSAGE = "Ce compte est désactivé. Contacte l'administrateur de Cartable Malin.";
 
-/** Code de secours : 16 caractères faciles à recopier, par blocs de 4. */
+/** Recovery code: 16 characters that are easy to copy, in blocks of 4. */
 export function newRecoveryCode() {
   return randomCode(16).match(/.{4}/g).join("-");
 }
@@ -104,8 +104,8 @@ export function cleanPassword(v) {
 }
 
 /**
- * Mot de passe redemandé à un guide déjà connecté (code de secours, mot de passe, passkey, suppression du compte).
- * Les essais sont comptés par compte : sur un appareil resté connecté, on ne peut pas essayer des mots de passe en boucle.
+ * Password asked again to a guide who is already signed in (recovery code, password, passkey, account deletion).
+ * Attempts are counted per account: on a device left signed in, nobody can try passwords in a loop.
  */
 export async function checkPassword(env, parentId, password) {
   const key = "pw:" + parentId;
@@ -117,10 +117,10 @@ export async function checkPassword(env, parentId, password) {
 }
 
 // ---------------------------------------------------------------------------
-// Limite des essais (contre les attaques par force brute)
+// Attempt limit (against brute force attacks)
 // ---------------------------------------------------------------------------
 const LIMIT_WINDOW_MIN = 15;
-/** Adresse du client. En IPv6, une box reçoit tout un bloc (/64) : on compte les essais par bloc, sinon il suffirait de changer d'adresse. */
+/** The client's address. In IPv6, a home router gets a whole block (/64): we count attempts per block, otherwise changing address would be enough. */
 export function clientIp(request) {
   const ip = request.headers.get("CF-Connecting-IP") || "local";
   if (!ip.includes(":")) return ip;
@@ -130,7 +130,7 @@ export function clientIp(request) {
   const full = tail !== undefined ? [...parts, ...Array(Math.max(0, 8 - parts.length - after.length)).fill("0"), ...after] : parts;
   return full.slice(0, 4).map((x) => (x || "0").toLowerCase().replace(/^0+(?=.)/, "")).join(":") + "::/64";
 }
-/** On ne garde pas l'IP ni l'e-mail en clair : seulement une empreinte. */
+/** We don't keep the IP or the email in clear: only a fingerprint. */
 export const limitKey = async (kind, value) => kind + ":" + (await sha256(kind + "|" + value)).slice(0, 32);
 
 export async function checkLimit(env, key, max) {
@@ -143,9 +143,9 @@ export async function checkLimit(env, key, max) {
 }
 
 /**
- * Compte un essai AVANT de vérifier le mot de passe ou le code, en une seule requête : des essais envoyés tous en même
- * temps ne passent pas avant d'être comptés. Au-delà de max dans la fenêtre : refusé. Un essai réussi est rendu
- * (giveBackAttempt), pour que seules les erreurs comptent.
+ * Counts an attempt BEFORE checking the password or the code, in a single query: attempts sent all at the same
+ * time don't get through before being counted. Above max in the window: refused. A successful attempt is given back
+ * (giveBackAttempt), so that only mistakes count.
  */
 export async function takeAttempt(env, key, max, windowMin = LIMIT_WINDOW_MIN) {
   const now = Date.now();
@@ -165,7 +165,7 @@ export async function takeAttempt(env, key, max, windowMin = LIMIT_WINDOW_MIN) {
   }
 }
 
-/** Rend un essai compté par takeAttempt (il a réussi). */
+/** Gives back an attempt counted by takeAttempt (it succeeded). */
 export async function giveBackAttempt(env, ...keys) {
   await env.DB.batch(keys.map((k) => env.DB.prepare("UPDATE attempts SET count = MAX(0, count - 1) WHERE key = ?").bind(k)));
 }
@@ -180,7 +180,7 @@ export async function startSession(env, parentId, email, request, extra = {}) {
   const token = toHex(crypto.getRandomValues(new Uint8Array(32)));
   const now = Date.now();
   const expires = now + SESSION_DAYS * 86400000;
-  // Appareil connu : on garde le jeton de l'appareil s'il en a un (plusieurs comptes peuvent partager un appareil).
+  // Known device: we keep the device's token if it has one (several accounts can share a device).
   const device = validToken(getCookie(request, DEVICE_COOKIE)) || toHex(crypto.getRandomValues(new Uint8Array(32)));
   await env.DB.batch([
     env.DB.prepare("DELETE FROM auth_sessions WHERE expires_at < ?").bind(now),
@@ -190,7 +190,7 @@ export async function startSession(env, parentId, email, request, extra = {}) {
       ON CONFLICT(token_hash, parent_id) DO UPDATE SET expires_at = excluded.expires_at`).bind(await sha256(device), parentId, now + DEVICE_DAYS * 86400000),
     env.DB.prepare("UPDATE parents SET last_login_at = ? WHERE id = ?").bind(now, parentId),
   ]);
-  await seedCatalog(env.DB, parentId); // mots intégrés prêts dès la connexion
+  await seedCatalog(env.DB, parentId); // built-in words ready from sign-in
   const secure = new URL(request.url).protocol === "https:" ? " Secure;" : "";
   return json({ email, ...extra }, 200, [
     ["Set-Cookie", `${SESSION_COOKIE}=${token}; Path=/; HttpOnly;${secure} SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`],
@@ -198,16 +198,16 @@ export async function startSession(env, parentId, email, request, extra = {}) {
   ]);
 }
 
-/** Jeton d'appareil bien formé (64 caractères hexadécimaux), sinon null. */
+/** Well-formed device token (64 hexadecimal characters), otherwise null. */
 const validToken = (t) => (t && /^[0-9a-f]{64}$/.test(t) ? t : null);
 
-/** Empreinte du jeton d'appareil envoyé (chaîne vide s'il n'y en a pas). */
+/** Fingerprint of the device token sent (empty string if there is none). */
 export async function deviceHash(request) {
   const t = validToken(getCookie(request, DEVICE_COOKIE));
   return t ? sha256(t) : "";
 }
 
-/** Cet appareil s'est-il déjà connecté à ce compte (dans l'année, et depuis le dernier changement de mot de passe) ? */
+/** Has this device already signed in to this account (within the year, and since the last password change)? */
 async function isKnownDevice(request, env, parentId) {
   const hash = await deviceHash(request);
   if (!hash) return false;
@@ -216,7 +216,7 @@ async function isKnownDevice(request, env, parentId) {
 }
 
 // ---------------------------------------------------------------------------
-// Serveur MCP : un assistant IA gère le compte d'un guide avec un jeton (Authorization: Bearer cm_…)
+// MCP server: an AI assistant manages a guide's account with a token (Authorization: Bearer cm_…)
 // ---------------------------------------------------------------------------
 export const PARENT_COLUMNS = "p.id, p.email, p.catalog_v, p.recovery_hash, p.recovery_noted, p.shared_catalog, p.must_reset, p.last_login_at, p.family_code";
 

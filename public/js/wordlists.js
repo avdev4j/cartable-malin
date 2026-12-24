@@ -1,14 +1,14 @@
-/* Mots intégrés : listes par son, par thème et mots outils, rangées par niveau.
-   Ils sont ajoutés aux mots de chaque guide, avec leurs tags (niveau + son ou thème).
-   Ce fichier est partagé par le Worker (src/words.js) et la page. Entre parenthèses : les lettres muettes, déjà marquées (ex. « cha(t) »).
-   Le « e » final n'est pas marqué : le parent peut toucher une lettre pour la griser ou non.
-   Les noms ont leur article (« la girafe ») : dans le jeu, l'article est affiché tout fait. */
+/* Built-in words: lists by sound, by theme and sight words, sorted by level.
+   They are added to each guide's words, with their tags (level + sound or theme).
+   This file is shared by the Worker (src/words.js) and the page. In brackets: the silent letters, already marked (e.g. « cha(t) »).
+   The final « e » is not marked: the guide can tap a letter to grey it out or not.
+   Nouns have their article (« la girafe »): in the game, the article is displayed ready-made. */
 
-/* Niveaux : classes françaises, puis anglaises (Reception à Year 2, 4 à 7 ans). */
+/* Levels: French grades, then English ones (Reception to Year 2, ages 4 to 7). */
 export const LEVELS_ORDER = ["CP", "CE1", "CE2", "CM", "Reception", "Year 1", "Year 2"];
 
 export const WORD_LISTS = [
-  // --- Les sons ---------------------------------------------------------------
+  // --- Sounds -----------------------------------------------------------------
   { id: "son-ou", tag: "son ou", name: "Le son « ou »", kind: "Sons", level: "CP", words: [
     "le lou(p)", "le hibou", "le genou", "le chou", "la roue", "la poule", "la bouche", "la soupe", "la route",
     "la souri(s)", "le jour", "le four", "nou(s)", "vou(s)", "tou(t)", "sou(s)", "douze", "rouge", "le cou",
@@ -61,7 +61,7 @@ export const WORD_LISTS = [
     "la bouteille", "la grenouille", "le travail", "le maillo(t)", "le papillon", "le bille(t)", "gentille",
     "le fauteuil", "l'écureuil"] },
 
-  // --- Mots outils (invariables) -------------------------------------------------
+  // --- Sight words (they never change form) --------------------------------------
   { id: "outils-1", tag: "mots outils", name: "Mots outils (1)", kind: "Mots outils", level: "CE1", words: [
     "avec", "dan(s)", "mai(s)", "pour", "san(s)", "che(z)", "trè(s)", "toujour(s)", "jamai(s)", "beaucou(p)",
     "aujourd'(h)ui", "demain", "hier", "aprè(s)", "avan(t)", "quan(d)", "alor(s)", "aussi", "encore", "déjà"] },
@@ -74,7 +74,7 @@ export const WORD_LISTS = [
     "ailleur(s)", "autour", "malgré", "parmi", "environ", "lorsque", "néanmoin(s)", "aussitô(t)", "désormai(s)",
     "volontier(s)", "davantage", "soudain", "pourtan(t)"] },
 
-  // --- Thèmes -------------------------------------------------------------------------
+  // --- Themes -------------------------------------------------------------------------
   { id: "animaux", tag: "animaux", name: "Les animaux", kind: "Thèmes", level: "CP", words: [
     "le cha(t)", "le chien", "le lapin", "le cheval", "la vache", "le cochon", "le mouton", "la poule",
     "le canar(d)", "la souri(s)", "le lou(p)", "le renar(d)", "le lion", "le tigre", "l'éléphan(t)", "la girafe",
@@ -114,19 +114,19 @@ export const WORD_LISTS = [
 ];
 
 /*
- * Mots anglais (anglais britannique), pour les enfants qui apprennent à lire en anglais.
- * Les noms ont leur article « a » ou « an » : l'enfant apprend aussi lequel va devant le mot.
- * Lettres muettes entre parenthèses, comme en français ; le « e » final (« cake ») n'est pas marqué.
+ * English words (British English), for children learning to read in English.
+ * Nouns have their article "a" or "an": the child also learns which one goes before the word.
+ * Silent letters in brackets, as in French; the final "e" ("cake") is not marked.
  */
 export const EN_WORD_LISTS = [
-  // --- Tricky words : mots courants qui ne se lisent pas lettre par lettre ---------------------
+  // --- Tricky words: common words that are not read letter by letter ---------------------------
   { id: "en-tricky-r", tag: "tricky words", name: "Tricky words (Reception)", kind: "Sight words", level: "Reception", words: [
     "I", "the", "to", "no", "go", "into", "he", "she", "we", "me", "be", "was", "my", "you", "her", "they", "all",
     "are", "said", "so", "have", "like", "some", "come", "were", "there", "little", "one", "do", "when", "out", "what"] },
   { id: "en-tricky-1", tag: "tricky words", name: "Tricky words (Year 1)", kind: "Sight words", level: "Year 1", words: [
     "of", "says", "is", "his", "has", "your", "by", "here", "where", "love", "once", "ask", "friend", "school", "put",
     "push", "pull", "full", "house", "our", "today"] },
-  // --- Phonics : un son, plusieurs mots ------------------------------------------------------------
+  // --- Phonics: one sound, several words -----------------------------------------------------------
   { id: "en-sh", tag: "sound sh", name: "The sound « sh »", kind: "Phonics", level: "Year 1", words: [
     "a ship", "a fish", "a shop", "a shell", "a brush", "a sheep", "a dish", "wish", "shut", "fresh"] },
   { id: "en-ch", tag: "sound ch", name: "The sound « ch »", kind: "Phonics", level: "Year 1", words: [
@@ -148,7 +148,7 @@ export const EN_WORD_LISTS = [
   { id: "en-silent", tag: "silent letters", name: "Silent letters", kind: "Phonics", level: "Year 2", words: [
     "a (k)nife", "a (k)nee", "(k)now", "a (k)night", "(w)rite", "(w)rong", "a lam(b)", "a thum(b)", "a com(b)",
     "lis(t)en", "a cas(t)le", "an (h)our", "t(w)o", "We(d)n(e)sday"] },
-  // --- Thèmes ----------------------------------------------------------------------------------------
+  // --- Themes ----------------------------------------------------------------------------------------
   { id: "en-animals", tag: "animals", name: "Animals", kind: "Themes", level: "Reception", words: [
     "a cat", "a dog", "a hen", "a pig", "a fox", "a duck", "a frog", "a rabbit", "a horse", "a cow", "a sheep",
     "a mouse", "a bird", "a fish", "a lion", "a tiger", "a monkey", "an elephant", "a snake", "a bear"] },
@@ -169,7 +169,7 @@ export const EN_WORD_LISTS = [
     "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] },
 ];
 
-/** « cha(t) » -> { text: "chat", silent: [3] } (positions comptées en caractères). */
+/** « cha(t) » -> { text: "chat", silent: [3] } (positions counted in characters). */
 export function parseIdea(raw) {
   const silent = [];
   let text = "";
@@ -183,10 +183,10 @@ export function parseIdea(raw) {
   return { text, silent };
 }
 
-/** Version du catalogue : l'augmenter ajoute les nouveaux mots aux comptes existants. */
-export const CATALOG_VERSION = 2; // 2 : mots anglais
+/** Version of the catalog: raising it adds the new words to existing accounts. */
+export const CATALOG_VERSION = 2; // 2: English words
 
-/** Tous les mots intégrés, fusionnés : { text, lang, silent, tags: [niveau(x), son/thème(s)] }. */
+/** All the built-in words, merged: { text, lang, silent, tags: [level(s), sound/theme(s)] }. */
 export function catalogWords() {
   const byText = new Map();
   const lists = [...WORD_LISTS.map((l) => ({ ...l, lang: "fr" })), ...EN_WORD_LISTS.map((l) => ({ ...l, lang: "en" }))];

@@ -1,11 +1,11 @@
-/* Missions « remettre la phrase en ordre » : les phrases du guide, gardées dans la mission. */
+/* "Put the sentence in order" missions: the guide's sentences, kept in the mission. */
 import { cleanSentence, MAX_SENTENCES, sentenceIssue, textHash } from "../public/js/sentence.js";
 
-/** Identifiant d'une phrase, tiré de son texte : il ne change pas si le guide ajoute ou enlève d'autres phrases. */
+/** A sentence's id, taken from its text: it does not change if the guide adds or removes other sentences. */
 const phraseId = (text) => "phrase:" + textHash(text);
 const phrasesOf = (config) => (Array.isArray(config.sentences) ? config.sentences : []);
 
-/** Réglages de la mission, vérifiés. wrong(message) refuse la demande. */
+/** The mission's settings, checked. wrong(message) refuses the request. */
 export function orderConfig(c, wrong) {
   const list = [...new Set((Array.isArray(c.sentences) ? c.sentences : []).slice(0, 200).map((s) => cleanSentence(typeof s === "string" ? s.slice(0, 1000) : "")).filter(Boolean))];
   if (!list.length) wrong("Écris au moins une phrase");
@@ -16,10 +16,10 @@ export function orderConfig(c, wrong) {
 }
 
 export const orderCount = (config) => phrasesOf(config).length;
-/** Les phrases envoyées au jeu. */
+/** The sentences sent to the game. */
 export const orderItems = (config) => phrasesOf(config).map((text) => ({ id: phraseId(text), text, lang: config.lang === "en" ? "en" : "fr", silent: [], has_audio: false, audio_v: 0 }));
-/** Le texte d'une phrase jouée, d'après son identifiant. Le guide l'a changée depuis (partie sans internet) : celui envoyé
- *  par l'appareil convient s'il correspond à l'identifiant. Sinon null. */
+/** The text of a played sentence, from its id. If the guide has changed it since (game without internet): the one sent
+ *  by the device is fine if it matches the id. Otherwise null. */
 export function orderText(config, id, sent) {
   const text = phrasesOf(config).find((x) => phraseId(x) === id);
   if (text) return text;

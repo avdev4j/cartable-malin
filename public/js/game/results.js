@@ -1,4 +1,4 @@
-/* Résumé d'une série, étapes d'un parcours, fin de mission et ressenti de l'enfant. */
+/* Summary of a set, steps of a path, end of a mission and how the child felt. */
 import { confetti, sfx } from "../audio.js";
 import { startPlay } from "../game.js";
 import { t } from "../i18n.js";
@@ -11,7 +11,7 @@ import { calm, isSentence, KIND_ICONS, listName, play, run, sendPlay, setRound, 
 import { sylAnswerRow } from "./syllables.js";
 
 // ---------------------------------------------------------------------------
-// Résumé d'un groupe de mots
+// Summary of a group of words
 // ---------------------------------------------------------------------------
 export function showListResults() {
   setRound(null);
@@ -27,32 +27,32 @@ export function showListResults() {
       list_name: run.list.name,
       play_id: play.playId,
       step: play.path ? play.path.step : undefined,
-      // Mission du jour : elle change d'un jour à l'autre. Jouée sans internet, le serveur saura quelle étape c'était.
+      // Today's mission: it changes from one day to the next. Played without internet, the server will know which step it was.
       daily_path: play.id === "daily" && play.path ? { total: play.path.total, kind: play.kind } : undefined,
       words: run.results.map((r) => ({
         word_id: r.word.id, success: r.success, attempts: r.attempts || 1, hints: r.hints || 0, answer: r.firstAnswer,
         skipped: !!r.skipped, text: play.kind === "order" ? r.word.text : undefined,
       })),
     }).then((res) => {
-      // Premier jeu de la journée : un nouvel autocollant pour l'album.
+      // First game of the day: a new sticker for the album.
       if (res && res.sticker && res.sticker.new && play && play.child) {
         const box = $("sticker-new");
         box.replaceChildren(el("span", { className: "sticker-big", textContent: stickerFor(res.sticker.days - 1) }),
           el("span", { textContent: " " + t("Nouvel autocollant pour ton album !") }));
         box.classList.remove("hidden");
       }
-    }).catch((err) => { if (err.status === 429) toast(err.message); }); // partie jouée depuis l'espace du guide, limite du jour atteinte
+    }).catch((err) => { if (err.status === 429) toast(err.message); }); // game played from the guide's area, daily limit reached
   }
 
   $("sticker-new").classList.add("hidden");
   $("result-group").textContent = listName(run.list);
-  // Pas de note : un message d'encouragement, et la liste des mots pour revoir ensemble.
+  // No score: an encouraging message, and the list of words to go over together.
   $("result-title").textContent = ratio === 1 ? t("Tout est juste !") : cheer();
   $("result-mascot").textContent = ["🦉", "🏆", "🌈", "🚀", "💪", "🎉"][Math.floor(Math.random() * 6)];
   $("result-score").textContent = t(ratio === 1
     ? { spell: "Tu as reconstruit tous les mots. 🌟", missing: "Tu as trouvé toutes les lettres. 🌟", choose: "Tu as trouvé tous les bons mots. 🌟", syllables: "Tu as assemblé tous les mots. 🌟", write: "Tu as bien écrit tous les mots. 🌟", order: "Toutes tes phrases sont dans l'ordre. 🌟", homophones: "Tu as choisi tous les bons mots. 🌟", mult: "Tous tes calculs sont justes. 🌟" }[play.kind]
     : "Tu as bien travaillé.");
-  // Les réponses restent repliées : l'écran tient sur un téléphone, et l'enfant les ouvre s'il le souhaite.
+  // The answers stay folded: the screen fits on a phone, and the child opens them if they want to.
   $("result-more").open = false;
   $("result-more-title").textContent = play.kind === "mult" ? t("👀 Regarder les calculs") : isSentence() ? t("👀 Regarder les phrases") : t("👀 Regarder les mots");
   const list = $("result-list");
@@ -66,7 +66,7 @@ export function showListResults() {
     li.appendChild(icon);
     const chars = displayText(r.word.text);
     if (r.word.prompt || play.kind === "choose" || isSentence() || (play.kind === "write" && r.chosen && !r.success)) {
-      // Tables et bon mot parmi 3 : l'énoncé, la bonne réponse et, si besoin, la réponse donnée.
+      // Tables and right word out of 3: the question, the right answer and, if needed, the answer given.
       const good = r.word.prompt ? r.word.solved : chars.join("");
       li.appendChild(el("div", { className: "result-choice" },
         el("span", { className: "result-choice-good", textContent: good }),
@@ -99,7 +99,7 @@ export function showListResults() {
   if (play.settings.read_aloud) setTimeout(() => sayText(`${$("result-title").textContent} ${$("result-score").textContent}`), 400);
 }
 
-/** Étapes d'un parcours : ① ✔, l'étape en cours mise en avant, les suivantes à venir. Pas de note, juste où on en est. */
+/** Steps of a path: ① ✔, the current step highlighted, the next ones to come. No score, just where the child is. */
 export function renderPathDots(box, path, currentDone) {
   box.classList.toggle("hidden", !path);
   if (!path) return box.replaceChildren();
@@ -114,7 +114,7 @@ export function renderPathDots(box, path, currentDone) {
   }));
 }
 
-/** Fin d'une étape de parcours (pas la dernière) : on enchaîne, ou on fait une pause. */
+/** End of a path's step (not the last one): carry on, or take a break. */
 function showStepDone() {
   setRun(null);
   setRound(null);
@@ -146,7 +146,7 @@ export async function continuePath() {
     const data = await loadStep(play.path.step + 1);
     $("path-next").classList.add("hidden");
     startPlay(data, { onExit, apiBase, saveSettings, loadStep, playId, send, onProgress });
-  } catch (_) { /* hors ligne : l'enfant peut réessayer ou faire une pause */ }
+  } catch (_) { /* offline: the child can try again or take a break */ }
   btn.disabled = false;
 }
 
@@ -159,7 +159,7 @@ export function showEnd() {
   $("end-avatar").textContent = play.child ? play.child.avatar : "🏆";
   $("end-title").textContent = play.child ? t("Bravo {name} !", { name: play.child.name }) : t("Bravo !");
   $("end-sub").textContent = play.path ? t("Parcours fini, tu as fait toutes les étapes ! 🌟") : t(END_SUB);
-  // La phrase « fin de mission » enregistrée ne correspond plus au texte d'un parcours.
+  // The recorded "end of mission" phrase no longer matches the text of a path.
   $("end-sub").parentElement.querySelector(".btn-say").dataset.key = play.path ? "" : "end";
   $("eval-box").classList.remove("hidden");
   $("eval-thanks").classList.add("hidden");
@@ -174,7 +174,7 @@ export function showEnd() {
   if (play.settings.read_aloud) setTimeout(() => sayText(`${$("end-title").textContent} ${$("end-sub").textContent} ${$("eval-q").textContent}`, play.path ? undefined : "end"), 400);
 }
 
-/** Étape ou mission finie : l'accueil hors connexion le sait. */
+/** Step or mission finished: the offline home screen knows it. */
 function noteDone() {
   if (!play.onProgress) return;
   const p = play.path;
@@ -183,7 +183,7 @@ function noteDone() {
 
 const END_SUB = "Mission terminée, tu as tout fait ! 🌟";
 
-/** Auto-évaluation : l'enfant dit comment il a trouvé la session. */
+/** Self-assessment: the child says how the session felt. */
 function chooseFeeling(f, btn) {
   if (!play) return;
   document.querySelectorAll(".eval-choice").forEach((b) => b.classList.toggle("active", b === btn));

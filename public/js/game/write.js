@@ -1,6 +1,6 @@
-/* Activité « écrire le mot » : l'enfant écoute, puis écrit seul avec un clavier à l'écran. Ni tuiles, ni modèle.
- * Le clavier est celui de l'app et pas celui du téléphone : pas de mot proposé, pas de correction automatique,
- * et les lettres gardent la police et les couleurs choisies par l'enfant. */
+/* "Write the word" activity: the child listens, then writes alone with an on-screen keyboard. No tiles, no model.
+ * The keyboard is the app's, not the phone's: no suggested words, no autocorrect,
+ * and the letters keep the font and colours the child chose. */
 import { sfx } from "../audio.js";
 import { getLang, t, tn } from "../i18n.js";
 import { $, articleLength, displayText, el, mirrorClass } from "../util.js";
@@ -10,7 +10,7 @@ import { nextWord, renderProgress, sayWord } from "./round.js";
 import { calm, listName, play, round, run, setRound, wordLang } from "./state.js";
 import { setHintReady } from "./tiles.js";
 
-/** Rangées de 10 touches, dans l'ordre d'un clavier d'ordinateur. */
+/** Rows of 10 keys, in the order of a computer keyboard. */
 const LAYOUTS = {
   fr: ["azertyuiop", "qsdfghjklm", "wxcvbn'-"],
   en: ["qwertyuiop", "asdfghjkl'", "zxcvbnm-"],
@@ -18,12 +18,12 @@ const LAYOUTS = {
 const ACCENTS = { fr: "éèêàçùâîôûëïœ", en: "" };
 const MAX_ENTRY = 60;
 
-/** Ce que l'enfant écrit lui-même : lettres et chiffres (plus les espaces, apostrophes et tirets). Le reste (« ? », « . ») est affiché tout fait ou ignoré. */
+/** What the child writes themselves: letters and digits (plus spaces, apostrophes and hyphens). The rest (« ? », « . ») is displayed ready-made or ignored. */
 const isWritten = (ch) => /[\p{L}\p{N}]/u.test(ch);
 
-/** Même lettre à l'œil de l'exercice : majuscules et forme de l'apostrophe ne comptent pas, les accents si. */
+/** Same letter in the eyes of the exercise: capitals and the shape of the apostrophe don't count, accents do. */
 const fold = (ch) => ch.toLocaleLowerCase("fr-FR").replace("’", "'");
-/** « œ » et « oe » sont acceptés tous les deux : le « œ » est dur à trouver sur un clavier. */
+/** « œ » and « oe » are both accepted: « œ » is hard to find on a keyboard. */
 const same = (text) => Array.from(text.normalize("NFC")).map(fold).join("").replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/\s+/g, " ").trim();
 
 export function startWriteRound(word) {
@@ -33,9 +33,9 @@ export function startWriteRound(word) {
   const [, core, suffix] = /^(.*?)([^\p{L}\p{N}]*)$/su.exec(Array.from(text).slice(fixedUpTo).join(""));
   setRound({
     word, chars, fixedUpTo, write: true, choice: true, slots: [],
-    article: chars.slice(0, fixedUpTo).join(""), // affiché tout fait
+    article: chars.slice(0, fixedUpTo).join(""), // displayed ready-made
     target: Array.from(core.replace(/[^\p{L}\p{N} '’-]/gu, " ").replace(/ +/g, " ").trim()),
-    suffix, // ponctuation de la fin, affichée toute faite
+    suffix, // punctuation at the end, displayed ready-made
     entry: [], caret: 0, marks: null, dead: "",
     attempts: 0, hints: 0, firstAnswer: null, done: false,
   });
@@ -52,13 +52,13 @@ export function startWriteRound(word) {
   setTimeout(sayFirst, 350);
 }
 
-/** Ce que l'enfant a écrit, article compris, comme il le voit. */
+/** What the child wrote, article included, as they see it. */
 const written = () => {
   const r = round;
   return r.fixedUpTo ? r.article + r.entry.join("") : displayText(r.entry.join("")).join("");
 };
 
-/** La ligne d'écriture : l'article tout fait, les lettres écrites, le curseur et, avec aide, un trait par lettre à trouver. */
+/** The writing line: the ready-made article, the written letters, the cursor and, with help, one line per letter to find. */
 export function renderWrite() {
   const r = round;
   const line = $("write-line");
@@ -79,10 +79,10 @@ export function renderWrite() {
     nodes.push(el("button", {
       type: "button", disabled: r.done, className: "write-ch " + (mirrorClass(ch) || "") + (wrong ? " wrong" : "") + (ch === " " ? " space" : ""),
       "aria-label": (ch === " " ? t("Espace") : t("Lettre {ch}", { ch })) + (wrong ? t(", à changer") : ""),
-      onclick: (e) => { moveCaret(i + 1); if (!e.detail) $("write-line").querySelectorAll(".write-ch")[i]?.focus(); }, // au clavier, le focus reste sur la lettre
+      onclick: (e) => { moveCaret(i + 1); if (!e.detail) $("write-line").querySelectorAll(".write-ch")[i]?.focus(); }, // with the keyboard, the focus stays on the letter
     }, ch === " " ? "\u00a0" : ch));
   }
-  // Avec aide : le nombre de lettres se voit.
+  // With help: the number of letters is visible.
   if (play.level === "help" && !r.done && !r.marks) {
     nodes.push(...r.target.slice(shown.length).map((ch) => el("span", { className: "write-dash" + (isWritten(ch) ? "" : " space"), "aria-hidden": "true" })));
   }
@@ -95,13 +95,13 @@ export function renderWrite() {
 function keyboard() {
   const key = (label, aria, run, cls = "") => el("button", {
     type: "button", className: "write-key " + cls, "aria-label": aria,
-    // Le doigt ou la souris ne prend pas le focus : un clavier d'ordinateur peut continuer à écrire.
+    // The finger or the mouse does not take the focus: a computer keyboard can keep typing.
     onpointerdown: (e) => e.preventDefault(), onmousedown: (e) => e.preventDefault(), onclick: run,
   }, label);
   const letter = (ch) => key(ch, ch === "'" ? t("Apostrophe") : ch === "-" ? t("Tiret") : ch, () => typeLetter(ch), mirrorClass(ch) || "");
   const layout = LAYOUTS[getLang()] || LAYOUTS.fr;
   const accents = ACCENTS[wordLang(round.word)] || "";
-  // Un mot de la mission a une lettre rare (« ñ ») : elle a aussi sa touche, pour tous les mots.
+  // One of the mission's words has a rare letter (« ñ »): it gets its own key too, for all the words.
   const known = new Set(layout.join("") + accents + " ");
   const rare = new Set(play.lists.flatMap((l) => l.words).flatMap((w) => Array.from(w.text.normalize("NFC")).map(fold)).filter((ch) => isWritten(ch) && !known.has(ch)));
   return el("div", { className: "write-keys", role: "group", "aria-label": t("Clavier") },
@@ -111,13 +111,13 @@ function keyboard() {
     el("button", { type: "button", id: "write-ok", className: "write-key write-ok", disabled: true, onclick: validateWrite }, t("✔ Valider")));
 }
 
-/** L'enfant touche une lettre écrite : le curseur se place juste après, pour effacer ou ajouter à cet endroit. */
+/** The child taps a written letter: the cursor goes right after it, to delete or add at that place. */
 function moveCaret(i) {
   if (!round || !round.write || round.done) return;
   round.caret = Math.max(0, Math.min(round.entry.length, i));
   renderWrite();
 }
-/** Le mot a changé : les marques de la dernière correction ne sont plus à jour. */
+/** The word has changed: the marks of the last correction are out of date. */
 function changed() {
   round.marks = null;
   if (play.mode === "immediate") setFeedback("");
@@ -145,7 +145,7 @@ export function clearWrite() {
   changed();
 }
 
-/** Clavier d'ordinateur : lettres, accents (« ^ » puis « e »), flèches, Retour arrière et Entrée. */
+/** Computer keyboard: letters, accents (« ^ » then « e »), arrows, Backspace and Enter. */
 export function onWriteKey(e) {
   const r = round;
   if (r.done) return;
@@ -154,7 +154,7 @@ export function onWriteKey(e) {
   if (e.key === "Enter") { if (!$("write-ok").disabled) { e.preventDefault(); validateWrite(); } return; }
   if (e.key === "Backspace") { e.preventDefault(); return eraseLetter(); }
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); return moveCaret(r.caret + (e.key === "ArrowLeft" ? -1 : 1)); }
-  if (e.key === " " && onButton) return; // Espace appuie sur le bouton choisi au clavier (Tab)
+  if (e.key === " " && onButton) return; // Space presses the button picked with the keyboard (Tab)
   if (Array.from(e.key).length !== 1 || !(isWritten(e.key) || /[ '’-]/.test(e.key))) return;
   e.preventDefault();
   const accented = (e.key + r.dead).normalize("NFC");
@@ -163,13 +163,13 @@ export function onWriteKey(e) {
 }
 
 /**
- * Compare lettre à lettre (plus longue suite commune) : une lettre oubliée au milieu ne rend pas fausses toutes les suivantes.
- * wrong : lettres écrites à changer ou à enlever ; gaps : endroits où il manque des lettres ; missing : combien ;
- * onlyMarks : il ne manque que des espaces, des apostrophes ou des tirets ; swapped : deux lettres voisines sont inversées.
+ * Compares letter by letter (longest common subsequence): one letter forgotten in the middle does not make all the next ones wrong.
+ * wrong: written letters to change or remove; gaps: places where letters are missing; missing: how many;
+ * onlyMarks: only spaces, apostrophes or hyphens are missing; swapped: two neighbouring letters are swapped.
  */
 export function compareLetters(entry, target) {
   const a = entry.map(fold), b = target.map(fold);
-  // « brid » pour « bird » : deux lettres voisines inversées, une erreur fréquente qui mérite sa propre phrase.
+  // "brid" for "bird": two neighbouring letters swapped, a common mistake that deserves its own sentence.
   const diff = a.length === b.length ? a.flatMap((ch, i) => (ch === b[i] ? [] : [i])) : [];
   if (diff.length === 2 && diff[1] === diff[0] + 1 && a[diff[0]] === b[diff[1]] && a[diff[1]] === b[diff[0]]) {
     return { wrong: new Set(diff), gaps: new Set(), missing: 0, onlyMarks: null, swapped: true, extra: false, right: a.filter((ch, i) => isWritten(ch) && !diff.includes(i)).length };
@@ -177,11 +177,11 @@ export function compareLetters(entry, target) {
   const len = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
   for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) len[i][j] = a[i] === b[j] ? len[i + 1][j + 1] + 1 : Math.max(len[i + 1][j], len[i][j + 1]);
   const wrong = new Set(), gaps = new Set();
-  const lost = []; // ce qui manque, lettres, espaces et tirets
+  const lost = []; // what is missing: letters, spaces and hyphens
   let missing = 0;
   for (let i = 0, j = 0; i < a.length || j < b.length;) {
     if (i < a.length && j < b.length && a[i] === b[j]) { i++; j++; continue; }
-    // Entre deux lettres justes : les lettres écrites en face de celles attendues.
+    // Between two right letters: the letters written opposite the expected ones.
     let w = 0, m = 0;
     const from = i, to = j;
     while (i < a.length || j < b.length) {
@@ -198,7 +198,7 @@ export function compareLetters(entry, target) {
 export function validateWrite() {
   const r = round;
   if (!r || r.done || !r.entry.some(isWritten)) return;
-  while (r.entry[r.entry.length - 1] === " ") r.entry.pop(); // espace de trop à la fin
+  while (r.entry[r.entry.length - 1] === " ") r.entry.pop(); // extra space at the end
   r.caret = Math.min(r.caret, r.entry.length);
   r.attempts++;
   if (r.firstAnswer == null) r.firstAnswer = written() + r.suffix;
@@ -225,7 +225,7 @@ export function validateWrite() {
   }
   joinLigature(r);
   const m = (r.marks = compareLetters(r.entry, r.target));
-  // Le curseur attend au premier endroit à reprendre.
+  // The cursor waits at the first place to fix.
   const first = Math.min(...[...m.wrong].map((i) => i + 1), ...m.gaps);
   if (Number.isFinite(first)) r.caret = first;
   renderWrite();
@@ -235,7 +235,7 @@ export function validateWrite() {
   readFeedback(msg);
 }
 
-/** « coeur » pour « cœur » : les deux lettres deviennent « œ » (et l'inverse pour « moelle »), pour corriger le reste du mot sans compter ça comme une faute. */
+/** « coeur » for « cœur »: the two letters become « œ » (and the other way round for « moelle »), to correct the rest of the word without counting this as a mistake. */
 function joinLigature(r) {
   const target = r.target.map(fold).join(""), before = r.entry.join("");
   const after = [["œ", "oe"], ["æ", "ae"]].reduce((s, [one, two]) => (target.includes(one) ? s.replaceAll(two, one) : target.includes(two) ? s.replaceAll(one, two) : s), before);
@@ -244,7 +244,7 @@ function joinLigature(r) {
   r.caret = Math.min(r.caret, r.entry.length);
 }
 
-/** Ce qu'il reste à faire, en une phrase simple. */
+/** What is left to do, in one simple sentence. */
 function whatNext(m) {
   if (m.swapped) return t("Deux lettres sont inversées : celles marquées ✗.");
   if (!m.wrong.size && m.onlyMarks) return m.onlyMarks.every((ch) => ch === "'") ? t("Il manque une apostrophe.") : t("Il manque un espace ou un tiret.");
@@ -254,7 +254,7 @@ function whatNext(m) {
   return m.missing ? change + " " + tn(m.missing, "Il manque aussi une lettre.", "Il manque aussi {n} lettres.") : change;
 }
 
-/** Ampoule : écrit la première lettre qui n'est pas la bonne. */
+/** Light bulb: writes the first letter that is not right. */
 export function hintWrite() {
   const r = round;
   joinLigature(r);
@@ -270,7 +270,7 @@ export function hintWrite() {
   setHintReady(false);
 }
 
-/** Mot passé : l'enfant voit le mot, sauf en mode continu où tout se regarde à la fin. */
+/** Skipped word: the child sees the word, except in non-stop mode where everything is looked at in the end. */
 export function skipWrite() {
   const r = round;
   run.results.push({ word: r.word, success: false, skipped: true, attempts: Math.max(1, r.attempts), hints: r.hints, firstAnswer: r.firstAnswer });

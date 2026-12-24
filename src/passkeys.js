@@ -14,9 +14,9 @@ async function saveChallenge(env, challenge, parentId) {
   ]);
   return id;
 }
-/** Un défi ne sert qu'une fois. */
+/** A challenge only works once. */
 async function takeChallenge(env, id, parentId) {
-  // Lu et effacé en une seule requête : deux requêtes en même temps ne peuvent pas utiliser le même défi.
+  // Read and deleted in a single query: two requests at the same time can't use the same challenge.
   const row = await env.DB.prepare("DELETE FROM webauthn_challenges WHERE id = ? RETURNING challenge, parent_id, expires_at").bind(String(id || "")).first();
   if (!row || row.expires_at < Date.now() || (row.parent_id || null) !== (parentId || null)) fail(400, "La demande a expiré, réessaie");
   return row.challenge;
@@ -29,8 +29,8 @@ export async function passkeyRoute(request, seg, m, env, parent) {
     return json(results);
   }
   if (seg[0] === "options" && m === "POST") {
-    // Le mot de passe est redemandé : avec une session volée (appareil resté ouvert), on ne peut pas ajouter sa passkey
-    // pour garder l'accès après un changement de mot de passe.
+    // The password is asked again: with a stolen session (device left open), nobody can add their own passkey
+    // to keep access after a password change.
     await checkPassword(env, parent.id, (await body(request)).password);
     const { results } = await db.prepare("SELECT id, transports FROM passkeys WHERE parent_id = ?").bind(parent.id).all();
     const { id: rpID } = rp(request);
@@ -72,10 +72,10 @@ export async function passkeyRoute(request, seg, m, env, parent) {
 export async function passkeyLoginOptions(request, env) {
   const ipKey = await limitKey("login", clientIp(request));
   await checkLimit(env, ipKey, 20);
-  // Chaque demande garde un défi 5 minutes : comptées à part, pour qu'on ne puisse pas en créer sans fin.
+  // Each request keeps a challenge for 5 minutes: counted separately, so that nobody can create them endlessly.
   await takeAttempt(env, await limitKey("passkey-options", clientIp(request)), 30);
   const { id: rpID } = rp(request);
-  // Passkeys « découvrables » : l'appareil propose lui-même les comptes, pas besoin de taper l'e-mail.
+  // "Discoverable" passkeys: the device offers the accounts itself, no need to type the email.
   const options = await generateAuthenticationOptions({ rpID, userVerification: "required" });
   return json({ options, challenge_id: await saveChallenge(env, options.challenge, null) });
 }

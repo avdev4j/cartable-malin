@@ -1,8 +1,8 @@
-/* La Fusée des mots : on écoute un mot, et la fusée vise le rocher où il est écrit. Le rocher devient une planète
-   qui reste dans la galaxie de l'enfant. Les autres rochers portent d'autres mots de sa liste, jamais un mot mal écrit. */
-import { runAction, EN as ENGINE } from "../commun/moteur.js";
-import { createFusee, EN as GAME, LEVEL_SIZE, levelName } from "../commun/fusee.js";
-import { hearRound, EN as SOURCES } from "../commun/sources.js";
+/* The Word Rocket: the child hears a word, and the rocket aims at the rock where it is written. The rock becomes a planet
+   that stays in the child's galaxy. The other rocks carry other words from their list, never a misspelt word. */
+import { runAction, EN as ENGINE } from "../shared/engine.js";
+import { createRocket, EN as GAME, LEVEL_SIZE, levelName } from "../shared/rocket.js";
+import { hearRound, EN as SOURCES } from "../shared/sources.js";
 
 export const manifest = {
   id: "fusee-mots",
@@ -26,7 +26,7 @@ export function start(ctx) {
     instr: "Vise le bon rocher et tire. Bouge avec les flèches ou ton doigt, tire avec Espace ou 🔥.",
     levelSize: LEVEL_SIZE,
     levelName: levelName(ctx.t),
-    createGame: createFusee,
+    createGame: createRocket,
     prepare: () => hearRound(ctx),
   });
 }

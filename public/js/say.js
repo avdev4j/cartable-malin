@@ -1,12 +1,12 @@
-/* Lecture à voix haute des textes écrits pour l'enfant (consignes, encouragements, titres).
- * Les phrases fixes peuvent être enregistrées par le guide : elles sont alors jouées comme des fichiers
- * audio, ce qui marche aussi quand l'iPhone est en mode silencieux (la voix du navigateur, elle, y est coupée). */
+/* Reading aloud the texts written for the child (instructions, encouragement, titles).
+ * The fixed phrases can be recorded by the guide: they are then played as audio
+ * files, which also works when the iPhone is in silent mode (the browser's voice is muted there). */
 import { speech } from "./audio.js";
 import { el, plainText } from "./util.js";
 import { t, getLang } from "./i18n.js";
 
-/** Phrases fixes que le guide peut enregistrer avec sa voix (clés identiques côté serveur).
- * Le texte est en français ; en anglais, t(text) donne la phrase et la clé prend « _en » (voir phraseKey). */
+/** Fixed phrases the guide can record with their voice (same keys on the server side).
+ * The text is in French; in English, t(text) gives the phrase and the key takes "_en" (see phraseKey). */
 export const PHRASES = [
   { key: "instr_spell", text: "Écoute le mot, puis range les lettres dans les cases." },
   { key: "instr_missing", text: "Écoute le mot, puis mets les lettres qui manquent." },
@@ -33,18 +33,18 @@ export const PHRASES = [
   { key: "feel_5", text: "C'était super facile." },
 ];
 
-let recorded = {}; // clé -> version de l'enregistrement
+let recorded = {}; // key -> version of the recording
 let base = "/api/phrases";
-/** Enregistrements disponibles (de GET /api/phrases, /api/kid/me ou d'une mission). */
+/** Available recordings (from GET /api/phrases, /api/kid/me or a mission). */
 export function setPhrases(map, phrasesBase) {
   recorded = map || {};
   if (phrasesBase) base = phrasesBase;
 }
-/** Clé de l'enregistrement dans la langue de l'interface : « bravo » en français, « bravo_en » en anglais. */
+/** Key of the recording in the interface language: "bravo" in French, "bravo_en" in English. */
 export const phraseKey = (key) => (getLang() === "fr" ? key : `${key}_${getLang()}`);
 export const phraseUrl = (key, v, b = base) => `${b}/${key}/audio?v=${v}`;
 
-/** Lit un texte (sans les emojis) ; avec la voix du guide si la phrase a été enregistrée. */
+/** Reads a text (without the emojis); with the guide's voice if the phrase was recorded. */
 export function sayText(text, key, onEnd, lang) {
   const k = key && phraseKey(key);
   if (k && recorded[k]) { speech.say(plainText(text) || " ", { audioUrl: phraseUrl(k, recorded[k]), onEnd }); return; }
@@ -52,7 +52,7 @@ export function sayText(text, key, onEnd, lang) {
   if (t) speech.say(t, { onEnd, lang }); else onEnd && onEnd();
 }
 
-/** Petit bouton haut-parleur qui lit le texte donné (ou renvoyé par la fonction). */
+/** Small loudspeaker button that reads the given text (or the one returned by the function). */
 export function sayButton(text, label = null, key = null) {
   return el("button", {
     type: "button", className: "btn-say", "aria-label": label || t("Écouter"), textContent: "🔈",
@@ -60,13 +60,13 @@ export function sayButton(text, label = null, key = null) {
   });
 }
 
-/** Boutons écrits dans la page : <button class="btn-say" data-say="id-du-texte" data-key="phrase">. */
+/** Buttons written in the page: <button class="btn-say" data-say="id-du-texte" data-key="phrase">. */
 export function initSayButtons() {
   document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest("button[data-say]");
     if (!b) return;
     const ids = b.dataset.say.split(" ");
-    // data-said : ce qu'il faut dire quand le texte écrit ne s'entend pas bien ; data-lang : sa langue, si ce n'est pas celle de l'interface.
+    // data-said: what to say when the written text does not sound right; data-lang: its language, if it is not the interface's.
     const box = document.getElementById(ids[0]);
     sayText(ids.map((id) => { const x = document.getElementById(id); return x?.dataset.said || x?.textContent || ""; }).join(". "), b.dataset.key || null, null, box?.dataset.lang);
   });

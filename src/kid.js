@@ -1,4 +1,4 @@
-/* Accès enfant : connexion par code, ses missions, le jeu hors connexion, La Récré. */
+/* Child access: sign-in by code, their missions, offline play, Playtime. */
 import { audioHeaders, PHRASE_KEYS, phraseAudio, phraseVersions, withRange } from "./audio.js";
 import { clientIp, giveBackAttempt, limitKey, takeAttempt } from "./auth.js";
 import { PLAYS } from "./daystats.js";
@@ -15,15 +15,15 @@ import { DAILY, dailyMultSession, dailySession, knownWords, MULT_BOXES, saveEval
 import { catalog, cleanLang, liveWordIds, wordKey, wordOut } from "./words.js";
 
 // ---------------------------------------------------------------------------
-// Accès enfant
+// Child access
 // ---------------------------------------------------------------------------
 const KID_COOKIE = "cm_kid";
 const KID_DAYS = 365;
 
 /**
- * Connexion enfant : le code de famille (dans le lien ou le QR code du guide, gardé ensuite par l'appareil) puis le code
- * de l'enfant. Les faux codes sont comptés par adresse et par famille : deviner un code en images sans connaître la
- * famille ne mène à rien, et personne ne peut bloquer les enfants des autres familles.
+ * Child sign-in: the family code (in the guide's link or QR code, then kept by the device) then the child's
+ * code. Wrong codes are counted per address and per family: guessing a picture code without knowing the
+ * family leads nowhere, and nobody can block the children of other families.
  */
 export async function kidLogin(request, env) {
   const b = await body(request);
@@ -39,7 +39,7 @@ export async function kidLogin(request, env) {
   const child = code.length >= 6 && code.length <= 20
     ? await env.DB.prepare("SELECT id, name, avatar, settings FROM children WHERE parent_id = ? AND access_code = ?").bind(family.id, code).first() : null;
   if (!child) fail(401, "Code incorrect");
-  // Bon code : l'essai n'est pas compté comme une erreur.
+  // Right code: the attempt is not counted as a mistake.
   await giveBackAttempt(env, ipKey, familyKey);
   if (family.disabled_at) fail(403, "Ce code ne marche plus pour l'instant. Demande à ton guide.");
   const token = toHex(crypto.getRandomValues(new Uint8Array(32)));
@@ -68,7 +68,7 @@ async function currentKid(request, env) {
      WHERE k.token_hash = ? AND k.expires_at > ? AND p.disabled_at IS NULL`).bind(await sha256(token), Date.now()).first();
 }
 
-/** Missions de l'enfant, pour son accueil : les missions du jour d'abord s'il a des mots ou des calculs à revoir. */
+/** The child's missions, for their home screen: today's missions first if they have words or sums to review. */
 async function kidSessions(db, kid) {
   const { results } = await db.prepare(
     `SELECT s.id, s.name, s.mode, s.level, s.kind, s.config, s.word_ids, s.due_on, s.created_at,
@@ -89,17 +89,17 @@ async function kidSessions(db, kid) {
   return daily.concat(out.filter(Boolean));
 }
 
-/** Profil de l'enfant tel que son accueil le montre. */
+/** The child's profile as their home screen shows it. */
 async function kidMe(db, kid) {
   return { ...childOut(kid), owner: await ownerKey(kid.parent_id), stickers: await stickers(db, kid.id), known: await knownWords(db, kid), phrases: await phraseVersions(db, kid.parent_id) };
 }
 
-/** Mots gardés sur l'appareil pour La Récré hors connexion : l'appli en tire 10 à chaque partie. */
+/** Words kept on the device for offline Playtime: the app draws 10 of them for each game. */
 const OFFLINE_APP_WORDS = 50;
 
 /**
- * Tout ce qu'il faut pour jouer sans internet : profil, missions (chaque étape d'un parcours), mission du jour,
- * La Récré et une réserve de mots. L'appareil le garde et s'en sert quand le réseau ne répond pas.
+ * All that is needed to play without internet: profile, missions (each step of a path), today's mission,
+ * Playtime and a supply of words. The device keeps it and uses it when the network does not answer.
  */
 async function offlinePack(db, kid) {
   const sessions = await kidSessions(db, kid);
@@ -125,7 +125,7 @@ async function offlinePack(db, kid) {
   };
 }
 
-/** Un envoi gardé par l'appareil est rejoué plus tard : il porte depuis combien de temps il attend (played_ago, en ms). */
+/** An item kept by the device is replayed later: it carries how long it has been waiting (played_ago, in ms). */
 const MAX_OFFLINE_AGE = 30 * 86400000;
 export function playedAt(b) {
   const ago = Number(b && b.played_ago);
@@ -134,8 +134,8 @@ export function playedAt(b) {
 export const playedOffline = (b) => Number(b && b.played_ago) > 0;
 
 /**
- * Identifiant d'envoi (send_id) : un même envoi reçu deux fois (réseau coupé avant la réponse) n'est compté qu'une fois.
- * Renvoie vrai si cet envoi est déjà passé.
+ * Sending id (send_id): the same item received twice (network cut before the answer) is only counted once.
+ * Returns true if this item has already gone through.
  */
 async function alreadySent(db, kid, b) {
   const id = String((b && b.send_id) || "").slice(0, 64);
@@ -148,13 +148,13 @@ async function alreadySent(db, kid, b) {
   return false;
 }
 
-/** Si l'envoi échoue, son identifiant est rendu : l'appareil pourra le renvoyer. */
+/** If the sending fails, its id is given back: the device will be able to send it again. */
 async function forgetSend(db, kid, b) {
   const id = String((b && b.send_id) || "").slice(0, 64);
   if (id) await db.prepare("DELETE FROM kid_sends WHERE child_id = ? AND send_id = ?").bind(kid.id, id).run();
 }
 
-/** Routes de l'enfant : ses sessions, le jeu, ses réglages de lecture. Rien d'autre. */
+/** The child's routes: their sessions, the game, their reading settings. Nothing else. */
 export async function kidRoute(request, seg, m, env) {
   const kid = await currentKid(request, env);
   if (!kid) fail(401, "Non connecté");
@@ -198,13 +198,13 @@ export async function kidRoute(request, seg, m, env) {
 }
 
 // ---------------------------------------------------------------------------
-// La Récré : applis de jeu en accès libre, à part des missions.
-// Le catalogue des applis est côté app (public/apps/). Le serveur ne connaît que leurs identifiants :
-// une appli ajoutée par un contributeur n'a rien à changer ici.
+// Playtime: game apps to open freely, separate from the missions.
+// The app catalog is on the app side (public/apps/). The server only knows their ids:
+// an app added by a contributor has nothing to change here.
 // ---------------------------------------------------------------------------
 const MAX_APPS_PER_CHILD = 100;
-const MAX_APP_DATA = 8000; // caractères de JSON : de quoi garder un jardin, pas plus
-const APP_WORDS = 10; // mots donnés à une appli pour une partie
+const MAX_APP_DATA = 8000; // characters of JSON: enough to keep a garden, no more
+const APP_WORDS = 10; // words given to an app for one game
 
 export function cleanAppId(v) {
   const id = String(v || "");
@@ -226,8 +226,8 @@ export async function childApps(db, childId) {
 }
 
 /**
- * Mots pour une partie : ceux des missions de l'enfant (et de ses révisions), dans sa langue, tirés au hasard.
- * S'il en a trop peu, on complète avec les mots de départ du premier niveau (CP, ou Reception en anglais).
+ * Words for a game: those of the child's missions (and reviews), in their language, drawn at random.
+ * If there are too few, we add starter words of the first level (CP, or Reception in English).
  */
 async function appWords(db, kid, count = APP_WORDS) {
   const lang = cleanLang(childOut(kid).settings.lang || "fr");

@@ -1,10 +1,10 @@
-/* Lettres d'un mot telles que l'enfant les voit : syllabes, lettres miroir, muettes, sons en blocs. */
+/* Letters of a word as the child sees them: syllables, mirror letters, silent letters, sound blocks. */
 import { graphemes } from "../graphemes.js";
 import { articleLength, displayText, el, isLetter, mirrorClass, syllableIndexes } from "../util.js";
 import { play, round, wordLang } from "./state.js";
 
-/** Lettres d'un mot proposé, avec les réglages de lecture de l'enfant (couleurs b/d/p/q, syllabes).
- *  Pas de lettres muettes grisées : seul le bon mot en a, ce serait donner la réponse. */
+/** Letters of an offered word, with the child's reading settings (b/d/p/q colours, syllables).
+ *  No greyed silent letters: only the right word has any, it would give the answer away. */
 export function choiceLetters(text, lang, chars = displayText(text)) {
   const syl = syllableIndexes(text, lang);
   const items = chars.map((ch, ci) => {
@@ -15,16 +15,16 @@ export function choiceLetters(text, lang, chars = displayText(text)) {
   return gphOn() ? gphGroup(items, gphMarks(text, lang, [])) : items.map((x) => x[1]);
 }
 
-// --- Sons en blocs : un arc sous les lettres d'un même son, le son de la mission en couleur ---
+// --- Sound blocks: an arc under the letters of one sound, the mission's sound in colour ---
 export const gphOn = () => !!(play && play.settings.graphemes);
-/** Graphèmes d'un texte, avec ceux à marquer : plusieurs lettres (« ou »), ou le son travaillé dans la mission. */
+/** Graphemes of a text, with those to mark: several letters (« ou »), or the sound practised in the mission. */
 export function gphMarks(text, lang, silent, joins = null) {
   const g = graphemes(text, lang, silent || [], joins);
   const target = (play && play.target) || [];
   return { unit: g.unit, units: g.units.map((u) => ({ ...u, multi: u.end > u.start, target: !!u.sound && target.includes(u.sound) })) };
 }
 const gphMarked = (u) => !!u && (u.multi || u.target);
-/** Range les éléments [position du caractère, élément] dans des blocs « .gph », un par graphème marqué. */
+/** Puts the elements [character position, element] into ".gph" blocks, one per marked grapheme. */
 export function gphGroup(items, marks, { tag = "span", show = true } = {}) {
   const out = [];
   let box = null, boxUnit = -1;
@@ -42,7 +42,7 @@ export function gphGroup(items, marks, { tag = "span", show = true } = {}) {
   }
   return out;
 }
-/** Réponse lettre par lettre (les blocs de sons dépliés), pour la montrer dans le résumé. */
+/** Answer letter by letter (sound blocks unfolded), to show it in the summary. */
 export function perLetter(answer, ok) {
   if (!round.unitTiles) return { answer, ok };
   const a = [], o = [];
@@ -68,7 +68,7 @@ export function wordRow(chars, word, answer, ok, label) {
   row.className = "result-word";
   const syl = syllableIndexes(word.text, wordLang(word));
   const art = articleLength(word.text, wordLang(word));
-  const items = []; // [position du caractère, élément]
+  const items = []; // [character position, element]
   let si = 0;
   chars.forEach((ch, ci) => {
     if (ch === " ") {
@@ -76,7 +76,7 @@ export function wordRow(chars, word, answer, ok, label) {
       g.className = "mini-gap";
       items.push([null, g]);
     } else if (!isLetter(ch) || ci < art) {
-      // Article (tout fait) ou ponctuation : affiché tel quel.
+      // Article (ready-made) or punctuation: displayed as is.
       const f = document.createElement("span");
       f.textContent = ch;
       f.style.fontSize = "24px";
@@ -91,15 +91,15 @@ export function wordRow(chars, word, answer, ok, label) {
       } else {
         m.textContent = ch;
         m.className = "mini" + (word.silent.includes(ci) ? " silent" : "") + (mirrorClass(ch) ? " " + mirrorClass(ch) : "");
-        // Syllabes colorées en alternance sur la bonne réponse et le mot modèle.
+        // Alternating coloured syllables on the right answer and the model word.
         if (syl[ci] >= 0) m.classList.add(syl[ci] % 2 ? "syl-b" : "syl-a");
       }
       items.push([ci, m]);
     }
   });
-  // Sons en blocs sur le bon mot (mot modèle, correction) ; pas sur la réponse de l'enfant.
+  // Sound blocks on the right word (model word, correction); not on the child's answer.
   const marks = gphOn() && !answer ? gphMarks(word.text, wordLang(word), word.silent, word.graphemes) : null;
-  // La ligne ne se coupe qu'entre deux mots : les lettres d'un mot restent ensemble, plus serrées s'il est long.
+  // The line only breaks between two words: the letters of a word stay together, closer if it is long.
   const isGap = (x) => x && x[1].className === "mini-gap";
   for (let i = 0; i < items.length;) {
     if (isGap(items[i])) { row.append(items[i++][1]); continue; }

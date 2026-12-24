@@ -1,14 +1,14 @@
-/* « À faire pour » : la date d'une mission, dite avec des mots simples, et l'ordre des missions de l'enfant. */
+/* Due date: a mission's date, said in simple words, and the order of the child's missions. */
 import { getLang, locale, t } from "./i18n.js";
 
-/** Nombre de jours entre aujourd'hui (à l'heure de l'appareil) et une date AAAA-MM-JJ : 0 aujourd'hui, 1 demain, -1 hier. */
+/** Number of days between today (on the device's clock) and a YYYY-MM-DD date: 0 today, 1 tomorrow, -1 yesterday. */
 export function daysLeft(due, now = new Date()) {
   const [y, m, d] = due.split("-").map(Number);
   return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
 }
 const dated = (due, options) => { const [y, m, d] = due.split("-").map(Number); const text = new Date(y, m - 1, d).toLocaleDateString(locale(), options); return d === 1 && getLang() === "fr" ? text.replace(/\b1 /, "1er ") : text; };
 
-/** Pour l'adulte : « Pour demain », « Pour jeudi 24 décembre ». */
+/** For the adult: « Pour demain », « Pour jeudi 24 décembre ». */
 export function dueText(due) {
   const n = daysLeft(due);
   if (n === 0) return t("Pour aujourd'hui");
@@ -16,11 +16,11 @@ export function dueText(due) {
   return t("Pour {day}", { day: dated(due, { weekday: "long", day: "numeric", month: "long", ...(Math.abs(n) > 300 ? { year: "numeric" } : {}) }) });
 }
 
-/** Pendant une semaine après la date, la mission reste en tête ; ensuite, elle reprend sa place avec les autres. */
+/** For a week after the date, the mission stays at the top; then it goes back among the others. */
 const LATE_DAYS = 7;
 const active = (s) => !!s.due_on && daysLeft(s.due_on) >= -LATE_DAYS;
 
-/** Pour l'enfant : « Pour demain », « Pour jeudi ». Une date passée ne se dit pas : pas de reproche, juste « Dès que tu peux ». */
+/** For the child: « Pour demain », « Pour jeudi ». A past date is not mentioned: no blame, just « Dès que tu peux ». */
 export function kidDueText(s) {
   if (!active(s) || s.plays) return "";
   const n = daysLeft(s.due_on);
@@ -29,8 +29,8 @@ export function kidDueText(s) {
 }
 
 /**
- * Missions à faire, la plus urgente d'abord : celles pour demain au plus tard, puis la mission du jour, puis les autres dates,
- * et enfin celles sans date (les plus récentes d'abord, comme avant).
+ * Missions to do, most urgent first: those due tomorrow at the latest, then today's mission, then the other dates,
+ * and finally those without a date (newest first, as before).
  */
 export function byUrgency(todo) {
   const rank = (s) => (active(s) ? (daysLeft(s.due_on) <= 1 ? 0 : 2) : s.daily ? 1 : 3);

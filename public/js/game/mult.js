@@ -1,4 +1,4 @@
-/* Activités de tables de multiplication : faire les groupes, écrire le résultat. */
+/* Times table activities: make the groups, write the result. */
 import { sfx, speech } from "../audio.js";
 import { getLang, t } from "../i18n.js";
 import { $, displayText, el } from "../util.js";
@@ -6,7 +6,7 @@ import { celebrate, cheer, readFeedback, sayFirst, setFeedback } from "./feedbac
 import { nextWord, renderProgress } from "./round.js";
 import { calm, listName, play, round, run, setRound } from "./state.js";
 
-// --- Tables : écrire le résultat (pavé de chiffres) ou construire des groupes ---
+// --- Tables: write the result (number pad) or build groups ---
 function beginMultRound(word, extra) {
   setRound({ word, choice: true, multPlay: true, attempts: 0, hints: 0, firstAnswer: null, done: false, chars: displayText(word.text), fixedUpTo: 0, slots: [], ...extra });
   renderProgress();
@@ -19,7 +19,7 @@ function beginMultRound(word, extra) {
   $("model-again").classList.add("hidden");
 }
 
-/** Fin d'un calcul (juste, raté en mode continu, ou passé). */
+/** End of a sum (right, missed in non-stop mode, or skipped). */
 function finishMultRound(success, chosen) {
   round.done = true;
   run.results.push({ word: round.word, success, attempts: Math.max(1, round.attempts), hints: 0, firstAnswer: round.firstAnswer, chosen });
@@ -37,7 +37,7 @@ export function renderTyped() {
   $("mult-play").replaceChildren(
     el("div", { className: "num-entry" + (r.wrong ? " wrong" : "") + (r.done && r.success ? " right" : ""), role: "status", "aria-label": r.entry ? t("Ta réponse : {r}", { r: r.entry }) : t("Pas encore de réponse") },
       r.entry || el("span", { className: "num-placeholder", "aria-hidden": "true", textContent: "?" })),
-    // Calcul fini : le pavé s'en va, pour que « Calcul suivant » soit à l'écran.
+    // Sum finished: the number pad goes away, so that "Next sum" is on the screen.
     ...(r.done ? [] : [el("div", { className: "num-pad" },
       ...["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => key(d, d, () => typeDigit(d))),
       key("⌫", t("Effacer le dernier chiffre"), typeBack, "num-back"),
@@ -97,8 +97,8 @@ export function checkTyped() {
   }
 }
 
-/** Groupes d'objets : un contenant et ce qu'on met dedans, toujours ensemble pour que ce soit logique.
- *  Les noms existent en français (avec le genre) et en anglais. */
+/** Groups of objects: a container and what goes in it, always together so that it makes sense.
+ *  The names exist in French (with their gender) and in English. */
 const GROUP_THEMES = [
   { box: ["sac", "sacs"], boxIcon: "🛍️", item: ["ballon", "ballons"], itemIcon: "⚽", en: { box: ["bag", "bags"], item: ["ball", "balls"] } },
   { box: ["panier", "paniers"], boxIcon: "🧺", item: ["pomme", "pommes"], itemF: true, itemIcon: "🍎", en: { box: ["basket", "baskets"], item: ["apple", "apples"] } },
@@ -109,7 +109,7 @@ const GROUP_THEMES = [
   { box: ["seau", "seaux"], boxIcon: "🪣", item: ["coquillage", "coquillages"], itemIcon: "🐚", en: { box: ["bucket", "buckets"], item: ["shell", "shells"] } },
   { box: ["trousse", "trousses"], boxF: true, boxIcon: "👝", item: ["crayon", "crayons"], itemIcon: "✏️", en: { box: ["pencil case", "pencil cases"], item: ["pencil", "pencils"] } },
 ];
-/** Noms du thème dans la langue de l'interface : [singulier, pluriel]. */
+/** The theme's names in the interface language: [singular, plural]. */
 const boxOf = (th) => (getLang() === "en" ? th.en.box : th.box);
 const itemOf = (th) => (getLang() === "en" ? th.en.item : th.item);
 const nounN = (n, [one, many]) => `${n} ${(getLang() === "en" ? n === 1 : n <= 1) ? one : many}`;
@@ -117,7 +117,7 @@ const boxes = (n, th) => nounN(n, boxOf(th));
 const items = (n, th) => nounN(n, itemOf(th));
 const upper = (w) => w[0].toUpperCase() + w.slice(1);
 
-/** « le sac », « la boîte », « l'assiette » ; de : « du sac », « de la boîte », « de l'assiette ». En anglais : « the bag ». */
+/** « le sac », « la boîte », « l'assiette »; de: « du sac », « de la boîte », « de l'assiette ». In English: "the bag". */
 function theBox(th, de = false) {
   const w = boxOf(th)[0];
   if (getLang() === "en") return "the " + w;
@@ -126,7 +126,7 @@ function theBox(th, de = false) {
   return (de ? "du " : "le ") + w;
 }
 
-/** Les phrases des groupes, qui dépendent du genre des noms en français : une version par langue. */
+/** The sentences about groups, which depend on the gender of the names in French: one version per language. */
 const GROUP_TEXT = {
   fr: {
     goal: (g, p, th) => `Fais ${boxes(g, th)} de ${items(p, th)}.`,
@@ -166,14 +166,14 @@ const GROUP_TEXT = {
   },
 };
 const gt = () => GROUP_TEXT[getLang()] || GROUP_TEXT.fr;
-/** « 4 fois 3 », « 12 moins 5 » : le calcul lu à voix haute, en entier. */
+/** « 4 fois 3 », « 12 moins 5 »: the sum read aloud, in full. */
 const sumSay = (w) => (w.op === "+" ? t("{a} plus {b}", { a: w.a, b: w.b }) : w.op === "-" ? t("{a} moins {b}", { a: w.a, b: w.b }) : t("{a} fois {b}", { a: w.a, b: w.b }));
-/** La question lue à voix haute ; pour une table à trou, sans donner le nombre qui manque. */
+/** The question read aloud; for a table with a gap, without giving the missing number. */
 export const multSay = (w) => (w.hole ? t("{a} fois combien, ça fait {n} ?", { a: w.a, n: w.total }) : sumSay(w));
-/** Le calcul lu avec son résultat : « 7 fois 8, 56 ». */
+/** The sum read with its result: « 7 fois 8, 56 ». */
 export const multDone = (w) => `${sumSay(w)}, ${w.total}`;
 
-/** Additions et soustractions « Avec aide » : chaque nombre en dizaines (barres) et unités (points). Une petite soustraction barre ce qu'on enlève. */
+/** Additions and subtractions "With help": each number in tens (bars) and ones (dots). A small subtraction crosses out what is taken away. */
 export function numbersPicture(w) {
   const units = (n, cls = "", crossed = 0) => Array.from({ length: n }, (_, i) => el("span", { className: "nb-dot " + cls + (i >= n - crossed ? " off" : "") }));
   const number = (n, cls) => el("span", { className: "nb-num" },
@@ -186,11 +186,11 @@ export function numbersPicture(w) {
 const MAX_ITEMS = 15;
 
 export function startBuildRound(word) {
-  // Un thème au hasard, différent du calcul d'avant quand c'est possible.
+  // A random theme, different from the previous sum's when possible.
   const prev = round && round.theme;
   const pool = GROUP_THEMES.filter((th) => th !== prev);
   const theme = pool[Math.floor(Math.random() * pool.length)];
-  // 4 × 3 : 4 groupes de 3 (par défaut) ou 3 groupes de 4, selon le réglage de la mission. La consigne le dit en toutes lettres.
+  // 4 × 3: 4 groups of 3 (by default) or 3 groups of 4, depending on the mission's setting. The instruction spells it out.
   const [groups, per] = play.mult_order === "items" ? [word.b, word.a] : [word.a, word.b];
   beginMultRound(word, { build: true, theme, want: groups, per, phase: "fill", current: 0, copies: 0, errors: 0 });
   round.goal = gt().goal(groups, per, theme);
@@ -202,7 +202,7 @@ export function startBuildRound(word) {
   }, 350);
 }
 
-/** Image d'aide : les groupes du calcul, en petit (4 × 3 : 4 paniers de 3 pommes). */
+/** Help picture: the sum's groups, in small (4 × 3: 4 baskets of 3 apples). */
 export function groupsPicture(word) {
   const th = GROUP_THEMES[Math.floor(Math.random() * GROUP_THEMES.length)];
   const [groups, per] = play.mult_order === "items" ? [word.b, word.a] : [word.a, word.b];
@@ -211,14 +211,14 @@ export function groupsPicture(word) {
       el("div", { className: "group-icon", "aria-hidden": "true", textContent: th.boxIcon }), itemsGrid(per, th.itemIcon))));
 }
 
-/** Le plus de groupes qu'on peut faire en copiant (un peu plus que 10, pour pouvoir se tromper). */
+/** The most groups that can be made by copying (a little more than 10, so that a mistake is possible). */
 const MAX_COPIES = 12;
 
 function itemsGrid(n, icon) {
   return el("div", { className: "group-items", "aria-hidden": "true" }, ...Array.from({ length: n }, () => el("span", { className: "group-item", textContent: icon })));
 }
 
-/** Une carte de groupe déjà fait, avec le total qui monte : 3, 6, 9… (on compte de 3 en 3). */
+/** A card for a finished group, with the total going up: 3, 6, 9… (counting in 3s). */
 function groupCard(th, n, k, state, pop = false) {
   return el("div", { className: "group-card " + state + (pop ? " pop" : ""), role: "img",
     "aria-label": gt().card(th, n, k) },
@@ -232,7 +232,7 @@ export function renderBuild() {
   const parts = [el("p", { className: "build-goal" }, r.goal, " ",
     el("button", { type: "button", className: "btn-say", "aria-label": t("Écouter"), onclick: () => speech.say(r.goal) }, "🔈"))];
   if (r.phase === "fill" && !r.done) {
-    // 1. On remplit un seul groupe, en glissant les objets.
+    // 1. The child fills a single group, by dragging the objects.
     const n = r.current;
     parts.push(el("div", { className: "group-card current" + (r.wrongCount ? " wrong" : "") },
       el("div", { className: "group-head" }, el("span", { className: "group-icon", "aria-hidden": "true", textContent: th.boxIcon }), ` ${boxOf(th)[0]} 1`),
@@ -243,7 +243,7 @@ export function renderBuild() {
         ...Array.from({ length: MAX_ITEMS - n }, () => dragItem(th, "pool"))),
       el("button", { type: "button", className: "btn btn-big btn-validate group-ready", onclick: validateFill }, gt().ready(th))));
   } else {
-    // 2. On copie le groupe autant de fois qu'il faut ; le total s'affiche sous chaque groupe.
+    // 2. The child copies the group as many times as needed; the total shows under each group.
     const ok = r.fill === r.per;
     parts.push(el("div", { className: "groups-done" + (r.wrongCopies ? " wrong" : "") },
       ...Array.from({ length: r.copies }, (_, i) => groupCard(th, r.fill, i + 1, ok ? "ok" : "off", i === r.popAt && !calm()))));
@@ -257,7 +257,7 @@ export function renderBuild() {
     }
   }
   if (r.done && r.summary) parts.push(el("p", { className: "build-summary", textContent: r.summary }));
-  // Le focus clavier reste dans la même zone (réserve, groupe, boutons) après avoir tout redessiné.
+  // The keyboard focus stays in the same area (supply, group, buttons) after everything is redrawn.
   const box = $("mult-play");
   const zones = [".item-pool", ".group-drop", ".group-ready", ".group-copy", ".group-uncopy", ".group-done"];
   const zone = box.contains(document.activeElement) ? zones.find((z) => document.activeElement.closest(z)) : null;
@@ -268,11 +268,11 @@ export function renderBuild() {
   }
 }
 
-/** Un objet qu'on glisse de la réserve vers le groupe (ou l'inverse). Toucher sans glisser marche aussi. */
+/** An object dragged from the supply to the group (or back). Tapping without dragging works too. */
 function dragItem(th, from) {
   const b = el("button", { type: "button", className: "drag-item", "data-from": from,
     "aria-label": from === "pool" ? gt().put(th) : gt().take(th),
-    onclick: (e) => { if (e.detail === 0) changeItems(from === "pool" ? 1 : -1); } }, th.itemIcon); // clavier
+    onclick: (e) => { if (e.detail === 0) changeItems(from === "pool" ? 1 : -1); } }, th.itemIcon); // keyboard
   b.addEventListener("pointerdown", onItemDown);
   return b;
 }
@@ -330,11 +330,11 @@ function changeItems(d) {
   round.wrongCount = false;
   sfx.drop();
   renderBuild();
-  // Annoncé aux lecteurs d'écran : la zone de comptage est redessinée, celle-ci reste en place.
+  // Announced to screen readers: the counting area is redrawn, this one stays in place.
   $("sr-status").textContent = gt().inBox(round.current, round.theme);
 }
 
-/** Le premier groupe est prêt : on vérifie le nombre d'objets, puis on passe à la copie. */
+/** The first group is ready: we check the number of objects, then move on to copying. */
 function validateFill() {
   const r = round;
   if (!r || !r.build || r.done || r.phase !== "fill") return;
@@ -342,7 +342,7 @@ function validateFill() {
   r.attempts++;
   if (n !== want) r.errors++;
   if (n !== want && play.mode !== "continuous") {
-    // Correction tout de suite : on dit ce qui ne va pas, l'enfant corrige le même groupe.
+    // Instant correction: we say what is wrong, the child fixes the same group.
     r.wrongCount = true;
     renderBuild();
     const msg = gt().fillWrong(want, n, th);
@@ -362,7 +362,7 @@ function validateFill() {
   readFeedback(msg);
 }
 
-/** Une copie de plus : le groupe apparaît en rebondissant, et on entend le total (3… 6… 9…). */
+/** One more copy: the group bounces in, and the total is spoken (3… 6… 9…). */
 function copyGroup() {
   const r = round;
   if (!r || !r.build || r.done || r.phase !== "copy" || r.copies >= MAX_COPIES) return;
@@ -387,7 +387,7 @@ function uncopyGroup() {
   $("sr-status").textContent = gt().inAll(r.copies, r.copies * r.fill, r.theme);
 }
 
-/** « J'ai fini » : on vérifie le nombre de groupes. */
+/** "I'm done": we check the number of groups. */
 function validateCopies() {
   const r = round;
   if (!r || !r.build || r.done || r.phase !== "copy") return;
@@ -429,7 +429,7 @@ export function skipMultRound() {
   $("skip-btn").disabled = true;
   $("prompt").textContent = r.word.solved;
   if (r.build) {
-    // On montre les groupes complets pour que l'enfant voie à quoi ça ressemble.
+    // We show the complete groups so that the child sees what it looks like.
     r.phase = "copy";
     r.fill = r.per;
     r.copies = r.want;

@@ -1,4 +1,4 @@
-/* Mon compte : code de secours, mot de passe, export des données, suppression du compte. */
+/* My account: recovery code, password, data export, account deletion. */
 import { api } from "./api.js";
 import { $, el, megas, show, spaceBar, toast, trapFocus, askConfirm } from "./util.js";
 import { passkeySupported, addPasskey } from "./passkey.js";
@@ -8,7 +8,7 @@ import { recordWords } from "./recordall.js";
 import { clearDrafts } from "./dashboard/draft-store.js";
 import { zip } from "./zip.js";
 
-/** La place que prennent les enregistrements du guide, avec un avertissement avant que ce soit plein. */
+/** The space the guide's recordings take, with a warning before it is full. */
 function spaceCard() {
   const card = el("div", { className: "card", id: "space-card" }, el("h2", { textContent: t("📦 Place de mes enregistrements") }), el("p", { className: "empty", textContent: t("Chargement…") }));
   api.get("/api/account/space").then(({ recordings, used, max }) => {
@@ -21,7 +21,7 @@ function spaceCard() {
   return card;
 }
 
-/** Ma voix pour les consignes : les phrases fixes lues à l'enfant, enregistrées par le guide. */
+/** My voice for the instructions: the fixed phrases read to the child, recorded by the guide. */
 function phrasesCard() {
   const card = el("div", { className: "card", id: "phrases-card" }, el("h2", { textContent: t("🎙 Ma voix pour les consignes") }), el("p", { className: "empty", textContent: t("Chargement…") }));
   const render = (versions) => {
@@ -33,7 +33,7 @@ function phrasesCard() {
       el("button", {
         type: "button", className: "btn btn-secondary", textContent: n ? t("🎙 Réécouter ou refaire") : t("🎙 Enregistrer les consignes"),
         onclick: () => {
-          // Les consignes s'enregistrent dans la langue de l'interface (une voix par langue).
+          // Instructions are recorded in the interface language (one voice per language).
           const items = PHRASES.map((p) => ({ id: phraseKey(p.key), text: t(p.text), has_audio: !!versions[phraseKey(p.key)], audio_v: versions[phraseKey(p.key)] || 0 }));
           recordWords(items, async () => { $("space-card")?.replaceWith(spaceCard()); render(await api.get("/api/phrases").catch(() => versions)); }, {
             unit: t("Phrase"), show: (w) => w.text, lang: getLang(),
@@ -47,7 +47,7 @@ function phrasesCard() {
   return card;
 }
 
-/** Sous les onglets : créer un code de secours, ou confirmer qu'il est noté (la page a pu se fermer avant). */
+/** Under the tabs: create a recovery code, or confirm it is written down (the page may have been closed before). */
 export function renderRecoveryNudge(me) {
   const box = $("recovery-nudge");
   const visible = !me.has_recovery || !me.recovery_noted;
@@ -65,11 +65,11 @@ export function renderRecoveryNudge(me) {
 async function noteRecovery(me) {
   me.recovery_noted = true;
   renderRecoveryNudge(me);
-  // Sans réseau, le rappel revient à la prochaine ouverture.
+  // Without a network, the reminder comes back next time the app opens.
   await api.post("/api/account/recovery/noted").catch(() => {});
 }
 
-/** Affiche un code de secours une seule fois, avec un bouton pour le copier. me : le compte à qui il sert (absent pour l'admin). */
+/** Shows a recovery code only once, with a button to copy it. me: the account it is for (absent for the admin). */
 export function showRecoveryCode(code, me, onDone) {
   if (me) {
     Object.assign(me, { has_recovery: true, recovery_noted: false });
@@ -125,7 +125,7 @@ export function renderAccount(me) {
       newPwd.value = "";
       toast(t("Mot de passe changé"), "good");
       me.has_recovery = true;
-      renderAccount(me); // les passkeys et les assistants IA viennent d'être retirés : les listes se remettent à jour
+      renderAccount(me); // the passkeys and the AI assistants have just been removed: the lists update
       showRecoveryCode(r.recovery_code, me);
     },
   });
@@ -168,7 +168,7 @@ export function renderAccount(me) {
         el("a", { className: "btn btn-secondary", href: "/api/account/export", download: "", textContent: t("⬇ Télécharger mes données") }),
         el("button", { type: "button", className: "btn btn-secondary", id: "voices-zip", textContent: t("🎙 Télécharger mes voix"), onclick: downloadVoices }),
         el("a", { className: "btn btn-ghost", href: "/docs/", target: "_blank", rel: "noopener", textContent: t("📘 Documentation") }),
-        el("a", { className: "btn btn-ghost", href: "/confidentialite.html", target: "_blank", rel: "noopener", textContent: t("🔒 Confidentialité") }))),
+        el("a", { className: "btn btn-ghost", href: "/privacy.html", target: "_blank", rel: "noopener", textContent: t("🔒 Confidentialité") }))),
     el("div", { className: "card danger-zone" },
       el("h2", { textContent: t("Supprimer mon compte") }),
       el("p", { className: "hint", textContent: t("Tout est effacé tout de suite, sans retour possible. Les codes des enfants ne marcheront plus.") }),
@@ -176,7 +176,7 @@ export function renderAccount(me) {
   );
 }
 
-/** Tous les enregistrements du guide dans un fichier ZIP, préparé dans le navigateur (un par un, pour ménager le serveur). */
+/** All the guide's recordings in a ZIP file, prepared in the browser (one by one, to go easy on the server). */
 async function downloadVoices(e) {
   const btn = e.currentTarget;
   btn.disabled = true;
@@ -204,14 +204,14 @@ async function downloadVoices(e) {
   }
 }
 
-/** Langue de l'interface sur cet appareil (celle des enfants se règle sur leur fiche). */
+/** Interface language on this device (the children's language is set in their page). */
 function langCard() {
   const select = el("select", { id: "lang-select", "aria-label": t("Langue de l'interface") },
     ...Object.entries(LANGS).map(([v, label]) => el("option", { value: v, textContent: label, selected: v === getLang() })));
   select.addEventListener("change", () => {
     saveDeviceLang(select.value);
     setLang(select.value);
-    location.reload(); // tous les écrans sont redessinés dans la nouvelle langue
+    location.reload(); // all the screens are redrawn in the new language
   });
   return el("div", { className: "card" },
     el("h2", { textContent: t("🌍 Langue") }),
@@ -219,12 +219,12 @@ function langCard() {
     el("label", { className: "field" }, t("Langue de l'interface"), select));
 }
 
-/** Passkeys : se connecter avec l'empreinte, le visage ou le code de l'appareil, sans mot de passe. */
+/** Passkeys: sign in with a fingerprint, face or the device's code, without a password. */
 function passkeyCard() {
   const card = el("div", { className: "card" }, el("h2", { textContent: t("🔑 Passkeys") }), el("p", { className: "empty", textContent: t("Chargement…") }));
   const draw = async () => {
     let keys = [];
-    try { keys = await api.get("/api/account/passkeys"); } catch (_) { /* liste vide */ }
+    try { keys = await api.get("/api/account/passkeys"); } catch (_) { /* empty list */ }
     const fmt = (d) => new Date(d).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
     const name = el("input", { type: "text", maxlength: "40", placeholder: t("Nom (ex. iPhone, ordinateur du cabinet)"), "aria-label": t("Nom de la passkey") });
     const pwd = el("input", { type: "password", required: true, autocomplete: "current-password", placeholder: t("Mot de passe actuel"), "aria-label": t("Mot de passe actuel") });
@@ -251,13 +251,13 @@ function passkeyCard() {
   return card;
 }
 
-/** Accès pour un assistant IA (serveur MCP) : un jeton par assistant, montré une seule fois, retiré d'un clic. */
+/** Access for an AI assistant (MCP server): one token per assistant, shown only once, removed in one click. */
 function assistantCard() {
   const card = el("div", { className: "card", id: "assistant-card" }, el("h2", { textContent: t("🤖 Assistant IA") }), el("p", { className: "empty", textContent: t("Chargement…") }));
   const url = location.origin + "/api/mcp";
   const draw = async () => {
     let tokens = [];
-    try { tokens = await api.get("/api/account/tokens"); } catch (_) { /* liste vide */ }
+    try { tokens = await api.get("/api/account/tokens"); } catch (_) { /* empty list */ }
     const fmt = (d) => new Date(d).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
     const name = el("input", { type: "text", maxlength: "40", placeholder: t("Nom (ex. Claude sur l'ordinateur)"), "aria-label": t("Nom de l'accès") });
     const pwd = el("input", { type: "password", required: true, autocomplete: "current-password", placeholder: t("Mot de passe actuel"), "aria-label": t("Mot de passe actuel") });
@@ -289,7 +289,7 @@ function assistantCard() {
   return card;
 }
 
-/** Le jeton d'un nouvel accès, montré une seule fois, avec de quoi le brancher dans Claude Code. */
+/** The token of a new access, shown only once, with what is needed to plug it into Claude Code. */
 function showToken(token, url, onDone) {
   const overlay = el("div", { className: "overlay", role: "dialog", "aria-modal": "true", "aria-label": t("Nouvel accès pour un assistant IA") });
   const command = `claude mcp add --transport http cartable-malin ${url} --header "Authorization: Bearer ${token}"`;
@@ -314,7 +314,7 @@ function showToken(token, url, onDone) {
   const release = trapFocus(overlay, first);
 }
 
-/** Page /oauth/authorize : un assistant IA demande à gérer le compte. Le guide accepte ou refuse, puis repart vers l'assistant. */
+/** /oauth/authorize page: an AI assistant asks to manage the account. The guide accepts or refuses, then goes back to the assistant. */
 export async function showAuthorize(me) {
   const box = $("oauth-body");
   show("screen-oauth");
@@ -332,7 +332,7 @@ export async function showAuthorize(me) {
   const pwd = el("input", { type: "password", required: true, autocomplete: "current-password" });
   const ok = el("button", { type: "submit", className: "btn btn-big btn-go", textContent: t("Autoriser") });
   const no = el("button", { type: "button", className: "btn btn-ghost", textContent: t("Refuser") });
-  // Accepter demande le mot de passe (une session restée ouverte ne suffit pas) ; refuser, non.
+  // Accepting asks for the password (a session left open is not enough); refusing does not.
   const answer = async (approve) => {
     ok.disabled = no.disabled = true;
     try {
@@ -347,7 +347,7 @@ export async function showAuthorize(me) {
   const form = el("form", { autocomplete: "off" },
     el("label", { className: "field" }, t("Mot de passe actuel"), pwd), ok, no);
   form.addEventListener("submit", (e) => { e.preventDefault(); answer(true); });
-  // Le nom est choisi par celui qui demande, il ne prouve rien. L'adresse de retour, elle, est vérifiée : elle est mise en avant.
+  // The name is picked by whoever is asking and proves nothing. The return address is checked, so it is put forward.
   box.replaceChildren(
     el("p", {}, t("Un assistant IA demande à gérer ton compte "), el("strong", { textContent: info.email }), "."),
     el("p", {}, t("Après ta réponse, tu repars vers "), el("strong", { className: "oauth-host", textContent: info.redirect_host }),

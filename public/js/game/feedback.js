@@ -1,4 +1,4 @@
-/* Encouragements, consignes lues et messages sous l'exercice. */
+/* Encouragement, spoken instructions and messages under the exercise. */
 import { confetti } from "../audio.js";
 import { t } from "../i18n.js";
 import { sayText } from "../say.js";
@@ -14,16 +14,16 @@ export function celebrate(n) {
 export function readFeedback(text, key) {
   if (play && play.settings.read_aloud) sayText(text, key);
 }
-/** Premier mot : la consigne est lue avant le mot (si « lire à voix haute »). word : lire aussi le mot. */
+/** First word: the instruction is read before the word (if "read aloud" is on). word: read the word too. */
 export function sayFirst(word = true) {
-  if (!play) return; // l'enfant a quitté la mission entre-temps
+  if (!play) return; // the child has left the mission in the meantime
   if (play.settings.read_aloud && !play.saidInstr.has(play.instrKey)) {
     play.saidInstr.add(play.instrKey);
     sayText(INSTRUCTIONS[play.instrKey.replace("instr_", "")], play.instrKey, () => word && setTimeout(sayWord, 200));
   } else if (word) sayWord();
 }
 
-// --- Validation ------------------------------------------------------------
+// --- Checking --------------------------------------------------------------
 export function setFeedback(text, kind) {
   const f = $("feedback");
   f.textContent = text;

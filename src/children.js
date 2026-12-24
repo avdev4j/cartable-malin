@@ -1,4 +1,4 @@
-/* Enfants du guide : fiches, réglages, codes d'accès. */
+/* The guide's children: pages, settings, access codes. */
 import { takeAttempt } from "./auth.js";
 import { dropUnusedVoices } from "./voices.js";
 import { randomCode } from "./crypto.js";
@@ -10,7 +10,7 @@ import { childHistory, childStats } from "./stats.js";
 
 const MAX_CHILDREN = 60;
 
-/** Les enfants du guide : fiche, code d'accès, statistiques, missions du jour, La Récré. */
+/** The guide's children: page, access code, statistics, today's missions, Playtime. */
 export async function childrenRoute(request, seg, m, env, parent) {
   const db = env.DB;
   const pid = parent.id;
@@ -24,7 +24,7 @@ export async function childrenRoute(request, seg, m, env, parent) {
     const name = cleanName(b.name, "Le prénom");
     const avatar = cleanAvatar(b.avatar);
     const id = crypto.randomUUID();
-    // Réglages de départ facultatifs (sinon ceux par défaut).
+    // Optional starting settings (otherwise the default ones).
     const settings = cleanSettings(b.settings);
     await db.prepare("INSERT INTO children (id, parent_id, name, avatar, settings, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(id, pid, name, avatar, JSON.stringify(settings), Date.now()).run();
     return json({ id, name, avatar, settings, access_code: null }, 201);
@@ -37,12 +37,12 @@ export async function childrenRoute(request, seg, m, env, parent) {
   if (seg.length === 3 && seg[2] === "access" && (m === "POST" || m === "DELETE")) {
     const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
     if (!child) fail(404, "Enfant introuvable");
-    // Nouveau code (l'ancien ne marche plus, et les appareils connectés sont déconnectés) ou suppression.
+    // New code (the old one stops working, and signed-in devices are signed out) or removal.
     let code = null;
     if (m === "POST") {
       const b = await body(request).catch(() => ({}));
       if (b && b.pictures) {
-        // Code en images : 4 images parmi 16, plus facile qu'un code à recopier pour un enfant dys.
+        // Picture code: 4 pictures out of 16, easier than a code to copy for a dys child.
         for (let i = 0; i < 20 && !code; i++) {
           const c = newPictureCode();
           if (!(await db.prepare("SELECT id FROM children WHERE parent_id = ? AND access_code = ?").bind(pid, c).first())) code = c;
@@ -50,9 +50,9 @@ export async function childrenRoute(request, seg, m, env, parent) {
         if (!code) fail(503, "Réessaie dans un instant");
       } else if (b && b.code) {
         code = cleanAccessCode(b.code);
-        // « IMG… » : forme des codes en images, tirés au hasard par le serveur. Un code choisi ne peut pas la prendre.
+        // « IMG… »: form of the picture codes, drawn at random by the server. A chosen code can't take it.
         if (code.startsWith("IMG")) fail(400, "Choisis un code qui ne commence pas par IMG");
-        // Un code n'est unique que dans la famille : la réponse « déjà utilisé » ne dit rien des autres guides.
+        // A code is only unique within the family: the "already used" answer says nothing about other guides.
         const taken = await db.prepare("SELECT id FROM children WHERE parent_id = ? AND access_code = ? AND id <> ?").bind(pid, code, child.id).first();
         if (taken) fail(409, "Ce code est déjà utilisé, choisis-en un autre");
       } else {
@@ -66,7 +66,7 @@ export async function childrenRoute(request, seg, m, env, parent) {
     return json({ access_code: code, family_code: parent.family_code });
   }
   if (seg.length === 3 && seg[2] === "stats" && m === "DELETE") {
-    // Remise à zéro : résultats, historique et ressentis. Les sessions, mots, réglages et autocollants restent.
+    // Reset: results, history and feelings. Sessions, words, settings and stickers stay.
     const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
     if (!child) fail(404, "Enfant introuvable");
     await db.batch([
@@ -75,23 +75,23 @@ export async function childrenRoute(request, seg, m, env, parent) {
       db.prepare("DELETE FROM plays WHERE child_id = ?").bind(child.id),
       db.prepare("DELETE FROM evals WHERE child_id = ?").bind(child.id),
       db.prepare("DELETE FROM word_boxes WHERE child_id = ?").bind(child.id),
-      // La Récré : les compteurs repartent de zéro ; le jardin et les applis désinstallées restent.
+      // Playtime: the counters start again from zero; the garden and the uninstalled apps stay.
       db.prepare("UPDATE child_apps SET opens = 0, items = 0 WHERE child_id = ?").bind(child.id),
     ]);
     return json({ ok: true });
   }
   if (seg.length === 3 && seg[2] === "advance" && m === "POST") {
-    // Pour tester la mission du jour : les révisions de l'enfant avancent d'un jour (ou plus).
+    // To test today's mission: the child's reviews move forward by a day (or more).
     const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
     if (!child) fail(404, "Enfant introuvable");
     const b = await body(request);
     const days = Math.max(1, Math.min(30, Number(b.days) | 0 || 1));
-    await takeAttempt(env, "advance:" + pid, 30, 1440); // chaque appel réécrit toutes les boîtes de l'enfant
+    await takeAttempt(env, "advance:" + pid, 30, 1440); // each call rewrites all the child's boxes
     await db.prepare("UPDATE word_boxes SET due_at = due_at - ? WHERE child_id = ?").bind(days * 86400000, child.id).run();
     return json({ ok: true, days });
   }
   if (DAILY[seg[2]]) {
-    // Mission du jour (mots ou calculs) jouée depuis l'espace du guide.
+    // Today's mission (words or sums) played from the guide's area.
     const child = await db.prepare("SELECT id, parent_id FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
     if (!child) fail(404, "Enfant introuvable");
     const s = await DAILY[seg[2]](db, child);
@@ -100,7 +100,7 @@ export async function childrenRoute(request, seg, m, env, parent) {
     if (seg[3] === "eval" && m === "POST") return saveEval(db, s, await body(request));
   }
   if (seg[2] === "apps") {
-    // La Récré vue par le guide : applis désinstallées pour cet enfant et ce qu'il y a fait.
+    // Playtime as the guide sees it: apps uninstalled for this child and what they did in them.
     const child = await db.prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?").bind(seg[1], pid).first();
     if (!child) fail(404, "Enfant introuvable");
     if (seg.length === 3 && m === "GET") return json(await childApps(db, child.id));
@@ -153,17 +153,17 @@ const SETTINGS_DEFAULTS = {
   font: "andika",          // andika | opendyslexic | lexend
   size: "normal",          // normal | large | xlarge
   theme: "cream",          // cream | pastel | white | contrast
-  sounds: true,            // petits sons du jeu
-  mirror_colors: true,     // b/d/p/q… en couleur
-  syllables: true,         // syllabes colorées
-  graphemes: false,        // sons en blocs : arc sous « ou », « ch »…, son de la mission en couleur
-  spacing: false,          // lettres plus espacées
-  pace: "auto",            // auto : mot suivant tout seul | manual : l'enfant touche « Mot suivant »
-  calm: false,             // mode calme : ni confettis, ni son d'erreur, moins d'animations
-  read_aloud: false,       // consignes et encouragements lus à voix haute
-  lowercase: false,        // mots tout en minuscules (pas de majuscule au début)
-  short_series: false,     // séries de 5 mots au lieu de 10 (pauses plus fréquentes)
-  lang: null,              // langue de l'interface de l'enfant : fr | en (null : celle de l'appareil)
+  sounds: true,            // small sounds of the game
+  mirror_colors: true,     // b/d/p/q… in colour
+  syllables: true,         // coloured syllables
+  graphemes: false,        // sound blocks: arc under « ou », « ch »…, the mission's sound in colour
+  spacing: false,          // more widely spaced letters
+  pace: "auto",            // auto: next word by itself | manual: the child taps "Next word"
+  calm: false,             // calm mode: no confetti, no error sound, less animation
+  read_aloud: false,       // instructions and encouragement read aloud
+  lowercase: false,        // words all in lowercase (no capital at the start)
+  short_series: false,     // sets of 5 words instead of 10 (more frequent breaks)
+  lang: null,              // the child's interface language: fr | en (null: the device's)
 };
 export function cleanSettings(v) {
   const o = typeof v === "object" && v ? v : {};
@@ -188,7 +188,7 @@ export function cleanSettings(v) {
 }
 export function childOut(c) {
   let settings = {};
-  try { settings = JSON.parse(c.settings || "{}"); } catch (_) { /* défauts */ }
+  try { settings = JSON.parse(c.settings || "{}"); } catch (_) { /* defaults */ }
   return { id: c.id, name: c.name, avatar: c.avatar, settings: cleanSettings(settings) };
 }
 
@@ -196,15 +196,15 @@ function newAccessCode() {
   return randomCode(8);
 }
 
-const PICTURE_ALPHABET = "ABCDEFGHJKMNPRST"; // une lettre par image (16 images côté app)
-/** Code en images : « IMG » suivi de 5 lettres, une par image touchée. */
+const PICTURE_ALPHABET = "ABCDEFGHJKMNPRST"; // one letter per picture (16 pictures on the app side)
+/** Picture code: "IMG" followed by 5 letters, one per picture tapped. */
 const PICTURE_COUNT = 5;
 export function newPictureCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(PICTURE_COUNT));
   return "IMG" + [...bytes].map((b) => PICTURE_ALPHABET[b % 16]).join("");
 }
 
-/** Code choisi par le parent : 6 à 20 lettres ou chiffres, sans accents ni espaces, en majuscules. */
+/** Code picked by the guide: 6 to 20 letters or digits, without accents or spaces, in capitals. */
 function cleanAccessCode(v) {
   const code = normCode(v);
   if (code.length < 6) fail(400, "Le code doit faire au moins 6 lettres ou chiffres");
@@ -213,7 +213,7 @@ function cleanAccessCode(v) {
 }
 export const normCode = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
-/** Code de famille : 10 caractères au hasard, un par guide. Il désigne la famille, le code de l'enfant fait le reste. */
+/** Family code: 10 random characters, one per guide. It names the family, the child's code does the rest. */
 export const FAMILY_LEN = 10;
 export function newFamilyCode() {
   return randomCode(FAMILY_LEN);

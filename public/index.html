@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Cartable">
   <link rel="stylesheet" href="/style.css">
-  <!-- Modules JS demandés tous ensemble dès le début (sinon le navigateur les découvre import après import). -->
+  <!-- JS modules all requested together from the start (otherwise the browser finds them one import after another). -->
   <link rel="modulepreload" href="/js/main.js">
   <link rel="modulepreload" href="/js/api.js">
   <link rel="modulepreload" href="/js/util.js">
@@ -65,28 +65,28 @@
   <link rel="modulepreload" href="/js/dashboard/mission-homophones.js">
   <link rel="modulepreload" href="/js/admin.js">
   <link rel="modulepreload" href="/js/changelog.js">
-  <link rel="modulepreload" href="/js/recre.js">
+  <link rel="modulepreload" href="/js/playtime.js">
   <link rel="modulepreload" href="/js/offline.js">
   <link rel="modulepreload" href="/apps/registry.js">
   <link rel="modulepreload" href="/apps/jardin/app.js">
-  <link rel="modulepreload" href="/apps/commun/moteur.js">
-  <link rel="modulepreload" href="/apps/commun/course.js">
-  <link rel="modulepreload" href="/apps/commun/fusee.js">
-  <link rel="modulepreload" href="/apps/commun/sources.js">
+  <link rel="modulepreload" href="/apps/shared/engine.js">
+  <link rel="modulepreload" href="/apps/shared/road.js">
+  <link rel="modulepreload" href="/apps/shared/rocket.js">
+  <link rel="modulepreload" href="/apps/shared/sources.js">
   <link rel="modulepreload" href="/apps/course-mots/app.js">
   <link rel="modulepreload" href="/apps/fusee-mots/app.js">
   <link rel="modulepreload" href="/apps/course-calcul/app.js">
   <link rel="modulepreload" href="/apps/fusee-calcul/app.js">
-  <link rel="modulepreload" href="/apps/commun/images.js">
-  <link rel="modulepreload" href="/apps/commun/puzzle.js">
+  <link rel="modulepreload" href="/apps/shared/images.js">
+  <link rel="modulepreload" href="/apps/shared/puzzle.js">
   <link rel="modulepreload" href="/apps/puzzle-mots/app.js">
   <link rel="modulepreload" href="/apps/puzzle-calcul/app.js">
 </head>
 <body>
-<!-- Hors connexion : un bandeau calme, seulement sur les écrans de l'enfant. -->
+<!-- Offline: a calm banner, only on the child's screens. -->
 <p id="offline-banner" class="offline-banner say-row hidden" role="status"><span id="offline-text">📴 Pas d'internet. Tu peux jouer aux missions qui sont déjà là.</span> <button type="button" class="btn-say" data-say="offline-text" aria-label="Écouter">🔈</button></p>
 <main id="app">
-  <!-- ===== Connexion ===== -->
+  <!-- ===== Sign-in ===== -->
   <section id="screen-login" class="screen">
     <header class="hero">
       <div class="mascot" aria-hidden="true">🎒</div>
@@ -115,16 +115,16 @@
       <button id="auth-passkey" type="button" class="btn btn-secondary hidden">🔑 Se connecter avec une passkey</button>
     </form>
     <a href="#/enfant" class="btn btn-big btn-kid-link">🧒 Je suis un enfant</a>
-    <!-- Choix de la langue : écrit dans les deux langues, jamais traduit. -->
+    <!-- Language choice: written in both languages, never translated. -->
     <div class="lang-switch" role="group" aria-label="Langue · Language" data-no-i18n>
       <button type="button" class="btn btn-small btn-ghost" data-lang="fr" lang="fr" aria-pressed="true">Français</button>
       <button type="button" class="btn btn-small btn-ghost" data-lang="en" lang="en" aria-pressed="false">English</button>
     </div>
     <a class="privacy-link" href="/docs/" target="_blank" rel="noopener">📘 Documentation</a>
-    <a class="privacy-link" href="/confidentialite.html" target="_blank" rel="noopener">🔒 Confidentialité</a>
+    <a class="privacy-link" href="/privacy.html" target="_blank" rel="noopener">🔒 Confidentialité</a>
   </section>
 
-  <!-- ===== Première connexion d'un compte créé par l'administrateur ===== -->
+  <!-- ===== First sign-in of an account created by the administrator ===== -->
   <section id="screen-first-password" class="screen">
     <header class="hero">
       <div class="mascot" aria-hidden="true">🔑</div>
@@ -147,7 +147,7 @@
     </form>
   </section>
 
-  <!-- ===== OAuth : un assistant IA demande l'accès au compte (page /oauth/authorize) ===== -->
+  <!-- ===== OAuth: an AI assistant asks for access to the account (/oauth/authorize page) ===== -->
   <section id="screen-oauth" class="screen">
     <header class="hero">
       <div class="mascot" aria-hidden="true">🤖</div>
@@ -156,7 +156,7 @@
     <div id="oauth-body" class="card auth-card"></div>
   </section>
 
-  <!-- ===== Accès enfant : code ===== -->
+  <!-- ===== Child access: code ===== -->
   <section id="screen-kid-login" class="screen center">
     <div class="mascot big" aria-hidden="true">🧒</div>
     <h1 id="kid-login-title">Coucou !</h1>
@@ -188,7 +188,7 @@
     <a href="#/" class="btn btn-small btn-ghost">Je suis un guide</a>
   </section>
 
-  <!-- ===== Accès enfant : ses missions ===== -->
+  <!-- ===== Child access: their missions ===== -->
   <section id="screen-kid" class="screen">
     <header class="topnav">
       <div class="brand"><span aria-hidden="true">🎒</span> Cartable Malin</div>
@@ -208,7 +208,7 @@
     <section id="kid-known" class="card hidden" aria-label="Les mots que je connais"></section>
   </section>
 
-  <!-- ===== La Récré : jeux en accès libre de l'enfant ===== -->
+  <!-- ===== Playtime: games the child can open freely ===== -->
   <section id="screen-recre" class="screen">
     <header class="topnav">
       <div class="brand"><span aria-hidden="true">🎒</span> Cartable Malin</div>
@@ -232,7 +232,7 @@
     <div id="app-root" class="app-root"></div>
   </section>
 
-  <!-- ===== QG du guide (tableau de bord) ===== -->
+  <!-- ===== The guide's HQ (dashboard) ===== -->
   <section id="screen-dashboard" class="screen">
     <header class="topnav">
       <h1 class="brand brand-h1"><span aria-hidden="true">🎒</span> Cartable Malin <span class="brand-qg">QG</span></h1>
@@ -537,7 +537,7 @@
   </section>
 
 
-  <!-- ===== Statistiques d'un enfant ===== -->
+  <!-- ===== A child's statistics ===== -->
   <section id="screen-stats" class="screen">
     <header class="topnav">
       <button id="stats-back" type="button" class="btn btn-small btn-ghost">← Enfants</button>
@@ -550,7 +550,7 @@
     <div id="stats-body" class="stats-body"></div>
   </section>
 
-  <!-- ===== Début de mission (enfant) ===== -->
+  <!-- ===== Start of a mission (child) ===== -->
   <section id="screen-play-intro" class="screen center">
     <div id="play-intro-avatar" class="mascot big" aria-hidden="true">🎒</div>
     <h1 id="play-intro-title">C'est parti !</h1>
@@ -563,7 +563,7 @@
     <button id="play-intro-back" type="button" class="btn btn-big btn-ghost">Retour</button>
   </section>
 
-  <!-- ===== Séance ===== -->
+  <!-- ===== Session ===== -->
   <section id="screen-game" class="screen">
     <h1 class="sr-only">Mission en cours</h1>
     <div class="topbar">
@@ -634,7 +634,7 @@
     <div id="cheer" class="cheer" aria-hidden="true"></div>
   </section>
 
-  <!-- ===== Résumé d'une série de mots ===== -->
+  <!-- ===== Summary of a set of words ===== -->
   <section id="screen-results" class="screen">
     <header class="hero">
       <p id="result-group" class="list-name"></p>
@@ -657,7 +657,7 @@
     </div>
   </section>
 
-  <!-- ===== Fin de mission ===== -->
+  <!-- ===== End of a mission ===== -->
   <section id="screen-end" class="screen center">
     <div id="end-avatar" class="mascot big" aria-hidden="true">🏆</div>
     <h1 id="end-title">Bravo !</h1>

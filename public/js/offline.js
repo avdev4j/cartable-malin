@@ -1,24 +1,24 @@
-/* Hors connexion, côté enfant.
- * - Avec internet, l'app garde sur l'appareil tout ce qu'il faut pour jouer (GET /api/kid/offline) : profil, missions,
- *   chaque étape des parcours, mission du jour, La Récré et une réserve de mots. Les voix enregistrées sont préchargées.
- * - Sans internet, les écrans de l'enfant lisent cette copie (kidGet).
- * - Ce que l'enfant envoie (résultats, ressenti, réglages, La Récré) passe par une file (kidSend) : envoyé tout de suite
- *   si le réseau répond, sinon gardé et renvoyé plus tard, avec depuis combien de temps il attend (played_ago).
- *   Chaque envoi a un identifiant (send_id) : le serveur ne le compte qu'une fois.
- * Pour l'adulte rien ne change : son tableau de bord reste en ligne. */
+/* Offline, on the child's side.
+ * - With internet, the app keeps on the device all that is needed to play (GET /api/kid/offline): profile, missions,
+ *   each step of the paths, today's mission, Playtime and a supply of words. Recorded voices are preloaded.
+ * - Without internet, the child's screens read this copy (kidGet).
+ * - What the child sends (results, feelings, settings, Playtime) goes through a queue (kidSend): sent at once
+ *   if the network answers, otherwise kept and sent again later, with how long it has been waiting (played_ago).
+ *   Each item has an id (send_id): the server only counts it once.
+ * Nothing changes for the adult: their dashboard stays online. */
 import { api, ApiError } from "./api.js";
 import { speech } from "./audio.js";
 import { t } from "./i18n.js";
 
 const DB_NAME = "cartable-malin";
 const STORE = "offline";
-/** Temps d'attente d'une réponse avant de passer hors connexion (ms). */
+/** How long to wait for an answer before going offline (ms). */
 const GET_TIMEOUT = 8000;
 const SEND_TIMEOUT = 15000;
 
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
 
-// --- Stockage (IndexedDB, en mémoire si le navigateur le refuse) -------------
+// --- Storage (IndexedDB, in memory if the browser refuses it) -------------
 let dbPromise = null;
 const memory = new Map();
 function idb() {
@@ -59,11 +59,11 @@ async function write(key, value) {
   });
 }
 
-/** Une seule opération à la fois sur la copie et la file (deux envois ne se croisent pas). */
+/** One operation at a time on the copy and the queue (two sendings never cross). */
 let chain = Promise.resolve();
 const locked = (fn) => { const p = chain.then(fn, fn); chain = p.catch(() => {}); return p; };
 
-// --- État du réseau, pour le bandeau ------------------------------------------
+// --- State of the network, for the banner ------------------------------------------
 let down = false;
 const listeners = new Set();
 function setDown(v) {
@@ -71,15 +71,15 @@ function setDown(v) {
   down = v;
   listeners.forEach((fn) => { try { fn(down); } catch (_) { /* ignore */ } });
 }
-/** Vrai quand la dernière demande au serveur n'a pas eu de réponse. */
+/** True when the last request to the server had no answer. */
 export const isOffline = () => down;
 export function onOfflineChange(fn) { listeners.add(fn); }
 
-// --- Enfant en cours ---------------------------------------------------------
+// --- Current child ---------------------------------------------------------
 let childId = null;
 /**
- * L'enfant connecté sur l'appareil. Si ce n'est plus le même que celui de la copie, la copie est effacée :
- * les missions d'un enfant ne restent pas pour un autre.
+ * The child signed in on the device. If it is no longer the copy's child, the copy is deleted:
+ * one child's missions don't stay for another.
  */
 export async function setChild(id) {
   childId = id || null;
@@ -88,15 +88,15 @@ export async function setChild(id) {
   if (pack && pack.child_id !== childId) await locked(clearAll);
 }
 
-/** Changements faits sur l'appareil depuis la dernière copie : étapes de parcours, missions finies, réglages, Récré. */
+/** Changes made on the device since the last copy: path steps, finished missions, settings, Playtime. */
 const emptyLocal = () => ({ steps: {}, played: {}, settings: null, apps: {} });
 async function local() { return (await read("local")) || emptyLocal(); }
 async function updateLocal(fn) { const l = await local(); fn(l); await write("local", l); }
 
-// --- Lire : le serveur d'abord, la copie si le réseau ne répond pas ----------
+// --- Reading: the server first, the copy if the network does not answer ----------
 /**
- * GET d'une route de l'enfant. Sans réseau, la réponse vient de la copie gardée sur l'appareil.
- * Une erreur du serveur (401, 404…) n'est pas masquée par la copie.
+ * GET of a child route. Without a network, the answer comes from the copy kept on the device.
+ * A server error (401, 404…) is not hidden by the copy.
  */
 export async function kidGet(url) {
   if (navigator.onLine !== false) {
@@ -142,7 +142,7 @@ async function fromPack(url) {
       const n = asked || (st ? st.next : 0);
       if (n && p.steps[n]) {
         data = p.steps[n];
-        // Étape suivante d'une partie commencée sur l'appareil : même partie que les étapes d'avant.
+        // Next step of a game started on the device: same game as the steps before.
         if (!asked && st && n > 1 && st.play_id) data = { ...data, path: { ...data.path, play_id: st.play_id } };
       }
     }
@@ -156,12 +156,12 @@ async function fromPack(url) {
   return undefined;
 }
 
-// --- Envoyer : tout de suite, ou plus tard -----------------------------------
+// --- Sending: at once, or later -----------------------------------
 const responses = new Map();
 
 /**
- * Envoi d'une route de l'enfant. Les envois passent dans l'ordre, l'un après l'autre.
- * Renvoie la réponse du serveur, ou fallback si l'envoi attend le retour du réseau.
+ * Sending to a child route. Items go in order, one after the other.
+ * Returns the server's answer, or fallback if the item is waiting for the network to come back.
  */
 export async function kidSend(method, url, body = {}, fallback = { queued: true }) {
   const item = { id: newId(), method, url, body, at: Date.now(), child: childId, late: false };
@@ -180,24 +180,24 @@ export async function kidSend(method, url, body = {}, fallback = { queued: true 
   return fallback;
 }
 
-/** Ce qu'un envoi change pour l'enfant est gardé sur l'appareil tout de suite (réglages, jardin de La Récré). */
+/** What an item changes for the child is kept on the device at once (settings, Playtime garden). */
 async function keepLocally(item) {
   const m = /^\/api\/kid\/apps\/([a-z][a-z0-9-]{1,31})$/.exec(item.url);
   if (item.url === "/api/kid/settings") await updateLocal((l) => { l.settings = { ...(l.settings || {}), ...item.body }; });
   else if (m && item.body.data !== undefined) await updateLocal((l) => { l.apps[m[1]] = item.body.data; });
 }
 
-/** Envoie ce qui attend dans la file. S'arrête au premier envoi sans réponse : la suite attend son tour. */
+/** Sends what is waiting in the queue. Stops at the first item with no answer: the rest waits its turn. */
 export function flush() { return locked(sendQueue); }
 
 async function sendQueue() {
   let queue = (await read("queue")) || [];
   let sentLate = false;
-  let held = 0; // réponses refusées pour aujourd'hui (limite du jour du compte), gardées en tête de file
+  let held = 0; // answers refused for today (the account's daily limit), kept at the head of the queue
   while (queue.length > held) {
     const item = queue[held];
-    if (held && item.url.startsWith("/api/kid/sessions/")) { held++; continue; } // les parties partent dans l'ordre
-    // Envoi d'un autre enfant (l'appareil a changé d'enfant sans « Sortir ») : il n'est jamais envoyé sous ce nom.
+    if (held && item.url.startsWith("/api/kid/sessions/")) { held++; continue; } // games go out in order
+    // Item from another child (the device changed child without signing out): it is never sent under this name.
     if (item.child && childId && item.child !== childId) { queue.splice(held, 1); await write("queue", queue); continue; }
     if (navigator.onLine === false) { setDown(true); return markLate(queue); }
     const body = { ...item.body, send_id: item.id, played_ago: item.late ? Math.max(1, Date.now() - item.at) : 0 };
@@ -208,26 +208,26 @@ async function sendQueue() {
       if (item.late) sentLate = true;
       else responses.set(item.id, res);
     } catch (err) {
-      // Limite du jour : les parties attendent demain, mais les réglages et La Récré passent quand même.
+      // Daily limit: games wait for tomorrow, but settings and Playtime still go through.
       if (err.status === 429 && item.url.startsWith("/api/kid/sessions/")) {
         setDown(false);
-        item.late = true; // noté tout de suite : la page peut être fermée avant la fin de la file
+        item.late = true; // noted at once: the page may be closed before the end of the queue
         await write("queue", queue);
         held++;
         continue;
       }
-      // Pas de réponse, serveur en panne ou plus connecté : on garde l'envoi pour plus tard.
+      // No answer, server down or signed out: we keep the item for later.
       if (err.status === 0 || err.status >= 500 || err.status === 401 || err.status === 429) {
-        setDown(err.status === 0); // une erreur du serveur n'est pas une coupure d'internet
+        setDown(err.status === 0); // a server error is not an internet outage
         return markLate(queue);
       }
-      // Refusé pour de bon (mission supprimée entre-temps…) : on ne le renvoie pas.
+      // Refused for good (mission deleted in the meantime…): we don't send it again.
     }
     queue.splice(held, 1);
     await write("queue", queue);
   }
   if (held) return markLate(queue);
-  // Tout est parti : la copie est reprise du serveur, qui sait maintenant ce que l'enfant a fait.
+  // Everything has gone: the copy is taken again from the server, which now knows what the child did.
   if (sentLate) await refreshNow();
 }
 
@@ -236,16 +236,16 @@ async function markLate(queue) {
   await write("queue", queue);
 }
 
-/** Nombre d'envois qui attendent le réseau. */
+/** Number of items waiting for the network. */
 export async function pending() { return ((await read("queue")) || []).length; }
 
-// --- Copie des missions ------------------------------------------------------
-/** Copie récente : pas besoin de la reprendre à chaque retour sur l'accueil (moins de lectures dans la base). */
+// --- Copy of the missions ------------------------------------------------------
+/** Recent copy: no need to take it again each time the home screen comes back (fewer reads in the database). */
 const FRESH_FOR = 2 * 60 * 1000;
 
 /**
- * Reprend la copie des missions depuis le serveur (après avoir envoyé ce qui attendait).
- * sessions : la liste que l'accueil vient de recevoir ; une mission ajoutée ou retirée fait reprendre la copie tout de suite.
+ * Takes the copy of the missions from the server again (after sending what was waiting).
+ * sessions: the list the home screen has just received; a mission added or removed renews the copy at once.
  */
 export function refresh(sessions = null) {
   return flush().then(() => locked(async () => {
@@ -258,7 +258,7 @@ export function refresh(sessions = null) {
 
 async function refreshNow() {
   if (navigator.onLine === false) return;
-  if ((await read("queue") || []).length) return; // la copie attendra que tout soit envoyé
+  if ((await read("queue") || []).length) return; // the copy will wait until everything is sent
   let pack;
   try { pack = await api.get("/api/kid/offline", { timeout: 20000 }); } catch (err) {
     if (err.status === 0) setDown(true);
@@ -266,14 +266,14 @@ async function refreshNow() {
   }
   setDown(false);
   if (childId && pack.child_id !== childId) return;
-  pack.saved_at = Date.now(); // horloge de l'appareil (celle du serveur peut être différente)
+  pack.saved_at = Date.now(); // the device's clock (the server's may be different)
   await write("pack", pack);
   await write("local", emptyLocal());
   keepStorage();
   prefetchVoices(pack);
 }
 
-/** Les voix enregistrées par l'adulte (mots et phrases) : chargées une fois, gardées par le service worker. */
+/** The voices recorded by the adult (words and phrases): loaded once, kept by the service worker. */
 async function prefetchVoices(pack) {
   if (!("serviceWorker" in navigator) || !navigator.serviceWorker.controller) return;
   const urls = new Set();
@@ -287,24 +287,24 @@ async function prefetchVoices(pack) {
   }
   addWords(pack.app_words && pack.app_words.words, "/api/kid/words");
   for (const [key, v] of Object.entries((pack.me && pack.me.phrases) || {})) urls.add(`/api/kid/phrases/${key}/audio?v=${v}`);
-  // Seulement celles qui manquent : le cache des voix a pu être vidé, ou mis à jour par une autre page.
+  // Only the missing ones: the voice cache may have been emptied, or updated by another page.
   let kept = new Set();
-  try { kept = new Set((await (await caches.open("cm-voices")).keys()).map((r) => new URL(r.url).pathname + new URL(r.url).search)); } catch (_) { /* pas de cache */ }
+  try { kept = new Set((await (await caches.open("cm-voices")).keys()).map((r) => new URL(r.url).pathname + new URL(r.url).search)); } catch (_) { /* no cache */ }
   speech.prefetch([...urls].filter((u) => !kept.has(u)));
 }
 
-/** Demande au navigateur de ne pas effacer la copie quand il manque de place. */
+/** Asks the browser not to delete the copy when space runs short. */
 let askedPersist = false;
 function keepStorage() {
   if (askedPersist) return;
   askedPersist = true;
-  try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); } catch (_) { /* tant pis */ }
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); } catch (_) { /* never mind */ }
 }
 
-// --- Progrès fait sur l'appareil ---------------------------------------------
+// --- Progress made on the device ---------------------------------------------
 /**
- * Fin d'une étape de parcours ou d'une mission, notée sur l'appareil : sans réseau, l'accueil et la mission suivante
- * en tiennent compte. La prochaine copie prise au serveur remplace ces notes.
+ * End of a path step or a mission, noted on the device: without a network, the home screen and the next mission
+ * take it into account. The next copy taken from the server replaces these notes.
  */
 export async function noteProgress(sessionId, { step = 0, total = 0, playId = null } = {}) {
   await locked(() => updateLocal((l) => {
@@ -316,18 +316,18 @@ export async function noteProgress(sessionId, { step = 0, total = 0, playId = nu
   }));
 }
 
-// --- Sortie de l'enfant --------------------------------------------------------
+// --- The child signs out --------------------------------------------------------
 async function clearAll() {
   await write("pack", undefined);
   await write("local", undefined);
   await write("queue", undefined);
 }
-/** Le compte dont l'appareil garde les missions d'un enfant, ou rien. */
+/** The account whose child missions the device keeps, or nothing. */
 export const copyOwner = async () => { const pack = await read("pack"); return (pack && pack.me && pack.me.owner) || null; };
-/** L'accès de l'enfant a été retiré : ses missions s'effacent, ce qu'il a joué attend qu'il revienne. */
+/** The child's access was removed: their missions are deleted, what they played waits for them to come back. */
 export function dropCopy() { return locked(async () => { await write("pack", undefined); await write("local", undefined); }); }
-/** Efface la copie et la file (l'enfant sort : rien ne reste pour le suivant). */
+/** Deletes the copy and the queue (the child signs out: nothing stays for the next one). */
 export function clearOffline() { return locked(clearAll); }
 
-// Le réseau revient : on envoie ce qui attendait.
+// The network is back: we send what was waiting.
 window.addEventListener("online", () => { refresh(); });

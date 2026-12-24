@@ -1,4 +1,4 @@
-/* Appels à l'API du Worker. Les erreurs portent le message renvoyé par le serveur, traduit si l'interface est en anglais. */
+/* Calls to the Worker's API. Errors carry the message sent by the server, translated if the interface is in English. */
 import { t } from "./i18n.js";
 
 export class ApiError extends Error {
@@ -7,7 +7,7 @@ export class ApiError extends Error {
 
 async function request(method, url, body, headers = {}, { timeout = 0 } = {}) {
   const init = { method, headers: { ...headers }, credentials: "same-origin" };
-  // Réseau qui ne répond pas (tablette loin de la box) : on n'attend pas sans fin, l'app passe hors connexion.
+  // Network that does not answer (tablet far from the router): we don't wait forever, the app goes offline.
   let timer = null;
   if (timeout && typeof AbortController === "function") {
     const ctrl = new AbortController();
@@ -30,7 +30,7 @@ async function request(method, url, body, headers = {}, { timeout = 0 } = {}) {
     clearTimeout(timer);
   }
   const data = await res.json().catch(() => {
-    if (res.ok) throw new ApiError(0, t("Pas de connexion internet")); // réponse coupée en route : pas une réponse vide
+    if (res.ok) throw new ApiError(0, t("Pas de connexion internet")); // answer cut off on the way: not an empty answer
     return {};
   });
   if (!res.ok) {

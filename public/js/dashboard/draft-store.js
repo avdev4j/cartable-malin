@@ -1,4 +1,4 @@
-/* Brouillons de missions : une mission commencée et pas enregistrée reste sur cet appareil, même si la page se ferme. */
+/* Mission drafts: a mission started and not saved stays on this device, even if the page closes. */
 import { dueText } from "../due.js";
 import { t } from "../i18n.js";
 import { sentenceLines } from "../sentence.js";
@@ -6,19 +6,19 @@ import { $, askConfirm, el, KINDS } from "../util.js";
 import { childNames, plural, sameWord, state } from "./state.js";
 
 const KEY = "cm-drafts";
-const OUT = "cm-drafts-out"; // déconnexion : prévient les autres onglets
+const OUT = "cm-drafts-out"; // sign-out: tells the other tabs
 const MAX_DRAFTS = 5;
 const MAX_AGE = 30 * 86400000;
-let owner = null, last = null;    // le compte connecté : les brouillons d'un autre compte ne se montrent jamais
-let pending = null;  // le brouillon à écrire dans un instant
+let owner = null, last = null;    // the signed-in account: another account's drafts are never shown
+let pending = null;  // the draft to write in a moment
 let timer = 0;
-const starts = new WeakMap(); // ce que contenait le formulaire à l'ouverture
-const closed = new WeakSet(); // missions enregistrées ou brouillons effacés
+const starts = new WeakMap(); // what the form held when it opened
+const closed = new WeakSet(); // saved missions or deleted drafts
 
-/** Ce que l'adulte a choisi. La page ouverte et la recherche ne comptent pas. */
+/** What the adult has chosen. The open page and the search don't count. */
 const content = ({ page, q, tags, scroll, key, base, texts, ...d }) => {
   if (d.id) return JSON.stringify(d);
-  // Choisir l'enfant règle aussi la langue et la mise en forme : ce n'est pas encore un travail à garder.
+  // Choosing the child also sets the language and the layout: that is not yet work worth keeping.
   const rest = { ...d, child_id: null, child_ids: null, lang: null };
   if (d.kind !== "read") rest.config = { ...d.config, format: null };
   return JSON.stringify(rest);
@@ -36,15 +36,15 @@ function write(drafts) {
   try {
     if (drafts.length) localStorage.setItem(KEY, JSON.stringify({ owner, drafts }));
     else localStorage.removeItem(KEY);
-  } catch (_) { /* pas de stockage : le brouillon vit le temps de la page */ }
+  } catch (_) { /* no storage: the draft lives as long as the page */ }
 }
 
-/** Le compte qui vient de se connecter. Les brouillons laissés par un autre compte sont effacés. */
+/** The account that has just signed in. Drafts left by another account are deleted. */
 export function setDraftOwner(value) {
   owner = value || null;
-  if (last && last !== owner) dropOpen(); // session expirée puis autre compte, sans recharger la page
+  if (last && last !== owner) dropOpen(); // expired session then another account, without reloading the page
   last = owner;
-  try { if (owner && JSON.parse(localStorage.getItem(KEY) || "{}").owner !== owner) localStorage.removeItem(KEY); } catch (_) { /* pas de stockage */ }
+  try { if (owner && JSON.parse(localStorage.getItem(KEY) || "{}").owner !== owner) localStorage.removeItem(KEY); } catch (_) { /* no storage */ }
 }
 function dropOpen() {
   clearTimeout(timer);
@@ -52,19 +52,19 @@ function dropOpen() {
   if (state.draft) closed.add(state.draft);
   state.draft = state.next = null;
 }
-/** Déconnexion ou compte supprimé : rien ne reste sur l'appareil. */
+/** Sign-out or deleted account: nothing stays on the device. */
 export function clearDrafts() {
   dropOpen();
   owner = null;
-  try { localStorage.removeItem(KEY); localStorage.setItem(OUT, String(Date.now())); } catch (_) { /* pas de stockage */ }
+  try { localStorage.removeItem(KEY); localStorage.setItem(OUT, String(Date.now())); } catch (_) { /* no storage */ }
 }
 
-/** À appeler quand le formulaire vient d'être rempli : ce qui change ensuite est gardé. */
+/** To call when the form has just been filled in: whatever changes afterwards is kept. */
 export function draftOpened(d) {
   if (!d.key) d.key = crypto.randomUUID();
   if (!starts.has(d)) starts.set(d, d.base || content(d));
 }
-/** Écrit le brouillon dans un instant (une seule écriture pour plusieurs lettres tapées). */
+/** Writes the draft in a moment (a single write for several typed letters). */
 export function keepDraft(d = state.draft) {
   if (!d || closed.has(d)) return;
   if (pending && pending !== d) saveNow();
@@ -79,11 +79,11 @@ export function saveNow() {
   if (!d || closed.has(d) || !starts.has(d)) return;
   const others = read().filter((x) => x.draft.key !== d.key);
   if (content(d) === starts.get(d)) { if (others.length !== read().length) write(others); return; }
-  // Un mot de départ change d'identifiant quand l'adulte le modifie : le texte permet de le retrouver.
+  // A starter word changes id when the adult edits it: the text lets us find it again.
   const texts = state.words.filter((w) => d.word_ids.includes(w.id)).map((w) => ({ id: w.id, text: w.text, lang: w.lang }));
   write([{ at: Date.now(), draft: { ...d, texts, base: starts.get(d) } }, ...others].slice(0, MAX_DRAFTS));
 }
-/** Le brouillon tel qu'il est maintenant sur l'appareil (il a pu changer dans un autre onglet), avec ses mots retrouvés. */
+/** The draft as it is now on the device (it may have changed in another tab), with its words found again. */
 function current(d) {
   const { texts = [], ...now } = read().find((x) => x.draft.key === d.key)?.draft || d;
   const live = new Set(state.words.map((w) => w.id));
@@ -93,7 +93,7 @@ function current(d) {
   });
   return { ...now, word_ids: [...new Set(ids)] };
 }
-/** Brouillon effacé, ou mission enregistrée (saved) : les autres brouillons de cette mission partent alors aussi. */
+/** Deleted draft, or saved mission (saved): this mission's other drafts then go too. */
 export function forgetDraft(d, saved = false) {
   closed.add(d);
   if (pending === d) { clearTimeout(timer); pending = null; }
@@ -109,12 +109,12 @@ function draftText(d) {
     d.due_on ? "📅 " + dueText(d.due_on) : null].filter(Boolean).join(" · ");
 }
 
-/** Au-dessus du formulaire : les missions commencées, à reprendre ou à effacer. onResume(brouillon) les rouvre. */
+/** Above the form: the missions already started, to resume or delete. onResume(draft) reopens them. */
 export function renderDrafts(onResume) {
   saveNow();
   const box = $("session-drafts");
   const list = read().filter((x) => x.draft.key !== state.draft?.key
-    && (!x.draft.id || state.sessions.some((s) => s.id === x.draft.id))); // la mission à modifier a pu être supprimée
+    && (!x.draft.id || state.sessions.some((s) => s.id === x.draft.id))); // the mission being edited may have been deleted
   box.classList.toggle("hidden", !list.length || !state.children.length);
   box.replaceChildren(...list.map(({ draft: d }) => {
     const name = d.name.trim();
@@ -134,8 +134,8 @@ export function renderDrafts(onResume) {
   }));
 }
 
-// Déconnexion dans un autre onglet : celui-ci n'écrit plus de brouillon.
+// Sign-out in another tab: this one no longer writes a draft.
 window.addEventListener("storage", (e) => { if (e.key === OUT) { dropOpen(); owner = null; } });
-// La page se ferme ou passe derrière : le brouillon s'écrit tout de suite.
+// The page closes or goes to the background: the draft is written at once.
 window.addEventListener("pagehide", saveNow);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveNow(); });

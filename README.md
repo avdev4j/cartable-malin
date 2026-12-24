@@ -18,7 +18,7 @@ The app works in French and in English.
 
 **The guide's HQ** (email and password account). The guide is the adult who prepares the missions: a parent, a speech therapist, a teacher, and so on.
 - **🚀 Getting started**: until the guide has launched a first child, the Missions tab shows 3 steps. Add a child (a first name is enough; the avatar and settings can be changed later), prepare a mission (pick its words, or « ⚡ Try it with 6 words » in one click), then play it right here or create the child's access. After each new mission, a box offers to play it straight away or to create the child's access. The mission form folds the level, mode and options under « ⚙️ Mission settings », with a summary. The child picker only appears when there is more than one child.
-- **My account** (⚙️ next to the email): a **recovery code** is given at sign-up, and the app shows a reminder until the guide confirms it is written down. It lets the guide choose a new password (« Forgot your password? ») and works only once. The guide can also change their password (other devices, passkeys, AI assistants and the old recovery code stop working, and a new code is given), **download their data** (JSON) and their voice recordings (ZIP), **delete their account** and choose the app language. See the [privacy page](public/confidentialite.html), in French and English.
+- **My account** (⚙️ next to the email): a **recovery code** is given at sign-up, and the app shows a reminder until the guide confirms it is written down. It lets the guide choose a new password (« Forgot your password? ») and works only once. The guide can also change their password (other devices, passkeys, AI assistants and the old recovery code stop working, and a new code is given), **download their data** (JSON) and their voice recordings (ZIP), **delete their account** and choose the app language. See the [privacy page](public/privacy.html), in French and English.
 - **Children**: first name and avatar (both editable). Settings come in four groups:
   - 📖 Reading help: Andika, OpenDyslexic or Lexend font and text size (instructions, messages and buttons included), spaced letters, look-alike letters in color, colored syllables, sound blocks, lowercase;
   - 🎨 Screen: cream, pastel, white or high-contrast background, calm mode;
@@ -113,7 +113,7 @@ An AI assistant (Claude, or any MCP client) can work on a guide's account: prepa
 - Voice recordings are stored in D1, because R2 would require turning on Cloudflare billing. The free database holds 500 MB. Each guide has 60 MB and sees what they use in « My account ». The admin page shows the size of the whole database and the largest accounts. Above 450 MB, new recordings are refused and the rest of the app keeps working.
 - Cloudflare free quotas (D1: 5 million rows read and 100,000 written per day): every query goes through an index and never scans other guides' data (except the admin page). An account can save 8,000 answers per day (`ANSWERS_PER_DAY` in `src/results.js`), so that one account cannot use up the day's writes for everyone; past that, a child's device keeps its answers and sends them the next day. Each set of answers also updates small summaries (`src/daystats.js`: totals per day, one row per game, days played), so the child's home, the end of a set and the mission lists read a few rows whatever the length of the history, and a child's stats read the last 3,000 answers at most. `bench/` measures rows read and written per call (`npx wrangler dev -c bench/wrangler.jsonc --port 8799 --persist-to bench/state`, then `node bench/run.mjs 20`), and `tests/quotas.spec.mjs` fails when a call goes over its target.
 - Playwright end-to-end tests in `tests/` (`npm test`), run by GitHub Actions on every push, in Chromium and in WebKit, Safari's engine (`npx playwright install webkit`, then `npm run test:safari`). Sound and 3D still need a check on a real iPhone.
-- Visual check (`tests/visuel.spec.mjs`): the main pages are opened on a phone (360 px) and a desktop (1366 px). The test fails if two blocks overlap or touch, if a button or text overflows, if the page is wider than the screen, or if "null" is displayed. Screenshots of every page are in the `captures-ecran` artifact of each GitHub Actions run.
+- Visual check (`tests/visual.spec.mjs`): the main pages are opened on a phone (360 px) and a desktop (1366 px). The test fails if two blocks overlap or touch, if a button or text overflows, if the page is wider than the screen, or if "null" is displayed. Screenshots of every page are in the `screenshots` artifact of each GitHub Actions run.
 
 ```bash
 npm install
@@ -126,14 +126,14 @@ Automatic deployment: every push to `main` is deployed by Cloudflare (Workers Bu
 
 ## Making an app for Playtime
 
-A Playtime app is one folder in `public/apps/`. Start from the sample app in `public/apps/modele/`, which is not in the catalogue. Code shared by several apps lives in `public/apps/commun/`, which is not an app: the four road and rocket games use its canvas game engine (`moteur.js`: game loop, controls, pause, speed, sparks), the two games themselves (`course.js`, `fusee.js`), the 3D view of the road (`course3d.js`, with the part of three.js it needs in `vendor/`, MIT, loaded only when a road game opens) and the word and sum questions (`sources.js`). The two puzzles use `puzzle.js` (cutting, dragging, tray, album) and the pictures drawn in `images.js`.
+A Playtime app is one folder in `public/apps/`. Start from the sample app in `public/apps/sample/`, which is not in the catalogue. Code shared by several apps lives in `public/apps/shared/`, which is not an app: the four road and rocket games use its canvas game engine (`engine.js`: game loop, controls, pause, speed, sparks), the two games themselves (`road.js`, `rocket.js`), the 3D view of the road (`road3d.js`, with the part of three.js it needs in `vendor/`, MIT, loaded only when a road game opens) and the word and sum questions (`sources.js`). The two puzzles use `puzzle.js` (cutting, dragging, tray, album) and the pictures drawn in `images.js`.
 
-1. Copy `public/apps/modele/` to `public/apps/my-app/`. The folder name is the app's id: lowercase letters, digits and dashes.
+1. Copy `public/apps/sample/` to `public/apps/my-app/`. The folder name is the app's id: lowercase letters, digits and dashes.
 2. In `app.js`, fill in `manifest` (`id`, `icon`, `name`, `about` and `skill` in French and English, `subject`: `words` or `maths`, `ages`), then write the game in `start(ctx)`. `start` can return a function, which is called when the child leaves the app.
 3. Add the app to `public/apps/registry.js`, and its file to the list in `public/sw.js` so it works offline.
 4. Add a Playwright test, and check the visual test at 360 px and 1366 px.
 
-The app only talks to `ctx`, the shared contract given by `public/js/recre.js`:
+The app only talks to `ctx`, the shared contract given by `public/js/playtime.js`:
 
 | `ctx` | What it does |
 | --- | --- |
@@ -158,3 +158,9 @@ Documentation, commit messages and code comments are written in English. Pull re
 ## License
 
 Cartable Malin is free software under the [GNU AGPL v3](LICENSE) license (AGPL-3.0-only). You can use, modify and share it. If you put a modified version online, you must publish its source code under the same license.
+
+Some files come from other projects and keep their own license, which the AGPL does not replace. The license text is next to each of them:
+
+- the fonts, in `public/fonts/`;
+- three.js, in `public/apps/shared/vendor/`, and Tesseract.js, in `public/vendor/`;
+- the humanizer skill, in `.claude/skills/humanizer/`: an unmodified copy of [blader/humanizer](https://github.com/blader/humanizer) 4.0.0, MIT, Copyright (c) 2025 Siqi Chen.

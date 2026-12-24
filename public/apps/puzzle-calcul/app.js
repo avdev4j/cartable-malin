@@ -1,8 +1,8 @@
-/* Le Puzzle des calculs : chaque case du puzzle porte un calcul, chaque pièce un résultat.
-   L'enfant pose chaque résultat sur son calcul, et l'image se dévoile. L'image finie rejoint l'album.
-   Additions, soustractions ou tables, au choix. Pas de score ni de chrono. */
-import { runPuzzle, EN as ENGINE } from "../commun/puzzle.js";
-import { chooseCalc, calcList, EN as SOURCES } from "../commun/sources.js";
+/* The Sum Puzzle: each space of the puzzle carries a sum, each piece a result.
+   The child puts each result on its sum, and the picture appears. The finished picture joins the album.
+   Additions, subtractions or times tables, to choose. No score or timer. */
+import { runPuzzle, EN as ENGINE } from "../shared/puzzle.js";
+import { chooseCalc, calcList, EN as SOURCES } from "../shared/sources.js";
 
 export const manifest = {
   id: "puzzle-calcul",
@@ -31,7 +31,7 @@ export function start(ctx) {
     prepare: async (box) => {
       const cfg = await chooseCalc(ctx, box, ctx.progress.calc);
       ctx.save({ ...ctx.progress, calc: cfg });
-      // Jamais deux fois le même résultat : chaque pièce n'a qu'une place.
+      // Never the same result twice: each piece has only one place.
       const list = calcList(ctx, cfg, COLS * ROWS, { uniqueResults: true });
       const cols = list.length >= 9 ? COLS : 2;
       const rows = [];

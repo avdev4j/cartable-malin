@@ -1,4 +1,4 @@
-/* Tuiles : les glisser, les toucher, les poser au clavier ; taille, ampoule et première démonstration. */
+/* Tiles: dragging them, tapping them, placing them with the keyboard; size, light bulb and first demo. */
 import { sfx } from "../audio.js";
 import { t } from "../i18n.js";
 import { $, el, mirrorClass } from "../util.js";
@@ -10,8 +10,8 @@ import { play, round, SLOT_KINDS, wordLang } from "./state.js";
 import { sylLayoutSize } from "./syllables.js";
 import { clearWrite, hintWrite } from "./write.js";
 
-/** Première fois qu'un enfant joue avec des tuiles : une main montre le geste (toucher ou glisser une lettre dans une case).
- *  Une seule fois par enfant et par appareil ; jamais en mode calme ; sans mouvement si l'appareil demande moins d'animations. */
+/** First time a child plays with tiles: a hand shows the gesture (tap or drag a letter into a slot).
+ *  Only once per child and per device; never in calm mode; with no movement if the device asks for less animation. */
 const demoKey = () => `cm-demo-${(play && play.child && play.child.id) || "guide"}`;
 export function showDemo() {
   if (!play || !round || round.choice || round.done || play.settings.calm || !SLOT_KINDS.includes(play.kind)) return;
@@ -31,7 +31,7 @@ export function showDemo() {
     hand.remove();
     document.removeEventListener("pointerdown", stop, true);
     document.removeEventListener("keydown", stop, true);
-    // Le texte part une fois le doigt relevé : plus tôt, la page remonte et le bouton touché n'est plus dessous.
+    // The text goes away once the finger is lifted: any earlier, the page moves up and the tapped button is no longer under it.
     const clear = () => setTimeout(() => { if ($("feedback").textContent === demoText) setFeedback(""); }, 50);
     if (e && e.type === "pointerdown") ["pointerup", "pointercancel"].forEach((ev) => document.addEventListener(ev, clear, { capture: true, once: true }));
     else clear();
@@ -50,10 +50,10 @@ export function showDemo() {
   setTimeout(stop, 8000);
 }
 
-// --- Ampoule (niveau « avec aide ») : place la bonne lettre suivante ----------
+// --- Light bulb ("with help" level): places the next right letter ----------
 /**
- * Ampoule : un premier indice tout de suite, puis chaque nouvel indice demande que l'enfant
- * ait posé au moins une lettre lui-même depuis le précédent (pour éviter de tout faire à l'ampoule).
+ * Light bulb: a first hint right away, then each new hint requires the child to have placed
+ * at least one letter themselves since the last one (to avoid doing everything with the light bulb).
  */
 export function setHintReady(ready) {
   if (!round) return;
@@ -76,7 +76,7 @@ export function giveHint() {
   if (i < 0) return;
   const s = round.slots[i];
   const good = (t) => !t.decoy && t.ch === s.expected && t.silent === s.silent;
-  // Une lettre qui convient et qui n'est pas déjà bien placée ailleurs.
+  // A letter that fits and is not already well placed elsewhere.
   const tile = round.tiles.find((t) => good(t) && !(slotOfTile(t.id) != null && isRight(slotOfTile(t.id))));
   if (!tile) return;
   const from = slotOfTile(tile.id);
@@ -99,7 +99,7 @@ export function isRight(k) {
   return !!t && t.ch === s.expected && t.silent === s.silent;
 }
 
-/** Taille des tuiles adaptée à l'écran et au nombre de lettres. */
+/** Size of the tiles, adapted to the screen and the number of letters. */
 export function layoutSize() {
   if (!round) return;
   if (round.isSyl) return sylLayoutSize();
@@ -110,7 +110,7 @@ export function layoutSize() {
   const gap = play && play.settings.spacing ? 16 : 8;
   const size = Math.floor((avail - (perRow - 1) * gap) / perRow);
   const scale = { large: 1.15, xlarge: 1.3 }[play && play.settings.size] || 1;
-  // Plus grand si demandé dans les réglages, mais sans dépasser la largeur de l'écran.
+  // Bigger if the settings ask for it, but without going past the width of the screen.
   const fit = Math.floor((avail - (longest - 1) * gap) / Math.max(longest, 1));
   const wanted = Math.max(48, Math.min(84, size)) * scale;
   document.documentElement.style.setProperty("--tile-size", Math.round(Math.max(44, Math.min(wanted, fit, 110))) + "px");
@@ -119,12 +119,12 @@ export function layoutSize() {
 export function tileEl(tile, slotIndex) {
   const el = document.createElement("div");
   if (tile.word) {
-    // Un mot de la phrase : une seule tuile, avec les aides de lecture de l'enfant (syllabes, b d p q, sons en blocs).
+    // A word of the sentence: a single tile, with the child's reading aids (syllables, b d p q, sound blocks).
     el.className = "tile word-tile";
     el.style.setProperty("--len", Array.from(tile.ch).length);
     el.append(...choiceLetters(tile.ch, wordLang(round.word), Array.from(tile.ch)));
   } else if (tile.syl) {
-    // Syllabe : une seule tuile, chaque lettre garde ses aides (muette grisée, b d p q en couleur).
+    // Syllable: a single tile, each letter keeps its aids (greyed if silent, b d p q in colour).
     el.className = "tile syl-tile" + (tile.gph ? " gph-tile" : "") + (tile.target && gphOn() ? " gph-target" : "");
     Array.from(tile.ch).forEach((c, i) => el.appendChild(Object.assign(document.createElement("span"), {
       textContent: c, className: (tile.silent[i] === "1" ? "silent" : "") + (mirrorClass(c) ? " " + mirrorClass(c) : ""),
@@ -143,7 +143,7 @@ export function tileEl(tile, slotIndex) {
     el.classList.add("locked");
     el.setAttribute("aria-disabled", "true");
   } else {
-    // Au clavier (Tab puis Entrée ou Espace) et avec un lecteur d'écran, la tuile se joue comme un bouton.
+    // With the keyboard (Tab then Enter or Space) and with a screen reader, the tile works like a button.
     el.tabIndex = 0;
     el.addEventListener("pointerdown", onPointerDown);
     el.addEventListener("keydown", onTileKey);
@@ -152,7 +152,7 @@ export function tileEl(tile, slotIndex) {
   return el;
 }
 
-/** Entrée ou Espace sur une tuile : comme un toucher, puis le focus reste à un endroit utile. */
+/** Enter or Space on a tile: like a tap, then the focus stays somewhere useful. */
 function onTileKey(e) {
   if (e.key !== "Enter" && e.key !== " ") return;
   e.preventDefault();
@@ -160,7 +160,7 @@ function onTileKey(e) {
   keyTap(Number(e.currentTarget.dataset.tile));
 }
 
-/** Clic sans pointeur (lecteur d'écran, accès par contacteur) : un toucher a déjà été traité par pointerup. */
+/** Click without a pointer (screen reader, switch access): a tap has already been handled by pointerup. */
 let lastPointerTap = 0;
 function onTileClick(e) {
   if (Date.now() - lastPointerTap < 800) return;
@@ -174,7 +174,7 @@ function keyTap(tileId) {
   tapTile(tileId);
   let next;
   if (fromTray) {
-    // Lettre posée : on reste dans les lettres disponibles, au même rang ; s'il n'y en a plus, on va sur Valider.
+    // Letter placed: we stay in the available letters, at the same position; if none are left, we go to Check.
     const left = $("tray").querySelectorAll(".tile");
     next = left[Math.min(trayIndex, left.length - 1)] || ($("validate-btn").disabled ? null : $("validate-btn"));
   } else {
@@ -183,13 +183,13 @@ function keyTap(tileId) {
   next?.focus({ preventScroll: true });
 }
 
-// --- Déplacements de tuiles -------------------------------------------------
+// --- Moving tiles -------------------------------------------------
 function slotOfTile(tileId) {
   const i = round.placement.indexOf(tileId);
   return i === -1 ? null : i;
 }
 
-/** Place la tuile dans la case (null = retour au plateau). Échange si la case est occupée. */
+/** Puts the tile in the slot (null = back to the tray). Swaps if the slot is taken. */
 export function moveTile(tileId, targetSlot) {
   const from = slotOfTile(tileId);
   if (targetSlot != null && round.locked[targetSlot]) return;
@@ -199,12 +199,12 @@ export function moveTile(tileId, targetSlot) {
   } else {
     const occupant = round.placement[targetSlot];
     round.placement[targetSlot] = tileId;
-    if (from != null) round.placement[from] = occupant; // échange (ou vide si case libre)
+    if (from != null) round.placement[from] = occupant; // swap (or empty if the slot is free)
   }
   clearMarks();
   sfx.drop();
   renderRound();
-  // Une lettre posée par l'enfant dans une case : l'ampoule peut de nouveau aider.
+  // A letter placed by the child in a slot: the light bulb can help again.
   if (targetSlot != null) setHintReady(true);
 }
 
@@ -213,7 +213,7 @@ function clearMarks() {
   document.querySelectorAll(".slot.wrong").forEach((s) => s.classList.remove("wrong"));
 }
 
-/** Touche simple : plateau -> première case libre ; case -> plateau. */
+/** Simple tap: tray -> first free slot; slot -> tray. */
 function tapTile(tileId) {
   const from = slotOfTile(tileId);
   if (from != null) return moveTile(tileId, null);
@@ -303,7 +303,7 @@ function onPointerUp(e) {
 
 function onPointerCancel() { endDrag(); }
 
-/** Remet toutes les lettres posées (non verrouillées) sur le plateau. */
+/** Puts all the placed letters (not locked) back in the tray. */
 export function clearAll() {
   if (!round || round.done) return;
   if (round.write) return clearWrite();

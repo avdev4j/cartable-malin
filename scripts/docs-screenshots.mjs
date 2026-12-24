@@ -27,7 +27,7 @@ const DATA = {
     sentence: "Le petit chat dort sur le tapis.", homophones: ["a", "et"],
     text: "Le petit chat dort sur le tapis. Il rêve d'une souris.\n\nQuand il se réveille, il a très faim. Il court vers sa gamelle !",
     heard: "souris", search: "chat",
-    // Mot, réponse de l'enfant, essais.
+    // Word, the child's answer, number of tries.
     answers: [["le chat", "Le chat", 1], ["la girafe", "La gifare", 2], ["le lapin", "Le labin", 2], ["le cheval", "Le chefal", 2],
       ["la tomate", "La tomate", 1], ["la maison", "La maison", 1], ["le bras", "Le dras", 2], ["le jardin", "Le jarin", 2]],
   },

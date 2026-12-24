@@ -1,37 +1,37 @@
-/* Partie en cours, partagée par toutes les activités du jeu. */
+/* Current game, shared by all the game's activities. */
 import { api } from "../api.js";
 import { serverLabel } from "../util.js";
 
 export let play = null;  // { id, name, mode, child, lists, listIndex, onExit }
 export const setPlay = (v) => (play = v);
-export let run = null;   // groupe en cours : { list, words, index, results, firstRun }
+export let run = null;   // current group: { list, words, index, results, firstRun }
 export const setRun = (v) => (run = v);
-export let round = null; // mot en cours
+export let round = null; // current word
 export const setRound = (v) => (round = v);
-export let chain = null; // tables : le calcul en cours et les façons de jouer déjà faites { word, stage, done: [résultats] }
+export let chain = null; // tables: the current sum and the ways to play already done { word, stage, done: [results] }
 export const setChain = (v) => (chain = v);
 
-/** Langue d'un mot (pour la voix de secours) : le français tant que les mots n'ont pas de langue. */
+/** A word's language (for the fallback voice): French as long as words have no language. */
 export const wordLang = (w) => w.lang || "fr";
 export const audioUrl = (w) => (w.has_audio ? `${(play && play.words_base) || "/api/words"}/${w.id}/audio?v=${w.audio_v}` : null);
 export const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
-/** Envoie les résultats ou le ressenti de la partie en cours. */
+/** Sends the results or the feelings of the current game. */
 export function sendPlay(what, body) {
   const url = `${play.apiBase}/${play.id}/${what}`;
   return play.send ? play.send(url, body) : api.post(url, body);
 }
 
-/** Nombre de mauvaises propositions dans « le bon mot parmi 3 », selon le niveau. */
+/** Number of wrong suggestions in "the right word out of 3", depending on the level. */
 const CHOICE_WRONG = { help: 1, normal: 2, advanced: 3 };
-/** Une mission « Le bon mot parmi 3 » seule en propose toujours 3 ; une étape de parcours suit son niveau. */
+/** A "The right word out of 3" mission on its own always offers 3; a path's step follows its level. */
 export const choiceWrong = () => (play.path ? CHOICE_WRONG[play.level] ?? 2 : 2);
 
-/** Types de mission qui utilisent les cases et les tuiles ; les autres proposent 3 réponses. */
+/** Mission types that use slots and tiles; the others offer 3 answers. */
 export const SLOT_KINDS = ["spell", "missing", "syllables", "order"];
-/** L'enfant travaille sur des phrases entières : les remettre en ordre, ou choisir le mot qui manque. */
+/** The child works on whole sentences: putting them in order, or choosing the missing word. */
 export const isSentence = () => play.kind === "order" || play.kind === "homophones";
-/** Types de mission avec l'ampoule au niveau « avec aide ». */
+/** Mission types with the light bulb at the "with help" level. */
 export const HINT_KINDS = [...SLOT_KINDS, "write"];
 
 export const INSTRUCTIONS = {
@@ -50,21 +50,21 @@ export const INSTRUCTIONS = {
   read: "Lis le texte. Touche un mot pour l'entendre.",
 };
 
-/** Façons de jouer un calcul : les groupes se construisent seulement pour une table (« 7 × 8 = ? »). */
+/** Ways to play a sum: groups are only built for a table (« 7 × 8 = ? »). */
 export function stagesOf(word) {
   if (word.op === "x" && !word.hole) return play.mult_steps;
   const stages = play.mult_steps.filter((m) => m !== "build");
   return stages.length ? stages : ["choose"];
 }
 
-/** Tables : où en est le calcul en cours (🧺 → 🎯 → ⌨️). Pas de note, juste la façon de jouer du moment. */
+/** Tables: where the current sum is (🧺 → 🎯 → ⌨️). No score, just the current way to play. */
 export const STAGE_INFO = { build: ["🧺", "Faire les groupes"], choose: ["🎯", "Trouver le résultat"], type: ["⌨️", "Écrire le résultat"] };
-/** Nom affiché d'une série : les parties ajoutées par le serveur (« série 1/2 », « étape 2/3 ») sont traduites. */
+/** Displayed name of a set: the parts added by the server (« série 1/2 », « étape 2/3 ») are translated. */
 export const listName = (l) => serverLabel(l.name);
 
-/** Rythme : « auto » passe au mot suivant tout seul, « manual » attend que l'enfant touche « Mot suivant ». */
+/** Pace: "auto" moves on to the next word by itself, "manual" waits for the child to tap "Next word". */
 export const manualPace = () => play && play.settings.pace === "manual";
-/** En calcul, l'enfant passe toujours lui-même au suivant : il a le temps de lire la correction. */
+/** In sums, the child always moves on themselves: they have time to read the correction. */
 export const waitForNext = () => manualPace() || (play && play.kind === "mult");
 export const calm = () => play && play.settings.calm;
 

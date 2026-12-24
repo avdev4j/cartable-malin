@@ -1,4 +1,4 @@
-/* QG du guide (parent, orthophoniste, enseignant…) : missions, mots tagués, enfants, statistiques. */
+/* The guide's HQ (parent, speech therapist, teacher…): missions, tagged words, children, statistics. */
 import { api } from "./api.js";
 import { openChildWizard, renderChildren } from "./dashboard/children.js";
 import {
@@ -21,10 +21,10 @@ import { $, askConfirm, isLetter, show, toast } from "./util.js";
 const TABS = ["sessions", "words", "tags", "children", "account", "admin", "news"];
 
 // ---------------------------------------------------------------------------
-// Tableau de bord
+// Dashboard
 // ---------------------------------------------------------------------------
 export async function showDashboard(tab) {
-  // Les tags sont rangés dans l'onglet Mots : #/tags y mène, la partie tags ouverte.
+  // Tags live in the Words tab: #/tags leads there, with the tags part open.
   if (tab === "tags") { tab = "words"; state.tagsOpen = true; }
   if (TABS.includes(tab)) state.tab = tab;
   show("screen-dashboard");
@@ -62,7 +62,7 @@ export function initDashboard() {
 
   $("new-child-btn").addEventListener("click", openChildWizard);
 
-  // Banque de mots
+  // Word bank
   $("bank-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const input = $("bank-input");
@@ -188,7 +188,7 @@ export function initDashboard() {
     const pages = missionPages();
     if (!d.id && d.page !== pages[pages.length - 1]) { if (!$("session-forward").disabled) stepPage(1); return; }
     if (!contentReady(d)) return;
-    if ($("session-due").validity.badInput) { // date commencée : le champ renvoie du vide, elle serait perdue sans le dire
+    if ($("session-due").validity.badInput) { // partly typed date: the field returns nothing, it would be lost without a word
       toast(t("La date « à faire pour » n'est pas complète."), "bad");
       d.page = pages[pages.length - 1];
       renderSessionForm();
@@ -201,7 +201,7 @@ export function initDashboard() {
       await run(() => api.patch(`/api/sessions/${d.id}`, { ...payload, group: d.group }));
       toast(t("Mission modifiée"), "good");
     } else {
-      // Sans nom, la mission prend la date du jour, dans la langue de l'adulte.
+      // Without a name, the mission takes today's date, in the adult's language.
       if (!(payload.name || "").trim()) payload.name = t("Mission du {date}", { date: new Date().toLocaleDateString(locale()) });
       const s = await run(() => api.post("/api/sessions", { ...payload, child_ids: d.child_ids, formats: formatsFor(d) }));
       toast(t("Mission créée 🎉"), "good");

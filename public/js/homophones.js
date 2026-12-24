@@ -1,8 +1,8 @@
-/* Homophones : des mots qui se disent pareil et s'écrivent autrement. Banque partagée par l'app et le serveur.
- * Dans chaque phrase, le mot à trouver est entre accolades. Un seul mot du groupe doit convenir.
- * tip est écrit pour être lu, say pour être entendu : « a » et « à » ne se distinguent pas à l'oreille.
- * L'identifiant d'une question est son groupe et son rang : on corrige une phrase sur place, on en ajoute à la fin,
- * et on n'en retire pas (l'historique et les parties jouées sans internet s'y retrouvent). */
+/* Homophones: words that sound the same and are spelt differently. Bank shared by the app and the server.
+ * In each sentence, the word to find is between braces. Only one word of the group must fit.
+ * tip is written to be read, say to be heard: « a » and « à » can't be told apart by ear.
+ * A question's id is its group and its position: we correct a sentence in place, we add some at the end,
+ * and we never remove any (the history and the games played without internet rely on it). */
 export const HOMOPHONES = [
   { id: "a", lang: "fr", words: ["a", "à"], tip: "Essaie avec « avait ». Si la phrase marche, c'est « a ». Sinon, c'est « à ».",
     say: "Essaie avec « avait ». Si la phrase marche, c'est a sans accent. Sinon, c'est a avec un accent.", sentences: [
@@ -70,26 +70,26 @@ export const HOMOPHONES = [
     "They {wear} boots in the rain.", "Show me {where} it hurts.", "You should {wear} a coat.", "Tell me {where} you live."] },
 ];
 
-/** Nombres de phrases proposés par mission. */
+/** Numbers of sentences offered per mission. */
 export const HOMO_COUNTS = [5, 8, 10, 15, 20];
 export const homoSets = (lang) => HOMOPHONES.filter((s) => s.lang === lang);
 /** « a / à » */
 export const homoName = (set) => set.words.join(" / ");
 
 const PREFIX = "phrase:h-";
-/** Guillemets et signes doubles restent collés à leur mot en bout de ligne. */
+/** Quotes and double punctuation marks stay attached to their word at the end of a line. */
 const glue = (s) => s.replace(/« /g, "«\u00a0").replace(/ (?=[»?!:;])/g, "\u00a0");
 function question(set, i) {
   const [, before, answer, after] = /^(.*)\{(.+)\}(.*)$/.exec(glue(set.sentences[i]));
   return { say: set.say, id: `${PREFIX}${set.id}-${i}`, text: before + answer + after, before, after, answer, options: set.words, tip: glue(set.tip), lang: set.lang };
 }
-/** Toutes les questions d'un groupe, dans l'ordre. */
+/** All the questions of a group, in order. */
 export const homoQuestions = (set) => set.sentences.map((_, i) => question(set, i));
-/** La question d'après son identifiant, ou null. */
+/** The question from its id, or null. */
 export function homoQuestion(id) {
   const m = /^phrase:h-([a-z]+)-(\d+)$/.exec(id);
   const set = m && HOMOPHONES.find((s) => s.id === m[1]);
   return set && set.sentences[+m[2]] ? question(set, +m[2]) : null;
 }
-/** Nombre de phrases d'une mission : celui demandé, ou tout ce qu'il y a dans les groupes choisis. */
+/** Number of sentences in a mission: the one asked for, or all there is in the chosen groups. */
 export const homoTotal = (sets, count) => Math.min(count, HOMOPHONES.filter((s) => sets.includes(s.id)).reduce((n, s) => n + s.sentences.length, 0));

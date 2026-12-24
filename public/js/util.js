@@ -1,11 +1,11 @@
-/* Petits utilitaires partagés. */
+/* Small shared utilities. */
 import { t, setLang, deviceLang, locale } from "./i18n.js";
 export const $ = (id) => document.getElementById(id);
 export const isLetter = (ch) => /\p{L}/u.test(ch);
 
-/** Texte affiché à l'enfant : première lettre en majuscule. */
+/** Text displayed to the child: first letter as a capital. */
 let lowercase = false;
-/** Lettres du mot telles qu'affichées : majuscule au début, sauf réglage « tout en minuscules ». */
+/** Letters of the word as displayed: capital at the start, unless the "all lowercase" setting is on. */
 export function displayText(text) {
   const chars = Array.from(text);
   const first = chars.findIndex(isLetter);
@@ -13,7 +13,7 @@ export function displayText(text) {
   return chars;
 }
 
-/** Texte à lire à voix haute : sans emojis ni symboles. */
+/** Text to read aloud: without emojis or symbols. */
 export function plainText(text) {
   return String(text || "").replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}✓✗✔✕▶⏭➡⏩]/gu, "").replace(/\s+/g, " ").trim();
 }
@@ -32,7 +32,7 @@ export function show(screenId) {
   const changed = screen && !screen.classList.contains("active");
   document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === screenId));
   window.scrollTo(0, 0);
-  // Nouvel écran : le focus va sur son titre, pour que le clavier et les lecteurs d'écran repartent du haut.
+  // New screen: the focus goes to its title, so that the keyboard and screen readers start again from the top.
   const h1 = changed && screen.querySelector("h1");
   if (h1) {
     h1.setAttribute("tabindex", "-1");
@@ -41,9 +41,9 @@ export function show(screenId) {
 }
 
 /**
- * Les lecteurs d'écran lisent les emojis (« triangle pointant vers la droite, Commencer »).
- * Un bouton avec du texte et des emojis reçoit un nom sans emojis ; il suit les changements de texte.
- * Les boutons qui ont déjà leur propre aria-label ne sont pas touchés.
+ * Screen readers read emojis ("right-pointing triangle, Start").
+ * A button with text and emojis gets a name without emojis; it follows changes in the text.
+ * Buttons that already have their own aria-label are left alone.
  */
 const ICONS = /[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}✓✗✔✕▶⏭➡⏩⧉↩←→＋➕]/gu;
 function labelWithoutEmoji(b) {
@@ -77,8 +77,8 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
 const focusables = (root) => Array.from(root.querySelectorAll(FOCUSABLE)).filter((e) => e.offsetParent !== null || e === document.activeElement);
 
 /**
- * Redessine une zone sans perdre le focus clavier : le même élément (même id, ou même texte et même libellé)
- * reprend le focus, sinon celui qui est au même rang.
+ * Redraws an area without losing the keyboard focus: the same element (same id, or same text and same label)
+ * takes the focus back, otherwise the one at the same position.
  */
 export function keepFocus(root, render) {
   const before = document.activeElement;
@@ -90,7 +90,7 @@ export function keepFocus(root, render) {
   render();
   if (!inside || before.isConnected || root.contains(document.activeElement) && document.activeElement !== root) return;
   const list = focusables(root);
-  // Plusieurs éléments identiques (la même lettre dans deux mots) : celui qui est le plus près de l'ancien rang.
+  // Several identical elements (the same letter in two words): the one closest to the old position.
   const near = list.map((e, k) => [e, k]).filter(([e]) => sign(e) === key).sort((x, y) => Math.abs(x[1] - i) - Math.abs(y[1] - i))[0];
   const same = (id && document.getElementById(id)) || near?.[0];
   const target = same && root.contains(same) ? same : i >= 0 ? list[Math.min(i, list.length - 1)] : null;
@@ -98,8 +98,8 @@ export function keepFocus(root, render) {
 }
 
 /**
- * Fenêtre modale : le focus entre dans la fenêtre, Tab reste dedans, et revient là où il était à la fermeture.
- * Renvoie la fonction à appeler à la fermeture.
+ * Modal window: the focus enters the window, Tab stays inside, and it goes back where it was on closing.
+ * Returns the function to call on closing.
  */
 export function trapFocus(root, first) {
   const opener = document.activeElement;
@@ -121,7 +121,7 @@ export function trapFocus(root, first) {
   };
 }
 
-/** Crée un élément : el("button", { className: "btn", onclick }, "texte", enfant...) */
+/** Creates an element: el("button", { className: "btn", onclick }, "text", child...) */
 export function el(tag, props = {}, ...children) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -143,9 +143,9 @@ export function toast(text, kind = "") {
   toastTimer = setTimeout(() => (box.className = "toast"), 3500);
 }
 
-/** Les 5 niveaux d'auto-évaluation de l'enfant. */
+/** The 5 levels of the child's self-assessment. */
 export const FEELINGS = [
-  // L'enfant ne voit que les visages (rien à lire) ; « say » est lu à voix haute, « label » sert au guide.
+  // The child only sees the faces (nothing to read); "say" is read aloud, "label" is for the guide.
   { level: 1, emoji: "😭", get label() { return t("Très difficile"); }, get say() { return t("C'était très dur"); } },
   { level: 2, emoji: "😣", get label() { return t("Difficile"); }, get say() { return t("C'était un peu dur"); } },
   { level: 3, emoji: "😐", get label() { return t("Moyen"); }, get say() { return t("Ça allait"); } },
@@ -154,16 +154,16 @@ export const FEELINGS = [
 ];
 
 // ---------------------------------------------------------------------------
-// Aides dys
+// Dys aids
 // ---------------------------------------------------------------------------
 const VOWELS = "aeiouyàâäéèêëîïôöùûüœæ";
 const isVowel = (c) => VOWELS.includes(c);
-// Groupes de consonnes qu'on ne coupe pas (« ta-ble », « ca-pri-ce »).
+// Groups of consonants that are never cut (« ta-ble », « ca-pri-ce »).
 const INSEPARABLE = new Set(["bl", "br", "cl", "cr", "dr", "fl", "fr", "gl", "gr", "pl", "pr", "tr", "vr", "ch", "ph", "th", "gn"]);
 
 /**
- * Découpe approximative en syllabes écrites (méthode scolaire, à l'oral près).
- * Renvoie pour chaque caractère du texte le numéro de sa syllabe (-1 hors lettres).
+ * Approximate split into written syllables (school method, close to the spoken one).
+ * Returns for each character of the text the number of its syllable (-1 outside letters).
  */
 export function syllableIndexes(text, lang = "fr") {
   if (lang === "en") return englishSyllableIndexes(text);
@@ -173,23 +173,23 @@ export function syllableIndexes(text, lang = "fr") {
   let i = 0;
   while (i < chars.length) {
     if (!isLetter(chars[i])) { i++; continue; }
-    // Un mot : suite de lettres (l'apostrophe et le tiret coupent le mot).
+    // A word: a run of letters (the apostrophe and the hyphen cut the word).
     let j = i;
     while (j < chars.length && isLetter(chars[j])) j++;
     const w = chars.slice(i, j);
-    // « u » après q, et après g devant e/i, compte comme une consonne.
+    // « u » after q, and after g before e/i, counts as a consonant.
     const vowel = w.map((c, k) => isVowel(c) && !(c === "u" && (w[k - 1] === "q" || (w[k - 1] === "g" && "eéèêiî".includes(w[k + 1] || "")))));
-    // Noyaux vocaliques : suites de voyelles.
+    // Vowel nuclei: runs of vowels.
     const nuclei = [];
     for (let k = 0; k < w.length; k++) {
       if (vowel[k] && (k === 0 || !vowel[k - 1])) nuclei.push([k, k]);
       if (vowel[k]) nuclei[nuclei.length - 1][1] = k;
     }
-    // Un « e » final après consonne (« ta-ble ») reste une syllabe ; sans noyau, un seul bloc.
+    // A final « e » after a consonant (« ta-ble ») stays a syllable; without a nucleus, a single block.
     const cuts = [];
     for (let n = 0; n + 1 < nuclei.length; n++) {
-      const a = nuclei[n][1] + 1;      // première consonne entre les deux noyaux
-      const b = nuclei[n + 1][0];      // début du noyau suivant
+      const a = nuclei[n][1] + 1;      // first consonant between the two nuclei
+      const b = nuclei[n + 1][0];      // start of the next nucleus
       const len = b - a;
       if (len <= 1) { cuts.push(a); continue; }
       const last2 = w.slice(b - 2, b).join("");
@@ -207,25 +207,25 @@ export function syllableIndexes(text, lang = "fr") {
   return out;
 }
 
-// --- Syllabes anglaises (règles de phonics des classes anglaises) ----------------------------------
-// Ex. « rab-bit », « ti-ger », « ap-ple », « farm-er » : approximatif, mais régulier, comme en français.
+// --- English syllables (phonics rules as taught in English schools) ---------------------------------
+// E.g. "rab-bit", "ti-ger", "ap-ple", "farm-er": approximate, but consistent, as in French.
 const EN_VOWELS = "aeiou";
-// Consonnes qui ne se séparent jamais : elles restent avec la syllabe d'avant (« moth-er », « chick-en »)…
+// Consonants that are never separated: they stay with the syllable before ("moth-er", "chick-en")…
 const EN_KEEP_LEFT = ["tch", "ck", "ch", "sh", "th", "ng", "gh", "x"];
-// …ou avec celle d'après (« dol-phin », « some-where »).
+// …or with the one after ("dol-phin", "some-where").
 const EN_KEEP_RIGHT = ["ph", "wh", "qu"];
-// Groupes qui commencent une syllabe (« hun-dred », « mon-ster »).
+// Groups that start a syllable ("hun-dred", "mon-ster").
 const EN_BLENDS = new Set(["bl", "br", "cl", "cr", "dr", "fl", "fr", "gl", "gr", "pl", "pr", "sc", "sk", "sl", "sm", "sn", "sp", "st", "sw", "tr", "tw", "str", "spr", "scr"]);
-// Voyelles qui se suivent mais se lisent séparément (« li-on », « gi-ant »).
+// Vowels that follow each other but are read separately ("li-on", "gi-ant").
 const EN_HIATUS = new Set(["io", "ia", "eo", "ua", "uo"]);
 
-// Mots courants où la voyelle avant une seule consonne reste courte (« sev-en » et pas « se-ven »).
+// Common words where the vowel before a single consonant stays short ("sev-en", not "se-ven").
 const EN_SYLLABLE_WORDS = Object.fromEntries(["sev-en", "el-e-phant", "jan-u-ar-y", "sat-ur-day", "lem-on", "rob-in", "riv-er",
   "nev-er", "ev-er-y", "plan-et", "drag-on", "cab-in", "sev-en-ty", "e-lev-en", "met-al", "pan-ic", "lim-it", "vis-it",
   "fam-i-ly", "an-i-mal", "pres-ent", "cam-el", "wag-on", "shad-ow", "wid-ow", "lev-el", "mod-el", "hab-it"]
   .map((s) => [s.replace(/-/g, ""), s]));
 
-/** Découpe d'un mot anglais (lettres en minuscules) : positions où commence une nouvelle syllabe. */
+/** Splits an English word (lowercase letters): positions where a new syllable starts. */
 function englishCuts(w) {
   const known = EN_SYLLABLE_WORDS[w.join("")];
   if (known) {
@@ -236,12 +236,12 @@ function englishCuts(w) {
   }
   const n = w.length;
   const vowel = w.map((c, k) => EN_VOWELS.includes(c) || (c === "y" && k > 0 && !EN_VOWELS.includes(w[k - 1])));
-  // « u » après « q » se lit avec lui.
+  // "u" after "q" is read with it.
   w.forEach((c, k) => { if (c === "u" && w[k - 1] === "q") vowel[k] = false; });
-  // « e » final muet : « cake », « five » (mais « the », « me » gardent leur seule voyelle).
+  // Silent final "e": "cake", "five" (but "the", "me" keep their only vowel).
   const consLe = n >= 3 && w[n - 1] === "e" && w[n - 2] === "l" && !vowel[n - 3];
   if (n >= 3 && w[n - 1] === "e" && !vowel[n - 2] && !consLe && vowel.slice(0, n - 2).some(Boolean)) vowel[n - 1] = false;
-  // Noyaux : suites de voyelles, coupées entre deux voyelles qui se lisent séparément.
+  // Nuclei: runs of vowels, cut between two vowels that are read separately.
   const nuclei = [];
   for (let k = 0; k < n; k++) {
     if (!vowel[k]) continue;
@@ -250,21 +250,21 @@ function englishCuts(w) {
   }
   const cuts = [];
   for (let i = 0; i + 1 < nuclei.length; i++) {
-    let a = nuclei[i][1] + 1; // première consonne après le noyau
+    let a = nuclei[i][1] + 1; // first consonant after the nucleus
     const b = nuclei[i + 1][0];
-    // « r » après une voyelle reste avec elle : « far-mer », « bird-ie ».
+    // "r" after a vowel stays with it: "far-mer", "bird-ie".
     if (a < b && w[a] === "r") a++;
     const cl = w.slice(a, b).join("");
     if (!cl.length) { cuts.push(b); continue; }
-    // Consonne + « le » final : « ta-ble », « ap-ple », « can-dle ».
+    // Consonant + final "le": "ta-ble", "ap-ple", "can-dle".
     if (consLe && i + 1 === nuclei.length - 1) { cuts.push(Math.max(a, b - 2)); continue; }
     const left = EN_KEEP_LEFT.find((g) => cl.startsWith(g));
     if (left) { cuts.push(a + left.length); continue; }
     const right = EN_KEEP_RIGHT.find((g) => cl.endsWith(g));
     if (right && cl.length >= right.length) { cuts.push(b - right.length); continue; }
-    if (cl.length === 1) { cuts.push(a); continue; }           // « ti-ger », « ba-by »
-    if (cl.length === 2 || EN_BLENDS.has(cl.slice(1))) { cuts.push(a + 1); continue; } // « rab-bit », « hun-dred »
-    cuts.push(b - 1);                                            // « sand-wich », « hand-bag »
+    if (cl.length === 1) { cuts.push(a); continue; }           // "ti-ger", "ba-by"
+    if (cl.length === 2 || EN_BLENDS.has(cl.slice(1))) { cuts.push(a + 1); continue; } // "rab-bit", "hun-dred"
+    cuts.push(b - 1);                                            // "sand-wich", "hand-bag"
   }
   return cuts;
 }
@@ -290,7 +290,7 @@ function englishSyllableIndexes(text) {
   return out;
 }
 
-/** Lettres qui se confondent (miroir ou forme proche) : chacune a sa couleur. */
+/** Letters that get mixed up (mirror or similar shape): each has its colour. */
 const MIRROR = { b: "mir-b", d: "mir-d", p: "mir-p", q: "mir-q", m: "mir-m", n: "mir-n" };
 export const mirrorClass = (ch) => MIRROR[ch.toLocaleLowerCase("fr-FR")] || "";
 
@@ -298,7 +298,7 @@ const CONFUSABLE = {
   b: "dpq", d: "bpq", p: "qbd", q: "pbd", m: "nu", n: "mu", u: "nv", v: "uf", f: "tv", t: "fl",
   s: "zc", z: "s", c: "sk", k: "c", g: "jq", j: "g", a: "oe", e: "ai", i: "el", o: "au", l: "it", r: "l",
 };
-/** Lettres en plus pour le niveau avancé : surtout des lettres qu'on confond avec celles du mot. */
+/** Extra letters for the advanced level: mostly letters that get mixed up with those of the word. */
 export function decoyLetters(word, count, lang = "fr") {
   const letters = Array.from(word.toLocaleLowerCase("fr-FR")).filter(isLetter);
   const pool = [];
@@ -312,12 +312,12 @@ export function decoyLetters(word, count, lang = "fr") {
   return out;
 }
 
-/** Applique les réglages d'un enfant à la page (police, taille, fond, couleurs). */
+/** Applies a child's settings to the page (font, size, background, colours). */
 export function applyChildSettings(settings) {
   const b = document.body;
   [...b.classList].filter((c) => /^(font|size|theme)-/.test(c) || ["mirror-on", "syll-on", "gph-on", "spacing-on", "calm"].includes(c)).forEach((c) => b.classList.remove(c));
   lowercase = !!(settings && settings.lowercase);
-  // Langue de l'enfant (réglée sur sa fiche), sinon celle de l'appareil.
+  // The child's language (set in their page), otherwise the device's.
   setLang((settings && settings.lang) || deviceLang());
   if (!settings) return;
   if (settings.calm) b.classList.add("calm");
@@ -329,19 +329,19 @@ export function applyChildSettings(settings) {
 }
 
 /**
- * Longueur de l'article en tête du mot (« la girafe » -> 3, « l'école » -> 2, « an apple » -> 3), 0 sinon.
- * Dans le jeu, l'article est affiché tout fait : l'enfant recompose seulement le nom.
+ * Length of the article at the start of the word (« la girafe » -> 3, « l'école » -> 2, "an apple" -> 3), 0 otherwise.
+ * In the game, the article is displayed ready-made: the child only builds the noun.
  */
 export function articleLength(text, lang = "fr") {
   const re = lang === "en" ? /^(?:the|an|a)\s+/iu : /^(?:(?:le|la|les|un|une|des)\s+|l['’](?=\p{L}))/iu;
   const m = re.exec(text || "");
   if (!m) return 0;
-  // Ne pas traiter « la » seul ou un mot sans nom derrière.
+  // Don't handle « la » alone or a word with no noun after it.
   return Array.from(m[0]).length < Array.from(text.trim()).length ? Array.from(m[0]).length : 0;
 }
 
 // ---------------------------------------------------------------------------
-// « Bon mot parmi 3 » : des erreurs plausibles (jamais le bon mot)
+// "Right word out of 3": plausible mistakes (never the right word)
 // ---------------------------------------------------------------------------
 const SOUND_SWAPS = [
   ["an", "en"], ["en", "an"], ["ain", "in"], ["ein", "in"], ["in", "ain"], ["eau", "o"], ["au", "o"], ["o", "au"],
@@ -349,7 +349,7 @@ const SOUND_SWAPS = [
   ["qu", "k"], ["ge", "je"], ["g", "j"], ["j", "g"], ["m", "n"], ["n", "m"], ["t", "d"], ["d", "t"], ["f", "v"],
   ["v", "f"], ["ç", "ss"], ["s", "z"], ["z", "s"], ["oi", "oa"], ["ou", "o"], ["gn", "ni"], ["ill", "y"], ["y", "ill"],
 ];
-/* En anglais : les sons qui s'écrivent de plusieurs façons (« ee » / « ea », « ai » / « ay »…). */
+/* In English: the sounds that are spelt in several ways ("ee" / "ea", "ai" / "ay"…). */
 const EN_SOUND_SWAPS = [
   ["ee", "ea"], ["ea", "ee"], ["ai", "ay"], ["ay", "ai"], ["oa", "ow"], ["ow", "ou"], ["ou", "ow"], ["oo", "u"],
   ["igh", "i"], ["ck", "k"], ["k", "ck"], ["c", "k"], ["ph", "f"], ["sh", "ch"], ["ch", "sh"], ["th", "f"],
@@ -358,7 +358,7 @@ const EN_SOUND_SWAPS = [
 ];
 const MIRRORS = { b: "d", d: "b", p: "q", q: "p" };
 
-/** n variantes fautives d'un mot : son proche, lettre miroir, lettres inversées, lettre doublée ou oubliée. */
+/** n misspelt variants of a word: similar sound, mirror letter, swapped letters, doubled or forgotten letter. */
 export function wordDistractors(text, n, lang = "fr") {
   const art = articleLength(text, lang);
   const head = text.slice(0, art), noun = text.slice(art);
@@ -377,20 +377,20 @@ export function wordDistractors(text, n, lang = "fr") {
     if (noun[i] === noun[i - 1]) add(noun.slice(0, i) + noun.slice(i + 1)); // « ballon » -> « balon »
     else if (/[lmnrst]/.test(noun[i]) && /[aeiouéèy]/.test(noun[i - 1] || "")) add(noun.slice(0, i) + noun[i] + noun.slice(i)); // « tomate » -> « tommate »
   }
-  if (/[dtsxpe]$/.test(noun) && noun.length > 3) add(noun.slice(0, -1)); // lettre muette finale oubliée (« cake » -> « cak »)
+  if (/[dtsxpe]$/.test(noun) && noun.length > 3) add(noun.slice(0, -1)); // forgotten final silent letter ("cake" -> "cak")
   const pool = shuffle([...out]);
-  // Variété : au plus une variante de chaque longueur d'écart, puis le reste.
+  // Variety: at most one variant for each difference in length, then the rest.
   return pool.slice(0, n).length === n ? pool.slice(0, n) : [...pool, ...[noun + "e", noun + "s"].map((v) => head + v)].slice(0, n);
 }
 
-/** Autocollants : un par jour où l'enfant a joué (la régularité, sans note ni série perdue). */
+/** Stickers: one per day the child played (playing regularly, with no score or lost streak). */
 export const STICKERS = ["🦊", "🐼", "🦁", "🐸", "🐯", "🐨", "🦄", "🐙", "🐧", "🐶", "🐱", "🦖", "🐢", "🦋", "🐝", "🐬", "🦉", "🐰",
   "🌈", "⭐", "🚀", "🎈", "🍓", "🍉", "🌻", "🍀", "⚽", "🎸", "🏰", "🚂", "🦒", "🐘", "🦔", "🐳", "🦜", "🌙", "🍩", "🎨", "🧸", "🏆"];
 export const stickerFor = (k) => STICKERS[k % STICKERS.length];
 
 /**
- * Noms composés par le serveur, en français : « Mission du jour », « Calculs du jour », « Dictée · série 1/2 », « Dictée · étape 2/3 »,
- * « Mots à revoir », « Mission supprimée ». Le nom choisi par l'adulte reste tel quel, le reste est traduit.
+ * Names put together by the server, in French: « Mission du jour », « Calculs du jour », « Dictée · série 1/2 », « Dictée · étape 2/3 »,
+ * « Mots à revoir », « Mission supprimée ». The name picked by the adult stays as is, the rest is translated.
  */
 export function serverLabel(name) {
   const s = String(name || "");
@@ -401,16 +401,16 @@ export function serverLabel(name) {
     .replace(/ · étape (\d+)\/(\d+)/g, (m, k, n) => " · " + t("étape {k}/{n}", { k, n }));
 }
 
-/** Une taille en Mo, dans la langue de l'interface : « 3,2 Mo ». */
+/** A size in MB, in the interface language: « 3,2 Mo ». */
 export const megas = (bytes) => t("{n} Mo", { n: (bytes / 1048576).toLocaleString(locale(), { maximumFractionDigits: bytes < 10485760 ? 1 : 0 }) });
-/** Place prise : une barre, avec sa valeur pour les lecteurs d'écran. */
+/** Space taken: a bar, with its value for screen readers. */
 export function spaceBar(used, max, label) {
   const pct = Math.min(100, Math.round((used / max) * 100));
   return el("div", { className: "bar space-bar", role: "progressbar", "aria-label": label, "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pct) },
     el("span", { className: "bar-fill", style: `width:${used ? Math.max(1, pct) : 0}%` }));
 }
 
-/** Types de mission : icône et nom. */
+/** Mission types: icon and name. */
 export const KINDS = {
   spell: { icon: "🔤", get label() { return t("Recomposer le mot"); }, group: "words" },
   missing: { icon: "🧩", get label() { return t("Lettres manquantes"); }, group: "words" },
@@ -425,31 +425,31 @@ export const KINDS = {
   read: { icon: "📖", get label() { return t("Lire un texte"); }, group: "reading" },
 };
 
-/** Activités possibles pour une étape de parcours, de la plus aidée à la plus difficile. */
+/** Activities possible for a path's step, from the most helped to the hardest. */
 export const STEP_KINDS = ["choose", "syllables", "missing", "spell", "write"];
-/** Parcours proposé par défaut : reconnaître le mot, le compléter, puis l'écrire en entier. */
+/** Path offered by default: recognise the word, complete it, then write it in full. */
 export const DEFAULT_STEPS = [{ kind: "choose", level: "help" }, { kind: "missing", level: "help" }, { kind: "spell", level: "normal" }];
 
-/** Types d'activités, pour les ranger par type dans le choix de l'activité. */
+/** Kinds of activities, to sort them by type when choosing the activity. */
 export const KIND_GROUPS = { get words() { return t("Mots"); }, get phrases() { return t("Phrases"); }, get reading() { return t("Lecture"); }, get maths() { return t("Maths"); } };
 
-/** Images du code enfant (même ordre que PICTURE_ALPHABET côté serveur). */
+/** Pictures of the child's code (same order as PICTURE_ALPHABET on the server side). */
 export const PICTURES = [
   ["🐶", "chien"], ["🐱", "chat"], ["🐰", "lapin"], ["🦊", "renard"], ["🐻", "ours"], ["🐼", "panda"], ["🐸", "grenouille"], ["🐵", "singe"],
   ["🦁", "lion"], ["🐷", "cochon"], ["🐮", "vache"], ["🐔", "poule"], ["🐟", "poisson"], ["🦋", "papillon"], ["🐢", "tortue"], ["🐘", "éléphant"],
 ];
 export const PICTURE_LETTERS = "ABCDEFGHJKMNPRST";
-/** Nombre d'images d'un code enfant. */
+/** Number of pictures in a child's code. */
 export const PICTURE_COUNT = 5;
-/** « IMGACKTB » -> les 5 images, ou null si ce n'est pas un code en images. */
+/** « IMGACKTB » -> the 5 pictures, or null if it is not a picture code. */
 export function pictureCode(code) {
   const m = /^IMG([A-HJKMNPRST]{4,5})$/.exec(code || "");
   return m ? Array.from(m[1], (c) => PICTURES[PICTURE_LETTERS.indexOf(c)]) : null;
 }
 
 /**
- * Fenêtre de confirmation aux couleurs de l'app (à la place de confirm() du navigateur).
- * Renvoie une promesse : true si la personne confirme, false sinon (Annuler, Échap ou clic à côté).
+ * Confirmation window in the app's colours (in place of the browser's confirm()).
+ * Returns a promise: true if the person confirms, false otherwise (Cancel, Escape or a click outside).
  */
 export function askConfirm(message, { ok = t("Confirmer"), cancel = t("Annuler"), danger = false, title = "", check = "" } = {}) {
   return new Promise((resolve) => {
@@ -473,7 +473,7 @@ export function askConfirm(message, { ok = t("Confirmer"), cancel = t("Annuler")
       el("div", { className: "confirm-actions" }, cancel ? no : null, yes)));
     document.body.append(overlay);
     document.addEventListener("keydown", onKey);
-    // Le focus va sur « Annuler » : Entrée par réflexe ne lance pas une action qu'on ne peut pas défaire.
+    // The focus goes to "Cancel": pressing Enter by reflex does not start an action that can't be undone.
     release = trapFocus(overlay, danger && cancel ? no : yes);
   });
 }

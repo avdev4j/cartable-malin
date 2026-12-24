@@ -43,14 +43,14 @@ The app also follows the device setting that reduces motion (`prefers-reduced-mo
 
 - Colours come from the `:root` variables in `public/style.css`. Add one only when none of them fits.
 - Colour never carries information on its own: add a shape, a border, a word or an icon. A wrong letter, for example, also has a thicker dashed border.
-- Contrast meets WCAG 2.2 AA. `tests/accessibilite.spec.mjs` checks it with axe.
+- Contrast meets WCAG 2.2 AA. `tests/accessibility.spec.mjs` checks it with axe.
 - A standalone button that people tap is at least 44 px on each side.
 - Buttons have a name a screen reader can say, and the whole exercise also works with a keyboard.
 
 ## Layout
 
 - Design for a 360 px width first, then check at 1366 px.
-- Nothing overlaps, touches or sticks out of the screen. `tests/visuel.spec.mjs` checks this and keeps a screenshot of each page.
+- Nothing overlaps, touches or sticks out of the screen. `tests/visual.spec.mjs` checks this and keeps a screenshot of each page.
 - Fonts, images and scripts are served by the app. Nothing comes from another site.
 
 ## Texts

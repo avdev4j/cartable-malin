@@ -1,12 +1,12 @@
-/* Lecture d'une photo de page (Tesseract.js, dans le navigateur) : la photo ne quitte pas l'appareil.
- * Le moteur (environ 4 Mo, plus la langue) n'est chargé qu'au premier scan. */
+/* Reading a photo of a page (Tesseract.js, in the browser): the photo does not leave the device.
+ * The engine (about 4 MB, plus the language) is only loaded on the first scan. */
 const OCR_BASE = "/vendor/tesseract-7.0.0";
 
-/** Petit module WebAssembly qui n'est valide qu'avec SIMD : choisit la version rapide du moteur quand elle marche. */
+/** Small WebAssembly module that is only valid with SIMD: picks the engine's fast version when it works. */
 const SIMD_TEST = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
 const simd = () => { try { return WebAssembly.validate(SIMD_TEST); } catch (_) { return false; } };
 
-/** Photo décodée par une balise image : le sens de la photo (portrait, paysage) est respecté partout, Safari compris. */
+/** Photo decoded by an image tag: the photo's orientation (portrait, landscape) is respected everywhere, Safari included. */
 function loadImage(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
@@ -18,9 +18,9 @@ function loadImage(file) {
 }
 
 /**
- * Photo préparée pour la lecture : 2000 px au plus, en niveaux de gris, ombres effacées
- * (chaque point est comparé au papier autour de lui), puis contraste étiré. Calculé à la main,
- * pour donner la même image sur iPhone et ailleurs.
+ * Photo prepared for reading: 2000 px at most, in greyscale, shadows erased
+ * (each pixel is compared with the paper around it), then contrast stretched. Computed by hand,
+ * to give the same image on iPhone and elsewhere.
  */
 export async function prepare(file) {
   const img = await loadImage(file);
@@ -35,7 +35,7 @@ export async function prepare(file) {
   const gray = new Uint8ClampedArray(w * h);
   for (let i = 0, j = 0; j < gray.length; i += 4, j++) gray[j] = (px[i] * 299 + px[i + 1] * 587 + px[i + 2] * 114) / 1000;
 
-  // Le papier : une petite image où chaque case garde un point parmi les plus clairs (les lettres disparaissent), lissée.
+  // The paper: a small image where each cell keeps one of its lightest pixels (the letters disappear), smoothed.
   const cell = Math.max(8, Math.round(Math.max(w, h) / 60));
   const bw = Math.ceil(w / cell), bh = Math.ceil(h / cell);
   const paper = new Float32Array(bw * bh);
@@ -54,7 +54,7 @@ export async function prepare(file) {
     }
     smooth[by * bw + bx] = s / n;
   }
-  // Chaque point, divisé par le papier sous lui (interpolé entre les cases) : l'ombre d'une main ou d'un pli s'efface.
+  // Each pixel, divided by the paper under it (interpolated between cells): the shadow of a hand or a fold goes away.
   const flat = new Float32Array(w * h);
   for (let y = 0; y < h; y++) {
     const fy = Math.min(bh - 1, Math.max(0, y / cell - 0.5)), y0 = Math.floor(fy), y1 = Math.min(bh - 1, y0 + 1), ty = fy - y0;
@@ -64,7 +64,7 @@ export async function prepare(file) {
       flat[y * w + x] = Math.min(1.2, gray[y * w + x] / Math.max(24, p));
     }
   }
-  // Contraste : le texte bien noir, le papier bien blanc.
+  // Contrast: the text nice and black, the paper nice and white.
   const sample = [];
   for (let i = 0; i < flat.length; i += 7) sample.push(flat[i]);
   sample.sort((a, b) => a - b);
@@ -78,21 +78,21 @@ export async function prepare(file) {
   return canvas;
 }
 
-/** Un mot : des lettres (ou des chiffres), ou une ponctuation seule (« ! » et « ; » sont séparés en français). */
+/** A word: letters (or digits), or a punctuation mark alone (« ! » and « ; » are set apart in French). */
 const HAS_LETTER = /[\p{L}\p{N}]/u;
 const PUNCT_ALONE = /^[!?;:«»—–-]$/u;
 
 /**
- * Garde les mots sûrs. Les taches d'ombre ou les bords de page donnent des mots que le moteur lit
- * avec peu de confiance (« û roscg », « Ï _ ») : ils sont retirés, comme les lignes qui n'en ont presque que.
+ * Keeps the reliable words. Shadow stains or page edges give words that the engine reads
+ * with little confidence (« û roscg », « Ï _ »): they are removed, and so are the lines made almost only of them.
  */
 function goodWords(line) {
   const words = (line.words || []).filter((w) => {
     const text = (w.text || "").trim();
     if (!text) return false;
     if (!HAS_LETTER.test(text)) return PUNCT_ALONE.test(text) && w.confidence >= 50;
-    // Un mot d'une ou deux lettres, peu sûr, est le plus souvent une tache. Un mot plus long est gardé
-    // même lu avec moins de confiance (« t’appelle », à cause de l'apostrophe), s'il est fait surtout de lettres.
+    // A word of one or two letters, not very reliable, is most often a stain. A longer word is kept
+    // even when read with less confidence (« t’appelle », because of the apostrophe), if it is mostly made of letters.
     const letters = (text.match(/\p{L}/gu) || []).length;
     if (letters <= 2) return w.confidence >= 60;
     return w.confidence >= 25 && letters / Array.from(text).length >= 0.6;
@@ -103,23 +103,23 @@ function goodWords(line) {
   return avg >= 55 ? words : [];
 }
 
-/** Retouches de typographie : apostrophes lues comme des guillemets, espaces oubliés après une virgule ou avant « ! ». */
+/** Typography fixes: apostrophes read as quotes, spaces forgotten after a comma or before « ! ». */
 export function tidy(text, lang = "fr") {
   let s = String(text || "")
     .replace(/(\p{L})\s*["”“'’`´]{1,2}\s*(?=\p{L})/gu, (m, a) => a + "’")
     .replace(/[|¦_]/g, "")
     .replace(/,(?=\p{L})/gu, ", ")
     .replace(/[ \t]{2,}/g, " ");
-  // « Il » est parfois lu « I ! » : un « I » seul suivi d'un mot en minuscules n'existe pas en français.
+  // « Il » is sometimes read « I ! »: an « I » alone followed by a lowercase word does not exist in French.
   if (lang === "fr") s = s.replace(/(^|\s)I ?!(?= \p{Ll})/gu, "$1Il");
   if (lang === "fr") s = s.replace(/(\p{L})([!?;:»])/gu, "$1 $2").replace(/(«)(\p{L})/gu, "$1 $2");
   return s.replace(/ +\n/g, "\n").replace(/\n +/g, "\n").trim();
 }
 
 /**
- * Texte d'une page à partir des blocs du moteur : une ligne de la page reste une ligne (un poème garde ses vers),
- * sauf si la ligne suivante commence par une minuscule (la phrase continue) ou si un mot était coupé (« mai-son »).
- * Une ligne vide sépare les paragraphes.
+ * Text of a page from the engine's blocks: a line of the page stays a line (a poem keeps its lines),
+ * unless the next line starts with a lowercase letter (the sentence goes on) or a word was cut (« mai-son »).
+ * An empty line separates paragraphs.
  */
 export function pageText(blocks, lang = "fr") {
   const pars = [];
@@ -137,7 +137,7 @@ export function pageText(blocks, lang = "fr") {
       if (out) pars.push(tidy(out, lang));
     }
   }
-  // Un « paragraphe » qui ne finit pas une phrase continue souvent au suivant : la photo a mal coupé.
+  // A "paragraph" that does not end a sentence often goes on in the next one: the photo was split badly.
   return pars.reduce((acc, p) => {
     if (acc.length && !/[.!?…:»"”)]$/u.test(acc[acc.length - 1])) acc[acc.length - 1] += "\n" + p;
     else acc.push(p);
@@ -145,7 +145,7 @@ export function pageText(blocks, lang = "fr") {
   }, []).join("\n\n");
 }
 
-/** Note d'une lecture : les mots de 3 lettres ou plus, pondérés par la confiance du moteur. */
+/** Quality of a reading: the words of 3 letters or more, weighted by the engine's confidence. */
 function score(blocks) {
   let s = 0;
   for (const b of blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) for (const w of l.words || []) {
@@ -154,7 +154,7 @@ function score(blocks) {
   return s;
 }
 
-/** La photo tournée d'un quart de tour (dir = 1 : sens des aiguilles d'une montre, -1 : l'inverse). */
+/** The photo rotated by a quarter turn (dir = 1: clockwise, -1: the other way). */
 function turned(canvas, dir) {
   const c = document.createElement("canvas");
   c.width = canvas.height; c.height = canvas.width;
@@ -165,7 +165,7 @@ function turned(canvas, dir) {
   return c;
 }
 
-/** Lit le texte d'une photo. onProgress(0..1) suit l'avancement. */
+/** Reads the text of a photo. onProgress(0..1) follows the progress. */
 export async function readPhoto(file, lang = "fr", onProgress = () => {}) {
   onProgress(0);
   const [{ default: Tesseract }, image] = await Promise.all([import(`${OCR_BASE}/tesseract.esm.min.js`), prepare(file)]);
@@ -175,14 +175,14 @@ export async function readPhoto(file, lang = "fr", onProgress = () => {}) {
     langPath: `${OCR_BASE}/lang`,
     workerBlobURL: false,
     logger: (m) => {
-      // Chargement du moteur, puis lecture de la page : deux moitiés de la barre.
+      // Loading the engine, then reading the page: two halves of the bar.
       if (m.status === "recognizing text") onProgress(0.5 + m.progress / 2);
       else if (typeof m.progress === "number") onProgress(Math.min(0.5, m.progress / 2));
     },
   });
   try {
     let { data } = await worker.recognize(image, {}, { text: true, blocks: true });
-    // Peu de mots sûrs : la page est peut-être de travers (photo prise en paysage). On essaie tournée d'un quart de tour.
+    // Few reliable words: the page may be sideways (photo taken in landscape). We try it rotated by a quarter turn.
     const words = (data.blocks || []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words)));
     const sure = words.filter((w) => w.confidence >= 80 && ((w.text || "").match(/\p{L}/gu) || []).length >= 3).length;
     if (sure < Math.max(5, words.length * 0.4)) {

@@ -1,4 +1,4 @@
-/* Missions : contenu à jouer, parcours, tables, lecture, vérification avant l'enregistrement. */
+/* Missions: content to play, paths, tables, reading, checks before saving. */
 import { cleanText, readPages } from "../public/js/sentence.js";
 import { phraseVersions } from "./audio.js";
 import { batched } from "./batched.js";
@@ -14,7 +14,7 @@ import { liveWordIds, materialize, wordOut } from "./words.js";
 
 const MAX_SESSIONS = 2000;
 
-/** Les missions du guide : liste, création, changement, partie jouée depuis son espace. */
+/** The guide's missions: list, creation, change, game played from their area. */
 export async function sessionsRoute(request, seg, m, env, parent) {
   const db = env.DB;
   const pid = parent.id;
@@ -23,14 +23,14 @@ export async function sessionsRoute(request, seg, m, env, parent) {
       `SELECT s.id, s.child_id, s.name, s.mode, s.level, s.review, s.article, s.kind, s.config, s.word_ids, s.due_on, s.group_id, s.created_at,
          ${PLAYS} AS plays
        FROM sessions s WHERE s.parent_id = ? ORDER BY s.created_at DESC`).bind(pid).all();
-    const live = await liveWordIds(db, pid, results); // ignore les mots supprimés
+    const live = await liveWordIds(db, pid, results); // ignores deleted words
     const paths = batched(db);
     return json(await Promise.all(results.map(async (s) => ({ ...s, config: JSON.parse(s.config || "{}"), word_ids: JSON.parse(s.word_ids || "[]").filter((id) => live.has(id)),
       path: s.kind === "path" ? await pathInfo(paths, { ...s, parent_id: pid }) : null }))));
   }
   if (seg.length === 1 && m === "POST") {
     const b = await body(request);
-    // Plusieurs enfants : la même mission pour chacun, créée en une fois.
+    // Several children: the same mission for each, created in one go.
     const kids = Array.isArray(b.child_ids) && b.child_ids.length ? await ownChildren(db, pid, b.child_ids) : null;
     const v = await validSession(db, parent, kids ? { ...b, child_id: kids[0] } : b);
     const all = kids || [v.child_id];
@@ -50,7 +50,7 @@ export async function sessionsRoute(request, seg, m, env, parent) {
     if (b.group === true && s.group_id) {
       const taken = v.child_id !== s.child_id && await db.prepare("SELECT id FROM sessions WHERE group_id = ? AND parent_id = ? AND child_id = ?").bind(s.group_id, pid, v.child_id).first();
       if (taken) fail(400, "Cet enfant a déjà cette mission");
-      // Les missions des autres enfants changent aussi. Dans un texte à lire, chacun garde sa mise en forme, avec seulement ce qui vient de changer.
+      // The other children's missions change too. In a text to read, each keeps their own layout, with only what has just changed.
       const config = JSON.stringify(v.config);
       const read = v.kind === "read" && s.kind === "read";
       const old = read ? readFormat(JSON.parse(s.config || "{}").format) : {};
@@ -64,14 +64,14 @@ export async function sessionsRoute(request, seg, m, env, parent) {
       if (s.kind === "read") await dropUnusedVoices(db, pid);
       return json({ ok: true });
     }
-    // Changée pour un seul enfant : elle ne suit plus celles des autres (group_id).
+    // Changed for a single child: it no longer follows the others' (group_id).
     await db.prepare("UPDATE sessions SET group_id = NULL, child_id = ?, name = ?, mode = ?, level = ?, review = ?, article = ?, kind = ?, config = ?, word_ids = ?, due_on = ? WHERE id = ?")
-      .bind(v.child_id, v.name, v.mode, v.level, v.review, v.article, v.kind, JSON.stringify(v.config), JSON.stringify(v.word_ids), v.due_on === undefined ? s.due_on : v.due_on, s.id).run(); // sans date dans la demande : la date reste
+      .bind(v.child_id, v.name, v.mode, v.level, v.review, v.article, v.kind, JSON.stringify(v.config), JSON.stringify(v.word_ids), v.due_on === undefined ? s.due_on : v.due_on, s.id).run(); // no date in the request: the date stays
     if (s.kind === "read") await dropUnusedVoices(db, pid);
     return json({ ok: true });
   }
   if (seg.length === 2 && m === "DELETE") {
-    // Les résultats par mot et les ressentis sont gardés pour les statistiques de l'enfant.
+    // The results per word and the feelings are kept for the child's statistics.
     if (s.group_id && new URL(request.url).searchParams.get("group") === "1") await db.prepare("DELETE FROM sessions WHERE group_id = ? AND parent_id = ?").bind(s.group_id, pid).run();
     else await db.prepare("DELETE FROM sessions WHERE id = ?").bind(s.id).run();
     if (s.kind === "read") await dropUnusedVoices(db, pid);
@@ -83,37 +83,37 @@ export async function sessionsRoute(request, seg, m, env, parent) {
 }
 
 // ---------------------------------------------------------------------------
-// Jeu : contenu d'une session, résultats, ressenti (partagés parent / enfant)
+// Game: a session's content, results, feelings (shared by guide / child)
 // ---------------------------------------------------------------------------
-/** Taille d'une série : le résumé arrive tous les SERIES mots (et à la fin). */
+/** Size of a set: the summary comes every SERIES words (and at the end). */
 const SERIES = 10;
 
 // ---------------------------------------------------------------------------
-// Parcours : plusieurs étapes sur la même liste de mots, enchaînées dans la même séance
+// Path: several steps on the same list of words, one after the other in the same sitting
 // ---------------------------------------------------------------------------
-/** Activités possibles pour une étape de parcours (jamais les tables : on ne mélange pas mots et calcul). */
+/** Activities possible for a path's step (never tables: words and sums are not mixed). */
 const STEP_KINDS = ["choose", "syllables", "missing", "spell", "write"];
 const MAX_STEPS = 4;
-/** Étapes d'une mission : celles d'un parcours, ou null pour une mission simple. */
+/** A mission's steps: those of a path, or null for a simple mission. */
 export function pathSteps(s) {
-  if (Array.isArray(s.steps)) return s.steps.length > 1 ? s.steps : null; // mission du jour
+  if (Array.isArray(s.steps)) return s.steps.length > 1 ? s.steps : null; // today's mission
   if (s.kind !== "path") return null;
   try { const st = JSON.parse(s.config || "{}").steps; return Array.isArray(st) && st.length ? st : null; } catch (_) { return null; }
 }
 
-/** Le numéro d'étape demandé (?step=2), ou 0. */
+/** The step number asked for (?step=2), or 0. */
 export const stepParam = (request) => Number(new URL(request.url).searchParams.get("step")) | 0;
 
-/** ~ minuit à Paris (2 h UTC) : le dernier passé, pas celui à venir (entre 0 h et 2 h UTC, ce serait demain). */
+/** ~ midnight in Paris (2 am UTC): the last one gone by, not the one to come (between 0 and 2 am UTC, it would be tomorrow). */
 export const startOfDay = (t) => { const d = new Date(t); d.setUTCHours(2, 0, 0, 0); return d.getTime() > t ? d.getTime() - 86400000 : d.getTime(); };
 
 /**
- * Où en est l'enfant dans un parcours : la dernière partie, et l'étape à jouer.
- * Une étape jouée jusqu'au bout ouvre la suivante ; une étape commencée se reprend ; un parcours fini recommence à l'étape 1.
+ * Where the child is in a path: the last game, and the step to play.
+ * A step played to the end opens the next one; a step started is resumed; a finished path starts again at step 1.
  */
 async function pathProgress(db, s, steps) {
-  const since = s.daily ? startOfDay(Date.now()) : 0; // la mission du jour change chaque jour
-  // « + » choisit l'index : les réponses de la mission, ou celles de l'enfant depuis ce matin (« daily » sert à tous les enfants).
+  const since = s.daily ? startOfDay(Date.now()) : 0; // today's mission changes every day
+  // "+" picks the index: the mission's answers, or the child's since this morning ("daily" is used by all the children).
   const mine = s.daily ? "child_id = ? AND +session_id = ?" : "+child_id = ? AND session_id = ?";
   const last = await db.prepare(
     `SELECT play_id, MAX(step) AS step FROM word_results WHERE ${mine} AND created_at >= ? AND step IS NOT NULL
@@ -124,25 +124,25 @@ async function pathProgress(db, s, steps) {
     .bind(s.child_id, s.id, since, last.play_id, k).first();
   const ids = steps[k - 1].word_ids || JSON.parse(s.word_ids || "[]");
   const live = await db.prepare("SELECT COUNT(*) AS n FROM words WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))")
-    .bind(s.parent_id, JSON.stringify(ids)).first(); // mots supprimés depuis : ils ne comptent plus
+    .bind(s.parent_id, JSON.stringify(ids)).first(); // words deleted since: they no longer count
   const expected = live.n;
   const complete = done.n >= expected;
   if (complete && k >= steps.length) return { next: 1, play_id: null };
   return { next: complete ? k + 1 : k, play_id: last.play_id };
 }
 
-/** Pour la carte d'une mission : ses étapes et celle à jouer (null pour une mission simple). */
+/** For a mission's card: its steps and the one to play (null for a simple mission). */
 export async function pathInfo(db, s) {
   const steps = pathSteps(s);
   if (!steps) return null;
   return { step: (await pathProgress(db, s, steps)).next, total: steps.length, steps: steps.map((st) => st.kind) };
 }
 
-/** La mission telle qu'on la joue à l'étape n d'un parcours. */
-/** Temps d'affichage du mot montré avant l'exercice, en secondes. 0 : il reste jusqu'à ce que l'enfant touche le bouton. */
+/** The mission as played at step n of a path. */
+/** How long the word is shown before the exercise, in seconds. 0: it stays until the child taps the button. */
 const MODEL_TIMES = [0, 3, 5, 10];
 const modelTime = (v) => (MODEL_TIMES.includes(Number(v)) ? Number(v) : 0);
-/** Syllabes à assembler : nombre de mots au plus par écran (3 par défaut). */
+/** Syllables to put together: number of words at most per screen (3 by default). */
 const SYL_MAX = [2, 3, 4, 5];
 const sylMax = (v) => (SYL_MAX.includes(Number(v)) ? Number(v) : 3);
 
@@ -151,7 +151,7 @@ export function stepSession(s, steps, n) {
   return { ...s, kind: st.kind, level: st.level || s.level, word_ids: st.word_ids ? JSON.stringify(st.word_ids) : s.word_ids };
 }
 
-/** Contenu d'une mission ; pour un parcours, celui d'une étape (demandée, ou celle où en est l'enfant). */
+/** A mission's content; for a path, that of one step (the one asked for, or where the child is). */
 export async function sessionPayload(db, s, wordsBase = "/api/words", step = 0) {
   const steps = pathSteps(s);
   if (!steps) return stepPayload(db, s, wordsBase);
@@ -177,44 +177,44 @@ async function stepPayload(db, s, wordsBase = "/api/words") {
     const byId = new Map(results.map((w) => [w.id, wordOut(w)]));
     for (const id of ids) if (byId.has(id)) words.push(byId.get(id));
   }
-  // Une longue session est découpée en séries, avec un résumé après chacune.
+  // A long session is split into sets, with a summary after each one.
   const lists = [];
   const n = Math.ceil(words.length / SERIES);
   for (let k = 0; k < n; k++) {
-    // Séries équilibrées (ex. 23 mots -> 8 + 8 + 7) plutôt qu'une petite série à la fin.
+    // Balanced sets (e.g. 23 words -> 8 + 8 + 7) rather than a small set at the end.
     const from = Math.round((k * words.length) / n), to = Math.round(((k + 1) * words.length) / n);
     lists.push({ id: `part-${k + 1}`, name: n > 1 ? `${s.name} · série ${k + 1}/${n}` : s.name, words: words.slice(from, to) });
   }
-  // Les mots ratés reviennent dans la « Mission du jour » (boîtes de révision), plus en fin de mission.
+  // Missed words come back in "Today's mission" (review boxes), no longer at the end of the mission.
   const config = JSON.parse(s.config || "{}");
-  // Anciennes missions : le réglage était sur l'enfant, on le garde tant que la mission n'est pas modifiée.
+  // Old missions: the setting was on the child, we keep it as long as the mission is not changed.
   let showModel = config.show_model;
   if (showModel === undefined && childRow) { try { showModel = !!JSON.parse(childRow.settings || "{}").show_model; } catch (_) { showModel = false; } }
   return { id: s.id, name: s.name, mode: s.mode, level: s.level, kind, article: !!s.article, show_model: ["spell", "missing", "choose", "syllables"].includes(kind) && !!showModel,
     model_time: modelTime(config.model_time),
-    // Syllabes : nombre de mots au plus sur un même écran.
+    // Syllables: number of words at most on one screen.
     syl_max: sylMax(config.syl_max),
     mult_mode: isSums(kind) && ["type", "build"].includes(config.mult_mode) ? config.mult_mode : "choose",
-    // Chaque calcul passe par ces façons de jouer, l'une après l'autre : construire, trouver parmi 3, écrire.
+    // Each sum goes through these ways to play, one after the other: build, pick out of 3, write.
     mult_steps: isSums(kind) ? multSteps(config) : null,
-    // 4 × 3 : 4 groupes de 3 objets (par défaut), ou 3 groupes de 4 selon ce qu'on fait en classe.
+    // 4 × 3: 4 groups of 3 objects (by default), or 3 groups of 4 depending on what is done in class.
     mult_order: config.mult_order === "items" ? "items" : "groups",
-    // Lecture : le texte, sa mise en forme et la voix du guide pour chaque page enregistrée.
+    // Reading: the text, its layout and the guide's voice for each recorded page.
     read: kind === "read" ? await readOut(db, pid, config, wordsBase) : null,
     child: childRow ? childOut(childRow) : null, lists, words_base: wordsBase,
     phrases: await phraseVersions(db, pid), phrases_base: wordsBase.replace(/words$/, "phrases") };
 }
 
 // ---------------------------------------------------------------------------
-// Types de mission, tables de multiplication, autocollants
+// Mission types, times tables, stickers
 // ---------------------------------------------------------------------------
 const KINDS = ["spell", "missing", "choose", "syllables", "write", "order", "homophones", "mult", "calc", "path", "read"];
 
 // ---------------------------------------------------------------------------
-// Lecture d'un texte : le guide colle (ou scanne) un texte, l'app le met en forme pour l'enfant.
+// Reading a text: the guide pastes (or scans) a text, the app lays it out for the child.
 // ---------------------------------------------------------------------------
 const MAX_READ_TEXT = 6000;
-/** Mise en forme du texte, avec des valeurs connues seulement (le texte est affiché tel quel, sans HTML). */
+/** The text's layout, with known values only (the text is displayed as is, without HTML). */
 function readFormat(f) {
   const o = typeof f === "object" && f ? f : {};
   const pick = (k, allowed, def) => (allowed.includes(o[k]) ? o[k] : def);
@@ -232,12 +232,12 @@ function readFormat(f) {
     chunk: pick("chunk", ["all", "para", "sentence"], "para"),
   };
 }
-/** Le texte tel que l'app le reçoit, avec les voix du guide (page → version). */
+/** The text as the app receives it, with the guide's voices (page → version). */
 async function readOut(db, pid, config, wordsBase) {
   const text = String(config.text || ""), format = readFormat(config.format);
   return { text, lang: config.lang === "en" ? "en" : "fr", format, voices: await pageVoices(db, pid, readPages(text, format.chunk)), voices_base: wordsBase.replace(/words$/, "read-voices") };
 }
-/** Le texte à lire, nettoyé et vérifié. */
+/** The text to read, cleaned and checked. */
 function readText(v) {
   const text = cleanText(v);
   if (!text) fail(400, "Colle ou scanne un texte à lire");
@@ -245,7 +245,7 @@ function readText(v) {
   return text;
 }
 
-/** « À faire pour » : une date AAAA-MM-JJ qui existe, null pour l'enlever, undefined si la demande n'en parle pas. */
+/** Due date: a YYYY-MM-DD date that exists, null to remove it, undefined if the request does not mention it. */
 function dueDate(v) {
   if (v === undefined) return undefined;
   if (v === null || v === "") return null;
@@ -254,11 +254,11 @@ function dueDate(v) {
   return v;
 }
 
-/** Niveau connu, ou « normal ». Écrire le mot, ranger une phrase et choisir un homophone n'ont pas de niveau avancé. */
+/** Known level, or "normal". Writing the word, ordering a sentence and choosing a homophone have no advanced level. */
 const levelOf = (kind, level) => ((["write", "order", "homophones"].includes(kind) ? ["help", "normal"] : ["help", "normal", "advanced"]).includes(level) ? level : "normal");
 
 const MAX_CHILDREN = 100;
-/** Les enfants choisis, sans doublon ; tous doivent être au guide. */
+/** The chosen children, without duplicates; all must belong to the guide. */
 async function ownChildren(db, pid, list) {
   if (!list.every((id) => typeof id === "string")) fail(400, "Enfant introuvable");
   const ids = [...new Set(list)];
@@ -267,7 +267,7 @@ async function ownChildren(db, pid, list) {
   if (results.length !== ids.length) fail(400, "Enfant introuvable");
   return ids;
 }
-/** Texte à lire : chaque enfant peut avoir sa mise en forme (formats : enfant → mise en forme). */
+/** Text to read: each child can have their own layout (formats: child → layout). */
 const configFor = (v, formats, child) => (v.kind === "read" && formats && typeof formats === "object" && Object.hasOwn(formats, child) ? { ...v.config, format: readFormat(formats[child]) } : v.config);
 
 async function validSession(db, parent, b) {
@@ -289,17 +289,17 @@ async function validSession(db, parent, b) {
   } else {
     ids = Array.isArray(b.word_ids) ? [...new Set(b.word_ids.map(String))].slice(0, 200) : [];
     if (!ids.length) fail(400, "Choisis au moins un mot");
-    ids = [...new Set(await materialize(db, parent, ids))]; // mots de départ copiés dans le compte
+    ids = [...new Set(await materialize(db, parent, ids))]; // starter words copied into the account
     const owned = await db.prepare("SELECT id, lang FROM words WHERE +parent_id = ? AND id IN (SELECT value FROM json_each(?))").bind(pid, JSON.stringify(ids)).all();
     if (owned.results.length !== ids.length) fail(400, "Mot introuvable");
     if (new Set(owned.results.map((w) => w.lang || "fr")).size > 1) fail(400, "Une mission ne mélange pas les mots français et anglais");
-    // Montrer le mot avant l'exercice : un choix de la mission, avec le temps d'affichage (0 = jusqu'au bouton).
+    // Show the word before the exercise: a choice of the mission, with how long it is shown (0 = until the button).
     config = { show_model: b.config?.show_model === true, model_time: modelTime(b.config?.model_time), syl_max: sylMax(b.config?.syl_max) };
     if (kind === "path") {
-      // Parcours : 2 à 4 étapes, chacune une activité de mots et un niveau.
+      // Path: 2 to 4 steps, each with a word activity and a level.
       const raw = (Array.isArray(b.config?.steps) ? b.config.steps : []).slice(0, MAX_STEPS);
       if (raw.some((st) => !st || !STEP_KINDS.includes(st.kind))) fail(400, "Chaque étape est une activité de mots");
-      // Chaque étape a son niveau ; pour le bon mot parmi 3, il fixe le nombre de mots proposés (2, 3 ou 4).
+      // Each step has its level; for the right word out of 3, it sets the number of words offered (2, 3 or 4).
       const steps = raw.map((st) => ({ kind: st.kind, level: levelOf(st.kind, st.level) }));
       if (steps.length < 2) fail(400, "Un parcours a au moins 2 étapes");
       config.steps = steps;

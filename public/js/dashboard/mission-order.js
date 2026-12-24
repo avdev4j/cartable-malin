@@ -1,4 +1,4 @@
-/* Mission « remettre la phrase en ordre » : les phrases du guide, une par ligne, et les morceaux que l'enfant verra. */
+/* "Put the sentence in order" mission: the guide's sentences, one per line, and the pieces the child will see. */
 import { t } from "../i18n.js";
 import { MAX_PARTS, MAX_SENTENCES, sentenceIssue, sentenceLines, sentenceParts, splitText } from "../sentence.js";
 import { $, el } from "../util.js";
@@ -16,7 +16,7 @@ export function renderSentences() {
   renderSentencePreview();
 }
 
-/** Sous le champ : chaque phrase coupée comme l'enfant la verra, et ce qu'il faut corriger. */
+/** Under the field: each sentence cut as the child will see it, and what needs fixing. */
 function renderSentencePreview() {
   const list = sentenceLines(state.draft.sentences);
   $("session-order-count").textContent = list.length > MAX_SENTENCES ? t("⚠️ 20 phrases au plus : il y en a {n}.", { n: list.length }) : list.length ? plural(list.length, "phrase") : "";
@@ -31,7 +31,7 @@ function renderSentencePreview() {
 export function initSentences() {
   const box = $("session-order-text");
   box.addEventListener("input", () => { state.draft.sentences = box.value; renderSentencePreview(); updateCreateButton(); });
-  // Un texte collé d'un bloc est coupé : une phrase par ligne. S'il a déjà des lignes, on n'y touche pas.
+  // A text pasted as one block is split: one sentence per line. If it already has lines, we leave it alone.
   box.addEventListener("paste", (e) => {
     const text = e.clipboardData ? e.clipboardData.getData("text/plain").trim() : "";
     const cut = splitText(text);

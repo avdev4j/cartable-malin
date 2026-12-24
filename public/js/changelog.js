@@ -1,9 +1,9 @@
-/* Nouveautés de Cartable Malin, affichées dans le QG (#/news). La plus récente en premier.
-   À compléter à chaque mise en ligne qui change quelque chose pour les guides ou les enfants. */
+/* What's new in Cartable Malin, shown in the HQ (#/news). Newest first.
+   Add an entry with every release that changes something for guides or children. */
 import { $, el } from "./util.js";
 import { t, getLang, locale } from "./i18n.js";
 
-/* Chaque entrée peut avoir sa version anglaise (en : { title, items }). Sans elle, l'entrée reste en français. */
+/* Each entry can have its English version (en: { title, items }). Without it, the entry stays in French. */
 export const CHANGELOG = [
   {
     date: "2026-12-24",
@@ -909,18 +909,18 @@ export const CHANGELOG = [
 const SEEN_KEY = "cm-news-seen";
 const latest = () => CHANGELOG.length + ":" + CHANGELOG[0].date;
 
-/** Point sur le lien « Nouveautés » tant que la dernière n'a pas été vue sur cet appareil. */
+/** Dot on the "What's new" link until the latest entry has been seen on this device. */
 export function markNewsLink() {
   let seen = null;
-  try { seen = localStorage.getItem(SEEN_KEY); } catch (_) { /* navigation privée */ }
+  try { seen = localStorage.getItem(SEEN_KEY); } catch (_) { /* private browsing */ }
   $("news-link").classList.toggle("unseen", seen !== latest());
 }
 
 export function renderNews() {
-  try { localStorage.setItem(SEEN_KEY, latest()); } catch (_) { /* navigation privée */ }
+  try { localStorage.setItem(SEEN_KEY, latest()); } catch (_) { /* private browsing */ }
   markNewsLink();
   const fmt = (d) => new Date(d + "T12:00:00").toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" });
-  // Les anciennes nouveautés n'existent qu'en français : elles gardent leur langue (attribut lang pour la lecture d'écran).
+  // Older news only exists in French: it keeps its language (lang attribute for screen readers).
   const entry = (c) => (getLang() !== "fr" && c[getLang()]) ? { ...c, ...c[getLang()], lang: getLang() } : { ...c, lang: "fr" };
   $("news-body").replaceChildren(el("div", { className: "card" },
     el("h2", { textContent: t("🆕 Nouveautés") }),

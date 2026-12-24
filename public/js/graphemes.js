@@ -1,32 +1,32 @@
-/* Sons en blocs : découpe d'un mot en graphèmes, les lettres qui font un son ensemble (« ou », « ch », « eau »).
-   Chaque graphème reçoit un son simple (« ou », « an », « è »…), qui sert à colorer le son travaillé dans la mission.
-   Ce sont des règles d'école, pas un dictionnaire : quelques mots sortent du lot (« chorale », « femme »).
-   Fichier partagé par la page et les tests. */
+/* Sound blocks: splits a word into graphemes, the letters that make one sound together (« ou », « ch », « eau »).
+   Each grapheme gets a simple sound (« ou », « an », « è »…), used to colour the sound practised in the mission.
+   These are school rules, not a dictionary: a few words are exceptions (« chorale », « femme »).
+   File shared by the page and the tests. */
 
 const LETTER = /\p{L}/u;
 const isLetter = (ch) => LETTER.test(ch);
 const lower = (ch) => ch.toLocaleLowerCase("fr-FR");
 
 // ---------------------------------------------------------------------------
-// Français
+// French
 // ---------------------------------------------------------------------------
 const FR_VOWELS = "aeiouyàâäéèêëîïôöùûüœæ";
 const isV = (c) => !!c && FR_VOWELS.includes(c);
 const VOWEL_SOUNDS = new Set(["a", "e", "é", "è", "i", "o", "u", "ou", "on", "an", "in", "oin", "eu", "wa"]);
-const SOFT = "eéèêëiîïy"; // c et g deviennent « s » et « j » devant ces lettres
-// Groupes de consonnes qui commencent une syllabe : « e » devant eux reste un « e » (« le-vrier », « se-cret »).
+const SOFT = "eéèêëiîïy"; // c and g become « s » and « j » before these letters
+// Groups of consonants that start a syllable: an « e » before them stays an « e » (« le-vrier », « se-cret »).
 const ONSETS = new Set(["bl", "br", "cl", "cr", "dr", "fl", "fr", "gl", "gr", "pl", "pr", "tr", "vr", "ch", "ph", "th", "gn"]);
-// Mots où « ill » se lit « il » : « i » puis « ll ».
+// Words where « ill » is read « il »: « i » then « ll ».
 const ILL_AS_IL = /^(ville|villes|village|villages|mille|milles|million|millions|milliard|milliards|tranquille|tranquilles|lille)$/;
 
-/** Découpe d'un mot français (lettres en minuscules) : [{ start, end, sound }] (positions dans le mot, fin incluse). */
+/** Splits a French word (lowercase letters): [{ start, end, sound }] (positions in the word, end included). */
 function frenchUnits(w, mute) {
   const units = [];
   const c = (k) => w[k] || "";
   const at = (k, s) => w.startsWith(s, k) && ![...Array(s.length).keys()].some((d) => mute(k + d));
-  // « an », « on », « in »… se lisent en un son si la lettre d'après n'est ni une voyelle, ni un autre n ou m.
+  // « an », « on », « in »… are read as one sound if the next letter is neither a vowel, nor another n or m.
   const nasal = (k) => !isV(c(k)) && c(k) !== "n" && c(k) !== "m" && c(k) !== "h";
-  // « ai », « ei », « oui »… : le « i » reste libre s'il commence « ill » ou « il » final (« paille », « soleil »).
+  // « ai », « ei », « oui »…: the « i » stays free if it starts « ill » or a final « il » (« paille », « soleil »).
   const iTaken = (k) => w.startsWith("ill", k) || (w.startsWith("il", k) && k + 2 === w.length);
   let i = 0;
   const push = (len, sound) => { units.push({ start: i, end: i + len - 1, sound }); i += len; };
@@ -34,15 +34,15 @@ function frenchUnits(w, mute) {
     if (mute(i)) { push(1, ""); continue; }
     const x = c(i);
     const prev = units.length ? w[units[units.length - 1].end] : "";
-    // --- « ill » et « il » (le son « ill ») ---
+    // --- « ill » and « il » (the « ill » sound) ---
     if (x === "i" && at(i, "ill") && !ILL_AS_IL.test(w)) { push(3, "ill"); continue; }
     if (x === "i" && at(i, "il") && i + 2 === w.length && isV(prev)) { push(2, "ill"); continue; }
-    // --- Voyelles de trois lettres ---
+    // --- Three-letter vowels ---
     if (at(i, "eau")) { push(3, "o"); continue; }
     if (at(i, "oeu") || at(i, "œu")) { push(at(i, "oeu") ? 3 : 2, "eu"); continue; }
     if ((at(i, "ain") || at(i, "aim") || at(i, "ein") || at(i, "eim")) && nasal(i + 3)) { push(3, "in"); continue; }
     if (at(i, "oin") && nasal(i + 3)) { push(3, "oin"); continue; }
-    // --- Voyelles de deux lettres ---
+    // --- Two-letter vowels ---
     if (at(i, "ou") || at(i, "où") || at(i, "oû")) { push(2, "ou"); continue; }
     if ((at(i, "oi") || at(i, "oî")) && !iTaken(i + 1)) { push(2, "wa"); continue; }
     if (at(i, "oy")) { push(2, "wa"); continue; }
@@ -52,7 +52,7 @@ function frenchUnits(w, mute) {
     if (at(i, "œ")) { push(1, "eu"); continue; }
     if ((at(i, "an") || at(i, "am")) && nasal(i + 2)) { push(2, "an"); continue; }
     if ((at(i, "en") || at(i, "em")) && nasal(i + 2)) {
-      // « chien », « moyen », « européen » : « en » après i, y ou é se lit « in ».
+      // « chien », « moyen », « européen »: « en » after i, y or é is read « in ».
       const sound = at(i, "en") && "iyé".includes(prev) && prev ? "in" : "an";
       push(2, sound); continue;
     }
@@ -60,15 +60,15 @@ function frenchUnits(w, mute) {
     if ((at(i, "in") || at(i, "im") || at(i, "yn") || at(i, "ym")) && nasal(i + 2)) { push(2, "in"); continue; }
     if ((at(i, "un") || at(i, "um")) && nasal(i + 2)) { push(2, "in"); continue; }
     if (at(i, "ez") && i + 2 === w.length) { push(2, "é"); continue; }
-    // --- Voyelles d'une lettre ---
+    // --- One-letter vowels ---
     if (x === "é") { push(1, "é"); continue; }
     if ("èêë".includes(x)) { push(1, "è"); continue; }
     if (x === "e") {
       let k = i + 1;
       while (k < w.length && mute(k)) k++;
       if (k === w.length) {
-        // « pie(d) », « ne(z) », « e(t) » : un « e » suivi de consonnes muettes se lit « é » ; tout seul à la fin, il est muet.
-        // Mais « ils chante(nt) », « des pomme(s) » : le « e » reste muet.
+        // « pie(d) », « ne(z) », « e(t) »: an « e » followed by silent consonants is read « é »; alone at the end, it is silent.
+        // But « ils chante(nt) », « des pomme(s) »: the « e » stays silent.
         const after = w.slice(i + 1);
         if (!after && !units.some((u) => VOWEL_SOUNDS.has(u.sound))) { push(1, "e"); continue; } // « le », « je », « que »
         push(1, after && !/^(s|es|nt|ent)$/.test(after) && /[^e]/.test(after) ? "é" : ""); continue;
@@ -83,7 +83,7 @@ function frenchUnits(w, mute) {
     if ("iîïy".includes(x)) { push(1, "i"); continue; }
     if ("oôö".includes(x)) { push(1, "o"); continue; }
     if ("uûüù".includes(x)) { push(1, "u"); continue; }
-    // --- Consonnes ---
+    // --- Consonants ---
     if (at(i, "ch")) { push(2, "ch"); continue; }
     if (at(i, "ph")) { push(2, "f"); continue; }
     if (at(i, "th")) { push(2, "t"); continue; }
@@ -108,7 +108,7 @@ function frenchUnits(w, mute) {
 }
 
 // ---------------------------------------------------------------------------
-// Anglais (phonics des classes anglaises)
+// English (phonics as taught in English schools)
 // ---------------------------------------------------------------------------
 const EN_PATTERNS = [
   ["tch", "ch"], ["igh", "igh"], ["dge", "j"], ["air", "air"], ["ear", "ear"], ["eer", "ear"],
@@ -127,8 +127,8 @@ function englishUnits(w, mute) {
     if (p) { units.push({ start: i, end: i + p[0].length - 1, sound: p[1] }); i += p[0].length; continue; }
     const x = w[i];
     if (x === w[i + 1] && "bdfglmnprstz".includes(x) && free(i, 2)) { units.push({ start: i, end: i + 1, sound: x }); i += 2; continue; }
-    // « e » final après une consonne (« cake ») : il ne se lit pas.
-    // Mais « he », « she », « the » : sans autre voyelle avant, il se lit.
+    // Final "e" after a consonant ("cake"): it is not sounded.
+    // But "he", "she", "the": with no other vowel before, it is sounded.
     const sound = x === "e" && i === w.length - 1 && i > 1 && !"aeiou".includes(w[i - 1]) && /[aeiouy]/.test(w.slice(0, i - 1)) ? "" : x;
     units.push({ start: i, end: i, sound });
     i++;
@@ -137,14 +137,14 @@ function englishUnits(w, mute) {
 }
 
 // ---------------------------------------------------------------------------
-// Découpe d'un texte entier (« la poule », « l'oiseau »)
+// Splitting a whole text (« la poule », « l'oiseau »)
 // ---------------------------------------------------------------------------
 /**
- * Graphèmes d'un texte. Renvoie { unit, units } :
- * - units : [{ start, end, text, sound }], positions en caractères du texte (fin incluse) ;
- * - unit : pour chaque caractère, le numéro de son graphème (-1 hors lettres).
- * silent : positions des lettres muettes (chacune est un graphème à part, sans son).
- * joins : découpe corrigée par l'adulte, les positions des lettres reliées à la suivante (null : découpe automatique).
+ * Graphemes of a text. Returns { unit, units }:
+ * - units: [{ start, end, text, sound }], positions in characters of the text (end included);
+ * - unit: for each character, the number of its grapheme (-1 outside letters).
+ * silent: positions of the silent letters (each is a separate grapheme, with no sound).
+ * joins: split corrected by the adult, the positions of the letters joined to the next one (null: automatic split).
  */
 export function graphemes(text, lang = "fr", silent = [], joins = null) {
   if (Array.isArray(joins)) return manualGraphemes(text, lang, silent, joins);
@@ -170,14 +170,14 @@ export function graphemes(text, lang = "fr", silent = [], joins = null) {
   return { unit, units };
 }
 
-/** Découpe corrigée : les blocs suivent les lettres reliées ; le son d'un bloc est celui que les règles lui donnent seul. */
+/** Corrected split: the blocks follow the joined letters; a block's sound is the one the rules give it on its own. */
 function manualGraphemes(text, lang, silent, joins) {
   const chars = Array.from(String(text || ""));
   const unit = new Array(chars.length).fill(-1);
   const units = [];
   const linked = new Set(joins);
   const mutes = new Set(silent || []);
-  // Un bloc que la découpe automatique avait aussi garde son son (lu dans le mot) ; sinon, son son tout seul.
+  // A block that the automatic split also had keeps its sound (read within the word); otherwise, its sound on its own.
   const auto = new Map(graphemes(text, lang, silent).units.map((u) => [`${u.start}-${u.end}`, u.sound]));
   for (let i = 0; i < chars.length; i++) {
     if (!isLetter(chars[i])) continue;
@@ -195,7 +195,7 @@ function manualGraphemes(text, lang, silent, joins) {
   return { unit, units };
 }
 
-/** Lettres reliées à la suivante dans une découpe (pour partir de la découpe automatique et la corriger). */
+/** Letters joined to the next one in a split (to start from the automatic split and correct it). */
 export function joinsOf(units) {
   const out = [];
   for (const u of units) for (let k = u.start; k < u.end; k++) out.push(k);
@@ -203,7 +203,7 @@ export function joinsOf(units) {
 }
 
 // ---------------------------------------------------------------------------
-// Son travaillé dans la mission (d'après les tags « son ou », « sound sh »…)
+// Sound practised in the mission (from the tags « son ou », "sound sh"…)
 // ---------------------------------------------------------------------------
 const FR_TARGETS = {
   "son ou": ["ou"], "son on": ["on"], "son an/en": ["an"], "son an": ["an"], "son en": ["an"], "son in": ["in", "oin"],
@@ -218,7 +218,7 @@ const EN_TARGETS = {
 };
 const tagKey = (t) => String(t || "").normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
 
-/** Sons à colorer pour une liste de mots : le tag de son que porte au moins la moitié des mots. [] s'il n'y en a pas. */
+/** Sounds to colour for a list of words: the sound tag carried by at least half of the words. [] if there is none. */
 export function targetSounds(words) {
   const list = (words || []).filter((w) => w && Array.isArray(w.tags));
   if (!list.length) return [];
