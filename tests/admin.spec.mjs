@@ -150,6 +150,8 @@ test("les confirmations s'ouvrent dans une fenêtre de l'app : Annuler ne fait r
   await loginAdmin(page);
   await page.goto("/#/admin");
   await page.fill("#admin-q", email);
+  // La ligne est déjà là avant la recherche : attendre le résultat, sinon la liste se refait pendant le clic, qui est perdu.
+  await expect(page.locator("#admin-count")).toHaveText("1 guide trouvé");
   const row = page.locator(".admin-guides .row", { hasText: email });
   await expect(row).toHaveCount(1);
   await row.getByText("Supprimer").click();
