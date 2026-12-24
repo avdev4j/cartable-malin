@@ -679,7 +679,9 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 .tag-form input { width: 150px; padding: 6px 10px; border-radius: 12px; border: 2px solid #e6e4f5; font-size: 15px; }
 .tag-bar { margin: 8px 0; }
 .tag-choice small { color: var(--muted); }
-.bulk-row { margin: 6px 0; }
+/* On a phone, the button goes below the field, which keeps room to type. */
+.bulk-row { margin: 6px 0; flex-wrap: wrap; }
+.bulk-row input { flex: 1 1 220px; }
 #bank-more { align-self: center; margin-top: 8px; }
 /* Bouton « Enregistrer ma voix » : de l'air sous son ombre, pour ne pas toucher la carte du premier mot. */
 #bank-record { display: block; max-width: 100%; margin: 4px 0 18px; }
