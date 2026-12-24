@@ -16,7 +16,6 @@
   --yellow: #ffd32a;
   --tile: #ffffff;
   --tile-border: #6c5ce7;
-  --silent: #e4e5eb;
   --silent-ink: #555869;
   --silent-bg: repeating-linear-gradient(135deg, #e4e5eb 0 5px, #f3f4f7 5px 10px);
   --tile-size: 72px;
@@ -201,7 +200,6 @@ h2 { margin: 0 0 12px; font-size: calc(22px * var(--ui-scale) * var(--ui-fit, 1)
   animation: pulse 2s ease-in-out infinite;
 }
 .btn-listen:active:not(:disabled) { box-shadow: 0 1px 0 #0890b3; }
-.btn-slow { width: 80px; height: 80px; font-size: 38px; align-self: flex-end; background: #a29bfe; box-shadow: 0 6px 0 #7f76e8; animation: none; }
 .btn-listen.speaking { animation: wiggle .4s ease-in-out infinite; }
 
 .slots {
@@ -389,8 +387,6 @@ h2 { margin: 0 0 12px; font-size: calc(22px * var(--ui-scale) * var(--ui-fit, 1)
 }
 .pick small { color: var(--muted); }
 .pick.active { border-color: var(--purple); background: #f1efff; }
-.pick-num { width: 28px; height: 28px; border-radius: 50%; background: #e6e4f5; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
-.pick.active .pick-num { background: var(--purple); color: #fff; }
 
 .child-block { background: #fff; border-radius: 24px; padding: 16px 20px; box-shadow: 0 6px 0 rgba(108, 92, 231, .18); }
 .child-block h3 { margin: 0 0 10px; font-size: 22px; display: flex; align-items: center; gap: 6px; }
@@ -432,8 +428,6 @@ h2 { margin: 0 0 12px; font-size: calc(22px * var(--ui-scale) * var(--ui-fit, 1)
 }
 .filter:focus { border-color: var(--purple); }
 .word-meta { font-size: 13px; color: var(--muted); margin-left: 6px; font-family: var(--font-letters); }
-.suggest-box { margin-top: 12px; padding: 12px; background: #fff8ec; border-radius: 16px; }
-.suggest-title { margin: 0 0 8px; font-weight: 700; font-size: 15px; }
 .suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
 .suggestion {
   font-family: var(--font-letters); font-size: 20px; padding: 6px 14px; border-radius: 999px;
@@ -655,19 +649,6 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 .access-box .add-row input { min-width: 0; flex: 1 1 140px; }
 .access-code { max-width: 100%; overflow-wrap: anywhere; }
 
-/* Idées de mots */
-.ideas-slot { margin: 10px 0; }
-.btn-ideas { background: #fff3c4; color: var(--ink); box-shadow: 0 4px 0 #e9cf6b; }
-.ideas { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 18px; background: #fffbea; border: 2px solid #f6e7a8; }
-.ideas .btn-ideas { align-self: flex-start; }
-.ideas-kind { display: flex; flex-direction: column; gap: 6px; }
-.ideas-kind-title { font-weight: 700; font-size: 15px; color: #7a6a2a; }
-.ideas-words { display: flex; flex-direction: column; gap: 8px; }
-.ideas-words .btn-go { align-self: flex-start; }
-.suggestion.idea { font-family: var(--font-letters); font-size: 18px; }
-.suggestion.idea .idea-silent { color: var(--silent-ink); text-decoration: underline dotted; }
-.suggestion.idea.added { opacity: .55; cursor: default; }
-
 /* Confort de lecture pendant la séance */
 .font-panel { max-height: calc(100vh - 100px); overflow-y: auto; }
 .font-panel-sub { margin: 4px 0 0; font-weight: 700; font-size: calc(17px * var(--ui-scale) * var(--ui-fit, 1)); }
@@ -774,7 +755,7 @@ body.spacing-on .fixed-char, body.spacing-on .record-word, body.spacing-on .kid-
 
 /* ===== Erreurs signalées autrement que par la couleur ===== */
 .slot.wrong .tile { border-style: dashed; border-width: 4px; }
-.slot.right::after, .slot.locked-ok::after {
+.slot.right::after {
   content: "✓"; position: absolute; top: -14px; right: -10px;
   background: var(--green-dark); color: #fff; border-radius: 50%;
   width: 26px; height: 26px; font-size: 16px; display: flex; align-items: center; justify-content: center;
@@ -1214,7 +1195,6 @@ a.btn { text-decoration: none; display: inline-block; }
 .path-step { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border: 2px solid #e4e1fb; border-radius: 12px; background: #fff; }
 .path-step-n { font-weight: 700; min-width: 64px; }
 .path-step select { padding: 8px 10px; border: 2px solid #ddd; border-radius: 10px; font: inherit; background: #fff; }
-.path-step-level { margin: 0; }
 .path-dots { list-style: none; padding: 0; margin: 6px auto 12px; display: flex; justify-content: center; gap: 8px; }
 .path-dot { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; background: #fff; border: 3px solid #e4e1fb; }
 .path-dot.done { background: #e5f6ec; border-color: var(--green-dark); color: var(--green-dark); }
