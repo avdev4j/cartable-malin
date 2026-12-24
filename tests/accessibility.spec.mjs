@@ -38,6 +38,10 @@ test("accessibility: zoom allowed, correct contrasts and roles", async ({ page }
   await page.goto("/privacy.html");
   await page.locator("h1:visible").waitFor();
   expect(await axeViolations(page), "privacy").toEqual([]);
+  for (const lang of ["fr", "en"]) {
+    await page.goto(`/docs/${lang}`);
+    expect(await axeViolations(page), `docs ${lang}`).toEqual([]);
+  }
   await page.goto(`/#/child/${child.id}`);
   await openFolds(page);
   expect(await axeViolations(page), "unfolded stats").toEqual([]);

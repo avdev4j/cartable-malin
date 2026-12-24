@@ -139,6 +139,9 @@ for (const [screen, options] of Object.entries(SCREENS)) {
     test(`HQ pages on ${screen}`, async ({ page }, testInfo) => {
       await page.goto("/");
       await check(page, testInfo, `${screen}-sign-in`);
+      await page.goto("/docs/fr");
+      await page.locator(".docs img").evaluateAll((all) => Promise.all(all.map((img) => { img.loading = "eager"; return img.decode(); })));
+      await check(page, testInfo, `${screen}-documentation`);
 
       const { child, session } = await fixture(page);
       for (const [tab, label] of [["sessions", "missions"], ["children", "enfants"], ["words", "mots-et-familles"], ["tags", "familles"], ["account", "mon-compte"]]) {

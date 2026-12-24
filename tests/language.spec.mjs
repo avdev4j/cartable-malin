@@ -83,7 +83,7 @@ test("language: a child in French keeps their screens in French with an English-
 test("privacy page: the device's language, and the other one in a click", async ({ page }) => {
   const errors = trackErrors(page);
   await page.goto("/");
-  await expect(page.locator(".privacy-link")).toHaveAttribute("href", "/privacy.html");
+  await expect(page.locator(".privacy-link", { hasText: "Confidentialité" })).toHaveAttribute("href", "/privacy.html");
   await page.goto("/privacy.html");
   await expect(page.locator("h1:visible")).toHaveText("🔒 Confidentialité");
   await expect(page.locator("#fr")).toContainText("Si tu connectes un assistant IA");

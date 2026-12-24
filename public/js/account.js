@@ -167,6 +167,7 @@ export function renderAccount(me) {
       el("div", { className: "record-nav" },
         el("a", { className: "btn btn-secondary", href: "/api/account/export", download: "", textContent: t("⬇ Télécharger mes données") }),
         el("button", { type: "button", className: "btn btn-secondary", id: "voices-zip", textContent: t("🎙 Télécharger mes voix"), onclick: downloadVoices }),
+        el("a", { className: "btn btn-ghost", href: "/docs/", target: "_blank", rel: "noopener", textContent: t("📘 Documentation") }),
         el("a", { className: "btn btn-ghost", href: "/privacy.html", target: "_blank", rel: "noopener", textContent: t("🔒 Confidentialité") }))),
     el("div", { className: "card danger-zone" },
       el("h2", { textContent: t("Supprimer mon compte") }),
