@@ -14,7 +14,7 @@ function wrapDb(db, acc) {
   return new Proxy(db, {
     get(t, k) {
       if (k === "prepare") return (sql) => wrapStmt(t.prepare(sql));
-      if (k === "batch") return async (stmts) => { const r = await t.batch(stmts.map((s) => s.__raw || s)); r.forEach((x) => add(x.meta)); return r; };
+      if (k === "batch") return async (stmts) => { const r = await t.batch(stmts.map((s) => s.__raw || s)); r.forEach((x) => add(x.meta)); acc.q -= Math.max(0, r.length - 1); return r; /* un batch = un seul appel */ };
       const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
     },
   });

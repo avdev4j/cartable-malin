@@ -149,6 +149,7 @@ export async function deleteGuide(db, pid) {
       db.prepare("DELETE FROM known_devices WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM passkeys WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM api_tokens WHERE parent_id = ?").bind(pid),
+      db.prepare("DELETE FROM oauth_codes WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM phrases WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM read_voices WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM catalog_hidden WHERE parent_id = ?").bind(pid),

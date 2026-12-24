@@ -7,6 +7,32 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-24",
+    title: "Le bon écran après un changement de page",
+    items: [
+      "🧭 Si tu changes de page pendant un chargement, l'ancien écran ne revient plus par-dessus le nouveau.",
+    ],
+    en: {
+      title: "The right screen after changing pages",
+      items: [
+        "🧭 If you change pages while something is loading, the old screen no longer comes back over the new one.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-24",
+    title: "Liste de mots plus compacte",
+    items: [
+      "📱 Dans l'onglet Mots, un mot long qui passe sur deux lignes n'a plus de grand vide au milieu.",
+    ],
+    en: {
+      title: "A more compact word list",
+      items: [
+        "📱 In the Words tab, a long word that wraps onto two lines no longer has a big gap in the middle.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-24",
     title: "Effacer ta voix",
     items: [
       "🗑 Tu peux effacer ta voix pour un mot (onglet Mots) ou pour une consigne (Mon compte, « Réécouter ou refaire »). L'enfant entend alors la voix de l'appareil.",

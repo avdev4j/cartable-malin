@@ -128,7 +128,11 @@ async function kidRoute(page, id, sub, late) {
       saveFamily(id);
       try {
         kid = await api.post("/api/kid/login", { family: id, code: sub });
-        if (late()) return;
+        if (late()) {
+          // Resté dans l'espace enfant : l'écran affiché entre-temps (souvent celui du code) ne savait pas encore qui joue.
+          if (/^#\/?(kid|enfant\/?$)/.test(location.hash)) route();
+          return;
+        }
         location.replace("#/kid");
       } catch (err) {
         if (err.status === 404) saveFamily("");

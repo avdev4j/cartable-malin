@@ -168,6 +168,21 @@ test("deux adresses ouvertes coup sur coup : la dernière reste à l'écran, mê
   await expect(page.locator("#screen-play-intro")).toBeVisible();
 });
 
+test("lien direct de l'enfant : l'adresse change avant la réponse, l'enfant arrive quand même à ses missions", async ({ page, browser }) => {
+  const { child } = await family(page);
+  const access = await (await page.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
+  const kid = await (await browser.newContext({ baseURL: `http://localhost:${process.env.PW_PORT || 8788}` })).newPage();
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await kid.route("**/api/kid/login", async (r) => { await held; await r.continue(); });
+  await kid.goto(`/#/enfant/${access.family_code}/${access.access_code}`);
+  await kid.goto("/#/enfant");
+  await expect(kid.locator("#screen-kid-login")).toBeVisible();
+  release();
+  await expect(kid.locator("#screen-kid")).toBeVisible();
+  await kid.context().close();
+});
+
 test("export : missions entières, révisions, Récré, et les voix en ZIP", async ({ page }) => {
   const { child, ids } = await family(page, ["le chat"]);
   await create(page, { child_id: child.id, name: "Texte", kind: "read", config: { text: "Bonjour le monde." } });

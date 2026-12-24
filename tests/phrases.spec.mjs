@@ -66,7 +66,9 @@ test("phrases : corriger l'ordre, passer une phrase, puis retrouver le tout dans
 
 test("phrases : avec aide, l'ampoule place un mot ; au doigt, un mot glisse dans sa case", async ({ page }) => {
   const errors = trackErrors(page);
-  const { id } = await mission(page, { level: "help", config: { sentences: [SENTENCES[0]] } });
+  const { child, id } = await mission(page, { level: "help", config: { sentences: [SENTENCES[0]] } });
+  // Sans la démonstration : son texte arrive après 0,9 s et décale les mots pendant le geste.
+  await page.addInitScript((key) => localStorage.setItem(key, "1"), `cm-demo-${child.id}`);
   await page.goto(`/#/play/${id}`);
   await page.click("#play-intro-start");
   await page.click("#hint-btn");
