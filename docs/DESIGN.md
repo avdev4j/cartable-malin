@@ -1,61 +1,61 @@
-# Règles visuelles
+# Visual rules
 
-Ces règles valent pour tout ce que l'app affiche. Elles décrivent ce que fait déjà `public/style.css` et ce qu'un nouvel écran doit respecter. Les principes du produit sont dans [CONTRIBUTING.md](../CONTRIBUTING.md).
+These rules apply to everything the app displays. They describe what `public/style.css` already does and what a new screen must respect. The product principles are in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-## Pour qui on dessine
+## Who we design for
 
-L'enfant peut lire lentement, confondre des lettres, se fatiguer vite ou perdre le fil. Il joue souvent sur un téléphone, au doigt. Quand deux solutions se valent, on garde celle qui demande le moins de lecture.
+The child may read slowly, mix up letters, tire quickly or lose track. They often play on a phone, with a finger. When two solutions are equally good, keep the one that needs less reading.
 
-## Un écran d'enfant
+## A child's screen
 
-- **Une seule chose à faire.** L'exercice occupe l'écran. Les réglages sont derrière ⚙️.
-- **Le bouton principal se voit sans défiler**, y compris sur un petit téléphone ou un téléphone couché. Valider est gros et vert (`.btn-validate`).
-- **Des consignes courtes**, qu'on peut écouter. Une nouvelle consigne fixe s'ajoute aux phrases que le guide peut enregistrer (`PHRASE_BASE_KEYS` dans `src/audio.js`, texte dans `public/js/say.js`).
-- **On peut passer** un mot ou un calcul, et mettre la mission en pause.
-- **Pas de score** : ni étoiles, ni points, ni vies, ni classement, ni chrono qui fait perdre. L'album d'autocollants garde les jours joués, pas les réussites.
-- **Une erreur se corrige sans reproche.** On montre où regarder, puis l'enfant réessaie.
+- **One thing to do at a time.** The exercise fills the screen. The settings are behind ⚙️.
+- **The main button shows without scrolling**, including on a small phone or a phone held sideways. The check button is big and green (`.btn-validate`).
+- **Short instructions** that can be listened to. A new fixed instruction joins the phrases the guide can record (`PHRASE_BASE_KEYS` in `src/audio.js`, text in `public/js/say.js`).
+- **The child can skip** a word or a sum, and pause the mission.
+- **No score**: no stars, points, lives, ranking or timer that makes the child lose. The sticker album keeps the days played, not the successes.
+- **A mistake is fixed without blame.** Show where to look, then let the child try again.
 
-## Lettres et mots
+## Letters and words
 
-- Les mots à travailler utilisent `--font-letters`, jamais une police fixée dans une règle à part. L'enfant choisit Andika, Lexend ou OpenDyslexic.
-- Première lettre en majuscule, sauf si le réglage « minuscules » est actif.
-- Les lettres muettes sont grisées, avec des rayures et une bordure en pointillés : on les reconnaît sans la couleur.
-- b, d, p, q, m et n ont chacun leur couleur quand l'aide est active : bleu, rouge, vert, orange, violet, bleu-vert. Ces couleurs ne changent pas d'un écran à l'autre.
-- Un mot n'est jamais coupé en fin de ligne ni tronqué.
-- Une appli de La Récré prend ses lettres et leurs classes dans `ctx.letters()` et `ctx.tileClass()`, pour suivre les mêmes réglages.
+- Practice words use `--font-letters`, never a font set in a separate rule. The child picks Andika, Lexend or OpenDyslexic.
+- The first letter is a capital, unless the "lowercase" setting is on.
+- Silent letters are greyed out, with stripes and a dashed border, so they can be told apart without colour.
+- b, d, p, q, m and n each have their own colour when the aid is on: blue, red, green, orange, purple, teal. These colours stay the same on every screen.
+- A word is never split at the end of a line or cut off.
+- A Playtime app takes its letters and their classes from `ctx.letters()` and `ctx.tileClass()`, so that it follows the same settings.
 
-## Réglages de l'enfant
+## The child's settings
 
-Un nouvel écran doit marcher avec chacun de ces réglages, à vérifier un par un :
+A new screen must work with each of these settings. Check them one by one:
 
-| Réglage | Classe sur `body` | À vérifier |
+| Setting | Class on `body` | What to check |
 | --- | --- | --- |
-| Police | `font-andika`, `font-lexend`, `font-opendyslexic` | OpenDyslexic est plus large : rien ne déborde |
-| Taille A, A+, A++ | `size-…` | Les tailles de texte passent par `--ui-scale` et `--ui-fit` |
-| Fond | `theme-cream`, `theme-pastel`, `theme-white`, `theme-contrast` | Le texte utilise `--ink`, noir en Contraste |
-| b/d/p/q, syllabes, sons en blocs | `mirror-on`, `syll-on`, `gph-on` | Les aides se cumulent sans se cacher |
-| Lettres espacées | `spacing-on` | Les mots longs tiennent à l'écran |
-| Mode calme | `calm` | Ni confettis, ni animation, ni son d'erreur |
+| Font | `font-andika`, `font-lexend`, `font-opendyslexic` | OpenDyslexic is wider: nothing overflows |
+| Size A, A+, A++ | `size-…` | Text sizes go through `--ui-scale` and `--ui-fit` |
+| Background | `theme-cream`, `theme-pastel`, `theme-white`, `theme-contrast` | Text uses `--ink`, which is black in high contrast |
+| b/d/p/q, syllables, sound blocks | `mirror-on`, `syll-on`, `gph-on` | The aids add up without hiding each other |
+| Spaced letters | `spacing-on` | Long words fit on the screen |
+| Calm mode | `calm` | No confetti, animation or error sound |
 
-L'app respecte aussi le réglage de l'appareil qui réduit les animations (`prefers-reduced-motion`).
+The app also follows the device setting that reduces motion (`prefers-reduced-motion`).
 
-## Couleurs et boutons
+## Colours and buttons
 
-- Les couleurs viennent des variables de `:root` dans `public/style.css`. On n'en ajoute une que si aucune ne convient.
-- Une couleur ne porte jamais seule une information : on ajoute une forme, une bordure, un mot ou une icône. Une lettre fausse, par exemple, a aussi une bordure en pointillés plus épaisse.
-- Les contrastes respectent WCAG 2.2 AA. `tests/accessibilite.spec.mjs` les vérifie avec axe.
-- Un bouton isolé qu'on touche fait au moins 44 px de côté.
-- Les boutons ont un nom lisible par un lecteur d'écran, et tout l'exercice se fait aussi au clavier.
+- Colours come from the `:root` variables in `public/style.css`. Add one only when none of them fits.
+- Colour never carries information on its own: add a shape, a border, a word or an icon. A wrong letter, for example, also has a thicker dashed border.
+- Contrast meets WCAG 2.2 AA. `tests/accessibilite.spec.mjs` checks it with axe.
+- A standalone button that people tap is at least 44 px on each side.
+- Buttons have a name a screen reader can say, and the whole exercise also works with a keyboard.
 
-## Mise en page
+## Layout
 
-- On dessine d'abord pour 360 px de large, puis on vérifie à 1366 px.
-- Rien ne se chevauche, ne se colle ni ne dépasse de l'écran. `tests/visuel.spec.mjs` le contrôle et garde une capture de chaque page.
-- Polices, images et scripts sont servis par l'app. Rien ne vient d'un autre site.
+- Design for a 360 px width first, then check at 1366 px.
+- Nothing overlaps, touches or sticks out of the screen. `tests/visuel.spec.mjs` checks this and keeps a screenshot of each page.
+- Fonts, images and scripts are served by the app. Nothing comes from another site.
 
-## Textes
+## Texts
 
-- L'app tutoie, avec des phrases courtes et des mots courants.
-- L'adulte est « le guide » ou « l'adulte ». Il peut être parent, professionnel de santé ou enseignant.
-- Chaque texte existe en français et en anglais.
-- Un message d'erreur dit ce qui se passe et quoi faire ensuite.
+- In French, the app says "tu", with short sentences and everyday words.
+- The adult is "le guide" or "l'adulte" ("the guide" or "the adult"). They can be a parent, a health professional or a teacher.
+- Every text exists in French and in English.
+- An error message says what is happening and what to do next.
