@@ -23,6 +23,7 @@ One file: `npx playwright test --project=chromium tests/mission.spec.mjs`. One t
 | What changes | Tests to run (`tests/….spec.mjs`) |
 | --- | --- |
 | Layout, `public/style.css`, new or changed screen | `visual`, `accessibility`, `comfort`, plus the tests of that screen |
+| Public documentation (`public/docs/`) | `docs`, `accessibility`, `visual` |
 | Displayed text, translation | `language`, plus the tests of that screen |
 | Build the word, missing letters, right word out of 3 | `mission`, `activities`, `learning`, `comfort` |
 | Write the word | `write-word` |

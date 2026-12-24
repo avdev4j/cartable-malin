@@ -24,6 +24,7 @@ Each piece of information has one home. Anywhere else, link to it.
 | How to use the app, for guides (French and English, with screenshots) | `public/docs/`, online at [/docs/](https://cartable-malin.anth-viard.workers.dev/docs/) |
 | What the app tells families about their data | `public/privacy.html` |
 | Which tests to run for a change | `.claude/skills/verify/SKILL.md` |
+| How to rewrite texts that sound AI-made | `.claude/skills/humanizer/SKILL.md` (a copy of [blader/humanizer](https://github.com/blader/humanizer), MIT) |
 | Working and commit rules | this file |
 
 The repository is public: no personal information about Anthony, their family or the users, in files, commits or pull requests.
@@ -37,7 +38,7 @@ The product principles are in [CONTRIBUTING.md](CONTRIBUTING.md) ("Principles to
 
 ## What goes along with a change
 
-- **App text**: write it in French in the code and add its English version to `public/js/i18n-en.js`. Run the humanizer skill (`anthropic-skills:humanizer`) on the texts you changed, when it is available.
+- **App text**: write it in French in the code and add its English version to `public/js/i18n-en.js`. Run the [humanizer skill](.claude/skills/humanizer/SKILL.md) on the texts you changed.
 - **New file in `public/js/`**: add it to the `modulepreload` list in `public/index.html` and to the `SHELL` list in `public/sw.js`. A Playtime app follows "Making an app for Playtime" in the README.
 - **D1 schema**: add a migration at the end of `src/schema.js` and raise `SCHEMA_VERSION`. Never edit a migration that is already online.
 - **Change that guides or children can see**: add an entry in French and English to `public/js/changelog.js`.
