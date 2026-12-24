@@ -7,6 +7,19 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-24",
+    title: "Nouvelle mission : plus de faux départ",
+    items: [
+      "⏳ Le bouton « + Nouvelle mission » s'active quand tes enfants sont chargés. Avant, sur une connexion lente, « Suivant » pouvait ne rien faire.",
+    ],
+    en: {
+      title: "New mission: no more false starts",
+      items: [
+        "⏳ The « + New mission » button turns on once your children have loaded. Before, on a slow connection, « Next » could do nothing.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-24",
     title: "Liste de mots plus compacte",
     items: [
       "📱 Dans l'onglet Mots, un mot long qui passe sur deux lignes n'a plus de grand vide au milieu.",

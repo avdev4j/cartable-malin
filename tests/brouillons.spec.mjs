@@ -22,6 +22,22 @@ const pick = async (page) => {
   await expect(page.locator(".picked-word")).toHaveCount(2);
 };
 
+test("« Nouvelle mission » attend que les enfants soient chargés", async ({ page }) => {
+  await signup(page);
+  await page.request.post("/api/children", { data: { name: "Léo" } });
+  // La liste des enfants est retenue : sans elle, « Suivant » ne menait nulle part.
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route("**/api/children", async (r) => { await held; await r.continue(); });
+  await page.goto("/#/sessions");
+  await expect(page.locator("#screen-dashboard")).toBeVisible();
+  await expect(page.locator("#new-session-btn")).toBeDisabled();
+  release();
+  await page.click("#new-session-btn");
+  await page.click("#session-forward");
+  await expect(page.locator("#session-search")).toBeVisible();
+});
+
 test("une mission commencée se reprend après un rechargement ou « Annuler »", async ({ page }) => {
   const errors = trackErrors(page);
   await start(page);
