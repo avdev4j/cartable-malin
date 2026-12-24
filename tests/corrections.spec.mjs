@@ -149,6 +149,25 @@ test("lecture : l'enfant qui s'arrête reprend à la même page", async ({ page 
   await expect(page.locator("#play-intro-resume")).toBeHidden();
 });
 
+test("deux adresses ouvertes coup sur coup : la dernière reste à l'écran, même si la première répond plus tard", async ({ page }) => {
+  const { child, ids } = await family(page, ["le chat"]);
+  const s = await create(page, { child_id: child.id, name: "Mots", word_ids: ids });
+  // La première réponse de /api/me est retenue jusqu'à ce que la mission soit affichée.
+  let release, calls = 0;
+  const held = new Promise((r) => { release = r; });
+  await page.route("**/api/me", async (r) => { if (++calls === 1) await held; await r.continue(); });
+  await page.goto("about:blank"); // l'app repart de zéro
+  await page.goto("/#/sessions");
+  await expect.poll(() => calls).toBe(1);
+  await page.goto(`/#/play/${s.id}`);
+  await expect(page.locator("#screen-play-intro")).toBeVisible();
+  const late = page.waitForResponse("**/api/me");
+  release();
+  await (await late).finished();
+  await page.waitForTimeout(500); // le temps que l'ancienne page s'affiche, si elle le faisait encore
+  await expect(page.locator("#screen-play-intro")).toBeVisible();
+});
+
 test("export : missions entières, révisions, Récré, et les voix en ZIP", async ({ page }) => {
   const { child, ids } = await family(page, ["le chat"]);
   await create(page, { child_id: child.id, name: "Texte", kind: "read", config: { text: "Bonjour le monde." } });
