@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documentation · Cartable Malin</title>
+  <meta name="description" content="How to use Cartable Malin: prepare missions, choose activities and follow a child with dyslexia or other specific needs, or one who is learning to read.">
+  <link rel="alternate" hreflang="fr" href="/docs/fr">
+  <link rel="alternate" hreflang="en" href="/docs/en">
+  <link rel="icon" href="/icons/icon-192.png" type="image/png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<!-- Same sections, in the same order, in fr.html and en.html: a change in one goes in the other.
+     The screenshots come from scripts/docs-screenshots.mjs. -->
+<main class="legal card docs">
+  <nav class="legal-langs docs-top" aria-label="Language">
+    <a class="btn btn-small btn-ghost docs-home" href="/">⬅ Open Cartable Malin</a>
+    <a class="btn btn-small btn-ghost" href="/docs/fr" lang="fr" hreflang="fr">Français</a>
+    <a class="btn btn-small btn-ghost" href="/docs/en" lang="en" hreflang="en" aria-current="page">English</a>
+  </nav>
+  <h1>📘 Documentation</h1>
+  <p>Cartable Malin helps children with dyslexia, other specific needs or who are learning to read do their homework. The app is free and runs in the browser, on a phone, a tablet or a computer.</p>
+  <p>An adult, the <strong>guide</strong>, prepares short missions: a parent, a speech therapist, a teacher… The child plays them on their own screen, with no account and no grades.</p>
+  <nav class="docs-toc" aria-label="Contents">
+    <ul>
+      <li><a href="#start">Getting started</a></li>
+      <li><a href="#child">Add a child</a></li>
+      <li><a href="#missions">Prepare a mission</a></li>
+      <li><a href="#activities">Activities</a></li>
+      <li><a href="#reading">Read a text</a></li>
+      <li><a href="#play">The child's side</a></li>
+      <li><a href="#playtime">Playtime</a></li>
+      <li><a href="#words">Words and your voice</a></li>
+      <li><a href="#review">Reviews</a></li>
+      <li><a href="#stats">Progress</a></li>
+      <li><a href="#offline">Without internet</a></li>
+      <li><a href="#assistant">AI assistant</a></li>
+      <li><a href="#account">Your account</a></li>
+      <li><a href="#help">If something goes wrong</a></li>
+    </ul>
+  </nav>
+
+  <h2 id="start">Getting started</h2>
+  <ol>
+    <li>Open <a href="/">Cartable Malin</a>, tap "Create an account", then enter your email and a password.</li>
+    <li>Write down the <strong>recovery code</strong> on the screen. It lets you choose a new password if you forget yours, and works only once.</li>
+    <li>Add a child, prepare a first mission, then play it right there or open the child's access. The Missions tab shows you these steps.</li>
+  </ol>
+  <p>The app is in French and in English. You choose your language on the sign-in screen or in My account.</p>
+  <figure class="wide"><figcaption>Signing in and creating an account.</figcaption><img src="/docs/images/en/sign-in.webp" width="696" height="753" loading="lazy" alt="Sign-in screen with the Sign in and Create an account tabs"></figure>
+
+  <h2 id="child">Add a child</h2>
+  <p>In the Children tab, tap "+ Add a child". A first name or a nickname is enough. You can change the avatar and the settings later.</p>
+  <p>The child has no account. With "🔑 Child access", you create a random code, a code you choose or a picture code. The first time, open the link or scan the QR code on the child's device: it stays signed in.</p>
+  <figure class="wide"><figcaption>A child's access, with their code and QR code.</figcaption><img src="/docs/images/en/child-access.webp" width="1242" height="1187" loading="lazy" alt="Mia's access: the code, the QR code, the link and the buttons to change the code"></figure>
+  <p>With "✏️ Edit and settings", you choose their starting settings: font, size, letters and syllables in colour, background, instructions read aloud, short sets. The child can change them during a mission.</p>
+  <figure class="wide"><figcaption>A child's settings.</figcaption><img src="/docs/images/en/child-settings.webp" width="1242" height="2264" loading="lazy" alt="Mia's settings: language, font, size, reading help, background, sounds and pace"></figure>
+
+  <h2 id="missions">Prepare a mission</h2>
+  <p>In the Missions tab, tap "+ New mission". There are four pages: the child, the activity, the content, the settings. The same mission can go to several children. Each one keeps their own results.</p>
+  <figure class="wide"><figcaption>A mission has one activity: words and sums are never mixed.</figcaption><img src="/docs/images/en/mission-activity.webp" width="1242" height="1046" loading="lazy" alt="Choice of activity, sorted by type: words, sentences, reading, maths"></figure>
+  <p>For a word mission, search for a word, create it if it does not exist yet, paste a list or add a whole word group.</p>
+  <figure class="wide"><figcaption>Choosing the words.</figcaption><img src="/docs/images/en/mission-words.webp" width="1242" height="1055" loading="lazy" alt="Five words chosen for the mission and the search box"></figure>
+  <p>The suggested settings are fine to start with. You can change:</p>
+  <ul>
+    <li><strong>The level.</strong> "With help" gives only the word's letters and a light bulb 💡 that places the next one. "Normal" has no light bulb. "Advanced" adds extra letters.</li>
+    <li><strong>The mode.</strong> With "Instant feedback", the child corrects before moving on. With "Non-stop", they see the results at the end of each set.</li>
+    <li><strong>The due date.</strong> The most urgent mission comes first on the child's screen.</li>
+  </ul>
+  <figure class="wide"><figcaption>The settings of a word mission.</figcaption><img src="/docs/images/en/mission-settings.webp" width="1242" height="1686" loading="lazy" alt="Final settings: name, date, level and mode"></figure>
+  <p>Your missions are sorted by child and by type. You can play, edit, duplicate or delete them.</p>
+  <figure class="wide"><figcaption>The list of missions.</figcaption><img src="/docs/images/en/missions.webp" width="1338" height="1350" loading="lazy" alt="Mia's missions: words, reading and maths"></figure>
+
+  <h2 id="activities">Activities</h2>
+  <h3>Words</h3>
+  <div class="docs-grid">
+  <figure class="phone"><figcaption><strong>Build the word.</strong> The child listens, then drags or taps the letters.</figcaption><img src="/docs/images/en/spell.webp" width="780" height="1520" loading="lazy" alt="The child puts the letters of tiger in order"></figure>
+  <figure class="phone"><figcaption><strong>Missing letters.</strong> Some letters are already there. Silent letters are greyed out.</figcaption><img src="/docs/images/en/missing-letters.webp" width="780" height="1520" loading="lazy" alt="The word lamb with two letters to place, including the greyed-out silent b"></figure>
+  <figure class="phone"><figcaption><strong>The right word out of 3.</strong> The child listens, then taps the word that is spelled correctly.</figcaption><img src="/docs/images/en/right-word.webp" width="780" height="1520" loading="lazy" alt="Three ways to spell a duck"></figure>
+  <figure class="phone"><figcaption><strong>Put the syllables together.</strong> At most 2 to 5 words per screen, with their syllables mixed up.</figcaption><img src="/docs/images/en/syllables.webp" width="780" height="1520" loading="lazy" alt="The syllables of two words to put in order"></figure>
+  <figure class="phone"><figcaption><strong>Write the word.</strong> The child listens, then types the word, with no model and no autocorrect.</figcaption><img src="/docs/images/en/write.webp" width="780" height="1520" loading="lazy" alt="On-screen keyboard to write a frog"></figure>
+  </div>
+  <p>The <strong>step-by-step path</strong> 📚 practises the same words in 2 to 4 steps, for example recognising the word, completing it, then building all of it. The child can take a break between two steps.</p>
+  <h3>Sentences</h3>
+  <div class="docs-grid">
+  <figure class="phone"><figcaption><strong>Put the sentence in order.</strong> You write the sentences, the child arranges the words.</figcaption><img src="/docs/images/en/sentence.webp" width="780" height="1520" loading="lazy" alt="The words of a sentence to put back in order"></figure>
+  <figure class="phone"><figcaption><strong>Choose the word.</strong> "to", "too" or "two", "there" or "their"… with a tip for choosing.</figcaption><img src="/docs/images/en/homophones.webp" width="780" height="1520" loading="lazy" alt="A sentence with a missing to, too or two, and a tip"></figure>
+  </div>
+  <h3>Maths</h3>
+  <div class="docs-grid">
+  <figure class="phone"><figcaption><strong>Times tables.</strong> The child builds the groups, picks one of 3 answers, then types the result. You choose the ways to play.</figcaption><img src="/docs/images/en/tables.webp" width="780" height="1520" loading="lazy" alt="A multiplication to build with groups of objects"></figure>
+  <figure class="phone"><figcaption><strong>Additions and subtractions.</strong> Up to 10, 20, 50 or 100, with or without carrying.</figcaption><img src="/docs/images/en/sums.webp" width="780" height="1520" loading="lazy" alt="An addition with a bar of ten and dots"></figure>
+  </div>
+
+  <h2 id="reading">Read a text</h2>
+  <p>Paste a text, or take a photo of the page with "📷 Scan a page". The app reads the photo on your device, and the photo is not sent anywhere. Check the text before you go on, because reading a photo can leave mistakes.</p>
+  <p>You then choose how the text looks: font, size, space between lines and words, syllables in colour, every other line on a coloured background. For a child who finds it hard to stay focused, show one sentence or one paragraph at a time.</p>
+  <figure class="wide"><figcaption>The layout, with its preview.</figcaption><img src="/docs/images/en/text-settings.webp" width="1278" height="1673" loading="lazy" alt="Text layout with a preview at the bottom"></figure>
+  <div class="docs-grid">
+  <figure class="phone"><figcaption>The child touches a word to hear it, and its line is highlighted. 🔊 reads the whole page.</figcaption><img src="/docs/images/en/read.webp" width="780" height="1520" loading="lazy" alt="The text to read, with the line of the touched word highlighted"></figure>
+  </div>
+  <p>You can record your voice for each part of the text. Reading has no score.</p>
+
+  <h2 id="play">The child's side</h2>
+  <p>The child sees the mission to do first at the top. Before starting, pictures show what they are going to do. They can skip a word, take a break and pick up later.</p>
+  <div class="docs-grid">
+  <figure class="phone"><figcaption>Their missions, with "Start with this one".</figcaption><img src="/docs/images/en/child-home.webp" width="780" height="1520" loading="lazy" alt="Mia's home screen with their missions"></figure>
+  <figure class="phone"><figcaption>The start of a mission.</figcaption><img src="/docs/images/en/mission-start.webp" width="780" height="1520" loading="lazy" alt="The three steps of the mission in pictures"></figure>
+  <figure class="phone"><figcaption>With ⚙️, the child sets the font, the size, the background and the colours.</figcaption><img src="/docs/images/en/comfort.webp" width="780" height="1520" loading="lazy" alt="Reading settings: font, size, letters in colour"></figure>
+  <figure class="phone"><figcaption>At the end, the child says how it was, from very hard to very easy.</figcaption><img src="/docs/images/en/feeling.webp" width="780" height="1520" loading="lazy" alt="Five faces to say how it was"></figure>
+  </div>
+  <p>There are no grades, stars or points. The child gets a sticker for each day they play, whatever their results.</p>
+
+  <h2 id="playtime">Playtime</h2>
+  <p>Playtime has games the child opens whenever they like. They use the words from their missions, or sums. A mistake loses nothing, and the results do not count in the mission stats.</p>
+  <div class="docs-grid">
+  <figure class="phone"><figcaption>Choosing a game.</figcaption><img src="/docs/images/en/playtime.webp" width="780" height="1520" loading="lazy" alt="The list of Playtime games"></figure>
+  <figure class="phone"><figcaption><strong>The Word Garden.</strong> Each word found makes a flower grow.</figcaption><img src="/docs/images/en/garden.webp" width="780" height="1520" loading="lazy" alt="Flowers grow in the child's garden"></figure>
+  <figure class="phone"><figcaption><strong>The Letter Road.</strong> The car goes under the right letter. The Sum Road works the same way.</figcaption><img src="/docs/images/en/road.webp" width="780" height="1520" loading="lazy" alt="A car drives towards a gate with three letters"></figure>
+  <figure class="phone"><figcaption><strong>The Sum Rocket.</strong> The rocket aims at the right answer. There is also The Word Rocket.</figcaption><img src="/docs/images/en/rocket.webp" width="780" height="1520" loading="lazy" alt="A rocket facing three rocks with numbers on them"></figure>
+  <figure class="phone"><figcaption><strong>The Word Puzzle.</strong> Each letter in the right place shows a bit of the picture. There is also The Sum Puzzle.</figcaption><img src="/docs/images/en/puzzle.webp" width="780" height="1520" loading="lazy" alt="A jigsaw where each piece has a letter"></figure>
+  </div>
+  <p>In the child's page, you can remove a game and put it back later.</p>
+
+  <h2 id="words">Words and your voice</h2>
+  <p>More than 400 French words and about 240 English words are already there, sorted by level, sound and theme. In the "Words and groups" tab, you can:</p>
+  <ul>
+    <li>add your own words, one at a time or by pasting a list;</li>
+    <li>create your own word groups, for example "spelling test 12";</li>
+    <li>tap a letter to mark it as silent;</li>
+    <li>use ⌒ to fix how a word is split into sound blocks ("sh", "ee", "igh").</li>
+  </ul>
+  <figure class="wide"><figcaption>The words, their groups and their buttons.</figcaption><img src="/docs/images/en/words.webp" width="1338" height="1500" loading="lazy" alt="List of words with their letters, groups and buttons"></figure>
+  <p>Tap 🎙 to record a word with your voice: that is what the child will hear. Without a recording, the app uses the device's voice. "🎙 Record my voice" goes through the words on screen that do not have your voice yet. You can also delete a recording.</p>
+
+  <h2 id="review">Reviews</h2>
+  <p>The app brings words back at the right time. A word right on the first try with no help comes back later and later: after 1, 2, 4, 8, then 16 days. A missed or skipped word comes back soon.</p>
+  <p>The words to review make up "🌟 Today's mission", at the top of the child's list, with 10 words at most. Sums from the times tables have their own mission, "Today's sums".</p>
+
+  <h2 id="stats">Progress</h2>
+  <p>In the Children tab, "📊 Stats" opens the child's page. It starts with a summary: what is getting better, what is still hard and what to do next. Use it as a guide. It does not replace a professional's opinion.</p>
+  <figure class="wide"><figcaption>The summary, worked out from the missions played.</figcaption><img src="/docs/images/en/stats.webp" width="1338" height="613" loading="lazy" alt="Mia's summary: getting better, still hard, what next"></figure>
+  <p>Further down, you will find progress week by week, the types of mistakes, the hardest words, how the child felt and the history of their answers. You can print the page or reset the stats.</p>
+  <figure class="wide"><figcaption>Mistakes and hard words.</figcaption><img src="/docs/images/en/stats-mistakes.webp" width="1338" height="1856" loading="lazy" alt="Types of mistakes, success by word group and hardest words"></figure>
+
+  <h2 id="offline">Without internet</h2>
+  <p>When the child opens their screen with internet, the device keeps their missions, Playtime and the recorded voices. They can then play without a network. Their results are sent when the internet comes back.</p>
+  <p>On iPhone and iPad, add the app to the Home Screen (Share button, then "Add to Home Screen"). Otherwise, Safari may erase this data after 7 days without opening it. Your own space as a guide always needs the internet.</p>
+
+  <h2 id="assistant">AI assistant</h2>
+  <p>If you use Claude or another assistant that supports MCP, you can connect it to your account to prepare missions or sum up a child's progress. Nothing is connected without your consent.</p>
+  <p>In the assistant, add a connector with the address <code>https://cartable-malin.anth-viard.workers.dev/api/mcp</code>, then accept the access with your password. You can remove it in My account, "🤖 AI assistant". What the assistant reads goes to the company that provides it.</p>
+
+  <h2 id="account">Your account</h2>
+  <p>Tap your email at the top of the screen to open My account. You can change your password, add a passkey, choose the language, download your data and your recordings, or delete your account.</p>
+  <p>The app has no ads and no trackers. The <a href="/confidentialite.html">Privacy</a> page says what is kept and why.</p>
+
+  <h2 id="help">If something goes wrong</h2>
+  <dl>
+    <dt>I can't hear the words</dt>
+    <dd>Turn the volume up. On iPhone, also check that silent mode is off.</dd>
+    <dt>I forgot my password</dt>
+    <dd>On the sign-in screen, tap "Forgot your password?" and enter your recovery code. You will get a new code.</dd>
+    <dt>The child can't find their code</dt>
+    <dd>The code is in the Children tab, under "🔑 Child access". If the device also asks for the family code, it is in the same place.</dd>
+    <dt>A word is split into the wrong sounds</dt>
+    <dd>In the "Words and groups" tab, tap ⌒ next to the word to join or separate two letters.</dd>
+    <dt>I found a problem or I have an idea</dt>
+    <dd>Post it on <a href="https://github.com/avdev4j/cartable-malin/issues">the project's GitHub page</a>, without any first name or information about a child: that page is public.</dd>
+  </dl>
+  <p><a class="btn btn-go" href="/">Open Cartable Malin</a></p>
+</main>
+</body>
+</html>

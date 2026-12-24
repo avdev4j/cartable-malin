@@ -7,6 +7,19 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-24",
+    title: "Une documentation en images",
+    items: [
+      "📘 Une page explique comment préparer une mission, à quoi ressemble chaque activité et comment suivre les progrès. Elle s'ouvre sans compte, depuis l'écran de connexion ou Mon compte.",
+    ],
+    en: {
+      title: "Documentation with pictures",
+      items: [
+        "📘 A page explains how to prepare a mission, what each activity looks like and how to follow progress. It opens without an account, from the sign-in screen or My account.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-24",
     title: "Effacer ta voix",
     items: [
       "🗑 Tu peux effacer ta voix pour un mot (onglet Mots) ou pour une consigne (Mon compte, « Réécouter ou refaire »). L'enfant entend alors la voix de l'appareil.",

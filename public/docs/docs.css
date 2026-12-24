@@ -1,0 +1,25 @@
+/* Public documentation (fr.html, en.html), on top of /style.css. */
+.docs { max-width: 860px; font-family: var(--font-letters); font-size: 18px; line-height: 1.6; }
+.docs h1, .docs h2, .docs h3 { font-family: var(--font-ui); }
+.docs h2 { font-size: 26px; margin-top: 44px; scroll-margin-top: 12px; }
+.docs h3 { font-size: 21px; margin: 28px 0 8px; }
+.docs p, .docs li, .docs dd { max-width: 68ch; }
+.docs li { margin-bottom: 6px; }
+.docs code { overflow-wrap: anywhere; }
+.docs dt { font-weight: 700; margin-top: 16px; }
+.docs dd { margin: 0; }
+.docs-top { flex-wrap: wrap; }
+.docs-home { margin-right: auto; }
+
+.docs-toc { background: #f6f4ff; border-radius: var(--radius); padding: 14px 18px; }
+.docs-toc ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); column-gap: 14px; }
+.docs-toc li { margin: 0; }
+.docs-toc a { display: flex; align-items: center; min-height: 44px; }
+
+/* Screenshots: the caption comes first, then the picture. */
+.docs figure { margin: 18px 0; }
+.docs figcaption { margin-bottom: 8px; }
+.docs figure img { display: block; max-width: 100%; height: auto; border: 2px solid #d9d4f7; border-radius: 14px; }
+.docs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 24px 20px; }
+.docs-grid figure { display: flex; flex-direction: column; justify-content: space-between; margin: 0; }
+.docs-grid img { width: 100%; max-width: 300px; }
