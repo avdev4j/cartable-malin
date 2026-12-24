@@ -1,5 +1,6 @@
 // Scénario de mesure : N guides de fond, puis un guide et un enfant qui font un parcours type.
-// Renvoie, pour chaque appel, le statut, les lignes D1 lues et écrites, et le nombre de requêtes D1.
+// Renvoie, pour chaque appel, le statut, les lignes D1 lues et écrites, et le nombre d'appels à D1
+// (un batch compte pour un, comme dans la limite de Cloudflare).
 // Utilisé par bench/run.mjs (à la main) et tests/quotas.spec.mjs (cibles chiffrées).
 export async function runScenario(base, guides) {
   const jar = {};
@@ -22,7 +23,8 @@ export async function runScenario(base, guides) {
     await call(who, "POST", `/api/children/${c.data.id}/access`, {});
   }
   const me = "main";
-  log("signup (seed catalogue)", await call(me, "POST", "/api/auth/signup", { email: `main-${Date.now()}@ex.com`, password: "motdepasse1" }));
+  const email = `main-${Date.now()}@ex.com`;
+  log("signup (seed catalogue)", await call(me, "POST", "/api/auth/signup", { email, password: "motdepasse1" }));
   log("GET /api/me", await call(me, "GET", "/api/me"));
   const child = log("POST /api/children", await call(me, "POST", "/api/children", { name: "Léo" })).data;
   log("GET /api/children", await call(me, "GET", "/api/children"));
@@ -40,12 +42,15 @@ export async function runScenario(base, guides) {
   log("PATCH word tags", await call(me, "PATCH", "/api/words/" + words[0].id, { tags: ["test"] }));
   log("DELETE word", await call(me, "DELETE", "/api/words/" + words[45].id));
   const access = log("POST access", await call(me, "POST", `/api/children/${child.id}/access`, {})).data;
+  // Les mots joués deviennent à revoir : sans ça, la mission du jour serait vide.
+  await call(me, "POST", `/api/children/${child.id}/advance`, { days: 30 });
   log("kid login", await call("kid", "POST", "/api/kid/login", { family: access.family_code, code: access.access_code }));
   log("kid me", await call("kid", "GET", "/api/kid/me"));
   log("kid sessions", await call("kid", "GET", "/api/kid/sessions"));
   log("kid session", await call("kid", "GET", "/api/kid/sessions/" + sid));
-  log("kid daily", await call("kid", "GET", "/api/kid/sessions/daily"));
+  const daily = log("kid daily", await call("kid", "GET", "/api/kid/sessions/daily")).data;
   log("kid offline", await call("kid", "GET", "/api/kid/offline"));
-  log("login", await call("main2", "POST", "/api/auth/login", { email: "nobody@ex.com", password: "motdepasse1" }));
-  return rows;
+  log("login", await call("main2", "POST", "/api/auth/login", { email, password: "motdepasse1" }));
+  log("login (compte inconnu)", await call("main3", "POST", "/api/auth/login", { email: "nobody@ex.com", password: "motdepasse1" }));
+  return { rows, daily };
 }

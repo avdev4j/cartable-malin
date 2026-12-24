@@ -16,8 +16,8 @@ L'app garde des données sur des enfants : prénoms, réglages, réponses, et pa
 | --- | --- | --- |
 | Guide | E-mail et mot de passe, ou passkey | Seulement ses enfants, ses mots et ses missions |
 | Enfant | Code famille et code de l'enfant | Ses missions, ses mots, ses réglages (`src/kid.js`) |
-| Assistant IA | Jeton ou OAuth, accepté par le guide avec son mot de passe | Ni réglages du compte, ni voix, ni administration |
-| Superadmin | Compte dont l'e-mail est dans `SUPERADMIN_EMAIL` | Voit les e-mails, les prénoms et des chiffres, mais ni les voix ni les réponses des enfants. Peut créer un code de secours, désactiver ou supprimer un compte |
+| Assistant IA | Jeton ou OAuth, accepté par le guide avec son mot de passe | Lit l'e-mail du guide, les codes d'accès, les réponses des enfants, les mots et les missions. Peut aussi créer, modifier et supprimer enfants, mots et missions. N'atteint ni les réglages du compte, ni les voix, ni l'administration |
+| Superadmin | Compte dont l'e-mail est dans `SUPERADMIN_EMAIL` | L'écran d'administration montre les e-mails, les prénoms et des chiffres, sans les voix ni les réponses. Il permet de désactiver ou de supprimer un compte, et de créer un code de secours, qui ouvre l'accès complet au compte |
 
 Chaque requête SQL sur une donnée de guide ou d'enfant filtre par `parent_id` ou `child_id`, pris dans la session et jamais dans ce que le client envoie. Une donnée d'un autre guide répond comme si elle n'existait pas (404).
 

@@ -22,7 +22,7 @@ Un fichier : `npx playwright test --project=chromium tests/mission.spec.mjs`. Un
 
 | Ce qui change | Tests à lancer (`tests/….spec.mjs`) |
 | --- | --- |
-| Mise en page, `public/style.css`, écran nouveau ou modifié | `visuel`, `accessibilite`, `confort` |
+| Mise en page, `public/style.css`, écran nouveau ou modifié | `visuel`, `accessibilite`, `confort`, plus les tests de l'écran concerné |
 | Texte affiché, traduction | `langue`, plus le test de l'écran concerné |
 | Recomposer, lettres manquantes, bon mot parmi 3 | `mission`, `activites`, `apprendre`, `confort` |
 | Écrire le mot | `ecrire` |
@@ -31,9 +31,10 @@ Un fichier : `npx playwright test --project=chromium tests/mission.spec.mjs`. Un
 | Calculs et tables | `calculs`, `activites`, `corrections` |
 | Texte à lire, photo | `lecture`, `voix-lecture` |
 | Voix enregistrées | `voix-lecture`, `confort`, `place`, `securite`, `securite-acces` |
+| Démarrage guidé, accueil et accès de l'enfant, fin de série | `parcours`, `mission`, `confort` |
 | Parcours en étapes, mission du jour | `parcours-etapes`, `date-mission`, `apprendre` |
 | Formulaire de mission, brouillons, plusieurs enfants | `mission`, `assistants`, `brouillons`, `plusieurs-enfants` |
-| Mots de départ, onglet Mots | `catalogue`, `mots-anglais` |
+| Mots de départ, onglet Mots | `catalogue`, `mots-anglais`, `parcours` |
 | Stats, historique, révisions | `apprendre`, `corrections` |
 | La Récré | `recre`, `recre-arcade`, `recre-puzzle` |
 | Hors connexion, `public/sw.js`, fichier JS ajouté ou retiré | `hors-connexion`, `performance`, `corrections` |
