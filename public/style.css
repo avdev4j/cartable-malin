@@ -92,6 +92,7 @@ h2 { margin: 0 0 12px; font-size: calc(22px * var(--ui-scale) * var(--ui-fit, 1)
 }
 .btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 var(--purple-dark); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
+#new-session-btn { transition: transform .08s, box-shadow .08s; } /* no fade when it becomes usable: its text must be readable at once */
 .btn-small { padding: 8px 14px; font-size: calc(18px * var(--ui-scale) * var(--ui-fit, 1)); }
 .btn-big { padding: 16px 24px; font-size: calc(22px * var(--ui-scale) * var(--ui-fit, 1)); }
 .btn-giant {
