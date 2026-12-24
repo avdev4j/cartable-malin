@@ -73,6 +73,8 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== location.origin) return;
   // Lecture de photos : gros fichiers, chargés seulement par le guide quand il scanne une page. Pas de copie locale.
   if (url.pathname.startsWith("/vendor/")) return;
+  // Public documentation: read online only. Kept here, it would take the place of the app's page and fill the child's device with images.
+  if (/^\/docs(\/|$)/.test(url.pathname)) return;
   if (url.pathname.startsWith("/api/")) {
     if (/\/audio$/.test(url.pathname) && url.searchParams.has("v")) {
       e.respondWith(voice(req));

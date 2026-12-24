@@ -20,6 +20,32 @@ export const CHANGELOG = [
   },
   {
     date: "2026-12-24",
+    title: "Le bon écran après un changement de page",
+    items: [
+      "🧭 Si tu changes de page pendant un chargement, l'ancien écran ne revient plus par-dessus le nouveau.",
+    ],
+    en: {
+      title: "The right screen after changing pages",
+      items: [
+        "🧭 If you change pages while something is loading, the old screen no longer comes back over the new one.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-24",
+    title: "Une documentation en images",
+    items: [
+      "📘 Une page explique comment préparer une mission, à quoi ressemble chaque activité et comment suivre les progrès. Elle s'ouvre sans compte, depuis l'écran de connexion ou Mon compte.",
+    ],
+    en: {
+      title: "Documentation with pictures",
+      items: [
+        "📘 A page explains how to prepare a mission, what each activity looks like and how to follow progress. It opens without an account, from the sign-in screen or My account.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-24",
     title: "Liste de mots plus compacte",
     items: [
       "📱 Dans l'onglet Mots, un mot long qui passe sur deux lignes n'a plus de grand vide au milieu.",
