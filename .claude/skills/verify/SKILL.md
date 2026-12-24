@@ -1,66 +1,66 @@
 ---
 name: verify
-description: Vérifier un changement de Cartable Malin de bout en bout, avec les bons tests, les captures d'écran et ce qui reste à essayer sur un vrai iPhone. À utiliser après toute modification de public/, src/, tests/ ou bench/, avant de dire que c'est fini ou d'ouvrir une pull request.
+description: Check a Cartable Malin change end to end, with the right tests, the screenshots and what still has to be tried on a real iPhone. Use after any change to public/, src/, tests/ or bench/, before saying it is done or opening a pull request.
 ---
 
-# Vérifier un changement
+# Checking a change
 
-## 1. Préparer
+## 1. Set up
 
 ```bash
 npm ci
-npx playwright install chromium   # inutile si un Chromium est déjà installé
+npx playwright install chromium   # not needed if a Chromium is already installed
 ```
 
-Playwright démarre lui-même deux Workers locaux (l'app et le banc de mesure), chacun avec une base D1 vide. Pas besoin de compte Cloudflare ni de `npm run dev`.
+Playwright starts two local Workers by itself (the app and the measuring bench), each with an empty D1 database. No Cloudflare account or `npm run dev` needed.
 
-Si Playwright ne trouve pas son navigateur, `PW_CHROMIUM=/chemin/vers/chrome` lui en donne un autre. Pour lancer deux séries en même temps, donner à chacune son port : `PW_PORT=8790`.
+If Playwright can't find its browser, `PW_CHROMIUM=/path/to/chrome` gives it another one. To run two sets of tests at once, give each its own port: `PW_PORT=8790`.
 
-## 2. Lancer les tests du changement
+## 2. Run the tests for the change
 
-Un fichier : `npx playwright test --project=chromium tests/mission.spec.mjs`. Un seul test : ajouter `-g "une partie du titre"`.
+One file: `npx playwright test --project=chromium tests/mission.spec.mjs`. One test: add `-g "part of the title"`.
 
-| Ce qui change | Tests à lancer (`tests/….spec.mjs`) |
+| What changes | Tests to run (`tests/….spec.mjs`) |
 | --- | --- |
-| Mise en page, `public/style.css`, écran nouveau ou modifié | `visuel`, `accessibilite`, `confort`, plus les tests de l'écran concerné |
-| Texte affiché, traduction | `langue`, plus le test de l'écran concerné |
-| Recomposer, lettres manquantes, bon mot parmi 3 | `mission`, `activites`, `apprendre`, `confort` |
-| Écrire le mot | `ecrire` |
-| Syllabes, sons en blocs | `syllabes`, `sons-en-blocs` |
-| Phrases, homophones | `phrases` |
-| Calculs et tables | `calculs`, `activites`, `corrections` |
-| Texte à lire, photo | `lecture`, `voix-lecture` |
-| Voix enregistrées | `voix-lecture`, `confort`, `place`, `securite`, `securite-acces` |
-| Démarrage guidé, accueil et accès de l'enfant, fin de série | `parcours`, `mission`, `confort` |
-| Parcours en étapes, mission du jour | `parcours-etapes`, `date-mission`, `apprendre` |
-| Formulaire de mission, brouillons, plusieurs enfants | `mission`, `assistants`, `brouillons`, `plusieurs-enfants` |
-| Mots de départ, onglet Mots | `catalogue`, `mots-anglais`, `parcours` |
-| Stats, historique, révisions | `apprendre`, `corrections` |
-| La Récré | `recre`, `recre-arcade`, `recre-puzzle` |
-| Hors connexion, `public/sw.js`, fichier JS ajouté ou retiré | `hors-connexion`, `performance`, `corrections` |
-| Connexion, codes, compte, route de l'API | `securite`, `securite-acces`, `passkey`, `admin` |
-| Assistant IA (`src/mcp.js`, `src/oauth.js`) | `mcp`, `mcp-oauth` |
-| Requête SQL, index, `src/schema.js`, `bench/` | `quotas`, `performance`, `hors-connexion` |
+| Layout, `public/style.css`, new or changed screen | `visuel`, `accessibilite`, `confort`, plus the tests of that screen |
+| Displayed text, translation | `langue`, plus the tests of that screen |
+| Build the word, missing letters, right word out of 3 | `mission`, `activites`, `apprendre`, `confort` |
+| Write the word | `ecrire` |
+| Syllables, sound blocks | `syllabes`, `sons-en-blocs` |
+| Sentences, homophones | `phrases` |
+| Sums and times tables | `calculs`, `activites`, `corrections` |
+| Text to read, photo | `lecture`, `voix-lecture` |
+| Recorded voices | `voix-lecture`, `confort`, `place`, `securite`, `securite-acces` |
+| Getting started, child home and access, end of a set | `parcours`, `mission`, `confort` |
+| Step-by-step path, today's mission | `parcours-etapes`, `date-mission`, `apprendre` |
+| Mission form, drafts, several children | `mission`, `assistants`, `brouillons`, `plusieurs-enfants` |
+| Starter words, Words tab | `catalogue`, `mots-anglais`, `parcours` |
+| Stats, history, reviews | `apprendre`, `corrections` |
+| Playtime | `recre`, `recre-arcade`, `recre-puzzle` |
+| Offline, `public/sw.js`, JS file added or removed | `hors-connexion`, `performance`, `corrections` |
+| Sign-in, codes, account, API route | `securite`, `securite-acces`, `passkey`, `admin` |
+| AI assistant (`src/mcp.js`, `src/oauth.js`) | `mcp`, `mcp-oauth` |
+| SQL query, index, `src/schema.js`, `bench/` | `quotas`, `performance`, `hors-connexion` |
 
-Pour un changement qui touche plusieurs lignes, lancer `npm test` en entier. Après un échec, ne relancer que les tests qui ont échoué. Ne jamais désactiver un test ni élargir une cible pour qu'il passe.
+When a change touches several rows, run the whole `npm test`. After a failure, only re-run the tests that failed. Never disable a test or raise a target to make it pass.
 
-La CI relance tout dans Chromium et dans WebKit, le moteur de Safari, sur chaque pull request. En local, WebKit se lance avec `npx playwright install webkit`, puis `npm run test:safari`.
+CI runs everything again in Chromium and in WebKit, Safari's engine, on every pull request. To run WebKit locally: `npx playwright install webkit`, then `npm run test:safari`.
 
-## 3. Regarder les captures
+## 3. Look at the screenshots
 
-Pour tout changement visible, lancer `visuel` puis ouvrir les images de `captures/` qui montrent l'écran modifié, sur téléphone (360 px) et sur ordinateur (1366 px). Le test repère les blocs qui se chevauchent ou débordent. Il ne voit pas si l'écran est clair pour un enfant : c'est à vérifier à l'œil, avec `docs/DESIGN.md`.
+For any visible change, run `visuel` and open the images in `captures/` that show the changed screen, on a phone (360 px) and on a computer (1366 px). The test spots blocks that overlap or overflow. It can't tell whether a child will understand the screen: check that by eye, with `docs/DESIGN.md`.
 
-Si l'écran modifié n'est pas dans `visuel.spec.mjs`, l'y ajouter. Regarder aussi l'écran avec la police OpenDyslexic, la taille A++ et le fond Contraste.
+If the changed screen is not in `visuel.spec.mjs`, add it. Also look at the screen with the OpenDyslexic font, the A++ size and the high-contrast background.
 
-## 4. Dire ce qui reste à essayer
+## 4. Say what is left to try
 
-Les tests ne couvrent pas tout. Demander un essai sur un vrai iPhone quand le changement touche :
+The tests don't cover everything. Ask for a try on a real iPhone when the change touches:
 
-- le son : écoute d'un mot, voix enregistrée, voix de l'appareil, enregistrement au micro ;
-- la 3D des jeux de la route ;
-- l'installation sur l'écran d'accueil ;
-- la prise de photo d'un texte.
+- sound: listening to a word, a recorded voice, the device's voice, recording with the microphone;
+- the 3D of the road games;
+- installing the app on the Home Screen;
+- taking a photo of a text.
 
-## 5. Rendre compte
+## 5. Report
 
-Dire quels tests ont tourné et leur résultat, quelles captures ont été regardées et ce qui reste à essayer à la main. Un test qui échoue ou qui n'a pas tourné se dit aussi.
+Say which tests ran and their result, which screenshots you looked at, and what is left to try by hand. Also say when a test fails or did not run.

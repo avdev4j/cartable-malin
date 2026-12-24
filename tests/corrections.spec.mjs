@@ -199,7 +199,7 @@ for (const [width, height] of [[412, 839], [360, 740], [375, 667]]) {
 }
 
 for (const [width, height] of [[360, 740], [320, 568]]) {
-  test(`téléphone ${width}×${height} : la place d'écrire le nom d'une famille de mots`, async ({ page }, testInfo) => {
+  test(`phone ${width}×${height}: room to type the name of a word group`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
     await signup(page);
     await page.goto("/#/words");
@@ -210,7 +210,7 @@ for (const [width, height] of [[360, 740], [320, 568]]) {
     await input.evaluate((e) => e.scrollIntoView({ block: "center" }));
     await page.screenshot({ path: testInfo.outputPath("famille.png") });
     expect((await input.boundingBox()).width).toBeGreaterThan(200);
-    // La famille est bien créée, sans que la page dépasse de l'écran.
+    // The group is created, and the page does not get wider than the screen.
     await input.fill("dictée 12");
     await page.click("#bank-bulk-btn");
     await expect(page.locator("#bank-words")).toContainText("dictée 12");

@@ -7,6 +7,19 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-24",
+    title: "Une documentation en images",
+    items: [
+      "📘 Une page explique comment préparer une mission, à quoi ressemble chaque activité et comment suivre les progrès. Elle s'ouvre sans compte, depuis l'écran de connexion ou Mon compte.",
+    ],
+    en: {
+      title: "Documentation with pictures",
+      items: [
+        "📘 A page explains how to prepare a mission, what each activity looks like and how to follow progress. It opens without an account, from the sign-in screen or My account.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-24",
     title: "Onglet Mots plus confortable sur téléphone",
     items: [
       "📱 Dans l'onglet Mots, un mot long qui passe sur deux lignes n'a plus de grand vide au milieu.",

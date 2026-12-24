@@ -679,7 +679,7 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 .tag-form input { width: 150px; padding: 6px 10px; border-radius: 12px; border: 2px solid #e6e4f5; font-size: 15px; }
 .tag-bar { margin: 8px 0; }
 .tag-choice small { color: var(--muted); }
-/* Sur téléphone, le bouton passe sous le champ, qui garde la place d'écrire. */
+/* On a phone, the button goes below the field, which keeps room to type. */
 .bulk-row { margin: 6px 0; flex-wrap: wrap; }
 .bulk-row input { flex: 1 1 220px; }
 #bank-more { align-self: center; margin-top: 8px; }

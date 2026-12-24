@@ -1,39 +1,61 @@
-# Consignes pour travailler sur ce dépôt
+# Working on this repository
 
-## Avant de changer quelque chose
+## Language
 
-Les principes du produit sont dans [CONTRIBUTING.md](CONTRIBUTING.md) (« Les principes à respecter ») : gratuit à faire tourner, pas de notation côté enfant, un seul type d'exercice par mission, jamais « parent » pour désigner l'adulte, lisible pour les enfants dys, pas de pistage. Un changement qui en contredit un ne se fait pas sans l'accord d'Anthony.
+Everything in the repository is written in English: documentation, Markdown files, commit messages, pull requests, file names, code comments and test titles.
 
-- Écran, style ou texte affiché : lire [docs/DESIGN.md](docs/DESIGN.md).
-- Compte, accès, donnée gardée, route de l'API ou service extérieur : lire [docs/SECURITY.md](docs/SECURITY.md).
+The exceptions are what people read on the site, always in French and in English:
 
-## Ce qui va avec un changement
+- the app: texts are written in French in the code, with their English version in `public/js/i18n-en.js`, and the word lists exist in both languages;
+- the public documentation: `public/docs/fr.html` and `public/docs/en.html`.
 
-- **Texte de l'app** : écrit en français dans le code, avec sa version anglaise dans `public/js/i18n-en.js`. Passer le skill humanizer (`anthropic-skills:humanizer`) sur les textes modifiés, s'il est disponible.
-- **Nouveau fichier dans `public/js/`** : l'ajouter à la liste `modulepreload` de `public/index.html` et à la liste `SHELL` de `public/sw.js`. Une appli de La Récré suit « Créer une appli pour La Récré » dans le README.
-- **Schéma D1** : ajouter une migration à la fin de `src/schema.js` et augmenter `SCHEMA_VERSION`. Ne pas modifier une migration déjà en ligne.
-- **Changement visible par les guides ou les enfants** : ajouter une entrée en français et en anglais dans `public/js/changelog.js`.
-- **Comportement** : ajouter ou adapter un test dans `tests/`.
+## Where information lives
 
-## Vérifier et relire
+Each piece of information has one home. Anywhere else, link to it.
 
-1. Suivre le skill `verify` (`.claude/skills/verify/SKILL.md`) : il dit quels tests lancer selon le changement et quoi regarder.
-2. Avant de fusionner une pull request qui change du code, lancer `/code-review medium` dans la session, puis corriger les problèmes confirmés ou expliquer dans la pull request pourquoi on les laisse. Cette revue compte dans l'usage Claude. Ne pas installer de revue automatique dans la CI : elle demande une offre ou une clé API payante.
+| Topic | File |
+| --- | --- |
+| What the app does and how it is built | `README.md` |
+| Vision, product principles, how to contribute | `CONTRIBUTING.md` |
+| Visual rules and tone of the texts | `docs/DESIGN.md` |
+| Data protection, access | `docs/SECURITY.md` |
+| How to use the app, for guides (French and English, with screenshots) | `public/docs/`, online at [/docs/](https://cartable-malin.anth-viard.workers.dev/docs/) |
+| What the app tells families about their data | `public/confidentialite.html` |
+| Which tests to run for a change | `.claude/skills/verify/SKILL.md` |
+| Working and commit rules | this file |
+
+The repository is public: no personal information about Anthony, their family or the users, in files, commits or pull requests.
+
+## Before changing anything
+
+The product principles are in [CONTRIBUTING.md](CONTRIBUTING.md) ("Principles to keep"): free to run, no scoring for children, one kind of exercise per mission, never "parent" for the adult, readable for dys children, no tracking. A change that goes against one of them needs Anthony's agreement first.
+
+- Screen, style or displayed text: read [docs/DESIGN.md](docs/DESIGN.md).
+- Account, access, stored data, API route or outside service: read [docs/SECURITY.md](docs/SECURITY.md).
+
+## What goes along with a change
+
+- **App text**: write it in French in the code and add its English version to `public/js/i18n-en.js`. Run the humanizer skill (`anthropic-skills:humanizer`) on the texts you changed, when it is available.
+- **New file in `public/js/`**: add it to the `modulepreload` list in `public/index.html` and to the `SHELL` list in `public/sw.js`. A Playtime app follows "Making an app for Playtime" in the README.
+- **D1 schema**: add a migration at the end of `src/schema.js` and raise `SCHEMA_VERSION`. Never edit a migration that is already online.
+- **Change that guides or children can see**: add an entry in French and English to `public/js/changelog.js`.
+- **Public documentation**: a new feature, or a change to one it describes, is added in the same pull request to both `public/docs/fr.html` and `public/docs/en.html`, which keep the same sections. If a screen shown there changed, retake the screenshots with `scripts/docs-screenshots.mjs` (made-up data only). Run the humanizer skill on these texts too.
+- **Repository documentation**: update it in the same pull request as the code. Look in the files of the table above for anything the change makes wrong, and fix it. If there is nothing to change, say so in the pull request.
+- **Behaviour**: add or adapt a test in `tests/`.
+
+## Checking and reviewing
+
+1. Follow the `verify` skill (`.claude/skills/verify/SKILL.md`): it says which tests to run for each change and what to look at.
+2. Before merging a pull request that changes code, run `/code-review medium` in the session, then fix the confirmed problems or explain in the pull request why they stay. This review counts towards Claude usage. Don't set up an automatic review in CI: it needs a paid plan or a paid API key.
 
 ## Commits
 
-Les messages de commit (titre et corps), y compris ceux des commits de squash, sont écrits en anglais.
-
-Chaque commit doit contenir ce trailer, y compris les commits de squash créés au moment de fusionner une PR :
+Every commit must carry this trailer, including the squash commits created when a pull request is merged:
 
 ```
 Co-authored-by: Anthony <37835668+avdev4j@users.noreply.github.com>
 ```
 
-- Au moment de fusionner une PR en squash, ajouter la ligne à la fin du message du commit de squash.
-- Le hook `.githooks/commit-msg` l'ajoute tout seul aux commits locaux. Pour l'activer : `git config core.hooksPath .githooks`.
-- Le modèle `.gitmessage` le contient aussi : `git config commit.template .gitmessage`.
-
-## README
-
-`README.md` contient deux parties : anglais puis français. Toute modification d'une partie doit être reportée dans l'autre.
+- When squash merging a pull request, add the line at the end of the squash commit message.
+- The `.githooks/commit-msg` hook adds it to local commits. To turn it on: `git config core.hooksPath .githooks`.
+- The `.gitmessage` template has it too: `git config commit.template .gitmessage`.

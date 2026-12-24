@@ -38,6 +38,10 @@ test("accessibilité : zoom permis, contrastes et rôles corrects", async ({ pag
   await page.goto("/confidentialite.html");
   await page.locator("h1:visible").waitFor();
   expect(await axeViolations(page), "confidentialité").toEqual([]);
+  for (const lang of ["fr", "en"]) {
+    await page.goto(`/docs/${lang}`);
+    expect(await axeViolations(page), `docs ${lang}`).toEqual([]);
+  }
   await page.goto(`/#/child/${child.id}`);
   await openFolds(page);
   expect(await axeViolations(page), "stats dépliées").toEqual([]);

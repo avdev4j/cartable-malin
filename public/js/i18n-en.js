@@ -83,6 +83,7 @@ export const EN = {
   "Préparation… {n}/{total}": "Getting ready… {n}/{total}",
   "Le téléchargement s'est arrêté. Réessaie.": "The download stopped. Try again.",
   "⬇ Télécharger mes données": "⬇ Download my data",
+  "📘 Documentation": "📘 Documentation",
   "🔒 Confidentialité": "🔒 Privacy",
   "Tout est effacé tout de suite, sans retour possible. Les codes des enfants ne marcheront plus.":
     "Everything is erased right away and can't be undone. The children's codes will stop working.",
