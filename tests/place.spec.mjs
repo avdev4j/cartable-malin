@@ -26,6 +26,7 @@ test("place des voix : le guide et l'admin voient ce qui est utilisé", async ({
   await admin.goto("/#/admin");
   await expect(admin.locator("#admin-space-text")).toContainText("sur 500 Mo, dont");
   await admin.fill("#admin-q", email);
+  await expect(admin.locator("#admin-count")).toHaveText("1 guide trouvé");
   await admin.locator(".admin-guides .row", { hasText: email }).getByText("👁 Voir").click();
   await expect(admin.locator(".admin-facts")).toContainText("Voix : 1 Mo sur 60 Mo");
   expect(errors).toEqual([]);
