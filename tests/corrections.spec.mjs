@@ -149,6 +149,40 @@ test("reading: a child who stops resumes at the same page", async ({ page }) => 
   await expect(page.locator("#play-intro-resume")).toBeHidden();
 });
 
+test("two addresses opened in a row: the last one stays on screen, even if the first one answers later", async ({ page }) => {
+  const { child, ids } = await family(page, ["le chat"]);
+  const s = await create(page, { child_id: child.id, name: "Mots", word_ids: ids });
+  // The first answer of /api/me is held back until the mission is shown.
+  let release, calls = 0;
+  const held = new Promise((r) => { release = r; });
+  await page.route("**/api/me", async (r) => { if (++calls === 1) await held; await r.continue(); });
+  await page.goto("about:blank"); // the app starts from scratch
+  await page.goto("/#/sessions");
+  await expect.poll(() => calls).toBe(1);
+  await page.goto(`/#/play/${s.id}`);
+  await expect(page.locator("#screen-play-intro")).toBeVisible();
+  const late = page.waitForResponse("**/api/me");
+  release();
+  await (await late).finished();
+  await page.waitForTimeout(500); // time for the old page to show, if it still did
+  await expect(page.locator("#screen-play-intro")).toBeVisible();
+});
+
+test("child's direct link: the address changes before the answer, the child still gets to their missions", async ({ page, browser }) => {
+  const { child } = await family(page);
+  const access = await (await page.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
+  const kid = await (await browser.newContext({ baseURL: `http://localhost:${process.env.PW_PORT || 8788}` })).newPage();
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await kid.route("**/api/kid/login", async (r) => { await held; await r.continue(); });
+  await kid.goto(`/#/enfant/${access.family_code}/${access.access_code}`);
+  await kid.goto("/#/enfant");
+  await expect(kid.locator("#screen-kid-login")).toBeVisible();
+  release();
+  await expect(kid.locator("#screen-kid")).toBeVisible();
+  await kid.context().close();
+});
+
 test("export: whole missions, reviews, Playtime, and the voices as a ZIP", async ({ page }) => {
   const { child, ids } = await family(page, ["le chat"]);
   await create(page, { child_id: child.id, name: "Texte", kind: "read", config: { text: "Bonjour le monde." } });
@@ -195,5 +229,25 @@ for (const [width, height] of [[412, 839], [360, 740], [375, 667]]) {
     await page.click("#play-intro-start");
     await expect(page.locator("#tray .tile").first()).toBeVisible();
     await expect(page.locator("#validate-btn")).toBeInViewport({ ratio: 1 });
+  });
+}
+
+for (const [width, height] of [[360, 740], [320, 568]]) {
+  test(`phone ${width}×${height}: room to type the name of a word group`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height });
+    await signup(page);
+    await page.goto("/#/words");
+    await page.reload();
+    await page.fill("#bank-filter", "girafe");
+    const input = page.locator("#bank-bulk-tag");
+    await expect(input).toBeVisible();
+    await input.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.screenshot({ path: testInfo.outputPath("word-group.png") });
+    expect((await input.boundingBox()).width).toBeGreaterThan(200);
+    // The group is created, and the page does not get wider than the screen.
+    await input.fill("dictée 12");
+    await page.click("#bank-bulk-btn");
+    await expect(page.locator("#bank-words")).toContainText("dictée 12");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }

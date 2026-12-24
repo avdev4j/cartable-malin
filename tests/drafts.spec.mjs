@@ -22,6 +22,28 @@ const pick = async (page) => {
   await expect(page.locator(".picked-word")).toHaveCount(2);
 };
 
+test("« Nouvelle mission » waits until the children are loaded", async ({ page }) => {
+  await signup(page);
+  await page.request.post("/api/children", { data: { name: "Léo" } });
+  // The list of children is held back: without it, « Suivant » led nowhere.
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route("**/api/children", async (r) => { await held; await r.continue(); });
+  await page.goto("/#/sessions");
+  await expect(page.locator("#screen-dashboard")).toBeVisible();
+  await expect(page.locator("#new-session-btn")).toBeDisabled();
+  // Full colour as soon as it can be used: during a fade, its text would lack contrast.
+  const opacity = page.evaluate(() => new Promise((done) => {
+    const btn = document.getElementById("new-session-btn");
+    new MutationObserver(() => { if (!btn.disabled) done(getComputedStyle(btn).opacity); }).observe(btn, { attributes: true });
+  }));
+  release();
+  expect(await opacity).toBe("1");
+  await page.click("#new-session-btn");
+  await page.click("#session-forward");
+  await expect(page.locator("#session-search")).toBeVisible();
+});
+
 test("a mission already started is resumed after a reload or « Annuler »", async ({ page }) => {
   const errors = trackErrors(page);
   await start(page);

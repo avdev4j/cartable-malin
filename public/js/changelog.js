@@ -7,6 +7,32 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-24",
+    title: "Nouvelle mission : plus de faux départ",
+    items: [
+      "⏳ Le bouton « + Nouvelle mission » s'active quand tes enfants sont chargés. Avant, sur une connexion lente, « Suivant » pouvait ne rien faire.",
+    ],
+    en: {
+      title: "New mission: no more false starts",
+      items: [
+        "⏳ The « + New mission » button turns on once your children have loaded. Before, on a slow connection, « Next » could do nothing.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-24",
+    title: "Le bon écran après un changement de page",
+    items: [
+      "🧭 Si tu changes de page pendant un chargement, l'ancien écran ne revient plus par-dessus le nouveau.",
+    ],
+    en: {
+      title: "The right screen after changing pages",
+      items: [
+        "🧭 If you change pages while something is loading, the old screen no longer comes back over the new one.",
+      ],
+    },
+  },
+  {
+    date: "2026-12-24",
     title: "Une documentation en images",
     items: [
       "📘 Une page explique comment préparer une mission, à quoi ressemble chaque activité et comment suivre les progrès. Elle s'ouvre sans compte, depuis l'écran de connexion ou Mon compte.",
@@ -20,14 +46,16 @@ export const CHANGELOG = [
   },
   {
     date: "2026-12-24",
-    title: "Liste de mots plus compacte",
+    title: "Onglet Mots plus confortable sur téléphone",
     items: [
       "📱 Dans l'onglet Mots, un mot long qui passe sur deux lignes n'a plus de grand vide au milieu.",
+      "🏷 Sur téléphone, le champ pour taper une famille de mots prend toute la largeur.",
     ],
     en: {
-      title: "A more compact word list",
+      title: "Words tab easier to use on a phone",
       items: [
         "📱 In the Words tab, a long word that wraps onto two lines no longer has a big gap in the middle.",
+        "🏷 On a phone, the field for typing a word group takes the full width.",
       ],
     },
   },

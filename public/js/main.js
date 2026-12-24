@@ -22,10 +22,14 @@ import { kidGet, kidSend, setChild, refresh as refreshOffline, noteProgress, pen
 let me = null;
 let kid = null;
 
+let routes = 0;
 async function route() {
+  // Address changed while something was loading: the late answer does not replace the next screen.
+  const n = ++routes;
+  const late = () => n !== routes;
   const hash = location.hash.replace(/^#\/?/, "");
   const [page, id, sub] = hash.split("/");
-  if (page === "enfant" || page === "kid") return kidRoute(page, id, sub);
+  if (page === "enfant" || page === "kid") return kidRoute(page, id, sub, late);
   applyChildSettings(null); // after a child's area, the HQ goes back to its own font
   if (!me) {
     try {
@@ -36,8 +40,10 @@ async function route() {
       renderRecoveryNudge(me);
       speech.probeServer();
     } catch (_) {
-      return show("screen-login");
+      if (!late()) show("screen-login");
+      return;
     }
+    if (late()) return;
   }
   // Account created by the administrator: the guide picks their password before anything else.
   if (me.must_reset) return showFirstPassword();
@@ -48,6 +54,7 @@ async function route() {
     // A child's mission of the day (words or sums), played from the guide's area.
     try {
       const data = await api.get(`/api/children/${id}/${page}`);
+      if (late()) return;
       if (!data.lists.length) { toast(t("Rien à revoir aujourd'hui 🎉"), "good"); location.hash = "#/child/" + id; return; }
       return startPlay(data, {
         apiBase: `/api/children/${id}`,
@@ -56,6 +63,7 @@ async function route() {
         onExit: () => (location.hash = "#/child/" + id),
       });
     } catch (err) {
+      if (late()) return;
       if (err.status !== 401) toast(err.message, "bad");
       location.hash = "#/child/" + id;
       return;
@@ -69,18 +77,21 @@ async function route() {
   if (page === "account") {
     // Always up to date here (superadmin status, recovery code), even if the app has stayed open.
     try { me = await api.get("/api/me"); showMe(); } catch (_) { /* keeps the old one */ }
+    if (late()) return;
     await showDashboard("account");
     return renderAccount(me);
   }
   if (page === "play" && id) {
     try {
       const data = await api.get(`/api/sessions/${id}`);
+      if (late()) return;
       return startPlay(data, {
         loadStep: (n) => api.get(`/api/sessions/${id}?step=${n}`),
         saveSettings: (settings) => (data.child ? api.patch(`/api/children/${data.child.id}`, { settings }) : Promise.resolve()),
         onExit: () => (location.hash = "#/sessions"),
       });
     } catch (err) {
+      if (late()) return;
       if (err.status !== 401) toast(err.message, "bad");
       location.hash = "#/sessions";
       return;
@@ -109,7 +120,7 @@ function showMe() {
 }
 
 // --- Child access ------------------------------------------------------------
-async function kidRoute(page, id, sub) {
+async function kidRoute(page, id, sub, late) {
   if (page === "enfant") {
     if (id && sub) {
       // Direct link given by the guide (family code, then the child's code): automatic sign-in.
@@ -117,33 +128,41 @@ async function kidRoute(page, id, sub) {
       saveFamily(id);
       try {
         kid = await api.post("/api/kid/login", { family: id, code: sub });
+        if (late()) {
+          // Still in the child's area: the screen shown in the meantime (often the code one) did not know yet who is playing.
+          if (/^#\/?(kid|enfant\/?$)/.test(location.hash)) route();
+          return;
+        }
         location.replace("#/kid");
       } catch (err) {
         if (err.status === 404) saveFamily("");
-        showKidLogin(err.message);
+        if (!late()) showKidLogin(err.message);
       }
       return;
     }
     // Old link, without a family code: it is no longer enough to get in.
     if (id) return showKidLogin(t("Ce lien ne marche plus. Demande le nouveau lien à ton guide."));
     if (!kid) kid = await kidGet("/api/kid/me").catch(() => null);
+    if (late()) return;
     if (kid) { location.replace("#/kid"); return; }
     return showKidLogin();
   }
   if (!kid) {
     try { kid = await kidGet("/api/kid/me"); } catch (err) {
       // Without internet and without missions kept on the device: a first online sign-in is needed.
-      if (err.status === 0) showKidLogin(t("Pas d'internet. La première fois sur cet appareil, il faut internet."));
+      if (err.status === 0 && !late()) showKidLogin(t("Pas d'internet. La première fois sur cet appareil, il faut internet."));
       return; // 401 -> code screen
     }
   }
   await setChild(kid.id);
   await keepVoicesOf(kid.owner);
+  if (late()) return;
   if (id === "recre") return sub ? openApp(kid, sub) : showRecre(kid);
   closeApp();
   if (id === "play" && sub) {
     try {
       const data = await kidGet(`/api/kid/sessions/${sub}`);
+      if (late()) return;
       return startPlay(data, {
         apiBase: "/api/kid/sessions",
         loadStep: (n) => kidGet(`/api/kid/sessions/${sub}?step=${n}`),
@@ -154,6 +173,7 @@ async function kidRoute(page, id, sub) {
         onExit: () => (location.hash = "#/kid"),
       });
     } catch (err) {
+      if (late()) return;
       if (err.status !== 401) toast(err.message, "bad");
       location.hash = "#/kid";
       return;
