@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
-import { signup, trackErrors, acceptDialogs, solveWithHints } from "./helpers.mjs";
+import { expect } from "@playwright/test";
+import { test, signup, trackErrors, acceptDialogs, solveWithHints } from "./helpers.mjs";
 
 test("creating a mission and playing it to the end", async ({ page }) => {
   const errors = trackErrors(page);

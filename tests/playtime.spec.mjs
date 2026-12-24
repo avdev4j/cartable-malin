@@ -1,6 +1,6 @@
 // Playtime: games the child can open freely, separate from the missions. The guide can uninstall an app.
-import { test, expect } from "@playwright/test";
-import { signup, trackErrors, acceptDialogs, openFolds } from "./helpers.mjs";
+import { expect } from "@playwright/test";
+import { test, signup, trackErrors, acceptDialogs, openFolds } from "./helpers.mjs";
 
 /** A guide, a child with a word mission, and the child's page signed in with their code. */
 async function setup(page, browser, testInfo, ip, settings = {}) {

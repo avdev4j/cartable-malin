@@ -1,8 +1,8 @@
 // Playtime: the puzzles (The Word Puzzle, The Sum Puzzle), drawn in a canvas.
 // The pieces and the spaces also exist as buttons (keyboard, screen readers): the tests use them,
 // and also drag a real piece with the finger in the canvas.
-import { test, expect } from "@playwright/test";
-import { signup, trackErrors } from "./helpers.mjs";
+import { expect } from "@playwright/test";
+import { test, signup, trackErrors } from "./helpers.mjs";
 
 async function kidPage(page, browser, testInfo, ip, settings = {}) {
   await signup(page);

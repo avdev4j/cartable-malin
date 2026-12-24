@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
-import { signup, PASSWORD, acceptDialogs } from "./helpers.mjs";
+import { expect } from "@playwright/test";
+import { test, signup, PASSWORD, acceptDialogs } from "./helpers.mjs";
 
 test("the superadmin sees and manages the guides; the others don't", async ({ page, browser }) => {
   acceptDialogs(page);

@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
-import { signup, trackErrors, solveWithHints, openFolds } from "./helpers.mjs";
+import { expect } from "@playwright/test";
+import { test, signup, trackErrors, solveWithHints, openFolds } from "./helpers.mjs";
 
 async function mission(page, data) {
   await signup(page);

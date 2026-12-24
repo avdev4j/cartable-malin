@@ -1,6 +1,6 @@
-import { test, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { pageKey, readPages } from "../public/js/sentence.js";
-import { signup, trackErrors } from "./helpers.mjs";
+import { test, signup, trackErrors } from "./helpers.mjs";
 
 const TEXT = "Le chat dort. Il rêve.\n\nLa souris mange du fromage.";
 const keys = (text, chunk = "para") => readPages(text, chunk).map(pageKey);

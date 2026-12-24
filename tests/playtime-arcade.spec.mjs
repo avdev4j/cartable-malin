@@ -1,8 +1,8 @@
 // Playtime: the action games (The Road… and The Rocket…), one app for words and one for sums.
 // The games are drawn in a canvas; the answers also exist as buttons (keyboard, screen readers),
 // which makes it possible to play here without aiming.
-import { test, expect } from "@playwright/test";
-import { signup, trackErrors } from "./helpers.mjs";
+import { expect } from "@playwright/test";
+import { test, signup, trackErrors } from "./helpers.mjs";
 
 async function kidPage(page, browser, testInfo, ip, settings = {}) {
   await signup(page);

@@ -1,6 +1,6 @@
 /* One mission for several children: creation, change and deletion, for all or for just one. */
-import { test, expect } from "@playwright/test";
-import { signup, trackErrors } from "./helpers.mjs";
+import { expect } from "@playwright/test";
+import { test, signup, trackErrors } from "./helpers.mjs";
 
 const kids = async (page, list) => {
   const out = [];

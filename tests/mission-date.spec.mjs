@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
-import { signup, trackErrors } from "./helpers.mjs";
+import { expect } from "@playwright/test";
+import { test, signup, trackErrors } from "./helpers.mjs";
 
 /** A YYYY-MM-DD date, n days after today (on the device's clock). */
 const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); };

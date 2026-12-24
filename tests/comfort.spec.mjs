@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
-import { signup, trackErrors } from "./helpers.mjs";
+import { expect } from "@playwright/test";
+import { test, signup, trackErrors } from "./helpers.mjs";
 
 const PICS = "ABCDEFGHJKMNPRST";
 const NAMES = ["chien", "chat", "lapin", "renard", "ours", "panda", "grenouille", "singe", "lion", "cochon", "vache", "poule", "poisson", "papillon", "tortue", "éléphant"];

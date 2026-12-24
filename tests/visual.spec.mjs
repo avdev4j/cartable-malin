@@ -1,9 +1,9 @@
 // Automatic visual check: each main page is opened on a phone and on a computer.
 // The test fails if a block or a button overlaps another, goes off the screen or cuts its text.
 // A screenshot of each page is kept (Playwright report and screenshots/ folder), even when all is well.
-import { test, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
 import fs from "node:fs";
-import { signup, PASSWORD, openFolds } from "./helpers.mjs";
+import { test, signup, PASSWORD, openFolds } from "./helpers.mjs";
 
 const SCREENS = {
   mobile: { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },

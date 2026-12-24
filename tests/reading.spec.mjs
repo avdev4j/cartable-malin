@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
-import { signup, trackErrors, acceptDialogs } from "./helpers.mjs";
+import { expect } from "@playwright/test";
+import { test, signup, trackErrors, acceptDialogs } from "./helpers.mjs";
 
 const TEXT = "Le petit chat dort sur le tapis. Il rêve d'une souris.\n\nQuand il se réveille, il a très faim. Il court vers sa gamelle !";
 

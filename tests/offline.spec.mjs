@@ -1,7 +1,7 @@
 // Offline: the child's device keeps their missions and Playtime, and sends what they did when the internet comes back.
-import { test, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { batched } from "../src/batched.js";
-import { signup, trackErrors } from "./helpers.mjs";
+import { test, signup, trackErrors } from "./helpers.mjs";
 
 const STEPS = [{ kind: "choose", level: "help" }, { kind: "missing", level: "help" }, { kind: "spell", level: "normal" }];
 

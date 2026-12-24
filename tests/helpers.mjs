@@ -1,4 +1,13 @@
-import { expect } from "@playwright/test";
+import { test as base, expect } from "@playwright/test";
+
+/** The usual test, which also closes the pages opened with browser.newPage() or newContext(). Left open, they
+ *  keep running in the background and can slow down the next tests, up to their time limit in WebKit. */
+export const test = base.extend({
+  closeOtherPages: [async ({ browser }, use) => {
+    await use();
+    await Promise.all(browser.contexts().map((c) => c.close()));
+  }, { auto: true }],
+});
 
 let n = 0;
 export const uniqueEmail = () => `test${Date.now()}${n++}@example.com`;

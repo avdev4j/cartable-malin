@@ -1,6 +1,6 @@
-import { test, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { dbFull } from "../src/audio.js";
-import { PASSWORD, signup, trackErrors } from "./helpers.mjs";
+import { test, PASSWORD, signup, trackErrors } from "./helpers.mjs";
 
 test("voice storage: the guide and the admin see what is used", async ({ page, browser }) => {
   const errors = trackErrors(page);

@@ -1,7 +1,7 @@
 // Attack tests: a guide sees nothing of another guide, a child only sees their own missions,
 // requests from another site are refused, sessions are cut when the password changes.
-import { test, expect, request as pwRequest } from "@playwright/test";
-import { uniqueEmail, PASSWORD } from "./helpers.mjs";
+import { expect, request as pwRequest } from "@playwright/test";
+import { test, uniqueEmail, PASSWORD } from "./helpers.mjs";
 
 const BASE = `http://localhost:${process.env.PW_PORT || 8788}`;
 
