@@ -66,7 +66,9 @@ test("sentences: fixing the order, skipping a sentence, then finding it all in t
 
 test("sentences: with help, the light bulb places a word; with the finger, a word slides into its slot", async ({ page }) => {
   const errors = trackErrors(page);
-  const { id } = await mission(page, { level: "help", config: { sentences: [SENTENCES[0]] } });
+  const { child, id } = await mission(page, { level: "help", config: { sentences: [SENTENCES[0]] } });
+  // Without the demo: its text arrives after 0.9 s and shifts the words during the gesture.
+  await page.addInitScript((key) => localStorage.setItem(key, "1"), `cm-demo-${child.id}`);
   await page.goto(`/#/play/${id}`);
   await page.click("#play-intro-start");
   await page.click("#hint-btn");

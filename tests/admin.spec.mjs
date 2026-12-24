@@ -150,6 +150,8 @@ test("confirmations open in a window of the app: Cancel does nothing, neither do
   await loginAdmin(page);
   await page.goto("/#/admin");
   await page.fill("#admin-q", email);
+  // The row is already there before the search: wait for the result, otherwise the list is redrawn during the click, which is lost.
+  await expect(page.locator("#admin-count")).toHaveText("1 guide trouvé");
   const row = page.locator(".admin-guides .row", { hasText: email });
   await expect(row).toHaveCount(1);
   await row.getByText("Supprimer").click();

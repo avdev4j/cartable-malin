@@ -133,6 +133,12 @@ test("deleting my voice: a word, from the Words tab", async ({ page }, testInfo)
   await expect(item).toHaveCount(1);
   await del.evaluate((e) => e.scrollIntoView({ block: "center" }));
   await page.waitForTimeout(400); // end of the entrance animation
+  // A word on two lines stays together: no big gap between the lines or around them.
+  expect(await page.locator("#bank-words .word-chips").first().evaluate((box) => {
+    const chips = [...box.querySelectorAll(".chip")].map((c) => c.getBoundingClientRect());
+    return box.offsetHeight - (Math.max(...chips.map((r) => r.bottom)) - Math.min(...chips.map((r) => r.top)));
+  })).toBeLessThan(6);
+  expect(await page.locator("#bank-words .word-chips").first().evaluate((box) => box.offsetHeight)).toBeLessThan(100);
   await page.screenshot({ path: testInfo.outputPath("mot.png") });
   // Cancel keeps the voice.
   await del.click();
