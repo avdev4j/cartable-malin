@@ -197,3 +197,23 @@ for (const [width, height] of [[412, 839], [360, 740], [375, 667]]) {
     await expect(page.locator("#validate-btn")).toBeInViewport({ ratio: 1 });
   });
 }
+
+for (const [width, height] of [[360, 740], [320, 568]]) {
+  test(`téléphone ${width}×${height} : la place d'écrire le nom d'une famille de mots`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height });
+    await signup(page);
+    await page.goto("/#/words");
+    await page.reload();
+    await page.fill("#bank-filter", "girafe");
+    const input = page.locator("#bank-bulk-tag");
+    await expect(input).toBeVisible();
+    await input.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.screenshot({ path: testInfo.outputPath("famille.png") });
+    expect((await input.boundingBox()).width).toBeGreaterThan(200);
+    // La famille est bien créée, sans que la page dépasse de l'écran.
+    await input.fill("dictée 12");
+    await page.click("#bank-bulk-btn");
+    await expect(page.locator("#bank-words")).toContainText("dictée 12");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}

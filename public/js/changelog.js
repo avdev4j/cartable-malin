@@ -7,14 +7,16 @@ import { t, getLang, locale } from "./i18n.js";
 export const CHANGELOG = [
   {
     date: "2026-12-24",
-    title: "Liste de mots plus compacte",
+    title: "Onglet Mots plus confortable sur téléphone",
     items: [
       "📱 Dans l'onglet Mots, un mot long qui passe sur deux lignes n'a plus de grand vide au milieu.",
+      "🏷 Sur téléphone, le champ pour taper une famille de mots prend toute la largeur.",
     ],
     en: {
-      title: "A more compact word list",
+      title: "Words tab easier to use on a phone",
       items: [
         "📱 In the Words tab, a long word that wraps onto two lines no longer has a big gap in the middle.",
+        "🏷 On a phone, the field for typing a word group takes the full width.",
       ],
     },
   },
