@@ -116,3 +116,62 @@ test("voix de lecture : dans l'espace de l'enfant et dans le formulaire", async 
   expect((await kid.request.get(`${read.voices_base}/${first}/audio?v=${read.voices[first]}`)).status()).toBe(200);
   expect(errors).toEqual([]);
 });
+
+test("effacer ma voix : un mot, depuis l'onglet Mots", async ({ page }, testInfo) => {
+  const errors = trackErrors(page);
+  await signup(page);
+  const word = async () => (await (await page.request.get("/api/words")).json()).find((w) => w.text === "la girafe");
+  const { id } = await word();
+  await page.request.put(`/api/words/${id}/audio`, audio());
+  const saved = await word(); // un mot de départ enregistré est copié dans le compte
+  expect(saved.has_audio).toBe(true);
+  await page.goto("/#/words");
+  await page.reload();
+  await page.fill("#bank-filter", "girafe");
+  const item = page.locator("#bank-words .word-item").filter({ hasText: "ta voix" });
+  const del = page.getByRole("button", { name: "Effacer ma voix pour la girafe" });
+  await expect(item).toHaveCount(1);
+  await del.evaluate((e) => e.scrollIntoView({ block: "center" }));
+  await page.waitForTimeout(400); // fin de l'animation d'entrée
+  await page.screenshot({ path: testInfo.outputPath("mot.png") });
+  // Annuler garde la voix.
+  await del.click();
+  await expect(page.locator(".confirm-overlay")).toContainText("L'enfant entendra la voix de l'appareil à la place.");
+  await page.getByRole("button", { name: "Annuler" }).click();
+  expect((await word()).has_audio).toBe(true);
+  await del.click();
+  await page.getByRole("button", { name: "Effacer", exact: true }).click();
+  await expect(del).toHaveCount(0);
+  await expect(item).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Enregistrer ma voix pour la girafe" })).toBeVisible();
+  expect((await word()).has_audio).toBe(false);
+  expect((await page.request.get(`/api/words/${saved.id}/audio`)).status()).toBe(404);
+  expect(errors).toEqual([]);
+});
+
+test("effacer ma voix : une consigne, et la voix refaite n'a pas l'adresse de l'ancienne", async ({ page }, testInfo) => {
+  const errors = trackErrors(page);
+  await page.addInitScript(fakeMic);
+  await signup(page);
+  const phrases = async () => (await page.request.get("/api/phrases")).json();
+  await page.request.put("/api/phrases/instr_spell/audio", audio());
+  const before = (await phrases()).instr_spell;
+  await page.goto("/#/account");
+  await expect(page.locator("#phrases-count")).toHaveText("1 phrase enregistrée sur 23");
+  await page.click("text=🎙 Réécouter ou refaire");
+  const box = page.locator(".record-box");
+  await page.screenshot({ path: testInfo.outputPath("consigne.png") });
+  await box.getByText("🗑 Effacer ma voix").click();
+  await page.getByRole("button", { name: "Effacer", exact: true }).click();
+  await expect(box.getByText("🗑 Effacer ma voix")).toHaveCount(0);
+  expect(await phrases()).toEqual({});
+  await box.locator(".btn-mic").click();
+  await box.locator(".btn-mic.recording").click();
+  await expect(box.getByText("🗑 Effacer ma voix")).toBeVisible();
+  expect((await phrases()).instr_spell).toBeGreaterThan(before);
+  await box.getByText("🗑 Effacer ma voix").click();
+  await page.getByRole("button", { name: "Effacer", exact: true }).click();
+  await box.getByText("Fermer").click();
+  await expect(page.locator("#phrases-count")).toHaveText("0 phrase enregistrée sur 23");
+  expect(errors).toEqual([]);
+});

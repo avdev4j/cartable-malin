@@ -6,6 +6,19 @@ import { t, getLang, locale } from "./i18n.js";
 /* Chaque entrée peut avoir sa version anglaise (en : { title, items }). Sans elle, l'entrée reste en français. */
 export const CHANGELOG = [
   {
+    date: "2026-12-24",
+    title: "Effacer ta voix",
+    items: [
+      "🗑 Tu peux effacer ta voix pour un mot (onglet Mots) ou pour une consigne (Mon compte, « Réécouter ou refaire »). L'enfant entend alors la voix de l'appareil.",
+    ],
+    en: {
+      title: "Delete your voice",
+      items: [
+        "🗑 You can delete your recording of a word (Words tab) or of an instruction (My account, « Listen again or redo »). The child then hears the device's voice.",
+      ],
+    },
+  },
+  {
     date: "2026-12-23",
     title: "Un suivi plus léger",
     items: [
