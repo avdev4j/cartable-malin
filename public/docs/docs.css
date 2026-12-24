@@ -19,7 +19,7 @@
 /* Screenshots: the caption comes first, then the picture. */
 .docs figure { margin: 18px 0; }
 .docs figcaption { margin-bottom: 8px; }
-.docs figure img { display: block; max-width: 100%; height: auto; border: 2px solid #d9d4f7; border-radius: 14px; }
+.docs img { display: block; max-width: 100%; height: auto; border: 2px solid #d9d4f7; border-radius: 14px; }
 .docs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 24px 20px; }
 .docs-grid figure { display: flex; flex-direction: column; justify-content: space-between; margin: 0; }
-.docs-grid img { width: 100%; max-width: 300px; }
+.docs .docs-grid img { width: 100%; max-width: 300px; }

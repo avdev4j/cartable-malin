@@ -10,7 +10,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { chromium, devices } from "@playwright/test";
 
-const PORT = 8799, BASE = `http://localhost:${PORT}`, DB = ".wrangler/docs";
+const PORT = 8797, BASE = `http://localhost:${PORT}`, DB = ".wrangler/docs";
 const SITE = "https://cartable-malin.anth-viard.workers.dev";
 const only = process.argv.slice(2);
 const taken = new Set();
@@ -235,8 +235,11 @@ async function run(browser, lang) {
   await guideContext.close(); await kidContext.close(); await encoder.close();
 }
 
+if (await fetch(BASE).then(() => true, () => false)) { console.error(`Port ${PORT} is already in use: stop what runs there first.`); process.exit(1); }
 fs.rmSync(DB, { recursive: true, force: true });
 const server = spawn("npx", ["wrangler", "dev", "--port", String(PORT), "--persist-to", DB, "--inspector-port", String(PORT + 1000)], { detached: true, stdio: "ignore" });
+const stop = () => { try { process.kill(-server.pid); } catch (_) { /* already stopped */ } };
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { stop(); process.exit(1); });
 let failed = null;
 try {
   for (let i = 0; ; i++) {
@@ -252,6 +255,6 @@ try {
   const unknown = only.filter((name) => !taken.has(name));
   if (unknown.length) throw new Error(`no such screenshot: ${unknown.join(", ")}`);
 } catch (e) { failed = e; }
-process.kill(-server.pid);
+stop();
 if (!failed) for (const [dir, file, data] of images) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(`${dir}/${file}`, data); }
 if (failed) { console.error(failed); process.exit(1); }
