@@ -1,4 +1,4 @@
-/* Fichier ZIP sans compression (les enregistrements sont déjà compressés), préparé dans le navigateur. */
+/* ZIP file without compression (recordings are already compressed), prepared in the browser. */
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -12,7 +12,7 @@ function crc32(data) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-/** Petits entiers en suite d'octets : [valeur, taille en octets], poids faible d'abord. */
+/** Small integers as a run of bytes: [value, size in bytes], least significant first. */
 function bytes(...fields) {
   const out = new Uint8Array(fields.reduce((n, [, size]) => n + size, 0));
   const view = new DataView(out.buffer);
@@ -24,7 +24,7 @@ function bytes(...fields) {
   return out;
 }
 
-/** files : [{ name, data: Uint8Array }]. Renvoie un Blob. */
+/** files: [{ name, data: Uint8Array }]. Returns a Blob. */
 export function zip(files, now = new Date()) {
   const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
   const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
@@ -32,7 +32,7 @@ export function zip(files, now = new Date()) {
   let offset = 0, indexSize = 0;
   for (const { name, data } of files) {
     const label = new TextEncoder().encode(name);
-    // Version 2.0, noms en UTF-8 (0x0800), sans compression (0).
+    // Version 2.0, UTF-8 names (0x0800), no compression (0).
     const common = [[20, 2], [0x0800, 2], [0, 2], [time, 2], [date, 2], [crc32(data), 4], [data.length, 4], [data.length, 4], [label.length, 2], [0, 2]];
     const local = bytes([0x04034b50, 4], ...common);
     const entry = bytes([0x02014b50, 4], [20, 2], ...common, [0, 2], [0, 2], [0, 2], [0, 4], [offset, 4]);

@@ -1,4 +1,4 @@
-/* Onglet Enfants : fiches, assistant d'ajout, accès enfant, confort de lecture. */
+/* Children tab: pages, wizard to add a child, child access, reading comfort. */
 import { api } from "../api.js";
 import { showDashboard } from "../dashboard.js";
 import { getLang, LANGS, t } from "../i18n.js";
@@ -16,9 +16,9 @@ function avatarPicker(current, onPick) {
     })));
 }
 
-// --- Enfants ---------------------------------------------------------------
+// --- Children --------------------------------------------------------------
 export async function createChild(name, avatar) {
-  // L'enfant reçoit la langue de l'adulte qui le crée ; elle se change sur sa fiche.
+  // The child gets the language of the adult who creates them; it can be changed in their page.
   return run(() => api.post("/api/children", { name, avatar, settings: { lang: getLang() } }));
 }
 
@@ -76,21 +76,21 @@ export function renderChildren() {
 }
 renderChildren = withFocus(renderChildren);
 
-/** Accès enfant : un code (ou un lien) pour ouvrir ses sessions sans le compte du guide. */
+/** Child access: a code (or a link) to open their sessions without the guide's account. */
 function accessBox(c, rerender) {
-  // Le lien porte le code de famille puis le code de l'enfant : sans le premier, le second ne sert à rien.
+  // The link carries the family code then the child's code: without the first, the second is useless.
   const link = c.access_code ? `${location.origin}/#/enfant/${c.family_code}/${c.access_code}` : null;
   const family = String(c.family_code || "").replace(/^(.{5})(.+)$/, "$1-$2");
   const pics = pictureCode(c.access_code);
   const setCode = async (method, code, pictures = false) => {
     let r;
     try { r = await run(() => (method === "DELETE" ? api.del(`/api/children/${c.id}/access`) : api.post(`/api/children/${c.id}/access`, code ? { code } : pictures ? { pictures: true } : {}))); }
-    catch (_) { return; } // message déjà affiché
+    catch (_) { return; } // message already shown
     c.access_code = r.access_code || null;
     if (r.family_code) c.family_code = r.family_code;
     rerender();
   };
-  // Code choisi à la main, plus facile à retenir.
+  // Code picked by hand, easier to remember.
   const custom = el("input", { type: "text", maxlength: "20", placeholder: t("ex. LEOFUSEE"), "aria-label": t("Code choisi"), autocapitalize: "characters", spellcheck: "false" });
   const customForm = el("form", { className: "add-row", onsubmit: async (e) => {
     e.preventDefault();
@@ -141,7 +141,7 @@ function accessBox(c, rerender) {
     );
 }
 
-// --- Assistant d'ajout d'enfant : prénom, confort de lecture, accès -------------------
+// --- Wizard to add a child: first name, reading comfort, access -------------------
 const CHILD_PAGES = ["name", "settings", "access", "done"];
 const CHILD_TITLES = { name: "Prénom", settings: "Confort de lecture", access: "Accès", done: "C'est fait" };
 
@@ -182,7 +182,7 @@ function renderChildWizard() {
   let page;
 
   if (w.page === "name") {
-    // Étape 1 : le prénom et l'avatar. L'enfant est créé en passant à la suite, rien ne se perd si on s'arrête là.
+    // Step 1: the first name and the avatar. The child is created when moving on, nothing is lost by stopping there.
     const input = el("input", { type: "text", maxlength: "40", value: w.name, placeholder: t("Prénom"), "aria-label": t("Prénom de l'enfant"), autocomplete: "off" });
     input.addEventListener("input", () => { w.name = input.value; });
     page = el("form", { className: "wizard-page", onsubmit: async (e) => {
@@ -204,7 +204,7 @@ function renderChildWizard() {
       avatarPicker(w.avatar, (a) => { w.avatar = a; renderChildren(); }),
       nav(btn(t("Annuler"), "btn-ghost", closeChildWizard), btn(t("Suivant →"), "btn-go", null, "submit")));
   } else if (w.page === "settings") {
-    // Étape 2 : le confort de lecture. Les réglages de départ conviennent, on peut passer.
+    // Step 2: reading comfort. The starting settings are fine, this can be skipped.
     page = el("div", { className: "wizard-page" },
       q(t("Quel confort de lecture pour {name} ?", { name: c.name })),
       settingsEditor(c.settings, () => renderChildren()),
@@ -214,7 +214,7 @@ function renderChildWizard() {
           childPage("access");
         })));
   } else if (w.page === "access") {
-    // Étape 3 : l'accès de l'enfant sur son appareil. Facultatif : on peut le créer plus tard.
+    // Step 3: the child's access on their device. Optional: it can be created later.
     page = el("div", { className: "wizard-page" },
       q(t("Sur quel appareil joue {name} ?", { name: c.name })),
       el("p", { className: "hint", textContent: t("Si {name} joue sur ton appareil, avec ton compte, passe cette étape. Sinon, crée son accès.", { name: c.name }) }),
@@ -222,7 +222,7 @@ function renderChildWizard() {
       nav(btn(t("← Retour"), "btn-secondary", () => childPage("settings")),
         btn(c.access_code ? t("Suivant →") : t("Passer cette étape"), c.access_code ? "btn-go" : "btn-secondary", () => childPage("done"))));
   } else {
-    // Fin : proposer la première mission.
+    // End: offer the first mission.
     page = el("div", { className: "wizard-page" },
       q(t("✅ Tout est prêt pour {name}.", { name: `${c.avatar} ${c.name}` })),
       el("p", { className: "hint", textContent: t("Tu peux changer ses réglages et son accès quand tu veux, depuis la liste des enfants.") }),
@@ -236,7 +236,7 @@ function renderChildWizard() {
   box.replaceChildren(el("h3", { textContent: t("Nouvel enfant") }), stepper, page);
 }
 
-/** QR code du lien direct : la tablette de l'enfant le scanne avec son appareil photo et reste connectée. */
+/** QR code of the direct link: the child's tablet scans it with its camera and stays signed in. */
 function qrBox(link, name) {
   const box = el("figure", { className: "access-qr" },
     el("figcaption", { className: "hint", textContent: t("📷 Ou scanne ce QR code avec l'appareil photo de la tablette de {name}.", { name }) }));
@@ -244,7 +244,7 @@ function qrBox(link, name) {
     const qr = qrcode(0, "M");
     qr.addData(link);
     qr.make();
-    const n = qr.getModuleCount(), q = 4; // marge blanche de 4 modules, exigée par les lecteurs
+    const n = qr.getModuleCount(), q = 4; // white margin of 4 modules, required by readers
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", `0 0 ${n + 2 * q} ${n + 2 * q}`);
@@ -263,7 +263,7 @@ function qrBox(link, name) {
   return box;
 }
 
-/** Réglages de confort de lecture d'un enfant, appliqués pendant ses sessions. */
+/** A child's reading comfort settings, applied during their sessions. */
 function settingsEditor(st, rerender) {
   const choice = (key, options, renderLabel) => el("div", { className: "choices" }, ...options.map((o) => el("button", {
     type: "button", className: "choice" + (st[key] === o.v ? " active" : ""), "aria-pressed": st[key] === o.v,
@@ -276,7 +276,7 @@ function settingsEditor(st, rerender) {
       el("span", { className: `mini ${i < 3 ? "syl-a" : "syl-b"} ${st.mirror_colors ? cl : ""}`, textContent: i === 0 && !st.lowercase ? "B" : c })),
     el("span", { className: "preview-sep", textContent: "  " }),
     ...["d", "p", "q", "m"].map((c) => el("span", { className: `mini ${st.mirror_colors ? "mir-" + c : ""}`, textContent: c })),
-    // Sons en blocs : « chapeau », avec un arc sous « ch » et sous « eau ».
+    // Sound blocks: « chapeau », with an arc under « ch » and under « eau ».
     ...(st.graphemes ? [el("span", { className: "preview-sep", textContent: "  " }),
       ...[["c", "h"], ["a"], ["p"], ["e", "a", "u"]].map((g) => (g.length > 1
         ? el("span", { className: "gph gph-show" }, ...g.map((c) => el("span", { className: "mini", textContent: c })))
@@ -313,7 +313,7 @@ function settingsEditor(st, rerender) {
   );
 }
 
-/** Ouvre l'onglet Enfants sur l'accès de l'enfant. */
+/** Opens the Children tab on the child's access. */
 export function openAccess(childId) {
   state.accessChild = childId;
   location.hash = "#/children";

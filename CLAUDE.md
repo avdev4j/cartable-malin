@@ -9,6 +9,8 @@ The exceptions are what people read on the site, always in French and in English
 - the app: texts are written in French in the code, with their English version in `public/js/i18n-en.js`, and the word lists exist in both languages;
 - the public documentation: `public/docs/fr.html` and `public/docs/en.html`.
 
+Some names stay in French because they are stored in the database or already used in links: the Playtime app folders (`course-mots`, `jardin`…), which are the apps' ids, and page addresses such as `#/enfant`. Don't rename them.
+
 ## Where information lives
 
 Each piece of information has one home. Anywhere else, link to it.
@@ -20,7 +22,7 @@ Each piece of information has one home. Anywhere else, link to it.
 | Visual rules and tone of the texts | `docs/DESIGN.md` |
 | Data protection, access | `docs/SECURITY.md` |
 | How to use the app, for guides (French and English, with screenshots) | `public/docs/`, online at [/docs/](https://cartable-malin.anth-viard.workers.dev/docs/) |
-| What the app tells families about their data | `public/confidentialite.html` |
+| What the app tells families about their data | `public/privacy.html` |
 | Which tests to run for a change | `.claude/skills/verify/SKILL.md` |
 | Working and commit rules | this file |
 

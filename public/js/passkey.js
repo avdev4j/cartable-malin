@@ -1,4 +1,4 @@
-/* Passkeys (WebAuthn) côté navigateur : création et connexion, sans bibliothèque. */
+/* Passkeys (WebAuthn) on the browser side: creation and sign-in, without a library. */
 import { api } from "./api.js";
 import { t } from "./i18n.js";
 
@@ -7,14 +7,14 @@ export const passkeySupported = () => !!(window.PublicKeyCredential && navigator
 const toBuf = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0)).buffer;
 const toB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
-/** Message clair quand l'utilisateur annule ou que l'appareil refuse. */
+/** Clear message when the user cancels or the device refuses. */
 function friendly(err) {
   if (err && (err.name === "NotAllowedError" || err.name === "AbortError")) return new Error(t("Opération annulée."));
   if (err && err.name === "InvalidStateError") return new Error(t("Cet appareil a déjà une passkey pour ce compte."));
   return err instanceof Error ? err : new Error(t("La passkey n'a pas fonctionné."));
 }
 
-/** Crée une passkey pour le compte connecté (le mot de passe est redemandé). */
+/** Creates a passkey for the signed-in account (the password is asked again). */
 export async function addPasskey(name, password) {
   const { options: o, challenge_id } = await api.post("/api/account/passkeys/options", { password });
   let cred;
@@ -43,7 +43,7 @@ export async function addPasskey(name, password) {
   });
 }
 
-/** Se connecte avec une passkey de l'appareil (sans e-mail ni mot de passe). */
+/** Signs in with a passkey of the device (no email or password). */
 export async function loginWithPasskey() {
   const { options: o, challenge_id } = await api.post("/api/auth/passkey/options", {});
   let cred;

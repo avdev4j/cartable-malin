@@ -1,4 +1,4 @@
-// Banc de mesure : compte les lignes lues/écrites par D1 pour chaque requête API (en-têtes x-rows-read / x-rows-written).
+// Measuring bench: counts the rows D1 reads/writes for each API request (x-rows-read / x-rows-written headers).
 import app from "../src/index.js";
 function wrapDb(db, acc) {
   const add = (meta) => { if (meta) { acc.r += meta.rows_read || 0; acc.w += meta.rows_written || 0; acc.q++; } };
@@ -14,7 +14,7 @@ function wrapDb(db, acc) {
   return new Proxy(db, {
     get(t, k) {
       if (k === "prepare") return (sql) => wrapStmt(t.prepare(sql));
-      if (k === "batch") return async (stmts) => { const r = await t.batch(stmts.map((s) => s.__raw || s)); r.forEach((x) => add(x.meta)); acc.q -= Math.max(0, r.length - 1); return r; /* un batch = un seul appel */ };
+      if (k === "batch") return async (stmts) => { const r = await t.batch(stmts.map((s) => s.__raw || s)); r.forEach((x) => add(x.meta)); acc.q -= Math.max(0, r.length - 1); return r; /* a batch = a single call */ };
       const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
     },
   });

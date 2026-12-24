@@ -1,4 +1,4 @@
-/* Activité « lecture d'un texte » : le texte du guide, mis en forme, page par page. */
+/* "Read a text" activity: the guide's text, laid out, page by page. */
 import { speech } from "../audio.js";
 import { t } from "../i18n.js";
 import { drawBands, READ_DEFAULTS, readPages, renderPage } from "../reading.js";
@@ -10,11 +10,11 @@ import { showEnd } from "./results.js";
 import { INSTRUCTIONS, play, sendPlay } from "./state.js";
 
 // ---------------------------------------------------------------------------
-// Lecture d'un texte adapté : le texte du guide, mis en forme, page par page
+// Reading an adapted text: the guide's text, laid out, page by page
 // ---------------------------------------------------------------------------
 /**
- * La mise en forme choisie par le guide s'applique à la lecture. L'enfant peut la changer avec ⚙️,
- * le temps de la mission : ses propres réglages ne changent pas pour les autres missions.
+ * The layout chosen by the guide applies to the reading. The child can change it with ⚙️,
+ * for this mission only: their own settings don't change for the other missions.
  */
 export function startReadSettings(data) {
   const r = data.read || {};
@@ -26,13 +26,13 @@ export function startReadSettings(data) {
   speech.prefetch(play.read.pages.map(voiceUrl).filter(Boolean));
 }
 
-/** La voix du guide pour une page, s'il l'a enregistrée. */
+/** The guide's voice for a page, if they recorded it. */
 function voiceUrl(page) {
   const r = play.read, key = pageKey(page), v = r.voices[key];
   return v ? `${r.voices_base}/${key}/audio?v=${v}` : null;
 }
 
-/** Mise en forme du moment : celle du guide, avec les changements faits par l'enfant dans ⚙️. */
+/** Current layout: the guide's, with the changes the child made in ⚙️. */
 function readFormatNow() {
   const st = play.settings, f = play.read.format;
   return { ...f, font: st.font || f.font, size: st.size || f.size, syllables: !!st.syllables, mirror: !!st.mirror_colors, sounds: !!st.graphemes, letters: !!st.spacing, alt_lines: !!st.read_alt };
@@ -43,7 +43,7 @@ export function startReading(resume = null) {
   play.read.heard = new Set(resume ? resume.heard : []);
   play.read.shown = true;
   show("screen-game");
-  $("screen-game").classList.remove("writing", "sums"); // serrés pour le clavier ou le calcul d'une mission d'avant
+  $("screen-game").classList.remove("writing", "sums"); // tightened for the keyboard or the sum of an earlier mission
   ["hint-btn", "mult-stages", "model-wrap", "game-area"].forEach((id) => $(id).classList.add("hidden"));
   $("progress-dots").replaceChildren();
   $("read-area").classList.remove("hidden");
@@ -82,7 +82,7 @@ export function turnPage(d) {
   $("read-text").scrollIntoView({ block: "nearest" });
 }
 
-/** Un mot touché : il est lu à voix haute, et sa ligne est mise en avant. */
+/** A tapped word: it is read aloud, and its line is highlighted. */
 export function onReadTap(e) {
   const w = e.target.closest && e.target.closest(".rw");
   if (!w || !play || !play.read) return;
@@ -95,8 +95,8 @@ export function onReadTap(e) {
   speech.say(w.dataset.word, { lang: r.lang, slow: true, onEnd: () => w.classList.remove("saying") });
 }
 
-/** 🔊 : la voix du guide s'il a enregistré la page ; sinon la voix de l'appareil, phrase par phrase, la phrase lue surlignée.
- *  Un deuxième appui arrête. */
+/** 🔊: the guide's voice if they recorded the page; otherwise the device's voice, sentence by sentence, the one being read highlighted.
+ *  A second tap stops it. */
 export function sayPage() {
   const r = play.read;
   if (!r.shown) return;
@@ -129,7 +129,7 @@ function finishReading() {
   r.shown = false;
   $("read-area").classList.add("hidden");
   $("game-area").classList.remove("hidden");
-  // Pas de note : on garde seulement que le texte a été lu, et les mots que l'enfant a voulu entendre.
+  // No score: we only keep that the text was read, and the words the child wanted to hear.
   sendPlay("results", {
     list_id: "read", list_name: play.name, play_id: play.playId,
     words: [{ word_id: "read", heard: [...r.heard] }],

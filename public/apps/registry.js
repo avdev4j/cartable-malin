@@ -1,7 +1,7 @@
-/* La Récré : la liste des applis livrées avec Cartable Malin.
-   Pour ajouter une appli : créer son dossier (public/apps/mon-appli/app.js, sur le modèle de public/apps/modele/),
-   puis l'importer ici. Le guide les voit toutes dans la fiche de l'enfant, installées par défaut.
-   Voir la partie « Créer une appli pour La Récré » du README. */
+/* Playtime: the list of apps shipped with Cartable Malin.
+   To add an app: create its folder (public/apps/my-app/app.js, based on public/apps/sample/),
+   then import it here. The guide sees them all in the child's page, installed by default.
+   See "Making an app for Playtime" in the README. */
 import * as jardin from "./jardin/app.js";
 import * as courseMots from "./course-mots/app.js";
 import * as courseCalcul from "./course-calcul/app.js";

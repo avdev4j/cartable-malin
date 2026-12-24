@@ -1,23 +1,23 @@
 import { test, expect } from "@playwright/test";
 import { signup, PASSWORD, acceptDialogs } from "./helpers.mjs";
 
-test("le superadmin voit et gère les guides ; les autres non", async ({ page, browser }) => {
+test("the superadmin sees and manages the guides; the others don't", async ({ page, browser }) => {
   acceptDialogs(page);
-  // Un guide ordinaire : pas d'accès admin.
+  // An ordinary guide: no admin access.
   const other = await browser.newPage();
   const { email: otherEmail } = await signup(other);
   expect((await other.request.get("/api/admin/guides")).status()).toBe(403);
   await other.goto("/#/sessions");
   await expect(other.locator("#tab-admin")).toBeHidden();
 
-  // Le superadmin (e-mail défini par la variable SUPERADMIN_EMAIL du Worker).
+  // The superadmin (email defined by the Worker's SUPERADMIN_EMAIL variable).
   let res = await page.request.post("/api/auth/signup", { data: { email: "admin-test@example.com", password: PASSWORD } });
   if (!res.ok()) res = await page.request.post("/api/auth/login", { data: { email: "admin-test@example.com", password: PASSWORD } });
   await page.goto("/#/sessions");
   await expect(page.locator("#tab-admin")).toBeVisible();
   await page.click("#tab-admin");
   await expect(page.locator("#admin-body")).toContainText(otherEmail);
-  // Recherche par e-mail (côté serveur, par pages de 50).
+  // Search by email (on the server side, in pages of 50).
   await page.fill("#admin-q", otherEmail);
   await expect(page.locator("#admin-count")).toHaveText("1 guide trouvé");
   await expect(page.locator(".admin-guides .row")).toHaveCount(1);
@@ -32,7 +32,7 @@ test("le superadmin voit et gère les guides ; les autres non", async ({ page, b
   await expect(page.locator("#admin-body")).not.toContainText(otherEmail);
 });
 
-test("compte : le statut superadmin est indiqué sans révéler l'e-mail", async ({ page }) => {
+test("account: the superadmin status is given without revealing the email", async ({ page }) => {
   const { signup } = await import("./helpers.mjs");
   await signup(page);
   const me = await (await page.request.get("/api/me")).json();
@@ -42,14 +42,14 @@ test("compte : le statut superadmin est indiqué sans révéler l'e-mail", async
   await expect(page.locator("#account-body")).not.toContainText("admin-test@example.com");
 });
 
-/** Connecte la page au compte superadmin (créé au premier passage). */
+/** Signs the page in to the superadmin account (created on the first run). */
 async function loginAdmin(page) {
   let res = await page.request.post("/api/auth/signup", { data: { email: "admin-test@example.com", password: PASSWORD } });
   if (!res.ok()) res = await page.request.post("/api/auth/login", { data: { email: "admin-test@example.com", password: PASSWORD } });
   expect(res.ok()).toBeTruthy();
 }
 
-test("le superadmin crée un compte : le guide choisit son mot de passe à la première connexion", async ({ page, browser }) => {
+test("the superadmin creates an account: the guide picks their password at the first sign-in", async ({ page, browser }) => {
   acceptDialogs(page);
   await loginAdmin(page);
   await page.goto("/#/admin");
@@ -62,10 +62,10 @@ test("le superadmin crée un compte : le guide choisit son mot de passe à la pr
   await expect(page.locator("#admin-new-done")).toContainText(temp);
   await expect(page.locator(".admin-guides")).toContainText(email);
   await expect(page.locator(".admin-guides .row", { hasText: email })).toContainText("Mot de passe pas encore choisi");
-  // Même e-mail une deuxième fois : refusé.
+  // Same email a second time: refused.
   expect((await page.request.post("/api/admin/guides", { data: { email, password: temp } })).status()).toBe(409);
 
-  // Le guide se connecte avec le mot de passe provisoire : il doit d'abord en choisir un autre.
+  // The guide signs in with the temporary password: they must first pick another one.
   const guide = await browser.newPage();
   await guide.goto("/");
   await guide.fill("#auth-email", email);
@@ -87,13 +87,13 @@ test("le superadmin crée un compte : le guide choisit son mot de passe à la pr
   await guide.click("text=J'ai noté mon code");
   await expect(guide.locator("#screen-dashboard")).toBeVisible();
   expect((await guide.request.get("/api/children")).ok()).toBeTruthy();
-  // L'ancien mot de passe ne marche plus, le nouveau oui.
+  // The old password no longer works, the new one does.
   expect((await guide.request.post("/api/auth/login", { data: { email, password: temp } })).status()).toBe(401);
   expect((await guide.request.post("/api/auth/login", { data: { email, password: "nouveaumdp1" } })).ok()).toBeTruthy();
   expect((await (await guide.request.get("/api/me")).json()).must_reset).toBe(false);
 });
 
-test("le superadmin voit la fiche d'un guide, ses enfants et les stats ; il peut le désactiver puis le réactiver", async ({ page, browser }) => {
+test("the superadmin sees a guide's page, their children and the stats; they can deactivate then reactivate the guide", async ({ page, browser }) => {
   acceptDialogs(page);
   const other = await browser.newPage();
   const { email } = await signup(other);
@@ -115,18 +115,18 @@ test("le superadmin voit la fiche d'un guide, ses enfants et les stats ; il peut
   await expect(page.locator("#admin-guide-title")).toContainText(email);
   await expect(page.locator(".admin-children")).toContainText("Lilou");
 
-  // Désactivation : le guide et l'enfant sont déconnectés et ne peuvent plus entrer.
+  // Deactivation: the guide and the child are signed out and can't get in any more.
   await page.click("text=⏸ Désactiver");
   await expect(page.locator("#admin-body")).toContainText("Désactivé");
   expect((await other.request.get("/api/children")).status()).toBe(401);
   expect((await other.request.post("/api/auth/login", { data: { email, password: PASSWORD } })).status()).toBe(403);
   expect((await kid.request.get("/api/kid/me")).status()).toBe(401);
   expect((await kid.request.post("/api/kid/login", { data: { family: family_code, code: access_code } })).status()).toBe(403);
-  // Le superadmin ne peut pas se désactiver lui-même.
+  // The superadmin can't deactivate themselves.
   const meId = (await (await page.request.get("/api/admin/guides?q=admin-test")).json()).guides[0].id;
   expect((await page.request.post(`/api/admin/guides/${meId}/disable`, { data: {} })).status()).toBe(400);
 
-  // Réactivation : tout revient, rien n'a été effacé.
+  // Reactivation: everything comes back, nothing was deleted.
   await page.click("text=▶ Réactiver");
   await expect(page.locator("#admin-body")).not.toContainText("Désactivé le");
   expect((await other.request.post("/api/auth/login", { data: { email, password: PASSWORD } })).ok()).toBeTruthy();
@@ -134,7 +134,7 @@ test("le superadmin voit la fiche d'un guide, ses enfants et les stats ; il peut
   expect((await kid.request.post("/api/kid/login", { data: { family: family_code, code: access_code } })).ok()).toBeTruthy();
 });
 
-test("nouveautés : la page est dans le QG, avec un point tant qu'elle n'a pas été vue", async ({ page }) => {
+test("what's new: the page is in the HQ, with a dot until it has been seen", async ({ page }) => {
   await signup(page);
   await page.goto("/#/sessions");
   await expect(page.locator("#news-link")).toHaveClass(/unseen/);
@@ -144,7 +144,7 @@ test("nouveautés : la page est dans le QG, avec un point tant qu'elle n'a pas �
   await expect(page.locator("#news-link")).not.toHaveClass(/unseen/);
 });
 
-test("les confirmations s'ouvrent dans une fenêtre de l'app : Annuler ne fait rien, Échap non plus", async ({ page, browser }) => {
+test("confirmations open in a window of the app: Cancel does nothing, neither does Escape", async ({ page, browser }) => {
   const other = await browser.newPage();
   const { email } = await signup(other);
   await loginAdmin(page);

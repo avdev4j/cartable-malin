@@ -1,8 +1,8 @@
-/* Le Puzzle des mots : on écoute un mot et on pose ses lettres dans l'ordre, sur une rangée du puzzle.
-   Chaque lettre bien placée montre un morceau de l'image. Un mot par rangée ; l'image finie rejoint l'album.
-   Pas de score ni de chrono : une pièce posée au mauvais endroit revient dans le bac. */
-import { runPuzzle, EN as ENGINE } from "../commun/puzzle.js";
-import { EN as SOURCES } from "../commun/sources.js";
+/* The Word Puzzle: the child hears a word and puts its letters in order, on one row of the puzzle.
+   Each well-placed letter shows a piece of the picture. One word per row; the finished picture joins the album.
+   No score or timer: a piece put in the wrong place goes back to the tray. */
+import { runPuzzle, EN as ENGINE } from "../shared/puzzle.js";
+import { EN as SOURCES } from "../shared/sources.js";
 
 export const manifest = {
   id: "puzzle-mots",
@@ -22,7 +22,7 @@ export const en = {
   "Écoute le mot, puis glisse ses lettres dans l'ordre sur la rangée.": "Listen to the word, then slide its letters in order onto the row.",
 };
 
-const ROWS = 5; // un puzzle = 5 mots au plus, un par rangée
+const ROWS = 5; // one puzzle = 5 words at most, one per row
 
 export function start(ctx) {
   return runPuzzle(ctx, {

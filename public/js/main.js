@@ -1,7 +1,7 @@
-/* Point d'entrée : connexion et navigation.
-   Guide (QG) : #/sessions, #/words, #/tags, #/children, #/child/:id, #/play/:id
-   Enfant : #/enfant (code), #/enfant/CODE (lien direct), #/kid (ses sessions), #/kid/play/:id,
-            #/kid/recre (La Récré, jeux en accès libre), #/kid/recre/:app (une appli) */
+/* Entry point: sign-in and navigation.
+   Guide (HQ): #/sessions, #/words, #/tags, #/children, #/child/:id, #/play/:id
+   Child: #/enfant (code), #/enfant/CODE (direct link), #/kid (their sessions), #/kid/play/:id,
+            #/kid/recre (Playtime, games to open freely), #/kid/recre/:app (one app) */
 import { api } from "./api.js";
 import { speech } from "./audio.js";
 import { $, el, show, keepFocus, askConfirm, labelEmojiButtons, toast, applyChildSettings, stickerFor, KINDS, displayText, PICTURES, PICTURE_LETTERS, PICTURE_COUNT } from "./util.js";
@@ -16,7 +16,7 @@ import { byUrgency, kidDueText } from "./due.js";
 import { renderNews, markNewsLink } from "./changelog.js";
 import { initSayButtons, sayButton, setPhrases } from "./say.js";
 import { t, tn, setLang, deviceLang, saveDeviceLang, getLang } from "./i18n.js";
-import { showRecre, openApp, closeApp } from "./recre.js";
+import { showRecre, openApp, closeApp } from "./playtime.js";
 import { kidGet, kidSend, setChild, refresh as refreshOffline, noteProgress, pending, flush, clearOffline, dropCopy, copyOwner, isOffline, onOfflineChange } from "./offline.js";
 
 let me = null;
@@ -26,7 +26,7 @@ async function route() {
   const hash = location.hash.replace(/^#\/?/, "");
   const [page, id, sub] = hash.split("/");
   if (page === "enfant" || page === "kid") return kidRoute(page, id, sub);
-  applyChildSettings(null); // après l'espace d'un enfant, le QG reprend sa police
+  applyChildSettings(null); // after a child's area, the HQ goes back to its own font
   if (!me) {
     try {
       me = await api.get("/api/me");
@@ -39,13 +39,13 @@ async function route() {
       return show("screen-login");
     }
   }
-  // Compte créé par l'administrateur : le guide choisit son mot de passe avant tout le reste.
+  // Account created by the administrator: the guide picks their password before anything else.
   if (me.must_reset) return showFirstPassword();
-  // Un assistant IA demande l'accès (OAuth) : le guide, connecté, accepte ou refuse.
+  // An AI assistant asks for access (OAuth): the signed-in guide accepts or refuses.
   if (location.pathname === "/oauth/authorize") return showAuthorize(me);
   if (page === "child" && id) return showChildStats(id);
   if ((page === "daily" || page === "daily-mult") && id) {
-    // Mission du jour d'un enfant (mots ou calculs), jouée depuis l'espace du guide.
+    // A child's mission of the day (words or sums), played from the guide's area.
     try {
       const data = await api.get(`/api/children/${id}/${page}`);
       if (!data.lists.length) { toast(t("Rien à revoir aujourd'hui 🎉"), "good"); location.hash = "#/child/" + id; return; }
@@ -67,8 +67,8 @@ async function route() {
   }
   if (page === "news") { await showDashboard("news"); return renderNews(); }
   if (page === "account") {
-    // Toujours à jour ici (statut superadmin, code de secours), même si l'app est restée ouverte.
-    try { me = await api.get("/api/me"); showMe(); } catch (_) { /* garde l'ancien */ }
+    // Always up to date here (superadmin status, recovery code), even if the app has stayed open.
+    try { me = await api.get("/api/me"); showMe(); } catch (_) { /* keeps the old one */ }
     await showDashboard("account");
     return renderAccount(me);
   }
@@ -92,15 +92,15 @@ async function route() {
 api.onUnauthorized = () => {
   if (/^#\/?(kid|enfant)/.test(location.hash)) {
     kid = null;
-    dropCopy().then(clearSavedVoices); // accès retiré ou expiré : ses missions et les voix ne restent pas sur l'appareil
+    dropCopy().then(clearSavedVoices); // access removed or expired: their missions and the voices don't stay on the device
     return showKidLogin();
   }
   me = null;
-  copyOwner().then((owner) => { if (!owner || owner !== voicesOwner()) clearSavedVoices(); }); // sauf si un enfant du même compte joue sur cet appareil
+  copyOwner().then((owner) => { if (!owner || owner !== voicesOwner()) clearSavedVoices(); }); // unless a child of the same account plays on this device
   show("screen-login");
 };
 
-/** En haut du QG : « Mon compte » sur téléphone, l'e-mail sur un grand écran. */
+/** At the top of the HQ: "My account" on a phone, the email on a large screen. */
 function showMe() {
   $("tab-admin").classList.toggle("hidden", !me.is_admin);
   markNewsLink();
@@ -108,12 +108,12 @@ function showMe() {
   $("me-email").title = t("Mon compte ({email})", { email: me.email });
 }
 
-// --- Accès enfant ------------------------------------------------------------
+// --- Child access ------------------------------------------------------------
 async function kidRoute(page, id, sub) {
   if (page === "enfant") {
     if (id && sub) {
-      // Lien direct donné par le guide (code de famille, puis code de l'enfant) : connexion automatique.
-      // L'appareil garde le code de famille : pour revenir, l'enfant n'a plus que son code à donner.
+      // Direct link given by the guide (family code, then the child's code): automatic sign-in.
+      // The device keeps the family code: to come back, the child only has to give their own code.
       saveFamily(id);
       try {
         kid = await api.post("/api/kid/login", { family: id, code: sub });
@@ -124,7 +124,7 @@ async function kidRoute(page, id, sub) {
       }
       return;
     }
-    // Ancien lien, sans code de famille : il ne suffit plus pour entrer.
+    // Old link, without a family code: it is no longer enough to get in.
     if (id) return showKidLogin(t("Ce lien ne marche plus. Demande le nouveau lien à ton guide."));
     if (!kid) kid = await kidGet("/api/kid/me").catch(() => null);
     if (kid) { location.replace("#/kid"); return; }
@@ -132,9 +132,9 @@ async function kidRoute(page, id, sub) {
   }
   if (!kid) {
     try { kid = await kidGet("/api/kid/me"); } catch (err) {
-      // Sans internet et sans missions gardées sur l'appareil : il faut une première connexion en ligne.
+      // Without internet and without missions kept on the device: a first online sign-in is needed.
       if (err.status === 0) showKidLogin(t("Pas d'internet. La première fois sur cet appareil, il faut internet."));
-      return; // 401 -> écran du code
+      return; // 401 -> code screen
     }
   }
   await setChild(kid.id);
@@ -148,7 +148,7 @@ async function kidRoute(page, id, sub) {
         apiBase: "/api/kid/sessions",
         loadStep: (n) => kidGet(`/api/kid/sessions/${sub}?step=${n}`),
         saveSettings: async (patch) => { kid.settings = await kidSend("PATCH", "/api/kid/settings", patch, { ...kid.settings, ...patch }); },
-        // Résultats et ressenti : envoyés tout de suite, ou gardés sur l'appareil jusqu'au retour d'internet.
+        // Results and feelings: sent at once, or kept on the device until the internet comes back.
         send: (url, body) => kidSend("POST", url, body),
         onProgress: (p) => noteProgress(sub, p),
         onExit: () => (location.hash = "#/kid"),
@@ -162,7 +162,7 @@ async function kidRoute(page, id, sub) {
   return showKidHome();
 }
 
-/** Code de famille gardé par l'appareil (donné une fois, par le lien du guide ou à la main). */
+/** Family code kept by the device (given once, by the guide's link or by hand). */
 const FAMILY_KEY = "cm-family";
 const cleanFamily = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 function savedFamily() {
@@ -171,10 +171,10 @@ function savedFamily() {
 let kidFamily = "";
 function saveFamily(v) {
   kidFamily = cleanFamily(v);
-  try { if (kidFamily) localStorage.setItem(FAMILY_KEY, kidFamily); else localStorage.removeItem(FAMILY_KEY); } catch (_) { /* gardé le temps de la visite */ }
+  try { if (kidFamily) localStorage.setItem(FAMILY_KEY, kidFamily); else localStorage.removeItem(FAMILY_KEY); } catch (_) { /* kept for the length of the visit */ }
 }
 
-/** Connexion avec le code de l'enfant, dans la famille gardée par l'appareil. Famille inconnue : on la redemande. */
+/** Signs in with the child's code, in the family kept by the device. Unknown family: we ask for it again. */
 async function kidLogin(code) {
   try {
     return await api.post("/api/kid/login", { family: savedFamily() || kidFamily, code });
@@ -206,7 +206,7 @@ $("kid-family-form").addEventListener("submit", (e) => {
 });
 $("kid-family-change").addEventListener("click", () => { saveFamily(""); showKidLogin(); });
 
-// Code en images : l'enfant touche 5 images dans l'ordre, sans rien avoir à lire ni recopier.
+// Picture code: the child taps 5 pictures in order, with nothing to read or copy.
 let kidPics = [];
 function renderKidPics() {
   $("kid-pics-chosen").replaceChildren(...Array.from({ length: PICTURE_COUNT }, (_, i) => {
@@ -233,7 +233,7 @@ async function pickKidPic(i) {
   } catch (err) {
     if (err.status === 404) return;
     $("kid-pics-error").textContent = err.status === 401 ? t("Ce ne sont pas les bonnes images. Essaie encore !") : err.message;
-    // L'enfant a peut-être déjà recommencé : on n'efface que les images de cet essai.
+    // The child may have started again already: we only clear the pictures of this try.
     setTimeout(() => { if (kidPics !== tried) return; kidPics = []; keepFocus($("screen-kid-login"), renderKidPics); }, 900);
   }
 }
@@ -252,13 +252,13 @@ async function showKidHome() {
     if (err.status === 0) ul.replaceChildren(el("li", { className: "card empty", textContent: t("Pas d'internet, et aucune mission n'est encore gardée sur cet appareil. Reviens quand internet marche.") }));
     return;
   }
-  // Avec internet : l'appareil garde une copie des missions pour pouvoir jouer sans réseau.
+  // With internet: the device keeps a copy of the missions, to be able to play without a network.
   if (!isOffline()) refreshOffline(sessions);
   if (!sessions.length) {
     ul.replaceChildren(el("li", { className: "card empty", textContent: t("Pas encore de mission. Demande à ton guide de t'en préparer une ! 🙂") }));
     return;
   }
-  // Moins de choix à l'écran : les missions du jour et celles à jouer ; les missions déjà faites sont repliées.
+  // Fewer choices on the screen: today's missions and those to play; the missions already done are folded.
   const card = (s) => {
     const n = s.word_count;
     const done = s.plays > 0;
@@ -287,7 +287,7 @@ async function showKidHome() {
     el("details", {},
       el("summary", { className: "btn btn-big btn-ghost", textContent: t("✅ Missions déjà faites ({n})", { n: done.length }) }),
       el("ul", { className: "kid-sessions" }, ...done.map(card)))) : null;
-  // La première mission à faire est mise en avant : l'enfant sait par où commencer.
+  // The first mission to do is highlighted: the child knows where to start.
   const cards = todo.map(card);
   if (cards.length) {
     cards[0].classList.add("next");
@@ -298,7 +298,7 @@ async function showKidHome() {
     ...(doneBox ? [doneBox] : []));
 }
 
-/** Les étapes d'un parcours sur la carte : finies ✔, en cours mise en avant. */
+/** The steps of a path on the card: finished ✔, the current one highlighted. */
 function pathDots(path) {
   const icons = { spell: "🔤", missing: "🧩", choose: "👀", syllables: "🧱", write: "✍️" };
   return el("ol", { className: "path-dots small", "aria-hidden": "true" }, ...path.steps.map((k, i) => el("li", {
@@ -307,10 +307,10 @@ function pathDots(path) {
   })));
 }
 
-/** Album d'autocollants : un par jour joué. */
+/** Sticker album: one per day played. */
 async function renderAlbum() {
   const box = $("kid-album");
-  try { kid = { ...kid, ...(await kidGet("/api/kid/me")) }; } catch (_) { /* garde l'ancien */ }
+  try { kid = { ...kid, ...(await kidGet("/api/kid/me")) }; } catch (_) { /* keeps the old one */ }
   setPhrases(kid.phrases, "/api/kid/phrases");
   const st = kid.stickers || { days: 0 };
   box.classList.remove("hidden");
@@ -323,7 +323,7 @@ async function renderAlbum() {
       ...Array.from({ length: st.days }, (_, k) => el("span", { className: "sticker", textContent: stickerFor(k) })),
       st.today ? null : el("span", { className: "sticker next", textContent: "?" })),
   );
-  // Les mots que l'enfant connaît maintenant : une preuve concrète de ses progrès.
+  // The words the child knows now: concrete proof of their progress.
   const known = kid.known || [];
   const kbox = $("kid-known");
   kbox.classList.toggle("hidden", !known.length);
@@ -353,46 +353,46 @@ $("kid-form").addEventListener("submit", async (e) => {
     $("kid-submit").disabled = false;
   }
 });
-/** À la déconnexion, les voix gardées par le service worker sont effacées : sur un appareil partagé, rien ne reste pour le suivant. */
+/** On sign-out, the voices kept by the service worker are deleted: on a shared device, nothing stays for the next person. */
 async function clearSavedVoices() {
   try {
-    await caches.delete("cm-voices"); // le cache entier : une voix encore en route n'arrive pas dans le suivant
+    await caches.delete("cm-voices"); // the whole cache: a voice still on its way does not end up in the next one
     for (const name of await caches.keys()) {
       const cache = await caches.open(name);
       for (const req of await cache.keys()) if (new URL(req.url).pathname.startsWith("/api/")) await cache.delete(req);
     }
-  } catch (_) { /* pas de cache sur cet appareil */ }
+  } catch (_) { /* no cache on this device */ }
 }
 
-/** Le compte des voix gardées. Sans stockage : inconnu, on efface par prudence. */
+/** The account the kept voices belong to. Without storage: unknown, we delete to be safe. */
 function voicesOwner() { try { return localStorage.getItem("cm-voices-of"); } catch (_) { return null; } }
-/** Les voix gardées sont celles d'un seul compte : quand un autre arrive sur l'appareil, elles sont effacées. */
+/** The kept voices belong to a single account: when another one arrives on the device, they are deleted. */
 async function keepVoicesOf(owner) {
-  if (!owner) return; // copie prise avant cette version
+  if (!owner) return; // copy taken before this version
   if (voicesOwner() === owner) return;
   await clearSavedVoices();
-  try { localStorage.setItem("cm-voices-of", owner); } catch (_) { /* pas de stockage */ }
+  try { localStorage.setItem("cm-voices-of", owner); } catch (_) { /* no storage */ }
 }
 
-/** Les missions en pause contiennent des réponses : elles partent aussi. */
+/** Paused missions contain answers: they go too. */
 function clearPauses() {
-  try { for (const k of Object.keys(localStorage)) if (k.startsWith("cm-pause-")) localStorage.removeItem(k); } catch (_) { /* pas de stockage */ }
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith("cm-pause-")) localStorage.removeItem(k); } catch (_) { /* no storage */ }
 }
 
-/** Sans internet, l'enfant qui sort perd ses missions et ne peut pas revenir : le code se vérifie en ligne. */
+/** Without internet, a child who signs out loses their missions and can't come back: the code is checked online. */
 const cannotLeave = () => askConfirm(t("Pas d'internet : tu ne peux pas sortir maintenant, car tu ne pourrais plus revenir. Attends qu'internet marche."), { ok: t("D'accord"), cancel: "" });
 
 async function kidLeave() {
   if (navigator.onLine === false) return cannotLeave();
   if (!(await askConfirm(t("Sortir ? Il faudra retaper le code pour revenir."), { ok: t("Sortir"), cancel: t("Rester") }))) return;
-  // Des parties jouées sans internet attendent encore : sortir les effacerait.
+  // Games played without internet are still waiting: signing out would delete them.
   await flush();
   const waiting = await pending();
   if (waiting && isOffline()) return cannotLeave();
   if (waiting && !(await askConfirm(t("Certaines parties jouées sans internet ne sont pas encore envoyées. Si tu sors maintenant, elles seront perdues. Attends d'avoir internet pour sortir."), { ok: t("Sortir quand même"), cancel: t("Rester"), danger: true }))) return;
   try { await api.post("/api/kid/logout", {}, { timeout: 8000 }); } catch (err) {
     if (err.status === 0) return cannotLeave();
-    return toast(err.message, "bad"); // toujours connecté : on ne vide pas l'appareil
+    return toast(err.message, "bad"); // still signed in: we don't empty the device
   }
   await clearOffline();
   await clearSavedVoices();
@@ -401,14 +401,14 @@ async function kidLeave() {
   applyChildSettings(null);
   location.hash = "#/enfant";
 }
-let leaving = false; // un réseau lent peut faire attendre : un seul essai à la fois
+let leaving = false; // a slow network can mean waiting: only one try at a time
 $("kid-logout").addEventListener("click", async () => {
   if (leaving) return;
   leaving = true;
   try { await kidLeave(); } finally { leaving = false; }
 });
 
-// Hors connexion : un bandeau sur les écrans de l'enfant tant que le réseau ne répond pas.
+// Offline: a banner on the child's screens for as long as the network does not answer.
 function showOfflineBanner() {
   const kidScreen = /^#\/?(kid|enfant)/.test(location.hash);
   $("offline-banner").classList.toggle("hidden", !(kidScreen && isOffline()));
@@ -416,7 +416,7 @@ function showOfflineBanner() {
 onOfflineChange(showOfflineBanner);
 window.addEventListener("hashchange", showOfflineBanner);
 
-// --- Connexion / création de compte ------------------------------------------
+// --- Sign-in / account creation ------------------------------------------
 let authMode = "login";
 function setAuthMode(mode) {
   authMode = mode;
@@ -451,7 +451,7 @@ $("auth-form").addEventListener("submit", async (e) => {
     $("auth-code").value = "";
     const code = res.recovery_code;
     setAuthMode("login");
-    me = null; // rechargé par route() (droits, code de secours…)
+    me = null; // reloaded by route() (rights, recovery code…)
     await route();
     if (code && me) showRecoveryCode(code, me);
   } catch (err) {
@@ -475,7 +475,7 @@ $("auth-passkey").addEventListener("click", async () => {
   }
 });
 
-// --- Première connexion : mot de passe provisoire à remplacer ---------------
+// --- First sign-in: temporary password to replace ---------------
 function showFirstPassword() {
   $("first-pwd-email").value = me.email;
   $("first-pwd-error").textContent = "";
@@ -513,15 +513,15 @@ $("logout-btn").addEventListener("click", async () => {
   show("screen-login");
 });
 
-// Mises à jour : quand une nouvelle version est en ligne, l'app la prend toute seule
-// (au retour sur l'app, et jamais au milieu d'une mission).
+// Updates: when a new version is online, the app takes it by itself
+// (when coming back to the app, and never in the middle of a mission).
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   const hadController = !!navigator.serviceWorker.controller;
   let pendingReload = false;
   const playing = () => ["screen-game", "screen-results", "screen-play-intro", "screen-end", "screen-app"].some((id) => $(id).classList.contains("active"));
   const reloadIfIdle = () => { if (pendingReload && !playing() && !document.querySelector(".overlay")) { pendingReload = false; location.reload(); } };
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (!hadController) return; // première installation : rien à recharger
+    if (!hadController) return; // first installation: nothing to reload
     pendingReload = true;
     reloadIfIdle();
   });
@@ -533,7 +533,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   window.addEventListener("hashchange", () => setTimeout(reloadIfIdle, 0));
 }
 
-// Langue de l'appareil, avant de dessiner quoi que ce soit. L'écran de connexion permet d'en changer.
+// Language of the device, before drawing anything. The sign-in screen lets the adult change it.
 setLang(deviceLang());
 const markLangSwitch = () => document.querySelectorAll(".lang-switch [data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === getLang())));
 document.querySelectorAll(".lang-switch [data-lang]").forEach((b) => b.addEventListener("click", () => {

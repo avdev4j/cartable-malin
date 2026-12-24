@@ -1,17 +1,17 @@
 /**
- * Serveur MCP de Cartable Malin (Model Context Protocol, transport « Streamable HTTP », sans état).
- * Un assistant IA (Claude, ou un autre client MCP) gère le compte d'un guide : enfants, mots, missions, suivi.
- * Aucun outil d'administration : le superadmin gère les autres comptes dans l'app, jamais par un assistant.
+ * Cartable Malin's MCP server (Model Context Protocol, "Streamable HTTP" transport, stateless).
+ * An AI assistant (Claude, or another MCP client) manages a guide's account: children, words, missions, follow-up.
+ * No administration tool: the superadmin manages the other accounts in the app, never through an assistant.
  *
- * Chaque outil passe par l'API de l'app (callApi) : mêmes règles, mêmes vérifications, mêmes limites qu'à l'écran.
- * L'accès se fait avec un jeton personnel (Authorization: Bearer …) créé dans « Mon compte ».
+ * Each tool goes through the app's API (callApi): same rules, same checks, same limits as on the screen.
+ * Access uses a personal token (Authorization: Bearer …) created in "My account".
  */
 import { HOMOPHONES, homoName } from "../public/js/homophones.js";
 
 const SERVER_INFO = { name: "cartable-malin", title: "Cartable Malin", version: "1.0.0" };
-/** Versions du protocole comprises, de la plus récente à la plus ancienne. */
+/** Protocol versions understood, from newest to oldest. */
 const VERSIONS = ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"];
-/** Versions sans poignée de main (pas d'initialize) : la version arrive dans le _meta de chaque requête. */
+/** Versions without a handshake (no initialize): the version comes in the _meta of each request. */
 const STATELESS = new Set(["2026-07-28"]);
 const META = "io.modelcontextprotocol/";
 
@@ -26,7 +26,7 @@ You act for one adult account (a "guide": parent, speech therapist or teacher; n
 - Ask the user before deleting anything or resetting stats.`;
 
 // ---------------------------------------------------------------------------
-// Outils
+// Tools
 // ---------------------------------------------------------------------------
 const str = (description, extra = {}) => ({ type: "string", description, ...extra });
 const bool = (description) => ({ type: "boolean", description });
@@ -94,7 +94,7 @@ const MISSION_FIELDS = {
   }),
 };
 
-/** Outils de tout guide. */
+/** Tools for every guide. */
 const TOOLS = [
   { name: "get_account", title: "My account", description: "The account the assistant acts for: its email.", inputSchema: obj({}), annotations: READ },
 
@@ -142,7 +142,7 @@ const TOOLS = [
 ];
 
 // ---------------------------------------------------------------------------
-// Ce que fait chaque outil (callApi : méthode, chemin, corps → réponse JSON de l'API, ou une erreur avec son message)
+// What each tool does (callApi: method, path, body → JSON answer of the API, or an error with its message)
 // ---------------------------------------------------------------------------
 const enc = encodeURIComponent;
 const lower = (s) => String(s || "").normalize("NFC").replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
@@ -150,7 +150,7 @@ const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefin
 
 class ToolError extends Error {}
 
-/** Un enfant par son id, ou par son prénom s'il n'y en a qu'un. */
+/** A child by id, or by first name if there is only one. */
 async function childId(api, v, kids) {
   kids ||= await api("GET", "/api/children");
   const byId = kids.find((c) => c.id === v);
@@ -160,7 +160,7 @@ async function childId(api, v, kids) {
   throw new ToolError(named.length ? `Several children are named « ${v} »: use their id` : `No child « ${v} »: see list_children`);
 }
 
-/** Les mots d'une mission : par id, par texte (ajoutés s'ils manquent) et par tag, sans doublon. */
+/** A mission's words: by id, by text (added if missing) and by tag, without duplicates. */
 async function missionWords(api, a) {
   if (a.word_ids === undefined && a.words === undefined && a.tag === undefined) return undefined;
   const ids = [...(a.word_ids || [])];
@@ -180,7 +180,7 @@ async function missionWords(api, a) {
   return [...new Set(ids)];
 }
 
-/** Réglages d'une mission (config) à partir des champs de l'outil, en partant de ceux qu'elle a déjà. */
+/** A mission's settings (config) from the tool's fields, starting from those it already has. */
 function missionConfig(a, kind, old = {}) {
   const c = { ...old };
   for (const k of ["show_model", "model_time", "syl_max", "tables", "count", "max", "mult_steps", "mult_order", "hole", "ops", "sum_max", "carry", "sentences", "sets", "text", "lang", "format"]) {
@@ -191,7 +191,7 @@ function missionConfig(a, kind, old = {}) {
   return c;
 }
 
-/** Réponses longues : on ne garde que ce qui sert à suivre l'enfant. */
+/** Long answers: we only keep what is useful to follow the child. */
 const historyOut = (plays, limit) => plays.slice(0, limit).map((p) => ({
   mission: p.session_name, mission_id: p.session_id, mode: p.mode, level: p.level, offline: p.offline || undefined,
   started_at: new Date(p.started_at).toISOString(), feeling: p.feeling,
@@ -207,7 +207,7 @@ const HANDLERS = {
     const id = await childId(api, a.child_id);
     const body = pick(a, ["name", "avatar"]);
     if (a.settings) {
-      // Les réglages non donnés gardent leur valeur.
+      // Settings that are not given keep their value.
       const kid = (await api("GET", "/api/children")).find((c) => c.id === id);
       body.settings = { ...kid.settings, ...a.settings };
     }
@@ -245,7 +245,7 @@ const HANDLERS = {
     const out = [];
     for (const text of a.words) {
       const w = await api("POST", "/api/words", { text, lang: a.lang || "fr", tags: a.tags || [] });
-      // Un mot qui existait déjà reçoit quand même les tags demandés.
+      // A word that already existed still gets the tags asked for.
       if (!w.created && a.tags && a.tags.length) {
         for (const tag of a.tags) await api("POST", "/api/words/tags", { ids: [w.id], add: tag });
       }
@@ -270,14 +270,14 @@ const HANDLERS = {
     if (ids) body.word_ids = ids;
     if (a.child_ids && a.child_ids.length) {
       body.child_ids = [body.child_id];
-      const kids = await api("GET", "/api/children"); // une seule lecture pour tous les prénoms
+      const kids = await api("GET", "/api/children"); // a single read for all the first names
       for (const c of a.child_ids) body.child_ids.push(await childId(api, c, kids));
     }
     const { id } = await api("POST", "/api/sessions", body);
     return (await api("GET", "/api/sessions")).find((s) => s.id === id);
   },
   update_mission: async (api, a) => {
-    // L'API remplace toute la mission : on part de ce qu'elle a déjà.
+    // The API replaces the whole mission: we start from what it already has.
     const old = (await api("GET", "/api/sessions")).find((s) => s.id === a.mission_id);
     if (!old) throw new ToolError("Mission not found: see list_missions");
     const kind = a.kind || old.kind;
@@ -294,13 +294,13 @@ const HANDLERS = {
 };
 
 // ---------------------------------------------------------------------------
-// JSON-RPC sur HTTP
+// JSON-RPC over HTTP
 // ---------------------------------------------------------------------------
 const rpcResult = (id, result) => ({ jsonrpc: "2.0", id, result });
 const rpcError = (id, code, message, data) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message, ...(data ? { data } : {}) } });
 
 /**
- * Répond à une requête MCP déjà authentifiée.
+ * Answers an MCP request that is already authenticated.
  * @param {Request} request
  * @param {{ api: (method: string, path: string, body?: object) => Promise<any> }} ctx
  * @param {(data: any, status?: number, headers?: object) => Response} json
@@ -314,7 +314,7 @@ export async function handleMcp(request, { api }, json) {
   if (!msg || typeof msg !== "object" || Array.isArray(msg) || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") {
     return json(rpcError(msg && msg.id, -32600, "Invalid request"), 400);
   }
-  // Notification (pas d'id) ou réponse du client : rien à renvoyer.
+  // Notification (no id) or answer from the client: nothing to return.
   if (msg.id === undefined || msg.id === null) return new Response(null, { status: 202 });
 
   const params = msg.params && typeof msg.params === "object" ? msg.params : {};
@@ -349,7 +349,7 @@ export async function handleMcp(request, { api }, json) {
         const data = await HANDLERS[tool.name](api, args);
         return done({ content: [{ type: "text", text: JSON.stringify(data ?? { ok: true }) }] });
       } catch (err) {
-        // Erreur de l'outil (mot introuvable, mission vide…) : l'assistant lit le message et peut corriger.
+        // Tool error (word not found, empty mission…): the assistant reads the message and can correct it.
         if (err instanceof ToolError || err.status) return done({ content: [{ type: "text", text: err.message }], isError: true });
         throw err;
       }

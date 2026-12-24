@@ -1,4 +1,4 @@
-/* Assistant de mission : une question par page (enfant, activité, contenu, réglages). */
+/* Mission wizard: one question per page (child, activity, content, settings). */
 import { api } from "../api.js";
 import { recorder } from "../audio.js";
 import { t, tn } from "../i18n.js";
@@ -16,7 +16,7 @@ import {
 import { cleanItem, cleanQuery, findWord, MAX_LIST, splitWords, wordsFromList } from "./word-entry.js";
 import { renderWordBank, tagBar, upsertWord } from "./words.js";
 
-/** Juste après la création d'une mission : la jouer tout de suite, ou la donner à l'enfant. */
+/** Right after creating a mission: play it at once, or give it to the child. */
 export function renderSessionNext() {
   const box = $("session-next");
   const n = state.next;
@@ -49,7 +49,7 @@ export function renderSessionNext() {
       el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: t("Fermer"), onclick: () => { state.next = null; renderSessionNext(); } })));
 }
 
-/** « À faire pour » : la date choisie, dite en toutes lettres pour la vérifier d'un coup d'œil. */
+/** Due date: the chosen date, spelled out so that it can be checked at a glance. */
 export function renderDue() {
   const v = state.draft.due_on || "";
   const input = $("session-due");
@@ -57,7 +57,7 @@ export function renderDue() {
   $("session-due-clear").classList.toggle("hidden", !v && !input.validity.badInput);
 }
 
-/** Rappel en tête de la dernière page de l'assistant : pour qui, quelle activité, combien de mots. */
+/** Reminder at the top of the wizard's last page: for whom, which activity, how many words. */
 export function renderOptionsSummary() {
   const d = state.draft;
   if (!d) return;
@@ -75,17 +75,17 @@ export function renderOptionsSummary() {
   $("session-recap").textContent = parts.join(" · ");
 }
 
-// --- Assistant de mission : une question par page -------------------------------
-/** Pages de l'assistant. Avec un seul enfant, il n'y a pas à choisir pour qui. */
+// --- Mission wizard: one question per page -----------------------------------
+/** The wizard's pages. With a single child, there is no need to choose for whom. */
 export const missionPages = () => [...(state.children.length > 1 ? ["child"] : []), "kind", "content", "settings"];
 const PAGE_TITLES = { child: "Enfant", kind: "Activité", content: "Contenu", settings: "Réglages" };
-/** Le contenu est prêt : des mots, ou au moins une table et une façon de jouer. */
+/** The content is ready: words, or at least one table and one way to play. */
 export const contentReady = (d) => (d.kind === "mult" ? d.config.tables.length > 0 && d.config.mult_steps.length > 0
   : d.kind === "calc" ? d.config.ops.length > 0 && d.config.mult_steps.length > 0
   : d.kind === "homophones" ? homophonesReady(d) : d.kind === "order" ? sentencesReady(d) : d.kind === "read" ? countWords(d.config.text) > 0 : d.word_ids.length > 0);
-/** Nombre de mots d'un texte à lire. */
+/** Number of words in a text to read. */
 export const countWords = (text) => (String(text || "").match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) || []).length;
-/** On peut aller sur une page si toutes celles d'avant sont prêtes (seul le contenu peut manquer). */
+/** A page can be opened if all the ones before are ready (only the content can be missing). */
 const canReach = (d, page) => {
   const pages = missionPages();
   if (page !== "child" && !d.child_ids.length) return false;
@@ -108,12 +108,12 @@ export function stepPage(delta) {
   goToPage(next);
 }
 
-/** Montre la page en cours, le fil des étapes et les boutons Retour, Suivant, Créer. */
+/** Shows the current page, the step trail and the Back, Next and Create buttons. */
 function renderWizard() {
   const d = state.draft;
   if (!d) return;
   const pages = missionPages();
-  if (!pages.includes(d.page) || !d.child_ids.length) d.page = pages[0]; // l'enfant d'un brouillon a pu être supprimé
+  if (!pages.includes(d.page) || !d.child_ids.length) d.page = pages[0]; // a draft's child may have been deleted
   const i = pages.indexOf(d.page);
   const last = i === pages.length - 1;
   document.querySelectorAll("#session-form .wizard-page").forEach((p) => p.classList.toggle("hidden", p.dataset.page !== d.page));
@@ -134,30 +134,30 @@ function renderWizard() {
   $("session-forward").disabled = blocked;
   $("session-wait").textContent = noChild ? t("Choisis au moins un enfant pour continuer.") : blocked ? (d.kind === "mult" ? t("Choisis au moins une table pour continuer.") : d.kind === "calc" ? t("Choisis au moins une opération pour continuer.")
     : d.kind === "homophones" ? t("Choisis au moins un groupe de mots pour continuer.") : d.kind === "order" ? t("Écris au moins une phrase pour continuer.") : d.kind === "read" ? t("Colle ou scanne un texte pour continuer.") : t("Choisis au moins un mot pour continuer.")) : "";
-  // Une mission qui existe déjà s'enregistre depuis n'importe quelle page.
+  // An existing mission can be saved from any page.
   $("session-create").classList.toggle("hidden", !last && !d.id);
   renderOptionsSummary();
   keepDraft(d);
-  // L'aperçu se mesure une fois affiché (lignes sur fond de couleur).
+  // The preview is measured once displayed (lines on a coloured background).
   if (d.kind === "read" && d.page === "settings") renderReadPreview();
 }
 
-/** Les missions des autres enfants, créées en même temps que celle-ci. */
+/** The other children's missions, created together with this one. */
 export const groupOthers = (s) => (s.group_id ? state.sessions.filter((x) => x.group_id === s.group_id && x.id !== s.id && state.children.some((c) => c.id === x.child_id)) : []);
 export const groupNames = (s) => childNames(groupOthers(s).map((x) => x.child_id));
 
-/** Change les enfants de la mission. Le premier donne la langue et la mise en forme de départ. */
+/** Changes the mission's children. The first one gives the language and the starting layout. */
 function setChildren(d, ids) {
   const before = d.child_id;
   d.child_ids = state.children.map((c) => c.id).filter((id) => ids.includes(id));
   d.child_id = d.child_ids[0];
   if (d.child_id === before) return;
-  // Pas encore de mot choisi : la mission prend la langue de l'enfant.
+  // No word chosen yet: the mission takes the child's language.
   if (d.child_id && !d.word_ids.length && d.lang !== childLang(d.child_id)) { d.lang = childLang(d.child_id); d.tags = []; }
   if (sameFormat(d.config.format, childFormat(before))) d.config.format = childFormat(d.child_id);
 }
 const sameFormat = (a, b) => Object.keys(b).every((k) => a[k] === b[k]);
-/** Texte à lire pour plusieurs enfants : chacun garde sa mise en forme, avec seulement ce que l'adulte a changé. */
+/** Text to read for several children: each keeps their own layout, with only what the adult changed. */
 export function formatsFor(d) {
   if (d.kind !== "read" || d.child_ids.length < 2) return undefined;
   const start = childFormat(d.child_id);
@@ -165,7 +165,7 @@ export function formatsFor(d) {
   return Object.fromEntries(d.child_ids.map((id) => [id, { ...childFormat(id), ...changed }]));
 }
 
-/** Enfants en cartes : un ou plusieurs pour une nouvelle mission, un seul pour une mission qui existe déjà. */
+/** Children as cards: one or several for a new mission, only one for an existing mission. */
 function renderChildCards() {
   const d = state.draft;
   $("session-children").replaceChildren(...state.children.map((c) => {
@@ -190,9 +190,9 @@ function renderChildCards() {
   allBtn.onclick = () => { setChildren(d, all ? [] : state.children.map((c) => c.id)); renderSessionForm(); };
 }
 
-/** Additions et soustractions, et table à trou : les réglages de départ. */
+/** Additions and subtractions, and tables with a gap: the starting settings. */
 const NEW_SUMS = { ops: ["add"], sum_max: 20, carry: true, hole: false };
-/** « Tables de 7, 8 · nombre qui manque », « ➕ et ➖ jusqu'à 20 » : ce que l'enfant va calculer. */
+/** « Tables de 7, 8 · nombre qui manque », « ➕ et ➖ jusqu'à 20 »: what the child will work out. */
 export function sumsText(kind, c) {
   if (kind === "mult") return t("Tables de {tables}", { tables: (c.tables || []).join(", ") }) + (c.hole ? " · " + t("nombre qui manque") : "");
   const ops = (c.ops || []).map((o, i) => (i ? t(OPS[o]).toLocaleLowerCase() : t(OPS[o]))).join(t(" et "));
@@ -200,11 +200,11 @@ export function sumsText(kind, c) {
 }
 const OPS = { add: "Additions", sub: "Soustractions" };
 
-/** Avec plusieurs enfants, rien n'est coché d'avance : l'adulte choisit pour qui. */
+/** With several children, nothing is ticked in advance: the adult chooses for whom. */
 export function newDraft(childId = state.children.length === 1 ? state.children[0].id : undefined) {
   return { page: missionPages()[0], child_id: childId, child_ids: childId ? [childId] : [], lang: childLang(childId), kind: "spell", config: { tables: [2], count: 5, max: 10, show_model: false, model_time: 0, syl_max: 3, steps: cloneSteps(DEFAULT_STEPS), mult_steps: MULT_STEPS.slice(), mult_order: "groups", ...NEW_SUMS, text: "", format: childFormat(childId) }, mode: "immediate", level: "normal", article: false, word_ids: [], sentences: "", homo: { sets: [], count: 10 }, name: "", due_on: "", q: "", tags: [] };
 }
-/** Ouvre le formulaire pour modifier une session, ou pour la dupliquer (nouvelle session pré-remplie). */
+/** Opens the form to edit a session, or to duplicate it (new pre-filled session). */
 export function openDraft(s, copy, kind = null) {
   state.draft = {
     id: copy ? undefined : s.id, page: copy ? missionPages()[0] : "content", child_id: s.child_id, child_ids: [s.child_id], mode: s.mode, level: s.level || "normal", article: !!s.article,
@@ -212,23 +212,23 @@ export function openDraft(s, copy, kind = null) {
       format: { ...childFormat(s.child_id), ...(s.config?.format || {}) } },
     word_ids: s.word_ids.slice(), sentences: (s.config?.sentences || []).join("\n"), homo: { sets: (s.config?.sets || []).slice(), count: s.config?.count || 10 }, name: copy ? t("{name} (copie)", { name: s.name }) : s.name, due_on: copy ? "" : s.due_on || "", q: "", tags: [],
   };
-  // Copie : l'adulte choisit pour qui, comme pour une nouvelle mission.
+  // Copy: the adult chooses for whom, as for a new mission.
   if (copy && !kind && state.children.length > 1) {
     Object.assign(state.draft, { child_id: undefined, child_ids: [] });
     if (sameFormat(state.draft.config.format, childFormat(s.child_id))) state.draft.config.format = childFormat();
   }
   state.draft.group = !copy && groupOthers(s).length > 0;
-  // Langue de la mission : celle de ses mots.
+  // Mission language: that of its words.
   const first = state.words.find((w) => s.word_ids.includes(w.id));
   state.draft.lang = ["read", "order", "homophones"].includes(s.kind) ? (s.config?.lang === "en" ? "en" : "fr") : first ? langOf(first) : childLang(s.child_id);
   state.draft.config.mult_steps = s.kind === "mult" || s.kind === "calc" ? multStepsOf(s.config || {}) : MULT_STEPS.slice();
-  // « Faire un parcours avec ces mots » : mêmes mots, en étapes.
+  // « Faire un parcours avec ces mots »: same words, in steps.
   if (kind) { state.draft.kind = kind; state.draft.name = t("{name} (parcours)", { name: s.name }); }
   renderSessionForm();
   $("session-form").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-/** Rouvre une mission commencée. Un réglage ajouté à l'app depuis prend sa valeur de départ. */
+/** Reopens a mission already started. A setting added to the app since then takes its starting value. */
 function resumeDraft(d) {
   saveNow();
   const fresh = newDraft(d.child_id);
@@ -271,7 +271,7 @@ export function renderSessionForm() {
   }
 }
 
-/** Mission créée pour plusieurs enfants : les changements valent pour tous, sauf si l'adulte décoche. */
+/** Mission created for several children: changes apply to all of them, unless the adult unticks the box. */
 function renderGroup(d) {
   const s = d.id && state.sessions.find((x) => x.id === d.id);
   const names = s ? groupNames(s) : "";
@@ -280,25 +280,25 @@ function renderGroup(d) {
   $("session-group-text").textContent = t("Changer aussi la mission pour {names}", { names });
 }
 
-/** Le bouton de création attend un enfant, et des mots (ou au moins une table pour les multiplications). */
+/** The create button waits for a child, and words (or at least one table for multiplications). */
 export function updateCreateButton() {
   const d = state.draft;
   if (!d) return;
-  renderSylField(); // l'exemple de répartition suit le nombre de mots
+  renderSylField(); // the example split follows the number of words
   $("session-create").disabled = !d.child_id || !contentReady(d);
   renderWizard();
 }
 
 const cloneSteps = (steps) => steps.map((st) => ({ ...st }));
 
-/** Tables : les façons de jouer chaque calcul, toujours dans cet ordre (construire, trouver parmi 3, écrire). */
+/** Tables: the ways to play each sum, always in this order (build, pick out of 3, write). */
 const MULT_STEPS = ["build", "choose", "type"];
 const MULT_STEP_INFO = {
   build: ["🧺", "Construire les groupes", "L'enfant remplit un groupe en y glissant des objets, puis le copie autant de fois qu'il faut. Sous chaque groupe, le total monte : 3, 6, 9…"],
   choose: ["🎯", "Trouver le résultat", "L'enfant voit le calcul et touche le bon résultat parmi 3."],
   type: ["⌨️", "Écrire le résultat", "L'enfant tape le résultat sur un pavé de chiffres, sans propositions."],
 };
-/** Tables à trou : l'enfant cherche le nombre qui manque. */
+/** Tables with a gap: the child looks for the missing number. */
 const HOLE_STEP_INFO = {
   choose: ["🎯", "Trouver le nombre", "L'enfant voit « 7 × ? = 56 » et touche le nombre qui manque parmi 3."],
   type: ["⌨️", "Écrire le nombre", "L'enfant tape le nombre qui manque sur un pavé de chiffres."],
@@ -307,17 +307,17 @@ export const multStepsOf = (config) => {
   const raw = Array.isArray(config.mult_steps) ? config.mult_steps : [config.mult_mode || "choose"];
   return MULT_STEPS.filter((m) => raw.includes(m));
 };
-/** « 🧺 → 🎯 → ⌨️ · 3 étapes », ou le nom de la seule étape. */
+/** « 🧺 → 🎯 → ⌨️ · 3 étapes », or the name of the only step. */
 export function multStepsText(steps) {
   if (steps.length === 1) return `${MULT_STEP_INFO[steps[0]][0]} ${t(MULT_STEP_INFO[steps[0]][1])}`;
   return steps.map((m) => MULT_STEP_INFO[m][0]).join(" → ") + " " + t("pour chaque calcul");
 }
-/** « 👀 → 🧩 → 🔤 » : les étapes d'un parcours en un coup d'œil. */
+/** « 👀 → 🧩 → 🔤 »: the steps of a path at a glance. */
 export function stepsText(steps = []) {
   return steps.map((st) => (KINDS[st.kind] || KINDS.spell).icon).join(" → ") + " · " + t("{n} étapes", { n: steps.length });
 }
 
-/** Étapes d'un parcours : une activité et un niveau chacune, de 2 à 4 étapes. */
+/** Steps of a path: one activity and one level each, from 2 to 4 steps. */
 export function renderSteps() {
   const d = state.draft;
   const steps = d.config.steps;
@@ -338,10 +338,10 @@ export function renderSteps() {
   $("session-step-add").disabled = steps.length >= 4;
 }
 
-/** La mission fait-elle assembler des syllabes (seule ou comme étape d'un parcours) ? */
+/** Does the mission include putting syllables together (alone or as a step of a path)? */
 const usesSyllables = (d) => d.kind === "syllables" || (d.kind === "path" && d.config.steps.some((st) => st.kind === "syllables"));
 
-/** Syllabes : combien de mots au plus sur un écran. Les mots sont répartis au plus juste entre les écrans. */
+/** Syllables: how many words at most on a screen. Words are split as evenly as possible between screens. */
 export function renderSylField() {
   const d = state.draft;
   const on = usesSyllables(d);
@@ -358,7 +358,7 @@ export function renderSylField() {
     + " " + t("Avec aide : l'ampoule place la syllabe suivante. Avancé : quelques syllabes en trop se glissent parmi les bonnes.");
 }
 
-/** « Écrire le mot », « Remettre la phrase en ordre » et « Choisir le mot » : deux niveaux seulement, avec leurs explications. */
+/** « Écrire le mot », « Remettre la phrase en ordre » and « Choisir le mot »: only two levels, with their explanations. */
 function renderWriteTexts(d) {
   const write = d.kind === "write";
   const order = d.kind === "order", homo = d.kind === "homophones";
@@ -372,7 +372,7 @@ function renderWriteTexts(d) {
   $("session-article-text").textContent = write ? t("Écrire aussi l'article (« la », « le », « l' »…), pas seulement le nom") : t("Recomposer aussi l'article (« la », « le », « l' »…), pas seulement le nom");
 }
 
-/** Tables ou additions et soustractions : opérations, taille des nombres, résultat ou nombre qui manque. */
+/** Tables or additions and subtractions: operations, size of the numbers, result or missing number. */
 function renderSums(d) {
   const calc = d.kind === "calc", c = d.config;
   $("session-mult-tables").classList.toggle("hidden", calc);
@@ -394,7 +394,7 @@ function renderSums(d) {
   $("session-carry-field").classList.toggle("hidden", c.sum_max <= 10);
 }
 
-/** Type d'activité : montre seulement les réglages utiles. */
+/** Activity type: shows only the useful settings. */
 export function renderKind() {
   const d = state.draft;
   $("session-kinds").replaceChildren(...Object.entries(KIND_GROUPS).map(([g, title]) => el("div", { className: "kind-group", role: "group", "aria-label": title },
@@ -433,7 +433,7 @@ export function renderKind() {
   renderSums(d);
   $("session-count").value = String(d.config.count || 10);
   $("session-max").value = String(d.config.max || 10);
-  // Façons de jouer : l'adulte peut en retirer (par exemple la construction, pour un enfant qui a compris).
+  // Ways to play: the adult can remove some (for example building, for a child who has understood).
   const ways = calc || d.config.hole ? ["choose", "type"] : MULT_STEPS;
   let ms = d.config.mult_steps.filter((m) => ways.includes(m));
   if (!ms.length) ms = d.config.mult_steps = ["choose"];
@@ -468,7 +468,7 @@ export function renderKind() {
   renderOptionsSummary();
 }
 
-/** Choix des mots d'une session : recherche (auto-complétion), tags, création directe. */
+/** Choosing a session's words: search (autocomplete), tags, direct creation. */
 export function renderWordPicker() {
   const d = state.draft;
   if (!d.lang) d.lang = childLang(d.child_id);
@@ -482,14 +482,14 @@ export function renderWordPicker() {
   }));
   $("session-search").placeholder = t("🔍 Chercher ou créer un mot (ex. {example})", { example: wordExample(d.lang) });
 
-  // Mots choisis, dans l'ordre.
+  // Chosen words, in order.
   $("session-chosen-title").textContent = d.word_ids.length ? t("Mots de la mission ({n})", { n: d.word_ids.length }) : t("Aucun mot choisi pour l'instant");
   $("session-chosen").replaceChildren(...d.word_ids.map((id, i) => el("span", { className: "picked-word" },
     el("small", { textContent: i + 1 }), " ", displayText(byId.get(id).text).join(""),
     el("button", { type: "button", className: "tag-x", textContent: "×", "aria-label": t("Retirer {word}", { word: byId.get(id).text }),
       onclick: () => { d.word_ids = d.word_ids.filter((x) => x !== id); renderWordPicker(); } }))));
   $("session-clear").classList.toggle("hidden", d.word_ids.length < 2);
-  // Mots sans voix enregistrée : la voix de l'appareil sera utilisée (moins naturelle).
+  // Words with no recorded voice: the device's voice will be used (less natural).
   const novoice = d.word_ids.map((id) => byId.get(id)).filter((w) => !w.has_audio);
   $("session-novoice").classList.toggle("hidden", !novoice.length || !recorder.supported);
   $("session-novoice-text").textContent = novoice.length === d.word_ids.length
@@ -525,13 +525,13 @@ export function renderWordPicker() {
   updateCreateButton();
 }
 
-/** La case de recherche est vidée après un mot entré au clavier, pour taper le suivant. */
+/** The search box is cleared after a word entered with the keyboard, to type the next one. */
 function clearSearch() {
   state.draft.q = "";
   $("session-search").value = "";
 }
 
-/** Entrée : le mot tapé, pris dans la liste ou créé. Une liste avec des virgules est ajoutée en entier. */
+/** Enter: the typed word, taken from the list or created. A list with commas is added in full. */
 export async function enterWord() {
   const d = state.draft;
   const typed = $("session-search").value;
@@ -547,7 +547,7 @@ export async function enterWord() {
   renderWordPicker();
 }
 
-/** Une liste collée : tous ses mots vont dans la mission. */
+/** A pasted list: all its words go into the mission. */
 export async function enterWords(list) {
   const d = state.draft;
   const words = draftWords();
@@ -568,14 +568,14 @@ export async function enterWords(list) {
 
 async function createAndPick(text) {
   const d = state.draft;
-  clearSearch(); // tout de suite : le mot suivant se tape pendant que celui-ci s'enregistre
+  clearSearch(); // at once: the next word can be typed while this one is being saved
   let w;
   try { w = await run(() => api.post("/api/words", { text, tags: d.tags, lang: d.lang })); } catch (_) {
     if (state.draft === d && !$("session-search").value) { d.q = text; $("session-search").value = text; renderWordPicker(); }
     return;
   }
   const before = state.words.find((x) => x.id !== w.id && sameWord(x, w));
-  if (before) d.word_ids = d.word_ids.filter((id) => id !== before.id); // mot de départ : il vient de changer d'identifiant
+  if (before) d.word_ids = d.word_ids.filter((id) => id !== before.id); // starter word: its id has just changed
   upsertWord(w);
   if (!d.word_ids.includes(w.id)) d.word_ids.push(w.id);
   toast(w.created ? t("« {word} » ajouté à tes mots 👍", { word: w.text }) : t("« {word} » ajouté à la mission", { word: w.text }));

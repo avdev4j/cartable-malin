@@ -1,4 +1,4 @@
-/* Déroulé d'une série : lancer un exercice, écouter, passer, aller au suivant. */
+/* Course of a set: start an exercise, listen, skip, go to the next one. */
 import { speech } from "../audio.js";
 import { t } from "../i18n.js";
 import { $, el, isLetter } from "../util.js";
@@ -15,10 +15,10 @@ import { renderSylProgress, sayWords, skipSyl, startSylRound } from "./syllables
 import { moveTile } from "./tiles.js";
 import { onWriteKey, renderWrite, skipWrite, startWriteRound } from "./write.js";
 
-/** Tables à trou : les mêmes façons de jouer, avec leurs noms. */
+/** Tables with a gap: the same ways to play, with their own names. */
 const HOLE_STAGE = { choose: "Trouver le nombre qui manque", type: "Écrire le nombre qui manque" };
 
-/** Façon de jouer en cours (tables) : la consigne change avec elle. */
+/** Current way to play (tables): the instruction changes with it. */
 export function setMultStage(mode) {
   play.mult_mode = mode;
   const hole = play.kind === "mult" && (chain ? chain.word : play.lists[0]?.words[0])?.hole;
@@ -37,7 +37,7 @@ function renderStageDots() {
   }, el("span", { "aria-hidden": "true", textContent: i < chain.stage ? "✔" : STAGE_INFO[m][0] }))));
 }
 
-/** Points de progression : un par mot, le mot en cours est mis en avant. */
+/** Progress dots: one per word, the current word is highlighted. */
 export function renderProgress() {
   if (round && round.isSyl) return renderSylProgress();
   const n = run.words.length;
@@ -51,7 +51,7 @@ export function renderProgress() {
     el("span", { className: i < run.index ? "done" : i === run.index ? "current" : "" })) : []));
 }
 
-/** Le calcul doit se voir : le haut de la page, ou plus bas s'il n'y tient pas (téléphone couché). */
+/** The sum must be visible: the top of the page, or further down if it does not fit there (phone on its side). */
 function showQuestion() {
   const seen = () => { const r = $("prompt").getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; };
   if (play.kind !== "mult" || seen()) return;
@@ -61,7 +61,7 @@ function showQuestion() {
 
 export function startRound() {
   drawRound();
-  showQuestion(); // l'étape d'avant pouvait être longue (groupes à construire)
+  showQuestion(); // the previous step could be long (groups to build)
 }
 function drawRound() {
   const word = run.words[run.index];
@@ -81,7 +81,7 @@ function drawRound() {
   $("screen-game").classList.toggle("writing", write);
   $("screen-game").classList.toggle("sums", play.kind === "mult");
   $("choices").classList.toggle("hidden", !choiceKind || multPlay || write);
-  // Tables « Avec aide » : une image des groupes à côté du calcul, pour pouvoir compter si besoin.
+  // Tables "With help": a picture of the groups next to the sum, to be able to count if needed.
   const picture = play.kind === "mult" && play.mult_mode === "choose" && play.level === "help";
   $("mult-play").classList.toggle("hidden", !multPlay && !picture && !write);
   $("game-area").classList.toggle("numbers-first", picture && word.op !== "x");
@@ -105,18 +105,18 @@ export function sayWord() {
   if (round.isSyl) return sayWords();
   const btn = $("speak-btn");
   btn.classList.add("speaking");
-  // Un calcul se lit dans la langue de l'interface ; un mot, dans sa langue.
+  // A sum is read in the interface language; a word, in its own language.
   if (play.kind === "mult") speech.say(multSay(round.word), { onEnd: () => btn.classList.remove("speaking") });
   else speech.say(round.word.text, { audioUrl: audioUrl(round.word), lang: wordLang(round.word), onEnd: () => btn.classList.remove("speaking") });
   setTimeout(() => btn.classList.remove("speaking"), 4000);
 }
 
 /**
- * Clavier (ordinateur) : taper une lettre la pose dans la première case libre,
- * Retour arrière enlève la dernière lettre posée, Entrée valide.
+ * Keyboard (computer): typing a letter puts it in the first free slot,
+ * Backspace removes the last letter placed, Enter checks.
  */
 export function onKey(e) {
-  // Entrée sur un bouton qui a le focus (Tab) déclenche ce bouton, pas la validation.
+  // Enter on a button that has the focus (Tab) triggers that button, not the check.
   if (e.key === "Enter" && e.target.closest && e.target.closest("button, a, [role=button]")) return;
   if (round && round.typed && !round.done && !e.ctrlKey && !e.metaKey && !e.altKey && $("screen-game").classList.contains("active")
     && $("font-panel").classList.contains("hidden") && !(e.target.closest && e.target.closest("input, textarea, select"))) {
@@ -150,12 +150,12 @@ export function onKey(e) {
   const candidates = round.tiles.filter((t) => !placed.has(t.id) && t.ch.toLocaleLowerCase("fr-FR") === key);
   if (!candidates.length) return;
   e.preventDefault();
-  // Au clavier, une lettre muette et la même lettre qui se prononce s'écrivent pareil : on prend celle qui va dans cette case.
+  // On the keyboard, a silent letter and the same letter when sounded are typed the same way: we take the one that goes in this slot.
   const tile = candidates.find((t) => t.silent === round.slots[free].silent) || candidates[0];
   moveTile(tile.id, free);
 }
 
-/** L'enfant n'y arrive pas : on passe au mot suivant (compté comme à revoir). */
+/** The child can't do it: we move on to the next word (counted as to review). */
 export function skipWord() {
   if (!round || round.done) return;
   round.done = true;
@@ -166,7 +166,7 @@ export function skipWord() {
   if (round.choice) {
     run.results.push({ word: round.word, success: false, skipped: true, attempts: Math.max(1, round.attempts), hints: 0, firstAnswer: round.firstAnswer });
     $("skip-btn").disabled = true;
-    renderChoices(); // montre la bonne réponse
+    renderChoices(); // shows the right answer
     if (play.kind === "homophones") showTip();
     setFeedback(t("Pas grave ! Voici la bonne réponse. 👀"), "good");
     $("clear-btn").classList.add("hidden");
@@ -182,7 +182,7 @@ export function skipWord() {
   $("validate-btn").disabled = true;
   $("skip-btn").disabled = true;
   if (play.mode === "immediate") {
-    // On montre le bon mot avant de passer au suivant.
+    // We show the right word before moving on to the next.
     $("slots").replaceChildren(wordRow(round.chars, round.word, null, null, null));
     $("tray").replaceChildren();
     setFeedback(t("Pas grave ! Voici le mot. 👀"), "good");
@@ -199,25 +199,25 @@ export function nextWord(delay) {
   const last = run.results[run.results.length - 1];
   const moreStages = !!(chain && last && last.word === chain.word && !last.skipped && chain.stage < chain.stages.length - 1);
   const go = () => {
-    if (!round || round !== current) return; // la séance a été quittée entre-temps
+    if (!round || round !== current) return; // the session was left in the meantime
     if (moreStages) {
-      // Même calcul, façon de jouer suivante (construire, puis trouver parmi 3, puis écrire).
+      // Same sum, next way to play (build, then pick out of 3, then write).
       chain.done.push(run.results.pop());
       chain.stage++;
       return startRound();
     }
     if (chain && chain.done.length && last && last.word === chain.word) {
-      // Un seul résultat par calcul : juste du premier coup si chaque façon de jouer l'a été.
+      // A single result per sum: right on the first try if every way to play was.
       const all = [...chain.done, last];
       last.success = !last.skipped && all.every((r) => r.success);
-      last.attempts = all.reduce((n, r) => n + (r.attempts || 1) - 1, 1); // 1 : aucun essai de trop, il monte d'une boîte
+      last.attempts = all.reduce((n, r) => n + (r.attempts || 1) - 1, 1); // 1: no extra try, it moves up one box
       chain.done = [];
     }
-    run.index += current.count || 1; // syllabes : plusieurs mots sur le même écran
+    run.index += current.count || 1; // syllables: several words on the same screen
     if (run.index >= run.words.length) showListResults();
     else startRound();
   };
-  // Après une réponse juste ou un mot passé, l'enfant qui le souhaite passe lui-même au suivant.
+  // After a right answer or a skipped word, children who want to can move on to the next one themselves.
   if (waitForNext() && delay > 1000) {
     const btn = $("next-word-btn");
     if (play.kind === "mult") btn.textContent = moreStages ? t("➡ Continuer") : t("➡ Calcul suivant");
@@ -231,7 +231,7 @@ export function nextWord(delay) {
   setTimeout(go, delay);
 }
 
-/** Redessine l'exercice en cours avec la fonction qui correspond à son type (mots, choix, tables). */
+/** Redraws the current exercise with the function that matches its type (words, choice, tables). */
 export function redrawRound() {
   if (play && play.kind === "read" && play.read.shown) return drawRead();
   if (!round) return;

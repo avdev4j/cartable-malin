@@ -1,4 +1,4 @@
-/* Mission « lecture d'un texte » : le texte collé ou scanné et sa mise en forme. */
+/* "Read a text" mission: the pasted or scanned text and its layout. */
 import { t, tn } from "../i18n.js";
 import { readPhoto } from "../ocr.js";
 import { READ_DEFAULTS, readPages, renderPage } from "../reading.js";
@@ -10,15 +10,15 @@ import { $, el, keepFocus } from "../util.js";
 import { countWords, updateCreateButton } from "./mission-form.js";
 import { state, wordLangChoice } from "./state.js";
 
-// --- Lecture d'un texte : le texte (collé ou scanné) et sa mise en forme ---------------
+// --- Reading a text: the text (pasted or scanned) and its layout -----------------------
 const MAX_READ_TEXT = 6000;
-/** Mise en forme de départ : celle de l'enfant (police, taille, couleurs), avec des espaces larges. */
+/** Starting layout: the child's own (font, size, colours), with wide spacing. */
 export function childFormat(childId) {
   const st = state.children.find((c) => c.id === childId)?.settings || {};
   return { ...READ_DEFAULTS, font: st.font || READ_DEFAULTS.font, size: st.size === "xlarge" ? "xlarge" : "large",
     syllables: st.syllables ?? READ_DEFAULTS.syllables, mirror: !!st.mirror_colors, sounds: !!st.graphemes, letters: !!st.spacing };
 }
-/** Début d'un texte, pour la liste des missions. */
+/** Beginning of a text, for the list of missions. */
 export const excerpt = (text, n = 90) => { const s = String(text || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n).replace(/\s\S*$/, "") + " …" : s; };
 
 export function renderRead() {
@@ -38,7 +38,7 @@ export function renderReadCount() {
   renderReadPreview();
 }
 
-/** Choix de la mise en forme : des boutons pour les valeurs, des cases pour les aides. */
+/** Choosing the layout: buttons for the values, checkboxes for the aids. */
 const READ_CHOICES = [
   ["chunk", "Le texte s'affiche", [["all", "en entier"], ["para", "un paragraphe à la fois"], ["sentence", "une phrase à la fois"]]],
   ["font", "Police", [["andika", "Andika"], ["opendyslexic", "OpenDyslexic"], ["lexend", "Lexend"]]],
@@ -67,18 +67,18 @@ function renderReadFormat() {
       el("input", { type: "checkbox", checked: !!f[k], onchange: (e) => set(k, e.target.checked) }), " " + t(label))));
   renderReadPreview();
 }
-// --- La voix du guide, une par page ----------------------------------------------------
+// --- The guide's voice, one per page ---------------------------------------------------
 let voices = {}; // page -> version
-let voicesFor = null; // la mission ouverte quand on les a prises au serveur
+let voicesFor = null; // the mission that was open when we fetched them from the server
 const pagesOf = (config) => readPages(cleanText(config.text), config.format.chunk);
 async function loadVoices() {
-  try { voices = await api.get("/api/read-voices"); } catch (_) { /* on garde ce qu'on avait */ }
+  try { voices = await api.get("/api/read-voices"); } catch (_) { /* we keep what we had */ }
 }
-/** Lire le texte à voix haute, page par page. L'enfant entend cette voix en touchant 🔊. */
+/** Read the text aloud, page by page. The child hears this voice by tapping 🔊. */
 export async function recordPages(config, lang, onClose = () => {}) {
   await loadVoices();
   const url = (w) => `/api/read-voices/${w.id}/audio`;
-  // La même page deux fois dans le texte (un refrain) : un seul enregistrement.
+  // The same page twice in the text (a chorus): a single recording.
   const pages = [...new Map(pagesOf(config).map((p) => [pageKey(p), pageText(p)]))];
   recordWords(pages.map(([id, text]) => ({ id, text, has_audio: !!voices[id], audio_v: voices[id] || 0 })), async () => { await loadVoices(); onClose(); }, {
     unit: t("Partie"), show: (w) => w.text, lang, long: true, seconds: 180,
@@ -108,7 +108,7 @@ export function renderReadPreview() {
   if (pages.length > 1) box.append(el("p", { className: "hint", textContent: tn(pages.length, "{n} partie", "{n} parties") + " · " + t("l'enfant passe à la suivante quand il veut.") }));
 }
 
-/** Photo d'une page : le texte lu est ajouté à la fin, à relire. */
+/** Photo of a page: the text read is added at the end, to be checked. */
 export async function scanPage(file) {
   const d = state.draft;
   const status = $("session-read-ocr");

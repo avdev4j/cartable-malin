@@ -1,18 +1,18 @@
-/* Fiche de suivi d'un enfant : chiffres, historique, La Récré. */
+/* A child's progress page: figures, history, Playtime. */
 import { APPS } from "../../apps/registry.js";
 import { api } from "../api.js";
 import { locale, t, tn } from "../i18n.js";
 import { learningCards } from "../learning.js";
 import { summaryOf } from "../summary.js";
-import { appText } from "../recre.js";
+import { appText } from "../playtime.js";
 import { $, askConfirm, displayText, el, FEELINGS, isLetter, keepFocus, serverLabel, show, toast } from "../util.js";
 import { plural, run } from "./state.js";
 
 // ---------------------------------------------------------------------------
-// Statistiques d'un enfant
+// A child's statistics
 // ---------------------------------------------------------------------------
 export async function showChildStats(id) {
-  // Même fiche redessinée (jour avancé, remise à zéro) : on reste à la même hauteur, sans passer par « Chargement ».
+  // Same page redrawn (day moved forward, reset): we stay at the same height, without going through "Loading".
   const again = openedFor === id && $("screen-stats").classList.contains("active") && $("summary-card") ? window.scrollY : null;
   if (again === null) {
     show("screen-stats");
@@ -31,7 +31,7 @@ export async function showChildStats(id) {
 
   const tiles = el("div", { className: "stat-tiles" },
     statTile(t("Missions"), String(st.sessions_count), tn(st.sessions_played, "{n} jouée", "{n} jouées")),
-    // Mots et calculs séparés, et les mots trouvés avec l'ampoule comptés à part.
+    // Words and sums kept apart, and words found with the light bulb counted separately.
     statTile(t("Mots réussis sans aide"), pct(st.success_rate), st.words_played
       ? tn(st.words_played, "sur {n} mot joué", "sur {n} mots joués") + (st.words_helped ? " · " + tn(st.words_helped, "{n} réussi avec aide", "{n} réussis avec aide") : "")
       : t("pas encore de mot joué")),
@@ -85,7 +85,7 @@ export async function showChildStats(id) {
       showChildStats(id);
     },
   });
-  // Bilan imprimable (ou en PDF) à apporter chez l'orthophoniste.
+  // Printable report (or PDF) to bring to the speech therapist.
   const today = new Date().toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" });
   const printBar = el("div", { className: "print-bar" },
     el("p", { className: "print-only print-head", textContent: t("Bilan de {name} au {date}, préparé avec Cartable Malin.", { name: st.child.name, date: today }) }),
@@ -99,12 +99,12 @@ export async function showChildStats(id) {
   const recre = el("div", { className: "card recre-card" },
     el("h2", { textContent: t("🛝 La Récré") }),
     el("p", { className: "empty", textContent: t("Chargement…") }));
-  // Hors connexion : la dernière fois que l'appareil de l'enfant a pris ses missions.
+  // Offline: the last time the child's device fetched its missions.
   const synced = st.child.synced_at
     ? el("p", { className: "hint synced-at", textContent: t("📱 Dernière mise à jour des missions sur l'appareil de {name} : {date}.", { name: st.child.name, date: fmtDate(st.child.synced_at) }) })
     : null;
   if (openedFor !== id) { opened.clear(); openedFor = id; }
-  // En haut, l'essentiel. Le détail est rangé dessous, partie par partie, fermé au départ.
+  // At the top, the essentials. The details are tidied below, part by part, closed at first.
   $("stats-body").replaceChildren(printBar, summaryCard(st),
     fold("numbers", t("📊 Chiffres et progrès"), [tiles, ...(synced ? [synced] : []), ...learning.progress, evalBars]),
     fold("review", t("🌟 Révisions") + (st.due_today || st.mult_due_today ? " · " + t("{n} à revoir", { n: st.due_today + st.mult_due_today }) : ""), learning.review),
@@ -122,7 +122,7 @@ export async function showChildStats(id) {
   }
 }
 
-/** Parties ouvertes : elles le restent quand la fiche du même enfant est redessinée ou rouverte. */
+/** Open parts: they stay open when the same child's page is redrawn or reopened. */
 const opened = new Set();
 let openedFor = null;
 function fold(key, title, content, className = "") {
@@ -132,7 +132,7 @@ function fold(key, title, content, className = "") {
   return box;
 }
 
-/** À l'impression, tout est déplié ; après, la fiche reprend l'aspect qu'elle avait. */
+/** When printing, everything is unfolded; afterwards, the page looks as it did before. */
 let folded = [];
 function unfoldForPrint() {
   const closed = [...document.querySelectorAll("#stats-body details:not([open]):not(.recre-info)")];
@@ -145,7 +145,7 @@ window.addEventListener("afterprint", () => {
   folded = [];
 });
 
-/** L'essentiel : ce qui progresse, ce qui bloque, et ensuite. */
+/** The essentials: what is getting better, what is still hard, and what next. */
 function summaryCard(st) {
   const s = summaryOf(st);
   const part = (title, items, none) => el("div", { className: "summary-part" }, el("h3", { textContent: title }),
@@ -158,7 +158,7 @@ function summaryCard(st) {
     el("p", { className: "hint", textContent: t("Calculé d'après les missions jouées dans l'app. C'est un repère, pas un avis de professionnel.") }));
 }
 
-/** Études sur lesquelles s'appuie La Récré (toutes ouvertes et vérifiées). */
+/** Studies Playtime relies on (all opened and checked). */
 const RECRE_STUDIES = [
   { ref: "Franceschini et al., 2017, Scientific Reports", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5517521",
     text: "28 enfants dyslexiques anglophones, 9 séances de 80 minutes de mini-jeux d'action en 2 semaines. Ils lisent les mots et les pseudo-mots plus vite, sans faire moins d'erreurs. Les jeux sans action ne changent rien. L'échantillon est petit." },
@@ -170,7 +170,7 @@ const RECRE_STUDIES = [
     text: "Un jeu sérieux conçu avec des enfants dyslexiques. Une histoire leur donne plus envie de revenir que des points ou des badges. Ils lisent peu les textes à l'écran : il faut des consignes à l'oral et des commandes simples." },
 ];
 
-/** Fiche explicative de La Récré pour le guide : objectif, construction, études, limites. */
+/** Sheet explaining Playtime to the guide: goal, how it is built, studies, limits. */
 function recreInfo() {
   const list = (items) => el("ul", { className: "recre-info-list" }, ...items.map((x) => el("li", { textContent: t(x) })));
   return el("details", { className: "recre-info no-print" },
@@ -202,8 +202,8 @@ function recreInfo() {
 }
 
 /**
- * La Récré dans la fiche de l'enfant : les applis (toutes installées par défaut), ce que l'enfant y a fait,
- * et un bouton pour désinstaller ou réinstaller chacune.
+ * Playtime in the child's page: the apps (all installed by default), what the child did in them,
+ * and a button to uninstall or reinstall each one.
  */
 async function renderRecreCard(box, childId, name) {
   const title = box.firstChild;
@@ -243,7 +243,7 @@ async function renderRecreCard(box, childId, name) {
 const LEVEL_LABEL = { help: "Avec aide", normal: "Normal", advanced: "Avancé" };
 const fmtDate = (d) => new Date(d).toLocaleString(locale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-/** Historique en lecture seule : chaque partie, ses groupes, et pour chaque mot la réponse, les essais et les aides. */
+/** Read-only history: each game, its groups, and for each word the answer, the tries and the help used. */
 function renderHistory(box, plays) {
   const title = box.firstChild;
   if (!plays.length) return box.replaceChildren(title, el("p", { className: "empty", textContent: t("Aucune mission jouée pour l'instant.") }));
@@ -258,10 +258,10 @@ function renderHistory(box, plays) {
   box.replaceChildren(title, el("p", { className: "hint", textContent: t("Touche une mission pour revoir les mots. La réponse montrée est le premier essai, les erreurs sont soulignées.") }), list, more);
 }
 
-/** Partie jouée sans internet, envoyée plus tard : la date reste celle où l'enfant a joué. */
+/** Game played without internet, sent later: the date stays the one when the child played. */
 const offlineBadge = (p) => (p.offline ? el("span", { className: "badge", textContent: `📴 ${t("Sans internet")}`, title: t("Jouée sans internet et envoyée plus tard") }) : null);
 
-/** Une lecture de texte dans l'historique : pas de score, seulement les mots que l'enfant a voulu entendre. */
+/** Reading a text in the history: no score, only the words the child wanted to hear. */
 function readItem(p, open, words) {
   const feel = p.feeling ? FEELINGS[p.feeling - 1] : null;
   const heard = words.map((w) => w.answer).filter(Boolean).join(", ");

@@ -1,27 +1,27 @@
-/* Audio de Cartable Malin : voix (enregistrement du parent, voix serveur ou navigateur),
- * micro, petits sons et confettis. */
+/* Cartable Malin audio: voices (the guide's recording, server or browser voice),
+ * microphone, small sounds and confetti. */
 import { getLang, voiceLang } from "./i18n.js";
 
 function setAudioSession(type) {
   try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (_) { /* ignore */ }
 }
 
-/** Micro : un toucher pour démarrer, un toucher pour arrêter (arrêt auto après 6 s). */
+/** Microphone: one tap to start, one tap to stop (stops by itself after 6 s). */
 export const recorder = (() => {
   let active = null; // { mr, stream, key, timer }
-  let turn = 0; // un abandon pendant que le micro s'ouvre : il est refermé dès qu'il arrive
+  let turn = 0; // cancelled while the microphone is opening: it is closed as soon as it arrives
   const supported = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
   const pickType = () =>
     ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg"].find((t) => MediaRecorder.isTypeSupported?.(t)) || "";
   return {
     supported,
     isRecording: (key) => !!active && (key == null || active.key === key),
-    /** onDone(blob) est appelé à l'arrêt, avec l'enregistrement. seconds : durée au plus ; long : son plus léger, pour une page de texte. */
+    /** onDone(blob) is called on stop, with the recording. seconds: maximum length; long: lighter sound, for a page of text. */
     async start(key, onDone, { seconds = 6, long = false } = {}) {
       if (active) this.stop();
       const mine = ++turn;
-      // iOS : la session audio est en « lecture seule » (playback) pour ignorer le mode silencieux ;
-      // il faut la passer en « play-and-record » sinon le micro est refusé.
+      // iOS: the audio session is "playback" only, to ignore silent mode;
+      // it must be switched to "play-and-record", otherwise the microphone is refused.
       setAudioSession("play-and-record");
       let stream;
       try {
@@ -36,7 +36,7 @@ export const recorder = (() => {
       try {
         mr = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), ...(long ? { audioBitsPerSecond: 32000 } : {}) });
       } catch (_) {
-        mr = new MediaRecorder(stream); // le navigateur choisit le format
+        mr = new MediaRecorder(stream); // the browser picks the format
       }
       const chunks = [];
       let size = 0;
@@ -44,7 +44,7 @@ export const recorder = (() => {
         if (!e.data || !e.data.size) return;
         chunks.push(e.data);
         size += e.data.size;
-        if (size > 950 * 1024 && active && active.mr === mr) this.stop(); // le serveur refuse plus de 1 Mo : on garde ce qui est dit
+        if (size > 950 * 1024 && active && active.mr === mr) this.stop(); // the server refuses more than 1 MB: we keep what was said
       };
       mr.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
@@ -55,7 +55,7 @@ export const recorder = (() => {
       active = { mr, stream, key, timer: setTimeout(() => this.stop(), seconds * 1000) };
       mr.start(250);
     },
-    /** Arrête sans garder l'enregistrement en cours. */
+    /** Stops without keeping the current recording. */
     cancel() {
       turn++;
       if (!active) return;
@@ -78,13 +78,13 @@ export const speech = (() => {
   const synth = window.speechSynthesis;
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const voices = {}; // langue (fr, en) -> voix choisie
+  const voices = {}; // language (fr, en) -> chosen voice
   let unlocked = false;
   const player = new Audio();
   player.preload = "auto";
   player.setAttribute("playsinline", "");
-  let current = null; // garde une référence : sinon certains navigateurs « oublient » la phrase
-  // Voix préférées par langue, et la variante régionale à privilégier (fr-FR, en-GB).
+  let current = null; // keeps a reference: otherwise some browsers "forget" the sentence
+  // Preferred voices per language, and the regional variant to favour (fr-FR, en-GB).
   const PREFERRED = {
     fr: { region: /fr[-_]FR/i, names: ["Amélie", "Thomas", "Audrey", "Google français", "Marie", "Denise", "Hortense", "Julie"] },
     en: { region: /en[-_]GB/i, names: ["Daniel", "Kate", "Serena", "Google UK English Female", "Libby", "Sonia", "Samantha", "Google US English"] },
@@ -93,7 +93,7 @@ export const speech = (() => {
     if (!synth) return;
     const all = synth.getVoices();
     for (const [l, pref] of Object.entries(PREFERRED)) {
-      // Toutes les voix de la langue (y compris « Google français », qui n'est pas locale).
+      // All the voices of the language (including « Google français », which is not local).
       const list = all.filter((v) => new RegExp("^" + l, "i").test(v.lang));
       voices[l] =
         list.find((v) => pref.region.test(v.lang) && pref.names.some((p) => v.name.includes(p))) ||
@@ -107,16 +107,16 @@ export const speech = (() => {
     synth.addEventListener?.("voiceschanged", pickVoice);
   }
 
-  // iOS : la synthèse ne parle qu'après une première phrase lancée pendant un geste
-  // de l'utilisateur, et le bouton « silencieux » peut couper le son de la page.
-  // On « déverrouille » donc l'audio au tout premier toucher, n'importe où.
+  // iOS: speech synthesis only speaks after a first sentence started during a user
+  // gesture, and the silent switch can mute the page's sound.
+  // So we "unlock" audio on the very first tap, anywhere.
   const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
   function unlock() {
     if (unlocked) return;
     unlocked = true;
     setAudioSession("playback");
     try {
-      // Joue un son vide sur le lecteur partagé : iOS l'autorise ensuite à jouer sans geste.
+      // Plays an empty sound on the shared player: iOS then allows it to play without a gesture.
       player.src = SILENT_WAV;
       player.dataset.src = "";
       player.play().catch(() => {});
@@ -137,15 +137,15 @@ export const speech = (() => {
     u.lang = voiceLang(lang);
     const voice = voices[lang];
     if (withVoice && voice) u.voice = voice;
-    // iOS parle déjà lentement : on ralentit moins qu'ailleurs.
+    // iOS already speaks slowly: we slow it down less than elsewhere.
     u.rate = isIOS ? (slow ? 0.6 : 0.9) : (slow ? 0.5 : 0.8);
     let started = false;
     u.onstart = () => { started = true; document.getElementById("sound-hint")?.classList.add("hidden"); };
     u.onend = u.onerror = () => { if (current === u) current = null; onEnd && onEnd(); };
     current = u;
-    synth.resume(); // Chrome peut rester bloqué en pause
+    synth.resume(); // Chrome can stay stuck on pause
     synth.speak(u);
-    // Filet de sécurité : si rien ne démarre (voix indisponible), on réessaie sans choisir de voix.
+    // Safety net: if nothing starts (voice unavailable), we try again without choosing a voice.
     setTimeout(() => {
       if (started || current !== u) return;
       if (withVoice && voice) {
@@ -157,14 +157,14 @@ export const speech = (() => {
     }, 1500);
   }
 
-  // --- Voix générée par le serveur (fichier MP3), solution principale ---
+  // --- Voice generated by the server (MP3 file), main solution ---
   const ttsUrl = (text, lang = "fr") => "/api/tts?text=" + encodeURIComponent(text.normalize("NFC").replace(/\s+/g, " ").trim()) + (lang === "fr" ? "" : "&lang=" + lang);
-  let serverOK = false; // activée seulement si probeServer() trouve une voix serveur
+  let serverOK = false; // only turned on if probeServer() finds a server voice
 
   function speakWithBrowser(text, slow, onEnd, lang) {
     if (!synth) { document.getElementById("sound-hint")?.classList.remove("hidden"); onEnd && onEnd(); return; }
     if (synth.speaking || synth.pending) {
-      // Sur Safari, parler juste après cancel() est souvent ignoré : on laisse un court délai.
+      // In Safari, speaking right after cancel() is often ignored: we leave a short delay.
       synth.cancel();
       setTimeout(() => speakNow(text, slow, onEnd, true, lang), 120);
     } else {
@@ -189,7 +189,7 @@ export const speech = (() => {
     player.onplaying = () => { player.playbackRate = rate; document.getElementById("sound-hint")?.classList.add("hidden"); };
     player.onended = () => onEnd && onEnd();
     player.onerror = () => {
-      // Serveur indisponible : on bascule sur la voix du navigateur.
+      // Server unavailable: we fall back to the browser's voice.
       serverOK = false;
       player.dataset.src = "";
       speakWithBrowser(text, slow, onEnd, lang);
@@ -220,9 +220,9 @@ export const speech = (() => {
 
   return {
     /**
-     * Lit un mot : l'enregistrement du parent (audioUrl) s'il existe,
-     * sinon la voix serveur si elle est configurée, sinon la voix du navigateur.
-     * lang : langue du texte (fr, en) ; par défaut celle de l'interface.
+     * Reads a word: the guide's recording (audioUrl) if there is one,
+     * otherwise the server voice if it is set up, otherwise the browser's voice.
+     * lang: language of the text (fr, en); the interface language by default.
      */
     say(text, { slow = false, onEnd, audioUrl, lang = getLang() } = {}) {
       unlock();
@@ -230,14 +230,14 @@ export const speech = (() => {
       else if (serverOK) speakWithServer(text, slow, onEnd, lang);
       else speakWithBrowser(text, slow, onEnd, lang);
     },
-    /** Vérifie une fois si une voix serveur est configurée. */
+    /** Checks once whether a server voice is set up. */
     async probeServer() {
       try {
         const r = await fetch(ttsUrl("a"));
         serverOK = r.ok;
       } catch (_) { serverOK = false; }
     },
-    /** Précharge des fichiers audio (enregistrements) pour une lecture immédiate. */
+    /** Preloads audio files (recordings) so that they play at once. */
     prefetch(urls) {
       urls.forEach((u, i) => setTimeout(() => fetch(u).catch(() => {}), i * 120));
     },
@@ -249,11 +249,11 @@ export const speech = (() => {
 })();
 
 // ---------------------------------------------------------------------------
-// Petits sons (WebAudio) pour le côté ludique
+// Small sounds (WebAudio) for the playful side
 // ---------------------------------------------------------------------------
 let audioCtx = null;
 let sfxEnabled = true;
-/** Active ou coupe les bruitages du jeu (réglage de l'enfant). */
+/** Turns the game's sound effects on or off (the child's setting). */
 export function setSfx(on) { sfxEnabled = !!on; }
 
 function beep(notes) {
@@ -274,7 +274,7 @@ function beep(notes) {
       o.stop(t + dur + 0.02);
       t += dur * 0.9;
     }
-  } catch (_) { /* pas de son, tant pis */ }
+  } catch (_) { /* no sound, never mind */ }
 }
 export const sfx = {
   drop: () => beep([[660, 0.08]]),

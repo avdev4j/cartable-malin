@@ -1,4 +1,4 @@
-/* Réglages de confort modifiables pendant la mission (⚙️). */
+/* Comfort settings that can be changed during the mission (⚙️). */
 import { setSfx } from "../audio.js";
 import { t } from "../i18n.js";
 import { $, applyChildSettings, el, keepFocus, trapFocus } from "../util.js";
@@ -7,7 +7,7 @@ import { play } from "./state.js";
 import { layoutSize } from "./tiles.js";
 
 // ---------------------------------------------------------------------------
-// Police et taille modifiables pendant la séance (« Aa »)
+// Font and size that can be changed during the session (« Aa »)
 // ---------------------------------------------------------------------------
 const PLAY_FONTS = [
   { v: "andika", label: "Andika", css: "Andika" },
@@ -26,7 +26,7 @@ const READ_TOGGLES = [
   { k: "spacing", label: "Lettres espacées" },
 ];
 const SCREEN_TOGGLES = [{ k: "calm", label: "Mode calme" }];
-/** Lecture d'un texte : une ligne sur deux en couleur. */
+/** Reading a text: every other line in colour. */
 const TEXT_TOGGLES = [{ k: "read_alt", label: "Une ligne sur deux en couleur" }];
 const SOUND_TOGGLES = [
   { k: "read_aloud", label: "Lire les consignes" },
@@ -41,7 +41,7 @@ function renderFontPanel() {
     applyChildSettings({ ...st });
     layoutSize();
     if (key === "sounds") setSfx(value !== false);
-    // Le panneau et l'enregistrement d'abord : un souci d'affichage de l'exercice ne doit pas les bloquer.
+    // The panel and the saving first: a display problem in the exercise must not block them.
     keepFocus($("font-panel"), renderFontPanel);
     if (play.saveSettings) play.saveSettings({ ...st }).catch(() => {});
     redrawRound();
@@ -54,7 +54,7 @@ function renderFontPanel() {
     type: "button", className: "size-choice" + ((st.size || "normal") === z.v ? " active" : ""), "aria-pressed": String((st.size || "normal") === z.v),
     style: `font-size:${18 + i * 6}px`, textContent: z.label, onclick: () => pick("size", z.v),
   })));
-  // Confort de lecture : fond et aides visuelles, comme dans la fiche de l'enfant.
+  // Reading comfort: background and visual aids, as in the child's page.
   $("theme-choices").replaceChildren(...PLAY_THEMES.map((th) => el("button", {
     type: "button", className: `theme-choice swatch-${th.v}` + ((st.theme || "cream") === th.v ? " active" : ""),
     "aria-pressed": String((st.theme || "cream") === th.v), textContent: t(th.label), onclick: () => pick("theme", th.v),
@@ -68,12 +68,12 @@ function renderFontPanel() {
   $("screen-toggles").replaceChildren(...toggles(SCREEN_TOGGLES));
   $("sound-toggles").replaceChildren(...toggles(SOUND_TOGGLES));
   $("pace-toggles").replaceChildren(...toggles(PACE_TOGGLES));
-  // En calcul, le bouton « Calcul suivant » est toujours là : le réglage ne servirait à rien.
+  // In sums, the "Next sum" button is always there: the setting would be useless.
   const noPace = play.kind === "mult" || play.kind === "read";
   $("pace-title").classList.toggle("hidden", noPace);
   $("pace-toggles").classList.toggle("hidden", noPace);
 }
-/** Bloque le défilement de la page derrière une fenêtre (sur iOS, overflow: hidden ne suffit pas). */
+/** Blocks the page from scrolling behind a window (on iOS, overflow: hidden is not enough). */
 let lockedY = null;
 function lockScroll(on) {
   const b = document.body;

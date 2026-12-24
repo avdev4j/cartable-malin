@@ -1,4 +1,4 @@
-/* Activité « le bon mot parmi 3 » (et le résultat d'un calcul parmi 3, ou l'homophone qui manque dans une phrase). */
+/* "The right word out of 3" activity (also a sum's result out of 3, or the missing homophone in a sentence). */
 import { sfx, speech } from "../audio.js";
 import { t } from "../i18n.js";
 import { $, displayText, el, shuffle, wordDistractors } from "../util.js";
@@ -9,9 +9,9 @@ import { multDone } from "./mult.js";
 import { nextWord, renderProgress } from "./round.js";
 import { calm, choiceWrong, listName, play, round, run, setRound, wordLang } from "./state.js";
 
-// --- Bon mot parmi 3, tables de multiplication -------------------------------
+// --- Right word out of 3, times tables ---------------------------------------
 export function startChoiceRound(word) {
-  // Le bon mot parmi 3 : « Avec aide » n'en propose que 2, « Avancé » en propose 4 (étape de parcours).
+  // The right word out of 3: "With help" offers only 2, "Advanced" offers 4 (step of a path).
   const options = gap() ? word.options : play.kind === "mult" ? multOptions(word) : [word.text, ...wordDistractors(word.text, choiceWrong(), wordLang(word))];
   setRound({ word, choice: true, options: (gap() ? (x) => x : shuffle)(options.map((text) => ({ text, wrong: false }))), attempts: 0, hints: 0, firstAnswer: null, done: false, chars: displayText(word.text), fixedUpTo: 0, slots: [] });
   renderProgress();
@@ -24,7 +24,7 @@ export function startChoiceRound(word) {
   const model = play.kind === "choose" && play.show_model;
   $("model-again").classList.toggle("hidden", !model);
   renderChoices();
-  // Les homophones se disent pareil : entendre la phrase ne donne pas la réponse.
+  // Homophones sound the same: hearing the sentence does not give the answer.
   if (gap() && play.level === "help") showTip();
   if (model) showModel();
   else setTimeout(sayFirst, 350);
@@ -32,16 +32,16 @@ export function startChoiceRound(word) {
 
 const gap = () => play.kind === "homophones";
 const rightOption = () => (gap() ? round.word.answer : round.word.text);
-/** Ce que l'enfant a répondu, tel qu'on le garde : la phrase entière avec le mot choisi, sinon la réponse seule. */
+/** What the child answered, as we keep it: the whole sentence with the chosen word, otherwise the answer alone. */
 const answerText = (o) => (gap() ? round.word.before + o.text + round.word.after : o.text);
-/** Comment choisir entre ces mots : montré d'office avec aide, sinon après une erreur. */
+/** How to choose between these words: shown from the start with help, otherwise after a mistake. */
 export function showTip() {
   $("gap-tip").textContent = round.word.tip;
   $("gap-tip").lang = $("gap-tip").dataset.lang = wordLang(round.word);
   $("gap-tip").dataset.said = round.word.say;
   $("gap-tip-row").classList.remove("hidden");
 }
-/** La phrase, avec les aides de lecture de l'enfant, et un trou à la place du mot. Le mot juste y entre à la fin. */
+/** The sentence, with the child's reading aids, and a gap in place of the word. The right word goes in at the end. */
 function renderSentence() {
   const { before, after, answer } = round.word, lang = wordLang(round.word);
   const words = (text) => text.split(/(\s+)/).map((part) => (/\S/.test(part) ? el("span", { className: "gap-word" }, ...choiceLetters(part, lang, Array.from(part))) : part));
@@ -88,7 +88,7 @@ function pickChoice(o) {
     celebrate(24);
     if (play.kind === "mult") speech.say(multDone(round.word));
     else readFeedback(c, "bravo");
-    nextWord(gap() ? 2600 : 1600); // le temps de relire la phrase complète
+    nextWord(gap() ? 2600 : 1600); // time to read the whole sentence again
   } else {
     o.wrong = true;
     renderChoices();
@@ -100,7 +100,7 @@ function pickChoice(o) {
   }
 }
 
-/** Réponses proches : la table d'à côté, le nombre d'à côté, la dizaine oubliée. */
+/** Close answers: the table next door, the number next door, the forgotten ten. */
 function multOptions(w) {
   if (w.hole) return near3(w.b, [w.b + 1, w.b - 1, w.b + 2, w.b - 2]);
   if (w.op !== "x") return near3(w.total, [w.total + 1, w.total - 1, w.total + 2, ...(w.total >= 10 ? [w.total - 10] : []), ...(w.total > 5 ? [w.total + 10] : []), w.op === "-" ? w.a + w.b : Math.abs(w.a - w.b)]);

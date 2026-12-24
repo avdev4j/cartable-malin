@@ -17,13 +17,13 @@ const authorizeUrl = (clientId, challenge, extra = {}) => "/oauth/authorize?" + 
 const tokenCall = (request, form) => request.post("/api/oauth/token", { form });
 const mcpList = (request, token) => request.post("/api/mcp", { headers: { Authorization: `Bearer ${token}` }, data: { jsonrpc: "2.0", id: 1, method: "tools/list" } });
 
-/** Le guide accepte (ou refuse) sur l'écran d'autorisation ; renvoie l'adresse de retour reçue par l'assistant. */
+/** The guide accepts (or refuses) on the authorisation screen; returns the return address received by the assistant. */
 async function consent(page, url, button = "Autoriser") {
   let back = null;
   await page.route("http://localhost:9999/**", (r) => { back = new URL(r.request().url()); return r.fulfill({ body: "ok" }); });
   await page.goto(url);
   await expect(page.locator("#oauth-body")).toContainText("Claude test");
-  // L'adresse de retour est mise en avant : c'est la seule chose vérifiée sur l'assistant.
+  // The return address is put forward: it is the only thing checked about the assistant.
   await expect(page.locator("#oauth-body .oauth-host")).toHaveText("localhost:9999");
   if (button === "Autoriser") await page.locator("#oauth-body input[type=password]").fill(PASSWORD);
   await page.getByRole("button", { name: button, exact: true }).click();
@@ -31,7 +31,7 @@ async function consent(page, url, button = "Autoriser") {
   return back;
 }
 
-test("oauth : découverte depuis le serveur MCP", async ({ request, baseURL }) => {
+test("oauth: discovery from the MCP server", async ({ request, baseURL }) => {
   const res = await request.post("/api/mcp", { data: { jsonrpc: "2.0", id: 1, method: "tools/list" } });
   expect(res.status()).toBe(401);
   const header = res.headers()["www-authenticate"];
@@ -42,25 +42,25 @@ test("oauth : découverte depuis le serveur MCP", async ({ request, baseURL }) =
   expect(as.code_challenge_methods_supported).toEqual(["S256"]);
   expect(as.registration_endpoint).toBe(baseURL + "/api/oauth/register");
   expect(as.authorization_endpoint).toBe(baseURL + "/oauth/authorize");
-  // Une adresse de retour dangereuse est refusée à l'inscription.
+  // A dangerous return address is refused at registration.
   expect((await request.post("/api/oauth/register", { data: { redirect_uris: ["javascript:alert(1)"] } })).status()).toBe(400);
   expect((await request.post("/api/oauth/register", { data: { redirect_uris: ["http://exemple.net/cb"] } })).status()).toBe(400);
 });
 
-test("oauth : le guide autorise, l'assistant reçoit ses jetons et les renouvelle", async ({ page, request, baseURL }) => {
+test("oauth: the guide authorises, the assistant gets its tokens and renews them", async ({ page, request, baseURL }) => {
   const errors = trackErrors(page);
   await signup(page);
   const clientId = await register(request);
   const { verifier, challenge } = pkce();
 
-  // Adresse locale : un autre port que celui inscrit est accepté (RFC 8252).
+  // Local address: a port other than the registered one is accepted (RFC 8252).
   const back = await consent(page, authorizeUrl(clientId, challenge, { resource: baseURL + "/api/mcp" }));
   expect(back.searchParams.get("state")).toBe("etat42");
   expect(back.searchParams.get("iss")).toBe(baseURL);
   const code = back.searchParams.get("code");
   expect(code).toBeTruthy();
 
-  // Mauvais vérificateur PKCE : refusé, et le code est perdu.
+  // Wrong PKCE verifier: refused, and the code is lost.
   const bad = await tokenCall(request, { grant_type: "authorization_code", code, client_id: clientId, redirect_uri: CALLBACK, code_verifier: pkce().verifier });
   expect(bad.status()).toBe(400);
   expect((await bad.json()).error).toBe("invalid_grant");
@@ -73,16 +73,16 @@ test("oauth : le guide autorise, l'assistant reçoit ses jetons et les renouvell
   expect(tokens.token_type).toBe("Bearer");
   expect(tokens.expires_in).toBe(3600);
   expect((await mcpList(request, tokens.access_token)).status()).toBe(200);
-  // Un code ne sert qu'une fois.
+  // A code only works once.
   expect((await tokenCall(request, { grant_type: "authorization_code", code: code2, client_id: clientId, redirect_uri: CALLBACK, code_verifier: verifier })).status()).toBe(400);
 
-  // Renouvellement : de nouveaux jetons, les anciens ne marchent plus.
+  // Renewal: new tokens, the old ones no longer work.
   const fresh = await (await tokenCall(request, { grant_type: "refresh_token", refresh_token: tokens.refresh_token, client_id: clientId })).json();
   expect(fresh.access_token).not.toBe(tokens.access_token);
   expect((await mcpList(request, tokens.access_token)).status()).toBe(401);
   expect((await mcpList(request, fresh.access_token)).status()).toBe(200);
 
-  // L'accès figure dans Mon compte, et se retire.
+  // The access is listed in My account, and can be removed.
   const list = await (await page.request.get("/api/account/tokens")).json();
   const grant = list.find((k) => k.kind === "oauth");
   expect(grant.name).toBe("Claude test");
@@ -94,7 +94,7 @@ test("oauth : le guide autorise, l'assistant reçoit ses jetons et les renouvell
   expect(errors).toEqual([]);
 });
 
-test("oauth : refuser renvoie access_denied, et une adresse de retour inconnue est bloquée", async ({ page, request }) => {
+test("oauth: refusing returns access_denied, and an unknown return address is blocked", async ({ page, request }) => {
   await signup(page);
   const clientId = await register(request);
   const { challenge } = pkce();
@@ -107,28 +107,28 @@ test("oauth : refuser renvoie access_denied, et une adresse de retour inconnue e
   await expect(page.getByRole("button", { name: "Autoriser", exact: true })).toHaveCount(0);
 });
 
-test("oauth : sans connexion, l'écran de connexion vient d'abord", async ({ page, request }) => {
+test("oauth: when signed out, the sign-in screen comes first", async ({ page, request }) => {
   const clientId = await register(request);
   await page.goto(authorizeUrl(clientId, pkce().challenge));
   await expect(page.locator("#screen-login")).toBeVisible();
 });
 
-test("oauth : accepter demande le mot de passe, et le nom du client ne peut pas imiter un domaine", async ({ page, request }) => {
+test("oauth: accepting asks for the password, and the client's name can't imitate a domain", async ({ page, request }) => {
   await signup(page);
   const res = await request.post("/api/oauth/register", { data: { client_name: "Claude (claude.ai) <b>", redirect_uris: [CALLBACK] } });
   const client = await res.json();
   expect(client.client_name).toBe("Claude claude ai b");
-  // Un client_id en https:// (document à aller chercher ailleurs) n'est pas accepté.
+  // A client_id in https:// (a document to fetch elsewhere) is not accepted.
   const q = { response_type: "code", client_id: client.client_id, redirect_uri: CALLBACK, code_challenge: pkce().challenge, code_challenge_method: "S256" };
   expect((await page.request.get("/api/oauth/authorize?" + new URLSearchParams({ ...q, client_id: "https://exemple.net/client.json" }))).status()).toBe(400);
-  // Sans mot de passe, ou avec un faux : pas de code.
+  // Without a password, or with a wrong one: no code.
   expect((await page.request.post("/api/oauth/authorize", { data: { ...q, approve: true } })).status()).toBe(403);
   expect((await page.request.post("/api/oauth/authorize", { data: { ...q, approve: true, password: "pas-le-bon" } })).status()).toBe(403);
   const ok = await page.request.post("/api/oauth/authorize", { data: { ...q, approve: true, password: PASSWORD } });
   expect(new URL((await ok.json()).redirect).searchParams.get("code")).toBeTruthy();
 });
 
-test("oauth : changer le mot de passe retire les assistants, et le superadmin n'a pas d'outils d'administration", async ({ page, request }) => {
+test("oauth: changing the password removes the assistants, and the superadmin has no administration tools", async ({ page, request }) => {
   const signupRes = await page.request.post("/api/auth/signup", { data: { email: "admin-test@example.com", password: PASSWORD } });
   if (signupRes.status() === 409) await page.request.post("/api/auth/login", { data: { email: "admin-test@example.com", password: PASSWORD } });
   const clientId = await register(request, CALLBACK);
@@ -144,26 +144,26 @@ test("oauth : changer le mot de passe retire les assistants, et le superadmin n'
     data: { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "admin_stats", arguments: {} } } });
   expect((await call.json()).error).toBeTruthy();
 
-  // Changement de mot de passe (remis ensuite, pour les autres tests du superadmin) : l'accès de l'assistant est retiré.
+  // Password change (put back afterwards, for the other superadmin tests): the assistant's access is removed.
   expect((await page.request.post("/api/account/password", { data: { password: PASSWORD, new_password: PASSWORD + "2" } })).status()).toBe(200);
   expect((await mcpList(request, tokens.access_token)).status()).toBe(401);
   expect((await tokenCall(request, { grant_type: "refresh_token", refresh_token: tokens.refresh_token })).status()).toBe(400);
   expect((await page.request.post("/api/account/password", { data: { password: PASSWORD + "2", new_password: PASSWORD } })).status()).toBe(200);
 });
 
-test("oauth : un jeton de renouvellement déjà remplacé qui revient coupe l'accès", async ({ page, request }) => {
+test("oauth: an already replaced refresh token that comes back cuts the access", async ({ page, request }) => {
   await signup(page);
   const clientId = await register(request, CALLBACK);
   const { verifier, challenge } = pkce();
   const q = { response_type: "code", client_id: clientId, redirect_uri: CALLBACK, code_challenge: challenge, code_challenge_method: "S256" };
   const back = new URL((await (await page.request.post("/api/oauth/authorize", { data: { ...q, approve: true, password: PASSWORD } })).json()).redirect);
   const first = await (await tokenCall(request, { grant_type: "authorization_code", code: back.searchParams.get("code"), client_id: clientId, redirect_uri: CALLBACK, code_verifier: verifier })).json();
-  // Sans client_id, ou avec celui d'un autre client : refusé, et l'accès reste.
+  // Without a client_id, or with another client's: refused, and the access stays.
   expect((await tokenCall(request, { grant_type: "refresh_token", refresh_token: first.refresh_token })).status()).toBe(400);
   expect((await tokenCall(request, { grant_type: "refresh_token", refresh_token: first.refresh_token, client_id: await register(request) })).status()).toBe(400);
   const second = await (await tokenCall(request, { grant_type: "refresh_token", refresh_token: first.refresh_token, client_id: clientId })).json();
   expect((await mcpList(request, second.access_token)).status()).toBe(200);
-  // L'ancien jeton revient (il a été copié) : tout l'accès est retiré, les nouveaux jetons aussi.
+  // The old token comes back (it was copied): the whole access is removed, the new tokens too.
   expect((await tokenCall(request, { grant_type: "refresh_token", refresh_token: first.refresh_token, client_id: clientId })).status()).toBe(400);
   expect((await mcpList(request, second.access_token)).status()).toBe(401);
   expect((await tokenCall(request, { grant_type: "refresh_token", refresh_token: second.refresh_token, client_id: clientId })).status()).toBe(400);

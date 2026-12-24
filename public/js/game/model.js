@@ -1,11 +1,11 @@
-/* Mot modèle : montré avant l'exercice (recomposer, lettres manquantes, bon mot parmi 3, syllabes). */
+/* Model word: shown before the exercise (build, missing letters, right word out of 3, syllables). */
 import { $, displayText } from "../util.js";
 import { sayFirst } from "./feedback.js";
 import { wordRow } from "./letters.js";
 import { manualPace, play, round } from "./state.js";
 import { showDemo } from "./tiles.js";
 
-// --- Mot modèle : montré avant l'exercice (recomposer, lettres manquantes, bon mot parmi 3) ---
+// --- Model word: shown before the exercise (build, missing letters, right word out of 3) ---
 export let modelTimer = null;
 export function showModel() {
   const box = $("model");
@@ -16,8 +16,8 @@ export function showModel() {
   sayFirst();
   const current = round;
   clearTimeout(modelTimer);
-  // Par défaut, le mot reste affiché jusqu'à ce que l'enfant touche « C'est bon ».
-  // La mission peut fixer un temps ; en rythme « je passe moi-même », c'est toujours l'enfant qui décide.
+  // By default, the word stays on the screen until the child taps « C'est bon ».
+  // The mission can set a time; at the "I move on myself" pace, the child always decides.
   const secs = Number(play.model_time) || 0;
   if (secs > 0 && !manualPace()) modelTimer = setTimeout(() => { if (round === current) hideModel(); }, secs * 1000);
 }

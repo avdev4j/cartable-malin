@@ -1,8 +1,8 @@
-/* Suivi d'un enfant : chiffres, types d'erreurs, historique. */
+/* Following a child: figures, types of mistakes, history. */
 import { dayStats, HOMOPHONES, PHRASES, playDay, SUMS, WORDS } from "./daystats.js";
 import { DAILY_MAX, DAILY_PATH_MAX, FRAGILE_BOX, MULT_BOXES, stickers } from "./results.js";
 
-/** Historique des sessions jouées par un enfant : une entrée par partie (play_id). */
+/** History of the sessions played by a child: one entry per game (play_id). */
 export async function childHistory(db, childId) {
   const { results } = await db.prepare(
     `SELECT r.play_id, r.session_id, r.session_name, r.list_id, r.list_name, r.mode, r.level, r.success, r.attempts,
@@ -14,7 +14,7 @@ export async function childHistory(db, childId) {
   const evals = await db.prepare("SELECT play_id, session_id, level, created_at FROM evals WHERE child_id = ? ORDER BY created_at DESC LIMIT 300").bind(childId).all();
   const plays = new Map();
   for (const r of results) {
-    // Anciennes réponses sans play_id : on regroupe par session et par jour.
+    // Old answers without play_id: we group them by session and by day.
     const key = r.play_id || `${r.session_id}:${new Date(r.created_at).toISOString().slice(0, 10)}`;
     if (!plays.has(key)) {
       plays.set(key, {
@@ -44,7 +44,7 @@ export async function childHistory(db, childId) {
     .map((p) => ({ ...p, groups: [...p.groups.values()].sort((a, b) => a.at - b.at).map((g) => ({ ...g, words: g.words.reverse() })) }));
 }
 
-/** Les mots de ces réponses, lus une seule fois chacun (une jointure les relirait à chaque réponse). */
+/** The words of these answers, each read only once (a join would read them again for each answer). */
 async function wordsOf(db, rows) {
   const ids = [...new Set(rows.filter((r) => !r.item).map((r) => r.word_id))];
   if (!ids.length) return new Map();
@@ -52,7 +52,7 @@ async function wordsOf(db, rows) {
   return new Map(results.map((w) => [w.id, w]));
 }
 
-/** Les dernières réponses aux mots et aux calculs, avec leur mot (text, silent et tags absents si le mot est supprimé). */
+/** The last answers to words and sums, with their word (no text, silent or tags if the word is deleted). */
 async function lastAnswers(db, childId) {
   const { results } = await db.prepare(
     `SELECT word_id, success, hints, answer, attempts, created_at, item, level FROM word_results
@@ -61,7 +61,7 @@ async function lastAnswers(db, childId) {
   return results.map((r) => { const w = words.get(r.word_id); return { ...r, text: w?.text, silent: w?.silent, tags: w?.tags }; });
 }
 
-/** Les 8 mots les plus ratés parmi les dernières réponses. */
+/** The 8 most missed words among the last answers. */
 function hardestWords(rows) {
   const words = new Map();
   for (const r of rows) {
@@ -82,7 +82,7 @@ export async function childStats(db, child) {
     db.prepare("SELECT level, COUNT(*) AS n FROM evals WHERE child_id = ? GROUP BY level").bind(child.id),
   ]);
   const days = await dayStats(db, child.id), rows = await lastAnswers(db, child.id);
-  // Mots, calculs et phrases comptés à part. « Seul » : juste du premier coup, sans ampoule. « Avec aide » : juste, avec l'ampoule.
+  // Words, sums and sentences counted separately. "Alone": right on the first try, without the light bulb. "With help": right, with the light bulb.
   const total = (...kinds) => sumDays(days.filter((d) => kinds.includes(d.kind)));
   const words = total(WORDS), mults = total(SUMS), phrases = total(PHRASES, HOMOPHONES);
   const evalCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
@@ -107,7 +107,7 @@ export async function childStats(db, child) {
   };
 }
 
-/** Total de plusieurs jours. alone : juste sans l'ampoule. */
+/** Total of several days. alone: right without the light bulb. */
 function sumDays(days) {
   const x = { n: 0, ok: 0, helped: 0 };
   for (const d of days) { x.n += d.n; x.ok += d.ok; x.helped += d.helped; }
@@ -115,17 +115,17 @@ function sumDays(days) {
 }
 
 // ---------------------------------------------------------------------------
-// Statistiques détaillées : types d'erreurs, réussite par tag et dans le temps, boîtes de révision
+// Detailed statistics: types of mistakes, success by tag and over time, review boxes
 // ---------------------------------------------------------------------------
 const MIRROR_PAIRS = ["bd", "bp", "bq", "dp", "dq", "pq", "un", "mn", "mw", "nu"];
 const SOUND_PAIRS = ["fv", "td", "pb", "kg", "cg", "sz", "ch", "cs", "jg", "ei", "eé", "eè", "éè", "aà", "ou", "ao", "ie", "iy", "lr", "mn"];
 const pairIn = (list, a, b) => list.includes(a + b) || list.includes(b + a);
 
-/** Classe une réponse fausse : ordre des lettres, lettres miroir, sons proches, lettre en moins ou en trop, autres lettres. */
+/** Classifies a wrong answer: order of the letters, mirror letters, similar sounds, missing or extra letter, other letters. */
 function errorKinds(want, got) {
   const a = Array.from(want.toLocaleLowerCase("fr-FR")), b = Array.from(got.toLocaleLowerCase("fr-FR"));
   if (a.length !== b.length) {
-    if (b.includes("?")) return []; // réponse laissée en route
+    if (b.includes("?")) return []; // answer left unfinished
     const [short, long] = a.length < b.length ? [a, b] : [b, a];
     let k = 0;
     for (const c of long) if (c === short[k]) k++;
@@ -147,15 +147,15 @@ function errorKinds(want, got) {
   return [...kinds];
 }
 
-/** Types d'erreurs d'une réponse ratée : la première réponse comparée au mot, majuscule comprise. */
+/** Types of mistakes in a missed answer: the first answer compared with the word, capital included. */
 function mistakesIn(r) {
   const want = Array.from(r.text.normalize("NFC")).map((c, i) => (i === 0 ? c.toLocaleUpperCase("fr-FR") : c)).join("");
   return errorKinds(want, r.answer);
 }
 
 /**
- * Les 4 dernières semaines (et les 4 d'avant pour les mots et les calculs) : de quoi écrire le bilan court.
- * rows : réponses aux mots et aux calculs, de la plus récente à la plus ancienne.
+ * The last 4 weeks (and the 4 before for words and sums): what is needed to write the short report.
+ * rows: answers to words and sums, from newest to oldest.
  */
 async function recentStats(db, child, days, rows) {
   const PERIOD = 28 * 86400000, now = Date.now();
@@ -181,7 +181,7 @@ async function recentStats(db, child, days, rows) {
       if (m[2] !== "×") { add(ops[m[2] === "+" ? "add" : "sub"], r); continue; }
       const x = entry(tables, m[1], { table: +m[1], ...count(), solo: count(), days: new Set() });
       add(x, r);
-      // Table sue : sans le niveau « Avec aide » (qui montre le dessin des groupes), et sur plusieurs jours.
+      // Table known: without the "With help" level (which shows the drawing of the groups), and over several days.
       if (r.level !== "help") { add(x.solo, r); x.days.add(new Date(r.created_at).toISOString().slice(0, 10)); }
       continue;
     }
@@ -194,7 +194,7 @@ async function recentStats(db, child, days, rows) {
       const x = entry(tags, tag, { tag, n: 0, ok: 0 });
       x.n++; x.ok += r.success && !r.hints ? 1 : 0;
     }
-    // Mots souvent ratés, sauf ceux dont la dernière réponse est juste sans aide.
+    // Often missed words, except those whose last answer is right without help.
     const w = entry(seen, r.text, { text: r.text, fails: 0, solved: !!r.success && !r.hints });
     if (!r.success) w.fails++;
   }
@@ -211,10 +211,10 @@ async function recentStats(db, child, days, rows) {
 
 async function learningStats(db, child, days, results) {
   const recent = await recentStats(db, child, days, results);
-  // Types d'erreurs (sur la première réponse de chaque mot raté).
+  // Types of mistakes (on the first answer of each missed word).
   const errors = Object.fromEntries(["order", "mirror", "sound", "length", "other"].map((k) => [k, { n: 0, examples: [] }]));
   let analysed = 0;
-  // Réussite par tag, et semaine par semaine (8 dernières semaines).
+  // Success by tag, and week by week (last 8 weeks).
   const tags = new Map();
   const weeks = new Map(), multWeeks = new Map();
   const weekStart = (t) => { const d = new Date(t); const day = (d.getUTCDay() + 6) % 7; d.setUTCHours(0, 0, 0, 0); return d.getTime() - day * 86400000; };
@@ -246,7 +246,7 @@ async function learningStats(db, child, days, results) {
       tags.set(t, x);
     }
   }
-  // Mots et calculs dans deux suites séparées ; ok : juste du premier coup et sans ampoule.
+  // Words and sums in two separate series; ok: right on the first try and without the light bulb.
   for (const d of days) {
     const w = weekStart(Date.parse(d.day)), list = d.kind === SUMS ? multWeeks : d.kind === WORDS ? weeks : null;
     if (!list || w < oldest) continue;

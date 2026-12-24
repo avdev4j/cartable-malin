@@ -1,4 +1,4 @@
-/* Jeu de l'enfant : recomposer les mots d'une session, groupe par groupe. */
+/* The child's game: building the words of a session, group by group. */
 import { setSfx, speech } from "./audio.js";
 import { toggleFontPanel } from "./game/comfort.js";
 import { hideModel, modelTimer, showModel } from "./game/model.js";
@@ -16,24 +16,24 @@ import { sayText, setPhrases } from "./say.js";
 import { $, applyChildSettings, el, show } from "./util.js";
 
 /**
- * Lance une session (données de GET /api/sessions/:id ou /api/kid/sessions/:id).
- * apiBase : où envoyer résultats et ressenti ; saveSettings : enregistre police/taille choisies en cours de séance.
+ * Starts a session (data from GET /api/sessions/:id or /api/kid/sessions/:id).
+ * apiBase: where to send results and feelings; saveSettings: saves the font/size chosen during the session.
  */
 export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSettings = null, loadStep = null, playId = null, send = null, onProgress = null }) {
-  // Parcours : toutes les étapes d'une même séance gardent le même identifiant de partie (reprise après une pause comprise).
-  // send : envoie résultats et ressenti (l'enfant passe par une file qui attend le retour d'internet) ;
-  // onProgress : une étape ou la mission est finie (notée sur l'appareil pour jouer sans réseau).
+  // Path: all the steps of one sitting keep the same play id (resuming after a pause included).
+  // send: sends results and feelings (the child's go through a queue that waits for the internet to come back);
+  // onProgress: a step or the mission is finished (noted on the device, to play without a network).
   setPlay({ ...data, listIndex: 0, onExit, apiBase, saveSettings, loadStep, send, onProgress, playId: playId || (data.path && data.path.play_id) || newId() });
   play.settings = { ...((data.child && data.child.settings) || {}) };
-  // Additions et soustractions : le même jeu que les tables, sans les groupes à construire.
+  // Additions and subtractions: the same game as the tables, without the groups to build.
   play.kind = data.kind === "calc" ? "mult" : data.kind || "spell";
   if (play.kind === "read") startReadSettings(data);
-  // Séries courtes (réglage de l'enfant) : 5 mots par série, avec le résumé entre chaque.
+  // Short sets (the child's setting): 5 words per set, with the summary in between.
   if (play.settings.short_series) play.lists = shortLists(data);
   setPhrases(data.phrases, data.phrases_base);
   applyChildSettings(play.settings);
   setSfx(play.settings.sounds !== false);
-  // Sons en blocs : le son travaillé dans la mission (d'après les tags des mots) prend une couleur.
+  // Sound blocks: the sound practised in the mission (from the words' tags) gets a colour.
   play.target = targetSounds(data.lists.flatMap((l) => l.words));
   $("hint-btn").classList.toggle("hidden", data.level !== "help" || !HINT_KINDS.includes(play.kind));
   $("play-intro-avatar").textContent = data.child ? data.child.avatar : "🎒";
@@ -50,14 +50,14 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
     mult: () => data.lists.some((l) => l.words.some((w) => w.op && w.op !== "x")) ? tn(nWords, "{n} calcul à faire.", "{n} calculs à faire.") : tn(nWords, "{n} calcul de tables de multiplication.", "{n} calculs de tables de multiplication."),
     read: () => tn(play.read.pages.length, "Un texte à lire.", "Un texte à lire, en {n} parties."),
   }[play.kind]();
-  // Tables : chaque calcul passe par les façons de jouer choisies (construire, trouver parmi 3, écrire), puis on passe au suivant.
+  // Tables: each sum goes through the chosen ways to play (build, pick out of 3, write), then we move on to the next.
   play.mult_steps = play.kind === "mult" ? (data.mult_steps && data.mult_steps.length ? data.mult_steps : [data.mult_mode || "choose"]) : null;
   const sums = play.kind === "mult" ? data.lists.flatMap((l) => l.words) : [];
   sums.forEach(completeSum);
-  // Les calculs du jour mêlent tables et additions : on annonce seulement les façons de jouer qui serviront.
+  // Today's sums mix tables and additions: we only announce the ways to play that will be used.
   const ms = (play.mult_steps || []).filter((m) => sums.some((w) => stagesOf(w).includes(m)));
   if (sums.length && !ms.length) ms.push(...stagesOf(sums[0]));
-  // Tables à trou (« 7 × ? = 56 ») : l'enfant cherche le nombre qui manque.
+  // Tables with a gap ("7 × ? = 56"): the child looks for the missing number.
   const hole = nWords > 0 && data.lists.every((l) => l.words.every((w) => w.hole));
   if (ms.length > 1) {
     const said = { build: t("tu fais les groupes"), choose: hole ? t("tu trouves le nombre qui manque parmi 3") : t("tu trouves le résultat parmi 3"), type: hole ? t("tu l'écris") : t("tu écris le résultat") };
@@ -66,7 +66,7 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   } else if (ms[0] === "build") $("play-intro-text").textContent += " " + t("Tu remplis un groupe d'objets, puis tu le copies.");
   else if (hole) $("play-intro-text").textContent += " " + t("Tu trouves le nombre qui manque.");
   else if (ms[0] === "type") $("play-intro-text").textContent += " " + t("Tu écris toi-même le résultat.");
-  // Ce qu'on attend de l'enfant, en 2 ou 3 images : compris avant même de lire la consigne.
+  // What the child has to do, in 2 or 3 pictures: understood even before reading the instruction.
   const steps = {
     spell: [["🔊", "J'écoute le mot"], ["🔤", "Je range les lettres"], ["✔", "Je valide"]],
     missing: [["🔊", "J'écoute le mot"], ["🧩", "J'ajoute les lettres qui manquent"], ["✔", "Je valide"]],
@@ -97,7 +97,7 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   setChain(null);
   $("mult-stages").classList.add("hidden");
   setMultStage(play.kind === "mult" ? ms[0] : null);
-  // Une pause en cours sur cette mission ? On propose de reprendre là où l'enfant s'était arrêté.
+  // A pause in progress on this mission? We offer to resume where the child stopped.
   play.paused = loadPause();
   const p = play.paused;
   $("play-intro-resume").classList.toggle("hidden", !p);
@@ -118,7 +118,7 @@ export function startPlay(data, { onExit, apiBase = "/api/sessions", saveSetting
   speech.prefetch(data.lists.flatMap((l) => l.words.map(audioUrl).filter(Boolean)));
 }
 
-/** Copie hors connexion d'avant les additions : ses calculs sont tous des tables, sans les champs ajoutés depuis. */
+/** Offline copy from before additions existed: its sums are all tables, without the fields added since. */
 function completeSum(w) {
   if (!w.op) Object.assign(w, { op: "x", total: w.a * w.b, hole: false, asked: `${w.prompt} = ?`, solved: `${w.prompt} = ${w.text}` });
 }
@@ -144,7 +144,7 @@ function startList(listIndex, words, firstRun, resume = null) {
   startRound();
 }
 
-/** Série suivante de la mission. */
+/** Next set of the mission. */
 function nextList() {
   for (let i = play.listIndex + 1; i < play.lists.length; i++) {
     if (play.lists[i].words.length) return startList(i, null, true);
@@ -170,7 +170,7 @@ function exitPlay() {
 window.addEventListener("resize", () => { if (play && play.read && play.read.shown) drawBands($("read-text")); });
 
 // ---------------------------------------------------------------------------
-// Branchements
+// Wiring
 // ---------------------------------------------------------------------------
 export function initGame() {
   $("speak-btn").addEventListener("click", () => sayWord());
@@ -200,7 +200,7 @@ export function initGame() {
     startList(p.listIndex, null, true, p);
   });
   $("clear-btn").addEventListener("click", clearAll);
-  // « Écrire le mot » avec un clavier d'ordinateur : après un clic, le bouton rend le focus, sinon Espace et Entrée l'appuieraient encore.
+  // « Écrire le mot » with a computer keyboard: after a click, the button gives the focus back, otherwise Space and Enter would press it again.
   $("screen-game").addEventListener("click", (e) => { if (e.detail && round && round.write) e.target.closest("button")?.blur(); });
   $("model-again").addEventListener("click", () => { if (round && !round.done) showModel(); });
   $("play-intro-back").addEventListener("click", exitPlay);

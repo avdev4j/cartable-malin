@@ -1,6 +1,6 @@
 # Data protection
 
-The app stores data about children: first names, settings, answers, and sometimes the voice of the adult who supports them. This file says how that data is protected and what to check before a change. To report a vulnerability, see [SECURITY.md](../SECURITY.md). The version written for families is the `public/confidentialite.html` page.
+The app stores data about children: first names, settings, answers, and sometimes the voice of the adult who supports them. This file says how that data is protected and what to check before a change. To report a vulnerability, see [SECURITY.md](../SECURITY.md). The version written for families is the `public/privacy.html` page.
 
 ## What we keep
 
@@ -53,13 +53,13 @@ The app runs on Cloudflare and sends nothing elsewhere by default. Depending on 
 - [ ] Resetting the stats deletes it, if it is a result.
 - [ ] It is part of the account export.
 - [ ] If it stays on the device, it is erased when the child leaves or the guide signs out.
-- [ ] `public/confidentialite.html` mentions it, in French and in English.
+- [ ] `public/privacy.html` mentions it, in French and in English.
 
 **New route**
 
 - [ ] It checks the session and filters by guide or by child.
 - [ ] We decided whether an AI assistant may call it (`viaToken` in `src/router.js`).
 - [ ] It has a limit if it creates rows or checks a secret.
-- [ ] A test shows that another guide has no access to it (`tests/securite-acces.spec.mjs`).
+- [ ] A test shows that another guide has no access to it (`tests/security-access.spec.mjs`).
 
-Then run `securite`, `securite-acces`, `passkey`, `mcp` and `mcp-oauth`, as the `verify` skill says.
+Then run `security`, `security-access`, `passkey`, `mcp` and `mcp-oauth`, as the `verify` skill says.

@@ -1,17 +1,17 @@
-/* Le bilan d'un enfant en quelques lignes : ce qui progresse, ce qui bloque, et quoi faire ensuite.
- * Il ne regarde que les 4 dernières semaines (st.recent, calculé par le serveur), comparées aux 4 d'avant.
- * Sous un certain nombre de réponses, il ne conclut rien. */
+/* A child's report in a few lines: what is getting better, what is hard, and what to do next.
+ * It only looks at the last 4 weeks (st.recent, computed by the server), compared with the 4 before.
+ * Below a certain number of answers, it draws no conclusion. */
 import { t, tn } from "./i18n.js";
 import { displayText } from "./util.js";
 import { LEVELS_ORDER } from "./wordlists.js";
 
 const pct = (ok, n) => Math.round((ok / n) * 100);
-/** Réponses qu'il faut pour comparer deux périodes, et l'écart (en points) à partir duquel on parle de changement. */
+/** Answers needed to compare two periods, and the gap (in points) from which we speak of a change. */
 const MIN_PERIOD = 15, CHANGE = 10;
-/** Réponses qu'il faut pour parler d'une table, d'une opération ou d'une famille de mots. */
+/** Answers needed to speak of a table, an operation or a word group. */
 const MIN_TOPIC = 8, WEAK = 60;
 
-/** Une part (en %) sur les 4 dernières semaines et sur les 4 d'avant ; null si l'une des deux est trop courte. */
+/** A share (in %) over the last 4 weeks and over the 4 before; null if one of the two is too short. */
 function change({ now, before }, key) {
   if (before.n < MIN_PERIOD || now.n < MIN_PERIOD) return null;
   const a = pct(before[key], before.n), b = pct(now[key], now.n);
@@ -23,7 +23,7 @@ const word = (text) => displayText(text).join("");
 const weakest = (list) => list.filter((x) => x.n >= MIN_TOPIC && pct(x.ok, x.n) < WEAK).sort((a, b) => a.ok / a.n - b.ok / b.n)[0];
 
 const ERROR_NAMES = { order: "l'ordre des lettres", mirror: "les lettres miroir (b, d, p, q…)", sound: "les sons proches (f et v, t et d…)", length: "une lettre en moins ou en trop" };
-/** Ce qu'on peut essayer pour chaque type d'erreur, avec les activités de l'app. */
+/** What to try for each type of mistake, with the app's activities. */
 function errorAdvice(kind, child) {
   if (kind === "order") return t("Pour l'ordre des lettres : une mission « Assembler les syllabes », puis « Recomposer le mot » avec aide.");
   if (kind === "mirror") return child.mirror_colors === false
@@ -33,14 +33,14 @@ function errorAdvice(kind, child) {
   return t("Pour les lettres oubliées : une mission « Lettres manquantes », qui fait chercher d'abord les lettres muettes.");
 }
 
-/** { good, hard, next, compared, enough } : des phrases prêtes à afficher, 3 au plus par partie. */
+/** { good, hard, next, compared, enough }: sentences ready to display, 3 at most per part. */
 export function summaryOf(st) {
   const r = st.recent;
   const good = [], hard = [], advice = [];
-  // Une difficulté arrive toujours avec une idée de quoi faire.
+  // A difficulty always comes with an idea of what to do.
   const block = (text, idea) => { hard.push(text); advice.push(idea); };
 
-  // Progrès : la part réussie sans aide. Recul : la part trouvée, aide comprise (utiliser l'ampoule n'est pas un recul).
+  // Progress: the share done without help. Setback: the share found, help included (using the light bulb is not a setback).
   const alone = change(r.words, "alone"), found = change(r.words, "ok"), sums = change(r.sums, "ok");
   if (alone && alone.by >= CHANGE) good.push(t("Mots réussis sans aide : {now} % ces 4 dernières semaines, contre {before} % avant.", alone));
   if (sums && sums.by >= CHANGE) good.push(t("Calculs réussis du premier coup : {now} % ces 4 dernières semaines, contre {before} % avant.", sums));
@@ -68,7 +68,7 @@ export function summaryOf(st) {
     t("Pour les mots qui se disent pareil : une mission « Choisir le mot » avec un seul groupe, au niveau « Avec aide »."));
   if (r.missed.length) block(tn(r.missed.length, "Un mot souvent raté : {words}.", "Des mots souvent ratés : {words}.", { words: listOf(r.missed.map(word)) }),
     t("Pour les mots souvent ratés : une petite mission avec ces mots seulement, avec aide."));
-  // Une classe (CE1, Year 2…) n'est pas une difficulté : on ne garde que les vraies familles.
+  // A grade level (CE1, Year 2…) is not a difficulty: we only keep the real word groups.
   const family = weakest(r.tags.filter((x) => !LEVELS_ORDER.includes(x.tag)));
   if (family) block(t("Les mots de la famille « {tag} » : {pct} % réussis sans aide.", { tag: family.tag, pct: pct(family.ok, family.n) }),
     t("Pour la famille « {tag} » : une mission courte avec 3 à 5 de ses mots.", { tag: family.tag }));

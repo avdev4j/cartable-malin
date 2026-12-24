@@ -1,23 +1,23 @@
-/* OAuth 2.1 et jetons pour le serveur MCP. */
+/* OAuth 2.1 and tokens for the MCP server. */
 import { checkPassword, clientIp, limitKey, PARENT_COLUMNS, takeAttempt } from "./auth.js";
 import { sha256, toHex } from "./crypto.js";
 import { body, cleanName, fail, json, log, underQuota } from "./http.js";
 import { route } from "./router.js";
 import { handleMcp } from "./mcp.js";
 
-/** Jetons d'accès pour un assistant IA (serveur MCP) : 10 par guide au plus. */
+/** Access tokens for an AI assistant (MCP server): 10 per guide at most. */
 const MAX_API_TOKENS = 10;
 const API_TOKEN_PREFIX = "cm_";
-/** OAuth (connecteur claude.ai…) : jeton d'accès d'une heure, renouvelé avec un jeton de renouvellement de 60 jours. */
+/** OAuth (claude.ai connector…): one-hour access token, renewed with a 60-day refresh token. */
 const OAUTH_ACCESS_PREFIX = "cmo_";
 const OAUTH_REFRESH_PREFIX = "cmr_";
 const OAUTH_ACCESS_SECONDS = 3600;
 const OAUTH_REFRESH_DAYS = 60;
 const OAUTH_CODE_MINUTES = 10;
-/** Assistants autorisés par OAuth : au-delà, le plus ancien est retiré (chaque nouvelle connexion en crée un). */
+/** Assistants authorised by OAuth: above this, the oldest one is removed (each new connection creates one). */
 const MAX_OAUTH_GRANTS = 10;
 
-/** Le guide du jeton envoyé, s'il est valide et que le compte n'est pas désactivé. */
+/** The guide of the token sent, if it is valid and the account is not deactivated. */
 async function tokenParent(request, env) {
   const m = (request.headers.get("Authorization") || "").match(/^Bearer\s+(\S+)$/i);
   if (!m || !(m[1].startsWith(API_TOKEN_PREFIX) || m[1].startsWith(OAUTH_ACCESS_PREFIX)) || m[1].length > 100) return null;
@@ -25,7 +25,7 @@ async function tokenParent(request, env) {
     `SELECT ${PARENT_COLUMNS}, t.id AS token_id, t.last_used_at AS token_used FROM api_tokens t JOIN parents p ON p.id = t.parent_id
      WHERE t.token_hash = ? AND (t.expires_at IS NULL OR t.expires_at > ?) AND p.disabled_at IS NULL`).bind(await sha256(m[1]), Date.now()).first();
   if (!row) return null;
-  // Dernière utilisation : une écriture par heure au plus.
+  // Last use: one write per hour at most.
   if (!row.token_used || Date.now() - row.token_used > 3600000) {
     await env.DB.prepare("UPDATE api_tokens SET last_used_at = ? WHERE id = ?").bind(Date.now(), row.token_id).run();
   }
@@ -36,11 +36,11 @@ async function tokenParent(request, env) {
 export async function mcp(request, url, env, ctx) {
   const parent = await tokenParent(request, env);
   if (!parent) {
-    // Le pointeur resource_metadata lance la connexion OAuth chez les clients qui la gèrent (connecteurs claude.ai).
+    // The resource_metadata pointer starts the OAuth sign-in in the clients that handle it (claude.ai connectors).
     return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Jeton manquant ou invalide : crée-en un dans Mon compte" } }, 401,
       { "WWW-Authenticate": `Bearer resource_metadata="${url.origin}/.well-known/oauth-protected-resource/api/mcp"` });
   }
-  // Chaque outil passe par les routes de l'app, avec les mêmes vérifications qu'à l'écran.
+  // Each tool goes through the app's routes, with the same checks as on the screen.
   const api = async (method, path, data) => {
     const init = { method, headers: {} };
     if (data !== undefined) { init.body = JSON.stringify(data); init.headers["Content-Type"] = "application/json"; }
@@ -51,7 +51,7 @@ export async function mcp(request, url, env, ctx) {
   return handleMcp(request, { api }, json);
 }
 
-/** Jetons d'accès du guide pour un assistant IA. Le jeton n'est montré qu'une fois, à sa création. */
+/** The guide's access tokens for an AI assistant. The token is shown only once, when it is created. */
 export async function tokensRoute(request, seg, m, env, parent) {
   const db = env.DB;
   if (seg.length === 0 && m === "GET") {
@@ -78,9 +78,9 @@ export async function tokensRoute(request, seg, m, env, parent) {
 }
 
 // ---------------------------------------------------------------------------
-// OAuth 2.1 pour le serveur MCP (connecteurs claude.ai, Claude Desktop…) : code d'autorisation avec PKCE (S256),
-// clients publics inscrits tout seuls (RFC 7591). Le guide se connecte dans l'app et accepte, avec son mot de passe,
-// sur l'écran « Autoriser un assistant IA » (page /oauth/authorize).
+// OAuth 2.1 for the MCP server (claude.ai connectors, Claude Desktop…): authorisation code with PKCE (S256),
+// public clients that register by themselves (RFC 7591). The guide signs in to the app and accepts, with their password,
+// on the "Allow an AI assistant" screen (/oauth/authorize page).
 // ---------------------------------------------------------------------------
 const MCP_PATH = "/api/mcp";
 
@@ -101,20 +101,20 @@ export function oauthMetadata(url, env) {
       code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["none"],
       scopes_supported: ["mcp"],
-      // Pas de client_id_metadata_document_supported : les clients passent par l'inscription (registration_endpoint),
-      // qui ne dépend d'aucun site extérieur.
+      // No client_id_metadata_document_supported: clients go through registration (registration_endpoint),
+      // which does not depend on any outside site.
       authorization_response_iss_parameter_supported: true,
     }, 200, cors);
   }
   return json({ error: "Introuvable" }, 404);
 }
 
-/** Erreur OAuth (RFC 6749) : { error, error_description }. */
+/** OAuth error (RFC 6749): { error, error_description }. */
 const oauthError = (error, description, status = 400) => json({ error, error_description: description }, status);
 
 const isLoopback = (u) => u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "[::1]");
 
-/** Adresse de retour acceptable pour un client : https, une adresse locale (http://localhost), ou un schéma d'appli. */
+/** Acceptable return address for a client: https, a local address (http://localhost), or an app scheme. */
 function cleanRedirectUri(v) {
   let u;
   try { u = new URL(String(v || "")); } catch (_) { return null; }
@@ -124,7 +124,7 @@ function cleanRedirectUri(v) {
   return /^[a-z][a-z0-9+.-]*:$/.test(u.protocol) ? u.href : null;
 }
 
-/** L'adresse demandée est-elle une de celles du client ? Une adresse locale vaut pour tous les ports (RFC 8252). */
+/** Is the address asked for one of the client's? A local address is valid for all ports (RFC 8252). */
 function redirectAllowed(uris, asked) {
   const a = cleanRedirectUri(asked);
   if (!a) return false;
@@ -138,15 +138,15 @@ function redirectAllowed(uris, asked) {
 }
 
 /**
- * Nom d'un client, tel que l'écran d'autorisation le montre. N'importe qui peut inscrire un client : le nom ne garde que
- * des lettres, des chiffres, des espaces et des tirets, pour ne pas imiter un domaine (« Claude (claude.ai) »).
+ * A client's name, as the authorisation screen shows it. Anyone can register a client: the name only keeps
+ * letters, digits, spaces and hyphens, so as not to imitate a domain ("Claude (claude.ai)").
  */
 const OAUTH_CLIENT_DAYS = 30;
 function cleanClientName(v) {
   return String(v || "").normalize("NFC").replace(/[^\p{L}\p{N} '-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 40) || "Assistant IA";
 }
 
-/** Le client et ses adresses de retour, s'il est inscrit chez nous. */
+/** The client and its return addresses, if it is registered with us. */
 async function oauthClient(env, clientId) {
   const id = String(clientId || "");
   if (!id || id.length > 100) return null;
@@ -154,7 +154,7 @@ async function oauthClient(env, clientId) {
   return row ? { client_id: row.client_id, name: cleanClientName(row.name), redirect_uris: JSON.parse(row.redirect_uris) } : null;
 }
 
-/** Inscription d'un client (RFC 7591) : clients publics seulement, avec PKCE. */
+/** Registration of a client (RFC 7591): public clients only, with PKCE. */
 export async function oauthRegister(request, env) {
   await takeAttempt(env, await limitKey("oauth-register", clientIp(request)), 30, 60);
   const b = await body(request);
@@ -165,7 +165,7 @@ export async function oauthRegister(request, env) {
   const id = "cmc_" + toHex(crypto.getRandomValues(new Uint8Array(16)));
   const now = Date.now();
   await env.DB.batch([
-    // Les clients inscrits depuis plus de 30 jours et qu'aucun guide n'a autorisés sont effacés : la table ne grossit pas sans fin.
+    // Clients registered more than 30 days ago that no guide has authorised are deleted: the table does not grow forever.
     env.DB.prepare("DELETE FROM oauth_clients WHERE created_at < ? AND client_id NOT IN (SELECT client_id FROM api_tokens WHERE client_id IS NOT NULL)")
       .bind(now - OAUTH_CLIENT_DAYS * 86400000),
     env.DB.prepare("INSERT INTO oauth_clients (client_id, name, redirect_uris, created_at) VALUES (?, ?, ?, ?)").bind(id, name, JSON.stringify(uris), now),
@@ -176,25 +176,25 @@ export async function oauthRegister(request, env) {
   }, 201);
 }
 
-/** Vérifie une demande d'autorisation (paramètres de /oauth/authorize). */
+/** Checks an authorisation request (parameters of /oauth/authorize). */
 async function oauthRequest(env, origin, q) {
   const client = await oauthClient(env, q.client_id);
   if (!client) fail(400, "Assistant inconnu : relance la connexion depuis ton assistant");
   if (!redirectAllowed(client.redirect_uris, q.redirect_uri)) fail(400, "Adresse de retour refusée pour cet assistant");
   if (q.response_type !== "code") fail(400, "Demande d'autorisation invalide");
   if (q.code_challenge_method !== "S256" || !/^[A-Za-z0-9_-]{43,128}$/.test(String(q.code_challenge || ""))) fail(400, "Demande d'autorisation invalide");
-  // resource (RFC 8707) : ce serveur MCP, avec ou sans barre finale.
+  // resource (RFC 8707): this MCP server, with or without a trailing slash.
   if (q.resource && ![origin + MCP_PATH, origin + MCP_PATH + "/", origin, origin + "/"].includes(String(q.resource))) fail(400, "Demande d'autorisation invalide");
   return client;
 }
 
-/** Écran d'autorisation : GET dit qui demande, POST donne la réponse du guide (l'adresse où renvoyer le navigateur). Accepter demande le mot de passe. */
+/** Authorisation screen: GET says who is asking, POST gives the guide's answer (the address to send the browser back to). Accepting asks for the password. */
 export async function oauthAuthorize(request, url, env, parent) {
   const q = request.method === "GET" ? Object.fromEntries(url.searchParams) : await body(request);
   const client = await oauthRequest(env, url.origin, q);
   const back = new URL(q.redirect_uri);
   if (request.method === "GET") {
-    // redirect_host : là où part le navigateur après la réponse. C'est la seule chose vérifiée sur l'assistant.
+    // redirect_host: where the browser goes after the answer. It is the only thing checked about the assistant.
     return json({ client_name: client.name, redirect_host: back.host || back.protocol, redirect_local: isLoopback(back), email: parent.email });
   }
   if (q.state !== undefined) back.searchParams.set("state", String(q.state));
@@ -203,7 +203,7 @@ export async function oauthAuthorize(request, url, env, parent) {
     back.searchParams.set("error", "access_denied");
     return json({ redirect: back.href });
   }
-  // Le mot de passe est redemandé, comme pour créer un jeton : une session restée ouverte ne suffit pas à donner l'accès.
+  // The password is asked again, as when creating a token: a session left open is not enough to give access.
   await checkPassword(env, parent.id, q.password);
   const code = toHex(crypto.getRandomValues(new Uint8Array(32)));
   const now = Date.now();
@@ -217,13 +217,13 @@ export async function oauthAuthorize(request, url, env, parent) {
   return json({ redirect: back.href });
 }
 
-/** SHA-256 en base64url (PKCE S256). */
+/** SHA-256 in base64url (PKCE S256). */
 async function pkceHash(verifier) {
   const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** Nouveaux jetons pour un assistant autorisé. */
+/** New tokens for an authorised assistant. */
 function oauthTokens() {
   return {
     access: OAUTH_ACCESS_PREFIX + toHex(crypto.getRandomValues(new Uint8Array(32))),
@@ -232,7 +232,7 @@ function oauthTokens() {
 }
 const tokenReply = (t) => json({ access_token: t.access, token_type: "Bearer", expires_in: OAUTH_ACCESS_SECONDS, refresh_token: t.refresh, scope: "mcp" });
 
-/** Échange d'un code contre des jetons, ou renouvellement (le jeton de renouvellement change à chaque fois ; un ancien qui revient coupe l'accès). */
+/** Exchanges a code for tokens, or renews them (the refresh token changes every time; an old one that comes back cuts the access). */
 export async function oauthToken(request, env) {
   const type = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
   let b;
@@ -242,7 +242,7 @@ export async function oauthToken(request, env) {
   const db = env.DB;
   const now = Date.now();
   if (b.grant_type === "authorization_code") {
-    // Le code ne sert qu'une fois : il est effacé en même temps qu'il est lu.
+    // The code only works once: it is deleted as it is read.
     const code = await db.prepare("DELETE FROM oauth_codes WHERE code_hash = ? RETURNING *").bind(await sha256(String(b.code || ""))).first();
     if (!code || code.expires_at < now) return oauthError("invalid_grant", "Code invalide ou expiré");
     if (code.client_id !== String(b.client_id || "") || code.redirect_uri !== String(b.redirect_uri || "")) return oauthError("invalid_grant", "Code invalide");
@@ -252,7 +252,7 @@ export async function oauthToken(request, env) {
     const t = oauthTokens();
     const { results: grants } = await db.prepare("SELECT id FROM api_tokens WHERE parent_id = ? AND kind = 'oauth' ORDER BY created_at DESC").bind(guide.id).all();
     await db.batch([
-      // Au-delà de 10 assistants autorisés, les plus anciens sont retirés.
+      // Above 10 authorised assistants, the oldest ones are removed.
       ...grants.slice(MAX_OAUTH_GRANTS - 1).map((g) => db.prepare("DELETE FROM api_tokens WHERE id = ?").bind(g.id)),
       db.prepare(`INSERT INTO api_tokens (id, token_hash, parent_id, name, created_at, kind, client_id, expires_at, refresh_hash, refresh_expires_at)
         VALUES (?, ?, ?, ?, ?, 'oauth', ?, ?, ?, ?)`).bind(crypto.randomUUID(), await sha256(t.access), guide.id, code.client_name, now, code.client_id,
@@ -266,15 +266,15 @@ export async function oauthToken(request, env) {
       `SELECT t.id, t.client_id, t.refresh_expires_at FROM api_tokens t JOIN parents p ON p.id = t.parent_id
        WHERE t.refresh_hash = ? AND t.kind = 'oauth' AND p.disabled_at IS NULL`).bind(given).first();
     if (!row) {
-      // Un jeton déjà remplacé qui revient : il a été copié (par quelqu'un d'autre, ou c'est l'assistant qui s'est fait
-      // doubler). On ne sait pas lequel des deux est le bon : l'accès est retiré, le guide autorisera de nouveau.
+      // An already replaced token that comes back: it was copied (by someone else, or it is the assistant that was
+      // overtaken). We can't tell which of the two is the right one: the access is removed, the guide will authorise again.
       const reused = await db.prepare("DELETE FROM api_tokens WHERE prev_refresh_hash = ? AND kind = 'oauth' RETURNING parent_id").bind(given).first();
       if (reused) log("oauth_refresh_reused", { guide: reused.parent_id });
       return oauthError("invalid_grant", "Jeton de renouvellement invalide ou expiré");
     }
     if (row.refresh_expires_at < now || String(b.client_id || "") !== row.client_id) return oauthError("invalid_grant", "Jeton de renouvellement invalide ou expiré");
     const t = oauthTokens();
-    // « AND refresh_hash = ? » : deux renouvellements envoyés en même temps avec le même jeton ne passent pas tous les deux.
+    // "AND refresh_hash = ?": two renewals sent at the same time with the same token don't both go through.
     const done = await db.prepare("UPDATE api_tokens SET token_hash = ?, expires_at = ?, refresh_hash = ?, refresh_expires_at = ?, prev_refresh_hash = ? WHERE id = ? AND refresh_hash = ?")
       .bind(await sha256(t.access), now + OAUTH_ACCESS_SECONDS * 1000, await sha256(t.refresh), now + OAUTH_REFRESH_DAYS * 86400000, given, row.id, given).run();
     if (!done.meta.changes) return oauthError("invalid_grant", "Jeton de renouvellement invalide ou expiré");

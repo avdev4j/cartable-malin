@@ -1,4 +1,4 @@
-/* Compte du guide : mot de passe, export, suppression, jetons d'accès. */
+/* The guide's account: password, export, deletion, access tokens. */
 import { voiceSpace } from "./audio.js";
 import { checkPassword, cleanPassword, deviceHash, newRecoveryCode, SESSION_COOKIE } from "./auth.js";
 import { normCode } from "./children.js";
@@ -9,7 +9,7 @@ import { passkeyRoute } from "./passkeys.js";
 import { virtualCatalog } from "./words.js";
 
 // ---------------------------------------------------------------------------
-// Compte parent : code de secours, mot de passe, export et suppression (RGPD)
+// Guide account: recovery code, password, export and deletion (GDPR)
 // ---------------------------------------------------------------------------
 export async function accountRoute(request, seg, m, env, parent) {
   const db = env.DB;
@@ -28,7 +28,7 @@ export async function accountRoute(request, seg, m, env, parent) {
     return json({ recovery_code: recovery });
   }
   if (seg[0] === "first-password" && m === "POST") {
-    // Première connexion avec le mot de passe provisoire : le guide choisit le sien, et reçoit son code de secours.
+    // First sign-in with the temporary password: the guide picks their own, and gets their recovery code.
     if (!parent.must_reset) fail(400, "Ton mot de passe est déjà choisi");
     const b = await body(request);
     const password = cleanPassword(b.new_password);
@@ -51,18 +51,18 @@ export async function accountRoute(request, seg, m, env, parent) {
     await checkPassword(env, pid, b.password);
     const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
     const keep = await sha256(getCookie(request, SESSION_COOKIE) || "");
-    // Le mot de passe a pu être connu de quelqu'un d'autre : tout ce qu'il permettait d'obtenir est annulé (code de secours,
-    // passkeys, assistants IA). Le guide reçoit un nouveau code de secours.
+    // Someone else may have known the password: everything it could give access to is cancelled (recovery code,
+    // passkeys, AI assistants). The guide gets a new recovery code.
     const recovery = newRecoveryCode();
     await db.batch([
       db.prepare("UPDATE parents SET pass_hash = ?, salt = ?, recovery_hash = ?, recovery_noted = 0 WHERE id = ?")
         .bind(await hashPassword(cleanPassword(b.new_password), salt), salt, await sha256(normCode(recovery)), pid),
       db.prepare("DELETE FROM passkeys WHERE parent_id = ?").bind(pid),
       db.prepare("DELETE FROM oauth_codes WHERE parent_id = ?").bind(pid),
-      // Les autres appareils sont déconnectés et oubliés (celui-ci reste connecté et connu).
+      // The other devices are signed out and forgotten (this one stays signed in and known).
       db.prepare("DELETE FROM auth_sessions WHERE parent_id = ? AND token_hash <> ?").bind(pid, keep),
       db.prepare("DELETE FROM known_devices WHERE parent_id = ? AND token_hash <> ?").bind(pid, await deviceHash(request)),
-      // Les assistants IA aussi (jetons et accès OAuth) : un accès pris par quelqu'un d'autre ne survit pas au changement.
+      // AI assistants too (tokens and OAuth access): an access taken by someone else does not survive the change.
       db.prepare("DELETE FROM api_tokens WHERE parent_id = ?").bind(pid),
     ]);
     return json({ ok: true, recovery_code: recovery });
@@ -86,13 +86,13 @@ export async function accountRoute(request, seg, m, env, parent) {
           r.success, r.attempts, r.hints, r.skipped, r.answer, r.offline, r.created_at
         FROM word_results r JOIN children c ON c.id = r.child_id WHERE c.parent_id = ? ORDER BY r.created_at`),
       feelings: await all(`SELECT e.child_id, e.level, e.created_at FROM evals e JOIN children c ON c.id = e.child_id WHERE c.parent_id = ? ORDER BY e.created_at`),
-      // word_id : un mot, ou un calcul (« mult:7x8 »).
+      // word_id: a word, or a sum ("mult:7x8").
       review_boxes: await all(`SELECT b.child_id, b.word_id, b.box, b.due_at, b.updated_at FROM word_boxes b JOIN children c ON c.id = b.child_id WHERE c.parent_id = ?`),
       playtime: (await all(`SELECT a.child_id, a.app_id, a.off, a.opens, a.items, a.data, a.updated_at FROM child_apps a JOIN children c ON c.id = a.child_id WHERE c.parent_id = ?`))
         .map((a) => ({ ...a, off: !!a.off, data: parse(a.data) })),
-      // Tous les jours joués, y compris avant une remise à zéro des stats (l'album d'autocollants).
+      // All the days played, including before a reset of the stats (the sticker album).
       earlier_play_days: await all(`SELECT d.child_id, d.day FROM play_days d JOIN children c ON c.id = d.child_id WHERE c.parent_id = ? ORDER BY d.day`),
-      // Les enregistrements eux-mêmes se téléchargent à part (Mon compte), sous ces noms de fichiers.
+      // The recordings themselves are downloaded separately (My account), under these file names.
       voices: (await exportVoices(db, pid)).map(({ url, ...v }) => v),
     };
     return json(data, 200, { "Content-Disposition": `attachment; filename="cartable-malin-${new Date().toISOString().slice(0, 10)}.json"` });
@@ -106,7 +106,7 @@ export async function accountRoute(request, seg, m, env, parent) {
   fail(404, "Route inconnue");
 }
 
-/** Les voix enregistrées par le guide (mots et phrases de l'app) : nom de fichier et adresse, sans le son. */
+/** The voices recorded by the guide (words and app phrases): file name and address, without the sound. */
 async function exportVoices(db, pid) {
   const ext = (type) => ({ "audio/mp4": "m4a", "audio/webm": "webm", "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/wav": "wav" }[type] || "audio");
   const [words, phrases, pages] = await db.batch([
@@ -121,14 +121,14 @@ async function exportVoices(db, pid) {
   ];
 }
 
-/** Mots de départ que le guide voit sans les avoir modifiés : exportés comme les autres (identifiant « c-… »). */
+/** Starter words the guide sees without having edited them: exported like the others ("c-…" id). */
 async function exportCatalog(db, parent) {
   const { results } = await db.prepare("SELECT text_key FROM words WHERE parent_id = ?").bind(parent.id).all();
   return (await virtualCatalog(db, parent, new Set(results.map((r) => r.text_key))))
     .map((c) => ({ id: c.id, text: c.text, silent: c.silent, tags: c.tags, has_audio: false }));
 }
 
-/** Efface un guide et tout ce qui lui appartient (enfants, mots, missions, résultats, passkeys). */
+/** Deletes a guide and everything that belongs to them (children, words, missions, results, passkeys). */
 export async function deleteGuide(db, pid) {
     const kids = `SELECT id FROM children WHERE parent_id = ?1`;
     await db.batch([

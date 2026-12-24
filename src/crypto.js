@@ -1,8 +1,8 @@
-/* Empreintes, mots de passe hachés, comparaisons sûres et codes tirés au hasard. */
+/* Fingerprints, hashed passwords, safe comparisons and randomly drawn codes. */
 
-const CODE_ALPHABET = "ABCDEFGHJKMNPRSTUVWXYZ23456789"; // sans lettres ni chiffres qu'on confond
+const CODE_ALPHABET = "ABCDEFGHJKMNPRSTUVWXYZ23456789"; // without letters or digits that get mixed up
 
-/** n caractères de CODE_ALPHABET, tous aussi probables : les octets au-delà d'un multiple de 30 sont retirés. */
+/** n characters of CODE_ALPHABET, all equally likely: bytes above a multiple of 30 are dropped. */
 export function randomCode(n) {
   const size = CODE_ALPHABET.length, limit = 256 - (256 % size);
   let out = "";
@@ -15,7 +15,7 @@ export function randomCode(n) {
 }
 
 // ---------------------------------------------------------------------------
-// Passkeys (WebAuthn) : se connecter sans mot de passe, avec l'empreinte, le visage ou le code de l'appareil
+// Passkeys (WebAuthn): signing in without a password, with a fingerprint, face or the device's code
 // ---------------------------------------------------------------------------
 export const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 export const fromB64url = (str) => Uint8Array.from(atob(str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4)), (c) => c.charCodeAt(0));
@@ -31,7 +31,7 @@ export async function sha256(text) {
   return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
 }
 
-/** Repère d'un compte pour l'appareil (à qui sont les voix gardées), sans donner son identifiant. */
+/** An account's marker for the device (whose voices are kept), without giving its id. */
 export const ownerKey = async (parentId) => (await sha256("owner|" + parentId)).slice(0, 16);
 
 export function timingSafeEqual(a, b) {

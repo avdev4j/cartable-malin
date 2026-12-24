@@ -1,8 +1,8 @@
-/* Fiche d'un enfant : progrès dans le temps, boîtes de révision, types d'erreurs, réussite par tag. */
+/* A child's page: progress over time, review boxes, types of mistakes, success by tag. */
 import { el, displayText, stickerFor } from "./util.js";
 import { t, tn, locale } from "./i18n.js";
 
-/** « 1 mot », « 3 mots » : traduit ensemble (« {n} mot », « {n} mots »). */
+/** « 1 mot », « 3 mots »: translated together (« {n} mot », « {n} mots »). */
 const plural = (n, s, p = s + "s") => tn(n, "{n} " + s, "{n} " + p);
 const pct = (ok, n) => (n ? Math.round((ok / n) * 100) : 0);
 
@@ -14,7 +14,7 @@ const ERROR_KINDS = [
   { k: "other", icon: "✏️", label: "Autres lettres", tip: "Une autre lettre à la place de la bonne." },
 ];
 
-/** Les boîtes 1 à 5 d'une sorte d'exercice, et le bouton pour jouer ce qui est à revoir aujourd'hui. */
+/** Boxes 1 to 5 for one kind of exercise, and the button to play what is due for review today. */
 function boxesOf(boxes, due, playLabel, onPlay) {
   return [
     el("ol", { className: "boxes" }, ...boxes.map((b) => el("li", { className: "box box-" + b.box },
@@ -30,7 +30,7 @@ function boxesOf(boxes, due, playLabel, onPlay) {
 const boxed = (boxes) => boxes.reduce((a, b) => a + b.n, 0);
 const fmtWeek = (d) => new Date(d).toLocaleDateString(locale(), { day: "numeric", month: "short" });
 
-/** Progrès semaine par semaine : une carte pour les mots, une autre pour les calculs. */
+/** Progress week by week: one card for words, another for sums. */
 function timelineCard(weeks, title, hint, label) {
   const maxN = Math.max(1, ...weeks.map((w) => w.n));
   return el("div", { className: "card" },
@@ -43,11 +43,11 @@ function timelineCard(weeks, title, hint, label) {
         el("span", { className: "tl-label", textContent: fmtWeek(w.week) })))));
 }
 
-/** Les cartes de détail, rangées par partie de la fiche : révisions, progrès, erreurs, calculs, autocollants. */
+/** The detail cards, sorted by part of the page: reviews, progress, mistakes, sums, stickers. */
 export function learningCards(st, { onPlayDaily, onPlayDailyMult, onAdvance }) {
   const review = [], progress = [], mistakes = [], sums = [], album = [];
 
-  // Missions du jour et boîtes de révision : les mots d'un côté, les calculs de l'autre.
+  // Today's missions and review boxes: words on one side, sums on the other.
   const hasWords = boxed(st.boxes) > 0, hasMults = boxed(st.mult_boxes) > 0;
   review.push(el("div", { className: "card" },
     el("h2", { textContent: t("🌟 Révisions") }),
@@ -63,7 +63,7 @@ export function learningCards(st, { onPlayDaily, onPlayDailyMult, onAdvance }) {
             el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: t("⏩ Passer au lendemain"), onclick: onAdvance })))
       : el("p", { className: "empty", textContent: t("Les boîtes se rempliront dès les premières missions jouées.") })));
 
-  // Progrès semaine par semaine
+  // Progress week by week
   if (st.timeline.some((w) => w.n)) {
     progress.push(timelineCard(st.timeline, t("📈 Mots, semaine par semaine"), t("Hauteur : nombre de mots joués. Chiffre : part de mots réussis du premier coup, sans l'ampoule."), "semaine du {week} : {n} mots, {pct} % réussis"));
   }
@@ -71,7 +71,7 @@ export function learningCards(st, { onPlayDaily, onPlayDailyMult, onAdvance }) {
     sums.push(timelineCard(st.mult_timeline, t("📈 Calculs, semaine par semaine"), t("Hauteur : nombre de calculs joués. Chiffre : part de calculs réussis du premier coup."), "semaine du {week} : {n} calculs, {pct} % réussis"));
   }
 
-  // Types d'erreurs
+  // Types of mistakes
   const errTotal = ERROR_KINDS.reduce((a, e) => a + st.errors[e.k].n, 0);
   if (errTotal) {
     mistakes.push(el("div", { className: "card" },
@@ -86,7 +86,7 @@ export function learningCards(st, { onPlayDaily, onPlayDailyMult, onAdvance }) {
     ));
   }
 
-  // Tables de multiplication
+  // Times tables
   if (st.by_table && st.by_table.length) {
     sums.push(el("div", { className: "card" },
       el("h2", { textContent: t("✖️ Tables de multiplication") }),
@@ -98,7 +98,7 @@ export function learningCards(st, { onPlayDaily, onPlayDailyMult, onAdvance }) {
     ));
   }
 
-  // Additions et soustractions
+  // Additions and subtractions
   const byOp = st.by_op || {};
   const ops = [["add", "Additions"], ["sub", "Soustractions"]].filter(([k]) => byOp[k] && byOp[k].n);
   if (ops.length) {
@@ -112,7 +112,7 @@ export function learningCards(st, { onPlayDaily, onPlayDailyMult, onAdvance }) {
     ));
   }
 
-  // Autocollants : la régularité
+  // Stickers: playing regularly
   if (st.stickers && st.stickers.days) {
     album.push(el("div", { className: "card" },
       el("h2", { textContent: t("📒 Album d'autocollants") }),
@@ -120,7 +120,7 @@ export function learningCards(st, { onPlayDaily, onPlayDailyMult, onAdvance }) {
       el("div", { className: "album-grid" }, ...Array.from({ length: Math.min(st.stickers.days, 60) }, (_, k) => el("span", { className: "sticker", textContent: stickerFor(k) })))));
   }
 
-  // Réussite par tag
+  // Success by tag
   if (st.by_tag.length) {
     mistakes.push(el("div", { className: "card" },
       el("h2", { textContent: t("🏷 Réussite par famille de mots") }),

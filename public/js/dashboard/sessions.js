@@ -1,4 +1,4 @@
-/* Onglet Missions : liste, démarrage guidé. */
+/* Missions tab: list, guided start. */
 import { api } from "../api.js";
 import { showDashboard } from "../dashboard.js";
 import { t, tn } from "../i18n.js";
@@ -22,7 +22,7 @@ export function renderSessions() {
   renderSessionForm();
 
   const byId = new Map(state.words.map((w) => [w.id, w]));
-  // Recherche et filtre (À jouer / Déjà jouées), puis 5 missions par enfant et « Voir plus ».
+  // Search and filter (To play / Already played), then 5 missions per child and "See more".
   const sv = state.sessView;
   $("sessions-tools").classList.toggle("hidden", state.sessions.length <= 5);
   $("sessions-filter").replaceChildren(...[["all", "Toutes"], ["todo", "À jouer"], ["done", "Déjà jouées"]].map(([v, label]) => el("button", {
@@ -34,7 +34,7 @@ export function renderSessions() {
     const all = state.sessions.filter((s) => s.child_id === c.id);
     const groupOf = (s) => (KINDS[s.kind] || KINDS.spell).group;
     const order = Object.keys(KIND_GROUPS);
-    // Rangées par type (Mots, puis Maths), dans l'ordre d'origine à l'intérieur de chaque type.
+    // Sorted by type (Words, then Maths), in the original order within each type.
     const matching = all.filter((s) => (sv.filter === "all" || (sv.filter === "done") === !!s.plays) && (!q || fold(s.name).includes(q)))
       .map((s, i) => [s, i]).sort((a, b) => order.indexOf(groupOf(a[0])) - order.indexOf(groupOf(b[0])) || a[1] - b[1]).map(([s]) => s);
     const shown = sv.shown[c.id] || 5;
@@ -123,16 +123,16 @@ export function renderSessions() {
 }
 renderSessions = withFocus(renderSessions);
 
-// --- Démarrage guidé : un enfant, une mission, et l'enfant joue ------------------
+// --- Guided start: a child, a mission, and the child plays -----------------------
 const GS_HIDDEN = "cm-gs-hidden";
-/** Carte « Pour bien démarrer » en tête des missions, tant que les 3 étapes ne sont pas faites. Renvoie true si elle est affichée. */
+/** "Getting started" card at the top of the missions, until the 3 steps are done. Returns true if it is shown. */
 function renderGettingStarted() {
   const box = $("getting-started");
   const child = state.children[0];
   const firstSession = child && state.sessions.find((s) => s.child_id === child.id);
   const done = [!!child, !!firstSession, state.children.some((c) => c.access_code) || state.sessions.some((s) => s.plays)];
   let hidden = false;
-  try { hidden = localStorage.getItem(GS_HIDDEN) === "1"; } catch (_) { /* pas de stockage */ }
+  try { hidden = localStorage.getItem(GS_HIDDEN) === "1"; } catch (_) { /* no storage */ }
   const visible = !hidden && !done.every(Boolean);
   box.classList.toggle("hidden", !visible);
   if (!visible) return false;
@@ -141,7 +141,7 @@ function renderGettingStarted() {
     el("span", { className: "gs-num", "aria-hidden": "true", textContent: done[i] ? "✓" : String(i + 1) }),
     el("div", { className: "gs-body" }, el("strong", { textContent: title + (done[i] ? t(" (fait)") : "") }), i === current ? body : null));
 
-  // Étape 1 : le prénom suffit (l'avatar et les réglages se changent plus tard).
+  // Step 1: the first name is enough (the avatar and the settings can be changed later).
   const nameInput = el("input", { type: "text", maxlength: "40", placeholder: t("Prénom"), "aria-label": t("Prénom de l'enfant"), autocomplete: "off" });
   const addChild = el("form", { className: "add-row", onsubmit: async (e) => {
     e.preventDefault();
@@ -151,7 +151,7 @@ function renderGettingStarted() {
   } }, nameInput, el("button", { type: "submit", className: "btn btn-go", textContent: t("Ajouter") }));
   const addChildBox = el("div", { className: "gs-child" }, addChild);
 
-  // Étape 2 : choisir ses mots, ou essayer tout de suite avec des mots de CP.
+  // Step 2: choose the words, or try right away with first-year words.
   const lang = childLang(child?.id);
   const grade = lang === "en" ? "Reception" : "CP";
   const cpWords = state.words.filter((w) => langOf(w) === lang && (w.tags || []).includes(grade));
@@ -171,7 +171,7 @@ function renderGettingStarted() {
       showDashboard("sessions");
     } }) : null);
 
-  // Étape 3 : jouer ici, ou donner un accès à l'enfant sur son appareil.
+  // Step 3: play here, or give the child access on their device.
   const launch = firstSession ? el("div", { className: "form-actions gs-actions" },
     el("button", { type: "button", className: "btn btn-go", textContent: t("▶ Jouer ici avec {name}", { name: child.name }), onclick: () => (location.hash = "#/play/" + firstSession.id) }),
     el("button", { type: "button", className: "btn btn-secondary", textContent: t("🔑 Sur l'appareil de {name}", { name: child.name }), onclick: () => openAccess(child.id) })) : null;
@@ -180,7 +180,7 @@ function renderGettingStarted() {
     el("div", { className: "card-head" },
       el("h2", { id: "gs-title", textContent: t("🚀 Pour bien démarrer") }),
       el("button", { type: "button", className: "btn btn-small btn-ghost", textContent: t("Masquer"), onclick: () => {
-        try { localStorage.setItem(GS_HIDDEN, "1"); } catch (_) { /* tant pis */ }
+        try { localStorage.setItem(GS_HIDDEN, "1"); } catch (_) { /* never mind */ }
         renderSessions();
       } })),
     el("p", { className: "hint", textContent: t("En trois étapes, l'enfant peut jouer. Plus de 400 mots sont déjà prêts à l'emploi.") }),

@@ -1,4 +1,4 @@
-/* Administration : comptes des guides. */
+/* Administration: the guides' accounts. */
 import { CATALOG_VERSION } from "../public/js/wordlists.js";
 import { deleteGuide } from "./account.js";
 import { dbSpace, voiceSpace } from "./audio.js";
@@ -8,8 +8,8 @@ import { hashPassword, sha256, toHex } from "./crypto.js";
 import { body, cleanEmail, fail, json, log } from "./http.js";
 
 // ---------------------------------------------------------------------------
-// Superadmin : un seul compte, celui dont l'e-mail est dans le secret Cloudflare SUPERADMIN_EMAIL.
-// Personne ne peut le devenir depuis l'app.
+// Superadmin: a single account, the one whose email is in the Cloudflare secret SUPERADMIN_EMAIL.
+// Nobody can become superadmin from the app.
 // ---------------------------------------------------------------------------
 export function isAdmin(env, parent) {
   const admin = String(env.SUPERADMIN_EMAIL || "").trim().toLowerCase();
@@ -23,7 +23,7 @@ export async function adminRoute(request, seg, m, env, admin) {
   if (seg[0] === "stats" && seg.length === 1 && m === "GET") return json(await adminStats(db, null));
   if (seg[0] === "space" && seg.length === 1 && m === "GET") return json(await dbSpace(db));
   if (seg[0] === "guides" && seg.length === 1 && m === "POST") {
-    // Compte créé pour quelqu'un : mot de passe provisoire, à changer à la première connexion.
+    // Account created for someone: temporary password, to change at the first sign-in.
     const b = await body(request);
     const email = cleanEmail(b.email);
     const password = cleanPassword(b.password);
@@ -37,7 +37,7 @@ export async function adminRoute(request, seg, m, env, admin) {
     return json({ id, email }, 201);
   }
   if (seg[0] === "guides" && seg.length === 1 && m === "GET") {
-    // Par pages de 50, avec une recherche par e-mail ; les totaux portent sur tous les guides.
+    // In pages of 50, with a search by email; the totals cover all the guides.
     const url = new URL(request.url);
     const q = String(url.searchParams.get("q") || "").trim().toLowerCase().slice(0, 100);
     const like = "%" + q.replace(/[\\%_]/g, (c) => "\\" + c) + "%";
@@ -61,7 +61,7 @@ export async function adminRoute(request, seg, m, env, admin) {
   const guide = seg[0] === "guides" && seg[1] ? await db.prepare("SELECT id, email FROM parents WHERE id = ?").bind(seg[1]).first() : null;
   if (seg[0] === "guides" && !guide) fail(404, "Guide introuvable");
   if (guide && seg.length === 2 && m === "GET") {
-    // Fiche d'un guide : son compte, ses enfants et ses stats.
+    // A guide's page: their account, their children and their stats.
     const g = await db.prepare(
       `SELECT p.id, p.email, p.created_at, p.last_login_at, p.disabled_at, p.must_reset, (p.recovery_hash IS NOT NULL) AS has_recovery,
          (SELECT COUNT(*) FROM passkeys k WHERE k.parent_id = p.id) AS passkeys,
@@ -90,7 +90,7 @@ export async function adminRoute(request, seg, m, env, admin) {
     });
   }
   if (guide && seg[2] === "recovery" && m === "POST") {
-    // Guide bloqué : un nouveau code de secours, à lui transmettre ; ses appareils sont déconnectés.
+    // Locked-out guide: a new recovery code, to pass on to them; their devices are signed out.
     const recovery = newRecoveryCode();
     await db.batch([
       db.prepare("UPDATE parents SET recovery_hash = ?, recovery_noted = 0 WHERE id = ?").bind(await sha256(normCode(recovery)), guide.id),
@@ -102,7 +102,7 @@ export async function adminRoute(request, seg, m, env, admin) {
     return json({ recovery_code: recovery });
   }
   if (guide && (seg[2] === "disable" || seg[2] === "enable") && seg.length === 3 && m === "POST") {
-    // Désactiver garde tout (enfants, mots, résultats) mais coupe l'accès du guide et de ses enfants.
+    // Deactivating keeps everything (children, words, results) but cuts the access of the guide and their children.
     if (guide.id === admin.id) fail(400, "Tu ne peux pas désactiver ton propre compte");
     const off = seg[2] === "disable";
     const kids = "SELECT id FROM children WHERE parent_id = ?";
@@ -131,8 +131,8 @@ function adminGuideOut(env, g) {
 }
 
 /**
- * Stats du superadmin : de toute l'app (pid null) ou d'un seul guide. Uniquement des comptes, jamais de mot ni de réponse.
- * Réussite = mot réussi ; du premier coup = réussi au premier essai, sans ampoule.
+ * Superadmin stats: for the whole app (pid null) or a single guide. Only counts, never a word or an answer.
+ * Success = word done right; first try = right on the first try, without the light bulb.
  */
 async function adminStats(db, pid) {
   const now = Date.now();
@@ -178,7 +178,7 @@ async function adminStats(db, pid) {
     children_active_30: a.children_30,
     kinds: Object.fromEntries(kinds.results.map((k) => [k.kind, k.n])),
     feelings: feel,
-    // Semaines glissantes de 7 jours, la plus ancienne d'abord (la dernière finit maintenant).
+    // Rolling 7-day weeks, the oldest first (the last one ends now).
     weeks: Array.from({ length: 8 }, (_, i) => {
       const w = byWeek[7 - i] || { n: 0, ok: 0, children: 0 };
       return { start: now - (8 - i) * WEEK_MS, words: w.n, success_rate: w.n ? w.ok / w.n : null, children: w.children };

@@ -1,17 +1,17 @@
-/* Voix : phrases et mots enregistrés par le guide, voix du serveur. */
+/* Voices: phrases and words recorded by the guide, server voice. */
 import { takeAttempt } from "./auth.js";
 import { fail, json, log, SECURITY_HEADERS } from "./http.js";
 
-const MAX_AUDIO_BYTES = 1024 * 1024; // 1 Mo par enregistrement
-const MAX_AUDIO_TOTAL = 60 * 1024 * 1024; // 60 Mo d'enregistrements par guide (environ 2 000 mots)
-/** Base gratuite de Cloudflare (D1) : 500 Mo pour toute l'app. Au-delà de 450 Mo, plus de nouvel enregistrement :
- *  il reste de la place pour les missions et les résultats, qui sont bien plus petits. */
+const MAX_AUDIO_BYTES = 1024 * 1024; // 1 MB per recording
+const MAX_AUDIO_TOTAL = 60 * 1024 * 1024; // 60 MB of recordings per guide (about 2,000 words)
+/** Cloudflare's free database (D1): 500 MB for the whole app. Above 450 MB, no new recordings:
+ *  there is still room for missions and results, which are much smaller. */
 const DB_MAX = 500 * 1024 * 1024;
 const DB_VOICES_STOP = 450 * 1024 * 1024;
 export const dbFull = (size) => Number(size) > DB_VOICES_STOP;
 
-/** Les phrases fixes que le guide peut enregistrer (le texte est côté app, dans say.js).
- * Une version par langue de l'interface : « bravo » en français, « bravo_en » en anglais. */
+/** The fixed phrases the guide can record (the text is on the app side, in say.js).
+ * One version per interface language: "bravo" in French, "bravo_en" in English. */
 const PHRASE_BASE_KEYS = ["instr_spell", "instr_missing", "instr_choose", "instr_syllables", "instr_write", "instr_order", "instr_homophones", "instr_mult", "instr_mult_type", "instr_mult_build", "instr_hole", "instr_hole_type", "instr_mult_fill", "bravo", "almost", "try_other", "hint_wait",
   "end", "choose_mission", "feel_1", "feel_2", "feel_3", "feel_4", "feel_5"];
 export const PHRASE_KEYS = [...PHRASE_BASE_KEYS, ...PHRASE_BASE_KEYS.map((k) => k + "_en")];
@@ -29,7 +29,7 @@ export async function phraseAudio(request, db, parentId, key) {
   }));
 }
 
-/** Les phrases de l'app enregistrées par le guide (consignes, encouragements). */
+/** The app's phrases recorded by the guide (instructions, encouragement). */
 export async function phrasesRoute(request, seg, m, env, parent) {
   const db = env.DB;
   const pid = parent.id;
@@ -38,7 +38,7 @@ export async function phrasesRoute(request, seg, m, env, parent) {
   if (m === "GET") return phraseAudio(request, db, pid, seg[1]);
   if (m === "PUT") {
     const { buf, type } = await readAudio(request, db, pid, { phrase: seg[1] });
-    // La version est l'heure : une voix effacée puis refaite n'a jamais l'adresse de l'ancienne, gardée par les appareils.
+    // The version is the time: a voice deleted then recorded again never has the address of the old one, kept by the devices.
     const v = Date.now();
     await db.prepare(`INSERT INTO phrases (parent_id, key, audio, audio_type, v) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(parent_id, key) DO UPDATE SET audio = excluded.audio, audio_type = excluded.audio_type, v = excluded.v`)
@@ -53,9 +53,9 @@ export async function phrasesRoute(request, seg, m, env, parent) {
 }
 
 // ---------------------------------------------------------------------------
-// Voix serveur optionnelle
+// Optional server voice
 // ---------------------------------------------------------------------------
-/** Appels à la voix serveur par compte et par jour (seuls ceux qui partent vraiment chez Google comptent). */
+/** Calls to the server voice per account and per day (only those that really go to Google count). */
 const TTS_PER_DAY = 300;
 
 export async function tts(request, url, env, ctx, pid) {
@@ -66,8 +66,8 @@ export async function tts(request, url, env, ctx, pid) {
   const cacheKey = new Request(`${url.origin}/tts-cache?v=1&text=${encodeURIComponent(text)}` + (lang === "fr" ? "" : "&lang=" + lang));
   const hit = await caches.default.match(cacheKey);
   if (hit) return withRange(request, hit);
-  // La voix serveur est payante au-delà d'un quota : un compte ne peut pas la faire tourner sans fin.
-  await takeAttempt(env, "tts:" + pid, Number(env.TTS_LIMIT) || TTS_PER_DAY, 1440); // TTS_LIMIT : seulement pour les tests locaux
+  // The server voice costs money above a quota: one account can't keep it running endlessly.
+  await takeAttempt(env, "tts:" + pid, Number(env.TTS_LIMIT) || TTS_PER_DAY, 1440); // TTS_LIMIT: only for local tests
   const res = await fetch(
     `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(env.GOOGLE_TTS_API_KEY)}`,
     {
@@ -84,7 +84,7 @@ export async function tts(request, url, env, ctx, pid) {
   return withRange(request, out);
 }
 
-/** Safari demande l'audio par plages (Range) : on y répond pour qu'il accepte de le lire. */
+/** Safari asks for audio in ranges (Range): we answer them so that it agrees to play it. */
 export async function withRange(request, res) {
   const range = request.headers.get("Range");
   const m = range && /^bytes=(\d*)-(\d*)$/.exec(range);
@@ -101,7 +101,7 @@ export async function withRange(request, res) {
   return new Response(buf.slice(start, end + 1), { status: 206, headers });
 }
 
-/** En-têtes d'un enregistrement : gardé par l'app seule (sw.js), qui l'efface à la sortie, pas par le navigateur ; jamais lu comme une page web, même si son type était trafiqué. */
+/** Headers of a recording: kept by the app alone (sw.js), which deletes it on sign-out, not by the browser; never read as a web page, even if its type was tampered with. */
 export function audioHeaders(type) {
   return { "Content-Type": AUDIO_TYPE.test(type || "") ? type : "audio/mp4", "Cache-Control": "private, no-store",
     "Accept-Ranges": "bytes", "Content-Security-Policy": "default-src 'none'; sandbox", ...SECURITY_HEADERS };
@@ -109,8 +109,8 @@ export function audioHeaders(type) {
 const AUDIO_TYPE = /^audio\/[a-z0-9.+-]{1,40}$/;
 
 /**
- * Lit un enregistrement envoyé par le guide : type audio, 1 Mo au plus, et quota par compte
- * (la base gratuite de Cloudflare est partagée par tous les guides).
+ * Reads a recording sent by the guide: audio type, 1 MB at most, and a quota per account
+ * (Cloudflare's free database is shared by all the guides).
  */
 export async function readAudio(request, db, pid, { word, phrase, page }) {
   const type = (request.headers.get("Content-Type") || "audio/mp4").split(";")[0].trim().toLowerCase();
@@ -119,7 +119,7 @@ export async function readAudio(request, db, pid, { word, phrase, page }) {
   const buf = await request.arrayBuffer();
   if (!buf.byteLength) fail(400, "Enregistrement vide");
   if (buf.byteLength > MAX_AUDIO_BYTES) fail(413, "Enregistrement trop long");
-  // Place déjà prise, sans compter l'enregistrement qui sera remplacé. D1 donne aussi la taille de toute la base.
+  // Space already taken, without counting the recording that will be replaced. D1 also gives the size of the whole database.
   const { results, meta } = await db.prepare(
     `SELECT (SELECT COALESCE((SELECT LENGTH(audio) FROM words WHERE id = ?2), (SELECT LENGTH(audio) FROM phrases WHERE parent_id = ?1 AND key = ?3),
               (SELECT LENGTH(audio) FROM read_voices WHERE parent_id = ?1 AND key = ?4), 0)) AS old,
@@ -127,7 +127,7 @@ export async function readAudio(request, db, pid, { word, phrase, page }) {
           + (SELECT COALESCE(SUM(LENGTH(audio)), 0) FROM phrases WHERE parent_id = ?1 AND key <> ?3)
           + (SELECT COALESCE(SUM(LENGTH(audio)), 0) FROM read_voices WHERE parent_id = ?1 AND key <> ?4) AS n`)
     .bind(pid, word || "", phrase || "", page || "").all();
-  // Base presque pleine : refaire un enregistrement sans prendre plus de place reste possible.
+  // Database almost full: recording again without taking more space is still possible.
   if (dbFull(meta && meta.size_after) && buf.byteLength > results[0].old) {
     log("db_almost_full", { size: meta.size_after });
     fail(507, "L'app n'a plus de place pour de nouveaux enregistrements. Tout le reste marche comme avant.");
@@ -137,17 +137,17 @@ export async function readAudio(request, db, pid, { word, phrase, page }) {
 }
 
 // ---------------------------------------------------------------------------
-// Place prise par les voix
+// Space taken by the voices
 // ---------------------------------------------------------------------------
 const VOICES = "SELECT parent_id, LENGTH(audio) AS size FROM words WHERE audio IS NOT NULL UNION ALL SELECT parent_id, LENGTH(audio) FROM phrases UNION ALL SELECT parent_id, LENGTH(audio) FROM read_voices";
 
-/** Un guide : ce que prennent ses enregistrements, et sa limite. */
+/** A guide: what their recordings take, and their limit. */
 export async function voiceSpace(db, pid) {
   const r = await db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS used FROM (${VOICES}) WHERE parent_id = ?`).bind(pid).first();
   return { recordings: r.n, used: r.used, max: MAX_AUDIO_TOTAL };
 }
 
-/** Toute l'app, pour l'admin : taille de la base, part des voix, comptes qui en prennent le plus. */
+/** The whole app, for the admin: size of the database, share of the voices, accounts that take the most. */
 export async function dbSpace(db) {
   const { results, meta } = await db.prepare(
     `SELECT p.id, p.email, COUNT(*) AS recordings, SUM(v.size) AS used, SUM(SUM(v.size)) OVER () AS total

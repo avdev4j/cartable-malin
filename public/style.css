@@ -55,7 +55,7 @@ body {
 }
 .screen.active { display: flex; }
 
-/* ---------- En-tête ---------- */
+/* ---------- Header ---------- */
 .hero { text-align: center; }
 .mascot { font-size: 64px; line-height: 1; animation: bob 2.4s ease-in-out infinite; }
 h1 {
@@ -74,7 +74,7 @@ h2 { margin: 0 0 12px; font-size: calc(22px * var(--ui-scale) * var(--ui-fit, 1)
   box-shadow: 0 6px 0 rgba(108, 92, 231, .18), 0 12px 30px rgba(0, 0, 0, .06);
 }
 
-/* ---------- Boutons ---------- */
+/* ---------- Buttons ---------- */
 .btn {
   font-family: var(--font-ui);
   font-weight: 700;
@@ -114,7 +114,7 @@ h2 { margin: 0 0 12px; font-size: calc(22px * var(--ui-scale) * var(--ui-fit, 1)
   display: inline-flex; align-items: center; justify-content: center;
 }
 
-/* ---------- Espace parent ---------- */
+/* ---------- Guide's area ---------- */
 .add-row { display: flex; gap: 10px; }
 .add-row input {
   flex: 1;
@@ -182,7 +182,7 @@ h2 { margin: 0 0 12px; font-size: calc(22px * var(--ui-scale) * var(--ui-fit, 1)
 .check { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 18px; cursor: pointer; }
 .check input { width: 24px; height: 24px; accent-color: var(--purple); }
 
-/* ---------- Séance ---------- */
+/* ---------- Session ---------- */
 #screen-game { justify-content: flex-start; }
 .topbar { display: flex; align-items: center; gap: 12px; }
 .progress { flex: 1; height: 22px; background: #fff; border-radius: 999px; overflow: hidden; box-shadow: inset 0 2px 4px rgba(0,0,0,.08); }
@@ -279,17 +279,17 @@ h2 { margin: 0 0 12px; font-size: calc(22px * var(--ui-scale) * var(--ui-fit, 1)
 .feedback.good { color: #178a48; }
 .feedback.bad { color: #c0392b; }
 
-/* ---------- Résultats ---------- */
+/* ---------- Results ---------- */
 .score { font-size: calc(24px * var(--ui-scale) * var(--ui-fit, 1)); margin: 6px 0; }
 .stars { font-size: 44px; letter-spacing: 6px; }
 .result-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .result-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: #f7f6ff; flex-wrap: wrap; }
 .result-more .result-list { background: #fff; border-radius: 20px; padding: 14px; margin-top: 10px; }
-/* Pas de rouge ici : ce n'est pas une copie corrigée */
+/* No red here: this is not a marked paper */
 .result-list .mini.err { background: #fff3e0; border-color: var(--orange); color: #8a4500; }
 .result-list .err-got { text-decoration-color: var(--orange); }
 .result-part { display: contents; }
-/* Dans la liste, un mot ne se coupe que s'il est plus long que la ligne. */
+/* In the list, a word is only cut if it is longer than the line. */
 .result-list .result-part { display: inline-flex; flex-wrap: wrap; align-items: center; gap: inherit; row-gap: 14px; max-width: 100%; }
 .result-list .result-part .mini:not(.syl-mini) { flex: 0 0 auto; width: 1.3em; min-width: 0; padding: 0; }
 .result-icon { font-size: 28px; }
@@ -318,7 +318,7 @@ h2 { margin: 0 0 12px; font-size: calc(22px * var(--ui-scale) * var(--ui-fit, 1)
 }
 @media (max-height: 420px) { #result-mascot { display: none; } }
 
-/* ---------- Confettis ---------- */
+/* ---------- Confetti ---------- */
 .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 2000; }
 .confetti span { position: absolute; top: -40px; font-size: 30px; animation: fall linear forwards; }
 
@@ -344,7 +344,7 @@ h2 { margin: 0 0 12px; font-size: calc(22px * var(--ui-scale) * var(--ui-fit, 1)
 .btn-del-voice { align-self: flex-start; margin-bottom: 8px; }
 .mic-error { color: #c0392b; opacity: 1; }
 
-/* ---------- Tableau de bord ---------- */
+/* ---------- Dashboard ---------- */
 .screen.center { align-items: center; justify-content: center; text-align: center; }
 .mascot.big { font-size: 110px; }
 .topnav { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -416,12 +416,12 @@ h2 { margin: 0 0 12px; font-size: calc(22px * var(--ui-scale) * var(--ui-fit, 1)
 .toast.bad { background: #c0392b; }
 .toast.good { background: #137a40; }
 
-/* Éditeur : sur petit écran, les boutons passent sous le mot */
+/* Editor: on a small screen, the buttons go under the word */
 .word-item { flex-wrap: wrap; }
 .word-chips { flex: 1 1 220px; }
 .word-actions { margin-left: auto; }
 
-/* ---------- Mots réutilisables ---------- */
+/* ---------- Reusable words ---------- */
 .filter {
   width: 100%; margin-top: 12px; font-family: var(--font-letters); font-size: 18px;
   padding: 10px 14px; border-radius: 14px; border: 3px solid #eceaf8; outline: none;
@@ -438,7 +438,7 @@ h2 { margin: 0 0 12px; font-size: calc(22px * var(--ui-scale) * var(--ui-fit, 1)
 .row-edit input[type="text"] { flex: 1; font-family: var(--font-letters); font-size: 20px; padding: 10px 14px; border-radius: 14px; border: 3px solid #e0ddff; }
 .session-form h3 { margin: 12px 0 0; }
 
-/* ---------- Statistiques ---------- */
+/* ---------- Statistics ---------- */
 .stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 .stat-tile { background: #fff; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 5px 0 rgba(108, 92, 231, .18); }
 .stat-label { font-size: 15px; color: var(--muted); font-weight: 700; }
@@ -453,7 +453,7 @@ h2 { margin: 0 0 12px; font-size: calc(22px * var(--ui-scale) * var(--ui-fit, 1)
 .bar-fill { display: block; height: 100%; background: linear-gradient(90deg, var(--yellow), var(--orange)); border-radius: 999px; }
 .feel-n { text-align: right; font-weight: 700; }
 
-/* ---------- Auto-évaluation ---------- */
+/* ---------- Self-assessment ---------- */
 .eval-box { background: #fff; border-radius: 26px; padding: 18px; width: 100%; max-width: 720px; box-shadow: 0 6px 0 rgba(108, 92, 231, .18); }
 .eval-box h2 { margin: 0 0 12px; font-size: 28px; }
 .eval-choices { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
@@ -473,8 +473,8 @@ h2 { margin: 0 0 12px; font-size: calc(22px * var(--ui-scale) * var(--ui-fit, 1)
 .eval-box { padding: 14px 10px; }
 @media (max-width: 480px) { .eval-choice span:first-child { font-size: 34px; } .eval-choice { font-size: 11px; } }
 
-/* ---------- Aides dys ---------- */
-/* Polices hébergées ici (pas de Google Fonts : l'adresse IP des enfants n'est pas envoyée à Google). Licence SIL OFL, voir /fonts. */
+/* ---------- Dys aids ---------- */
+/* Fonts hosted here (no Google Fonts: the children's IP address is not sent to Google). SIL OFL licence, see /fonts. */
 @font-face { font-family: "Andika"; src: url("/fonts/andika-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Andika"; src: url("/fonts/andika-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Fredoka"; src: url("/fonts/fredoka-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
@@ -486,22 +486,22 @@ h2 { margin: 0 0 12px; font-size: calc(22px * var(--ui-scale) * var(--ui-fit, 1)
 body.font-opendyslexic, .settings-preview.font-opendyslexic { --font-letters: "OpenDyslexic", "Andika", sans-serif; }
 body.font-lexend, .settings-preview.font-lexend { --font-letters: "Lexend", "Andika", sans-serif; }
 .settings-preview .mini { font-family: var(--font-letters); }
-/* Plus d'espace entre les lettres pour les polices dys */
+/* More space between letters for the dys fonts */
 body.font-opendyslexic .tile, body.font-lexend .tile { letter-spacing: .02em; }
 body.font-opendyslexic .tile { font-size: calc(var(--tile-size) * .5); }
 body.size-large { --tile-scale: 1.15; --ui-scale: 1.12; }
 body.size-xlarge { --tile-scale: 1.3; --ui-scale: 1.25; }
-/* La police choisie par l'enfant vaut pour tout ce qu'il lit : consignes, messages et boutons compris. */
+/* The font the child chose applies to everything they read: instructions, messages and buttons included. */
 body.font-andika, body.font-opendyslexic, body.font-lexend { --font-ui: var(--font-letters); }
-/* OpenDyslexic est plus large que les autres : un peu plus petite, elle prend la même place. */
+/* OpenDyslexic is wider than the others: a little smaller, it takes the same room. */
 body.font-opendyslexic { --ui-fit: .82; }
 body.font-opendyslexic :is(p:not(.read-par, .sentence), h1, h2, h3, li, button, a, summary, label, small, .kid-session-name, .kid-session-meta, .kid-door, .kid-next-label, .toast) { word-spacing: -.3em; }
-/* Andika et OpenDyslexic ont de hautes lignes : les resserrer garde les gros boutons à l'écran. */
+/* Andika and OpenDyslexic have tall lines: tightening them keeps the big buttons on the screen. */
 body[class*="font-"] { line-height: 1.3; }
 body[class*="font-"] :is(.btn, .choice, .theme-choice, .kid-door, h1, h2, h3) { line-height: 1.2; }
 body[class*="font-"] .brand { font-family: "Fredoka", sans-serif; word-spacing: normal; }
 
-/* Fonds */
+/* Backgrounds */
 body.theme-cream { background: #fdf6e3; }
 body.theme-pastel { background: linear-gradient(160deg, #e8f4ff, #f3e8ff); }
 body.theme-white { background: #fff; }
@@ -514,7 +514,7 @@ body.theme-contrast .tile.silent { background: #9a9a9a; color: #000; }
 .settings-preview.theme-white { background: #fff; }
 .settings-preview.theme-contrast { background: #fff; }
 
-/* Lettres qui se ressemblent : chacune sa couleur */
+/* Look-alike letters: each has its colour */
 body.mirror-on .tile.mir-b, .mirror-on .mini.mir-b, .mini.mir-b.force { color: #1e6fd9; }
 body.mirror-on .tile.mir-d, .mirror-on .mini.mir-d { color: #d63031; }
 body.mirror-on .tile.mir-p, .mirror-on .mini.mir-p { color: #1e9e55; }
@@ -523,20 +523,20 @@ body.mirror-on .tile.mir-m, .mirror-on .mini.mir-m { color: #8e44ad; }
 body.mirror-on .tile.mir-n, .mirror-on .mini.mir-n { color: #00897b; }
 body.mirror-on .tile.silent[class*="mir-"] { color: var(--silent-ink); }
 
-/* Syllabes colorées en alternance (fond) */
+/* Alternating coloured syllables (background) */
 .syll-on .mini.syl-a, body.syll-on .slot.syl-a { background: #dbeafe; }
 .syll-on .mini.syl-b, body.syll-on .slot.syl-b { background: #ffe4ec; }
 body.syll-on .slot.syl-a { border-color: #8ab4f8; }
 body.syll-on .slot.syl-b { border-color: #f5a3bb; }
-/* Une lettre posée dans la case garde la couleur de sa syllabe (la tuile recouvre toute la case).
-   Lettre muette : fond gris gardé, bordure de la couleur de la syllabe. Erreur : le rouge reste. */
+/* A letter placed in the slot keeps the colour of its syllable (the tile covers the whole slot).
+   Silent letter: grey background kept, border in the syllable's colour. Mistake: the red stays. */
 body.syll-on .slot.syl-a:not(.wrong) .tile:not(.silent) { background: #dbeafe; }
 body.syll-on .slot.syl-b:not(.wrong) .tile:not(.silent) { background: #ffe4ec; }
 body.syll-on .slot.syl-a:not(.wrong) .tile.silent { border-color: #8ab4f8; }
 body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 .slot.hinted .tile { box-shadow: 0 0 0 4px var(--yellow), 0 3px 0 var(--purple-dark); }
 
-/* Mot modèle */
+/* Model word */
 .model-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 18px; }
 .model-title { font-size: calc(24px * var(--ui-scale) * var(--ui-fit, 1)); font-weight: 700; margin: 0; }
 .model .result-word { gap: 6px; }
@@ -545,7 +545,7 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 .btn-hint { width: 90px; height: 90px; font-size: 44px; align-self: center; background: var(--yellow); box-shadow: 0 6px 0 #d4ac0d; animation: none; }
 .btn-hint:active:not(:disabled) { box-shadow: 0 1px 0 #d4ac0d; }
 
-/* Encouragement animé */
+/* Animated encouragement */
 .cheer { position: fixed; left: 50%; top: 40%; font-size: 120px; pointer-events: none; opacity: 0; transform: translate(-50%, -50%) scale(.3); z-index: 1500; }
 .cheer.show { animation: cheer-pop 1.2s ease-out forwards; }
 @keyframes cheer-pop {
@@ -555,7 +555,7 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
   100% { opacity: 0; transform: translate(-50%, -90%) scale(.8); }
 }
 
-/* Réglages */
+/* Settings */
 .settings { border-top: 2px dashed #e6e4f5; padding-top: 10px; display: flex; flex-direction: column; gap: 10px; }
 .settings h3 { margin: 0; font-size: calc(18px * var(--ui-scale) * var(--ui-fit, 1)); }
 .setting { display: flex; flex-direction: column; gap: 6px; font-weight: 700; }
@@ -568,9 +568,9 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 @media (max-width: 640px) { .modes-3 { grid-template-columns: 1fr; } }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; }
 
-/* Police pendant la séance */
+/* Font during the session */
 .btn-font { font-family: var(--font-letters, "Andika"), sans-serif; font-weight: 700; min-width: 54px; }
-/* Panneau « Aa » : une vraie fenêtre, opaque, qui défile si l'écran est petit (iPhone avec la barre de Safari). */
+/* « Aa » panel: a real window, opaque, that scrolls if the screen is small (iPhone with Safari's bar). */
 .modal-backdrop { position: fixed; inset: 0; z-index: 1190; background: rgba(45, 48, 71, .6); }
 .font-panel {
   position: fixed; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 1200;
@@ -591,11 +591,11 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 .size-choice { font-family: var(--font-letters, "Andika"), sans-serif; font-weight: 700; min-height: 60px; }
 .font-choice.active, .size-choice.active { border-color: var(--purple); background: #f1efff; }
 
-/* Accès enfant */
+/* Child access */
 .btn-kid-link { display: block; text-align: center; text-decoration: none; margin: 16px auto 0; max-width: 420px; background: var(--purple, #6c5ce7); color: #fff; box-shadow: 0 6px 0 #4b3fc4; }
 .lang-switch { display: flex; justify-content: center; gap: 8px; margin: 20px auto 0; }
 .lang-switch [aria-pressed="true"] { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
-/* Langue des mots (onglet Mots, mission) */
+/* Language of the words (Words tab, mission) */
 .lang-choice { align-items: center; margin-bottom: 12px; }
 .lang-choice-label { font-weight: 600; margin-right: 4px; }
 .kid-card { width: min(92vw, 420px); display: flex; flex-direction: column; gap: 10px; }
@@ -603,7 +603,7 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 .kid-code:focus { outline: none; border-color: var(--purple); }
 .kid-card .btn-giant { max-width: none; }
 .kid-sessions { list-style: none; padding: 0; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; width: min(100%, 640px); }
-/* Un nom trop long pour tenir à côté des boutons prend toute la largeur : les boutons passent dessous. */
+/* A name too long to fit next to the buttons takes the whole width: the buttons go underneath. */
 .kid-session { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .kid-session-btns { display: flex; align-items: center; gap: 14px; margin-left: auto; }
 .kid-session-info { flex: 1 1 min-content; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -615,12 +615,12 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 .kid-session .btn-play { width: 84px; height: 84px; border-radius: 50%; font-size: 36px; padding: 0; flex: none; }
 .kid-session.done .kid-session-name::after { content: " ✅"; }
 
-/* Accès enfant côté parent */
+/* Child access on the guide's side */
 .access-box { border-top: 2px dashed #e6e4f5; padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .access-code { font-family: var(--font-ui); font-size: 28px; font-weight: 700; letter-spacing: .15em; background: #f1efff; border-radius: 12px; padding: 6px 14px; align-self: flex-start; }
 .access-link { word-break: break-all; font-size: 14px; color: var(--muted); }
 
-/* Historique */
+/* History */
 .history { display: flex; flex-direction: column; gap: 10px; }
 .history-play { border: 2px solid #eceaf8; border-radius: 18px; padding: 10px 14px; }
 .history-play > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 700; list-style: none; }
@@ -649,7 +649,7 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 .access-box .add-row input { min-width: 0; flex: 1 1 140px; }
 .access-code { max-width: 100%; overflow-wrap: anywhere; }
 
-/* Confort de lecture pendant la séance */
+/* Reading comfort during the session */
 .font-panel { max-height: calc(100vh - 100px); overflow-y: auto; }
 .font-panel-sub { margin: 4px 0 0; font-weight: 700; font-size: calc(17px * var(--ui-scale) * var(--ui-fit, 1)); }
 .theme-choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
@@ -669,7 +669,7 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 .btn-del-text { background: #d63031; color: #fff; box-shadow: 0 4px 0 #c0392b; align-self: flex-start; }
 .reset-card { display: flex; flex-direction: column; gap: 8px; }
 
-/* Mots tagués */
+/* Tagged words */
 .fixed-char.article { color: var(--purple); margin-right: 6px; }
 .word-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
 .word-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -682,7 +682,7 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 .tag-choice small { color: var(--muted); }
 .bulk-row { margin: 6px 0; }
 #bank-more { align-self: center; margin-top: 8px; }
-/* Bouton « Enregistrer ma voix » : de l'air sous son ombre, pour ne pas toucher la carte du premier mot. */
+/* "Record my voice" button: some room under its shadow, so that it does not touch the first word's card. */
 #bank-record { display: block; max-width: 100%; margin: 4px 0 18px; }
 .word-picker { display: flex; flex-direction: column; gap: 8px; }
 .word-picker input[type="search"] { padding: 12px 14px; border-radius: 14px; border: 3px solid #e6e4f5; font-size: 17px; }
@@ -695,7 +695,7 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 #sessions-by-child { display: flex; flex-direction: column; gap: 18px; margin-top: 18px; }
 .tags-body { display: flex; flex-direction: column; gap: 10px; } .tags-body h3 { margin: 4px 0; } .tags-body > .btn-ghost { align-self: flex-start; }
 
-/* ===== Fenêtres (code de secours, enregistrement en série) ===== */
+/* ===== Windows (recovery code, recording in a row) ===== */
 .overlay {
   position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
   padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); background: rgba(45, 48, 71, .55);
@@ -715,11 +715,11 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
   background: #f3f0ff; border: 2px dashed var(--purple); border-radius: 12px; padding: 14px 8px; user-select: all;
 }
 @keyframes rec-pulse { 50% { box-shadow: 0 0 0 14px rgba(255, 94, 87, .25); } }
-/* Jeton d'un assistant IA : long, il passe à la ligne n'importe où. */
+/* An AI assistant's token: long, it wraps anywhere. */
 .recovery-code.token-code { white-space: normal; word-break: break-all; font-size: 15px; letter-spacing: 0; }
 .token-command { text-align: left; white-space: pre-wrap; word-break: break-all; font-size: 13px; background: #f6f6fa; border-radius: 10px; padding: 10px; margin: 0; }
 
-/* ===== Compte ===== */
+/* ===== Account ===== */
 #me-email { color: inherit; text-decoration: none; }
 #me-email:hover { text-decoration: underline; }
 .account-form { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
@@ -738,7 +738,7 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 .nudge a { color: var(--purple-dark); font-weight: 700; }
 #auth-forgot { align-self: center; margin-top: 6px; }
 
-/* ===== Mots sans voix ===== */
+/* ===== Words without a voice ===== */
 .voice-flag { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; background: #eef6ff; border-radius: 12px; padding: 8px 12px; margin: 8px 0; }
 .legal { max-width: 760px; margin: 24px auto; line-height: 1.55; }
 .legal h2 { margin-top: 22px; }
@@ -746,14 +746,14 @@ body.syll-on .slot.syl-b:not(.wrong) .tile.silent { border-color: #f5a3bb; }
 .legal-langs { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 8px; }
 .legal-langs [aria-current] { background: var(--purple); color: #fff; }
 
-/* ===== Lettres espacées (réglage « spacing ») ===== */
+/* ===== Spaced letters ("spacing" setting) ===== */
 body.spacing-on .slot-word, .settings-preview.spacing-on { gap: 16px; }
 body.spacing-on .tray { gap: 20px; }
 body.spacing-on .result-word { gap: 8px; }
 body.spacing-on .fixed-char, body.spacing-on .record-word, body.spacing-on .kid-session-name { letter-spacing: .12em; }
 .settings-preview.spacing-on .mini { margin-right: 6px; }
 
-/* ===== Erreurs signalées autrement que par la couleur ===== */
+/* ===== Mistakes marked by more than colour ===== */
 .slot.wrong .tile { border-style: dashed; border-width: 4px; }
 .slot.right::after {
   content: "✓"; position: absolute; top: -14px; right: -10px;
@@ -762,7 +762,7 @@ body.spacing-on .fixed-char, body.spacing-on .record-word, body.spacing-on .kid-
 }
 .mini.err { border-style: dashed; text-decoration: underline wavy; text-underline-offset: 4px; }
 
-/* ===== Mission du jour, révisions, progrès ===== */
+/* ===== Today's mission, reviews, progress ===== */
 .kid-session.daily { background: linear-gradient(135deg, #fff7d6, #ffe9a8); border: 3px solid var(--yellow); }
 .boxes { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .box { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: 14px; background: #f3f0ff; text-align: center; }
@@ -783,15 +783,15 @@ body.spacing-on .fixed-char, body.spacing-on .record-word, body.spacing-on .kid-
 .err-got { text-decoration: underline wavy var(--red); text-underline-offset: 4px; }
 .tag-bars li { grid-template-columns: minmax(90px, 140px) 1fr 48px; }
 
-/* ===== Lettres manquantes, bon mot parmi 3, tables ===== */
+/* ===== Missing letters, right word out of 3, tables ===== */
 .slot.given .tile { box-shadow: none; opacity: .9; cursor: default; }
 .prompt { font-family: var(--font-letters); font-size: clamp(44px, 12vw, 72px); font-weight: 700; text-align: center; margin: 18px 0 6px; }
-/* Phrase avec un mot à trouver */
+/* Sentence with a word to find */
 .prompt.sentence { font-size: calc(clamp(26px, 7vw, 38px) * var(--tile-scale, 1)); line-height: 1.6; }
 .gap-word { display: inline-block; }
 .gap { display: inline-block; min-width: 2.6em; height: 1.1em; line-height: 1.1em; vertical-align: baseline; border-bottom: 4px solid var(--purple); border-radius: 4px; background: #f1efff; }
 .gap.filled { min-width: 0; padding: 0 .2em; border-color: var(--green); background: #dcfce7; }
-/* Des mots courts ou des nombres : côte à côte, pour garder la question, l'aide et toutes les réponses à l'écran */
+/* Short words or numbers: side by side, to keep the question, the help and all the answers on the screen */
 .choices-game.side { flex-flow: row wrap; }
 .choices-game.side .choice-answer { flex: 1 1 88px; padding: 12px 10px; }
 #screen-game.sums .choices-game { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -812,7 +812,7 @@ body.spacing-on #screen-game.sums .choice-answer { letter-spacing: .03em; }
 }
 body.spacing-on .choice-answer { letter-spacing: .12em; }
 .choice-answer { font-size: calc(clamp(30px, 8vw, 44px) * var(--tile-scale, 1)); }
-/* Mots proposés : mêmes couleurs de lettres et de syllabes que les tuiles */
+/* Offered words: same letter and syllable colours as the tiles */
 body.mirror-on :is(.choice-answer:not(.wrong), .word-tile, .gap-word) .ch.mir-b { color: #1e6fd9; }
 body.mirror-on :is(.choice-answer:not(.wrong), .word-tile, .gap-word) .ch.mir-d { color: #d63031; }
 body.mirror-on :is(.choice-answer:not(.wrong), .word-tile, .gap-word) .ch.mir-p { color: #1e9e55; }
@@ -835,7 +835,7 @@ body.syll-on :is(.choice-answer, .word-tile, .gap-word) .ch { padding: 2px 0; }
 .result-choice { min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 4px; font-family: var(--font-letters); }
 .result-choice-good { font-size: 26px; font-weight: 700; }
 
-/* ===== Autocollants ===== */
+/* ===== Stickers ===== */
 .album { margin-top: 18px; }
 .album-grid { display: flex; flex-wrap: wrap; gap: 10px; }
 .sticker {
@@ -848,7 +848,7 @@ body.syll-on :is(.choice-answer, .word-tile, .gap-word) .ch { padding: 2px 0; }
 .sticker-big { font-size: 36px; animation: pop .6s; }
 @keyframes pop { 0% { transform: scale(0); } 70% { transform: scale(1.3); } 100% { transform: scale(1); } }
 
-/* ===== Choix de l'activité d'une mission ===== */
+/* ===== Choosing a mission's activity ===== */
 .kind-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 6px; }
 .kind-choice {
   display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; border: 3px solid #e3dffb; background: #fff;
@@ -865,7 +865,7 @@ body.syll-on :is(.choice-answer, .word-tile, .gap-word) .ch { padding: 2px 0; }
 .brand-qg { display: inline-block; margin-left: 6px; padding: 2px 10px; border-radius: 999px; background: var(--purple); color: #fff; font-size: 15px; vertical-align: middle; }
 .guide-intro { max-width: 440px; align-self: center; text-align: center; font-size: 15px; color: #44475c; line-height: 1.5; margin: 0 auto 10px; }
 
-/* ===== Passe visuelle ===== */
+/* ===== Visual pass ===== */
 .me-mail { display: none; }
 @media (min-width: 700px) { .me-mail { display: inline; } .me-label { display: none; } }
 @media (max-width: 520px) { .kind-choices { grid-template-columns: 1fr; } }
@@ -877,16 +877,16 @@ body.syll-on :is(.choice-answer, .word-tile, .gap-word) .ch { padding: 2px 0; }
 .admin-guides .row-meta { width: 100%; }
 .admin-actions { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; margin-top: 4px; }
 
-/* ---------- Accessibilité ---------- */
+/* ---------- Accessibility ---------- */
 .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
-/* Titre qui reçoit le focus à l'arrivée sur un écran : pas de cadre, ce n'est pas un bouton. */
+/* Title that gets the focus on arriving at a screen: no frame, it is not a button. */
 h1[tabindex="-1"]:focus { outline: none; }
 .btn:focus-visible, .tab:focus-visible, .choice:focus-visible, .tile:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 6px #ffd32a; }
 main { display: block; }
 .brand-h1 { margin: 0; font-size: 26px; text-shadow: none; }
 
-/* Lecture à voix haute, rythme, calme */
+/* Reading aloud, pace, calm */
 .say-row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .btn-say { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 2px solid #d6d8e4; background: #fff; font-size: 22px; line-height: 1; cursor: pointer; padding: 0; box-shadow: 0 3px 0 #d6d8e4; }
 .btn-say:active { transform: translateY(2px); box-shadow: 0 1px 0 #d6d8e4; }
@@ -899,7 +899,7 @@ main { display: block; }
 .progress-dots span { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid #b9b2f5; }
 .progress-dots span.done { background: var(--purple); border-color: var(--purple); }
 .progress-dots span.current { border-color: var(--go); background: #ffe1c4; transform: scale(1.25); }
-/* Mode calme : plus rien ne bouge tout seul (mascotte, 🔊, tremblement d'une lettre fausse, apparitions). */
+/* Calm mode: nothing moves by itself any more (mascot, 🔊, shaking of a wrong letter, entrances). */
 body.calm *, body.calm *::before, body.calm *::after { animation: none !important; }
 body.calm .cheer, body.calm .confetti { display: none; }
 .kid-session .btn-say { width: 52px; height: 52px; }
@@ -908,7 +908,7 @@ body.calm .cheer, body.calm .confetti { display: none; }
 .known-words { display: flex; flex-wrap: wrap; gap: 8px; }
 .known-word { font-family: var(--font-letters); font-size: 22px; background: #e9fbef; border: 2px solid #9fe3b5; border-radius: 12px; padding: 4px 12px; }
 
-/* Fiche de l'enfant : l'essentiel, puis le détail par parties qui s'ouvrent */
+/* The child's page: the essentials, then the details in parts that open */
 .summary-part { margin-top: 12px; }
 .summary-part h3 { margin: 0 0 4px; font-size: calc(18px * var(--ui-scale) * var(--ui-fit, 1)); }
 .summary-part ul { margin: 0; padding-left: 22px; display: grid; gap: 6px; line-height: 1.5; }
@@ -920,7 +920,7 @@ body.calm .cheer, body.calm .confetti { display: none; }
 .fold > summary h2 { margin: 0; font-size: calc(19px * var(--ui-scale) * var(--ui-fit, 1)); }
 .fold > :not(summary) { margin-top: 14px; }
 
-/* Bilan imprimable */
+/* Printable report */
 .print-only { display: none; }
 .print-bar { display: flex; justify-content: flex-end; }
 @media print {
@@ -936,7 +936,7 @@ body.calm .cheer, body.calm .confetti { display: none; }
   h1 { text-shadow: none; }
 }
 
-/* Code enfant en images */
+/* The child's picture code */
 .kid-pics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .kid-pic { font-size: 40px; aspect-ratio: 1; border-radius: 18px; border: 3px solid #e6e4f5; background: #fff; cursor: pointer; padding: 0; box-shadow: 0 4px 0 #d6d8e4; }
 .kid-pic:active { transform: translateY(3px); box-shadow: 0 1px 0 #d6d8e4; }
@@ -951,7 +951,7 @@ body.calm .cheer, body.calm .confetti { display: none; }
 .access-pics { display: flex; gap: 8px; }
 .access-pic { font-size: 40px; background: #f1efff; border-radius: 14px; padding: 4px 8px; }
 .btn-hint.waiting { opacity: .45; }
-/* Fenêtre ouverte : la page derrière ne bouge plus (iOS compris, d'où le position: fixed). */
+/* Open window: the page behind no longer moves (iOS included, hence position: fixed). */
 body.modal-open { position: fixed; left: 0; right: 0; overflow: hidden; }
 .modal-backdrop { touch-action: none; }
 @media (max-width: 600px) {
@@ -960,7 +960,7 @@ body.modal-open { position: fixed; left: 0; right: 0; overflow: hidden; }
     padding: max(16px, env(safe-area-inset-top)) 16px 0;
   }
 }
-/* Ressenti de fin : seulement des visages, grands */
+/* Feelings at the end: only faces, big ones */
 .eval-choice { padding: 8px 2px; }
 .eval-choice span:first-child { font-size: clamp(44px, 12vw, 72px); }
 @media (max-width: 480px) { .eval-choice span:first-child { font-size: 44px; } }
@@ -979,7 +979,7 @@ body.modal-open { position: fixed; left: 0; right: 0; overflow: hidden; }
 .kid-done .kid-sessions { margin-top: 14px; }
 .admin-pages { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; }
 
-/* --- Tables : pavé de chiffres et groupes d'objets --- */
+/* --- Tables: number pad and groups of objects --- */
 .mult-play { width: min(560px, 100%); margin: 12px auto; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .num-entry {
   min-width: 160px; min-height: 84px; padding: 6px 22px; border-radius: 20px; border: 4px solid var(--purple); background: #fff;
@@ -996,7 +996,7 @@ body.modal-open { position: fixed; left: 0; right: 0; overflow: hidden; }
 .num-key:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--purple-dark); }
 .num-key:disabled { opacity: .5; cursor: default; }
 .num-key.num-back { background: #fff3e0; border-color: var(--go); box-shadow: 0 4px 0 var(--go-dark); }
-/* --- Écrire le mot : la ligne d'écriture et le clavier à l'écran --- */
+/* --- Write the word: the writing line and the on-screen keyboard --- */
 .write-line {
   width: 100%; min-height: calc(64px * var(--tile-scale, 1)); padding: 6px 12px; border-radius: 18px; border: 4px solid var(--purple); background: #fff;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 0;
@@ -1026,7 +1026,7 @@ body.calm .write-caret { animation: none; }
 .write-key.write-space { grid-column: span 3; font-size: 18px; }
 .write-key.write-ok { grid-column: span 4; background: var(--green-dark); border-color: var(--green-dark); color: #fff; font-size: calc(19px * var(--ui-fit, 1)); font-weight: 700; box-shadow: 0 3px 0 #126b39; }
 .write-key:disabled { opacity: .5; cursor: default; }
-/* Le message se lit entre la ligne et le clavier. Sa place est gardée : les touches ne bougent pas sous le doigt. */
+/* The message is read between the line and the keyboard. Its room is reserved: the keys don't move under the finger. */
 .writing .mult-play { display: contents; }
 .writing .write-line, .writing .feedback-row { order: 1; }
 .writing .write-keys { order: 2; }
@@ -1043,11 +1043,11 @@ body.mirror-on :is(.write-ch, .write-key).mir-q { color: #e17000; }
 body.mirror-on :is(.write-ch, .write-key).mir-m { color: #8e44ad; }
 body.mirror-on :is(.write-ch, .write-key).mir-n { color: #00897b; }
 .num-key.num-ok { background: var(--green-dark); border-color: var(--green-dark); color: #fff; box-shadow: 0 4px 0 #126b39; }
-/* Additions et soustractions « avec aide » : barres de 10 et points. */
+/* Additions and subtractions "with help": bars of 10 and dots. */
 .nb-picture { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; padding: 10px 14px; border-radius: 16px; background: #fff; border: 3px solid #e0ddff; }
 .game-area.numbers-first .prompt { order: -2; }
 .game-area.numbers-first .mult-play { order: -1; margin: 0 auto; }
-/* Jusqu'à 10 groupes : l'image est haute, le message et « Continuer » passent avant elle pour rester à l'écran */
+/* Up to 10 groups: the picture is tall, the message and "Continue" go before it to stay on the screen */
 .game-area.groups-last .mult-play { order: 1; }
 .game-area.groups-last .game-small-actions { order: 2; }
 .nb-num { display: inline-flex; align-items: flex-end; gap: 5px; }
@@ -1095,7 +1095,7 @@ body.mirror-on :is(.write-ch, .write-key).mir-n { color: #00897b; }
 .drag-item.dragging-origin { opacity: .25; }
 .drag-ghost.drag-item { background: transparent; box-shadow: none; }
 .build-summary { font-size: calc(22px * var(--ui-scale) * var(--ui-fit, 1)); font-weight: 700; text-align: center; color: var(--green-dark); margin: 0; }
-/* Copie des groupes : le total qui monte sous chaque groupe, et un petit rebond à chaque copie. */
+/* Copying groups: the total going up under each group, and a small bounce on each copy. */
 .group-card { position: relative; }
 .group-total {
   display: inline-block; margin-top: 4px; min-width: 40px; padding: 2px 10px; border-radius: 999px;
@@ -1114,15 +1114,15 @@ body.mirror-on :is(.write-ch, .write-key).mir-n { color: #00897b; }
 .groups-picture .group-items { font-size: 16px; }
 .groups-picture .group-icon { font-size: 20px; }
 
-/* Écran de départ : ce que l'enfant va faire, en images. */
+/* Start screen: what the child is going to do, in pictures. */
 .intro-steps { list-style: none; padding: 0; margin: 4px auto 18px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; width: min(100%, 560px); }
 .intro-step { flex: 1 1 0; min-width: 120px; display: flex; flex-direction: column; align-items: center; gap: 6px; background: #fff; border-radius: 18px; padding: 12px 8px; box-shadow: 0 4px 0 rgba(108, 92, 231, .15); }
 .intro-step-icon { font-size: 40px; line-height: 1; }
 .intro-step-text { font-size: calc(17px * var(--ui-scale) * var(--ui-fit, 1)); font-weight: 700; text-align: center; }
-/* Espace enfant : la mission par laquelle commencer. */
+/* Child's area: the mission to start with. */
 .kid-session.next { border: 4px solid var(--purple); }
 .kid-next-label { align-self: flex-start; font-size: calc(16px * var(--ui-scale) * var(--ui-fit, 1)); font-weight: 700; color: #fff; background: var(--purple); border-radius: 14px; padding: 2px 12px; }
-/* QG : démarrage guidé (3 étapes) et étape suivante après une création. */
+/* HQ: guided start (3 steps) and next step after a creation. */
 .getting-started { border: 3px solid var(--purple); }
 .gs-steps { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 12px; }
 .gs-step { display: flex; gap: 12px; align-items: flex-start; }
@@ -1134,21 +1134,21 @@ body.mirror-on :is(.write-ch, .write-key).mir-n { color: #00897b; }
 .gs-actions { justify-content: flex-start; flex-wrap: wrap; }
 .session-next { border: 3px solid #2e7d32; }
 .session-next-title { margin: 0; font-weight: 700; font-size: 18px; }
-/* Formulaire de mission : réglages repliés, résumés sur une ligne. */
+/* Mission form: folded settings, summed up on one line. */
 
-/* Accès enfant : QR code du lien direct. */
+/* Child access: QR code of the direct link. */
 .access-qr { margin: 8px 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .access-qr svg { width: 200px; height: 200px; border-radius: 8px; }
-/* Ajout d'un enfant : classe et besoin particulier. */
+/* Adding a child: grade level and specific needs. */
 .gs-child { display: flex; flex-direction: column; gap: 4px; }
-/* Onglet Mots et tags : les tags repliés en haut. */
+/* Words and tags tab: the tags folded at the top. */
 .tags-card > summary { cursor: pointer; }
 .tags-card-title { display: inline; margin: 0; }
 .tags-card-title small { font-weight: 400; color: var(--muted); font-size: 16px; }
 .tags-card[open] > summary { margin-bottom: 8px; }
-/* Démo du premier mot : une main montre le geste. */
+/* Demo on the first word: a hand shows the gesture. */
 .demo-hand { position: fixed; z-index: 50; font-size: 56px; pointer-events: none; margin: -8px 0 0 -12px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.25)); }
-/* Nouveautés (changelog) : lien en haut du QG, avec un point tant que la dernière n'a pas été vue. */
+/* What's new (changelog): link at the top of the HQ, with a dot until the latest entry has been seen. */
 .news-link { color: var(--purple-dark); font-weight: 700; text-decoration: none; position: relative; }
 .news-link.unseen::after { content: ""; position: absolute; top: -2px; right: -8px; width: 9px; height: 9px; border-radius: 50%; background: var(--orange); }
 .me-label-long { display: none; }
@@ -1157,7 +1157,7 @@ body.mirror-on :is(.write-ch, .write-key).mir-n { color: #00897b; }
 .changelog-entry h3 { margin: 0 0 6px; font-size: 18px; }
 .changelog-entry time { color: var(--muted); font-weight: 400; }
 .changelog-entry ul { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
-/* Superadmin : comptes désactivés, fiche d'un guide, message à transmettre. */
+/* Superadmin: deactivated accounts, a guide's page, message to pass on. */
 .badge-off { background: #ffe1e1; color: #8a1c1c; }
 .row-off { opacity: .75; }
 .admin-facts { margin: 8px 0; padding-left: 20px; display: flex; flex-direction: column; gap: 2px; }
@@ -1165,13 +1165,13 @@ body.mirror-on :is(.write-ch, .write-key).mir-n { color: #00897b; }
 .admin-children .row-meta { width: 100%; }
 .admin-message { white-space: pre-wrap; font-family: inherit; background: #fff; border-radius: 10px; padding: 10px; margin: 8px 0; }
 #admin-body > .btn-ghost { margin-bottom: 10px; display: inline-block; }
-/* Fenêtre de confirmation (askConfirm) */
+/* Confirmation window (askConfirm) */
 .confirm-overlay { z-index: 60; }
 .confirm-box { width: min(460px, 100%); display: flex; flex-direction: column; gap: 12px; }
 .confirm-box h2 { margin: 0; }
 .confirm-msg { margin: 0; font-size: calc(18px * var(--ui-scale) * var(--ui-fit, 1)); line-height: 1.45; max-height: 45vh; overflow: auto; overflow-wrap: anywhere; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
-/* Superadmin : écart entre les cadres, liens en forme de bouton sans soulignement, valeur absente discrète. */
+/* Superadmin: gap between the frames, button-shaped links without underline, discreet missing value. */
 #admin-body, #admin-overview, #account-body { display: flex; flex-direction: column; gap: 16px; }
 #admin-body > .btn-ghost { align-self: flex-start; margin-bottom: 0; }
 a.btn { text-decoration: none; display: inline-block; }
@@ -1180,7 +1180,7 @@ a.btn { text-decoration: none; display: inline-block; }
 .confirm-actions .btn { flex: 1 1 auto; }
 #admin-body .stat-tiles { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 #admin-body .stat-value { font-size: 32px; }
-/* Superadmin, types de mission : le nom en entier sur une ligne, la barre dessous. */
+/* Superadmin, mission types: the full name on one line, the bar underneath. */
 .kind-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .kind-bars li { display: grid; grid-template-columns: 32px 1fr auto; grid-template-areas: "icon label n" "icon bar bar"; align-items: center; column-gap: 10px; row-gap: 4px; }
 .kb-icon { grid-area: icon; font-size: 24px; }
@@ -1190,7 +1190,7 @@ a.btn { text-decoration: none; display: inline-block; }
 .session-group + .session-group { margin-top: 14px; }
 .session-group .kind-group-title { margin: 4px 0 8px; }
 
-/* Parcours : étapes d'une même liste de mots */
+/* Path: steps on the same list of words */
 .path-steps { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
 .path-step { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border: 2px solid #e4e1fb; border-radius: 12px; background: #fff; }
 .path-step-n { font-weight: 700; min-width: 64px; }
@@ -1205,8 +1205,8 @@ a.btn { text-decoration: none; display: inline-block; }
 .path-dots.small .path-dot { width: 30px; height: 30px; font-size: 15px; border-width: 2px; }
 .path-next { display: grid; gap: 12px; justify-items: center; }
 
-/* ---------- Assembler les syllabes : une ligne par mot ---------- */
-/* Les lignes sont alignées à gauche dans un bloc centré : les cases des mots commencent au même endroit. */
+/* ---------- Put the syllables together: one line per word ---------- */
+/* The lines are left-aligned in a centred block: the slots of all the words start at the same place. */
 .slots.syl-rows { display: grid; grid-template-columns: minmax(0, max-content); justify-content: center; gap: 14px; }
 .syl-row { display: flex; align-items: center; justify-content: flex-start; gap: 10px; flex-wrap: wrap; }
 .btn-listen.btn-listen-small { width: 52px; height: 52px; font-size: 26px; box-shadow: 0 4px 0 #0890b3; animation: none; flex: none; }
@@ -1222,7 +1222,7 @@ body.mirror-on .tile.syl-tile .mir-m { color: #8e44ad; }
 body.mirror-on .tile.syl-tile .mir-n { color: #00897b; }
 body.mirror-on .tile.syl-tile .silent[class*="mir-"] { color: var(--silent-ink); }
 body.spacing-on .tile.syl-tile { letter-spacing: .12em; }
-/* ---------- Remettre la phrase en ordre : une tuile par mot ---------- */
+/* ---------- Put the sentence in order: one tile per word ---------- */
 .slots .slot-word:has(.word-slot) { justify-content: flex-start; gap: 14px 10px; }
 .slot.word-slot { width: auto; min-width: calc(var(--tile-size) * 1.4); }
 .slot.word-slot.filled { min-width: 0; }
@@ -1235,7 +1235,7 @@ body.spacing-on .tile.syl-tile { letter-spacing: .12em; }
 .mini.syl-mini { padding: 0 8px; }
 .mini.syl-mini .silent { color: var(--silent-ink); background: var(--silent-bg); border-radius: 4px; }
 
-/* ---------- La Récré : jeux en accès libre ---------- */
+/* ---------- Playtime: games the child can open freely ---------- */
 .kid-doors { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 .kid-door {
   display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 999px;
@@ -1255,7 +1255,7 @@ body.spacing-on .tile.syl-tile { letter-spacing: .12em; }
 .app-root { display: flex; flex-direction: column; gap: 14px; align-items: center; }
 .app-root > * { width: min(100%, 720px); }
 
-/* Le Jardin des mots */
+/* The Word Garden */
 .jardin-garden h2 { margin: 0 0 6px; }
 .jardin-flowers { list-style: none; margin: 0; padding: 10px 8px 4px; display: flex; flex-wrap: wrap; gap: 6px 10px;
   background: linear-gradient(#fff 0 60%, #c9e8b5 60%); border-radius: 14px; }
@@ -1300,7 +1300,7 @@ body.size-xlarge .jardin-hole { width: 80px; height: 80px; }
   .jardin-fixed { font-size: 32px; }
 }
 
-/* Jeux d'arcade de La Récré : La Route… (voiture) et La Fusée… (fusée) */
+/* Playtime arcade games: The Road… (car) and The Rocket… (rocket) */
 .arcade-cards, .arcade-planets { list-style: none; margin: 0; padding: 6px 4px 2px; display: flex; flex-wrap: wrap; gap: 6px 10px; }
 .arcade-card { display: flex; flex-direction: column; align-items: center; min-width: 64px; padding: 6px 8px; background: #fffdf5; border: 2px solid #f1d9a8; border-radius: 10px; }
 .arcade-card-pic { font-size: 34px; line-height: 1.1; }
@@ -1341,7 +1341,7 @@ body.spacing-on .arcade-heard { letter-spacing: .12em; }
   .arcade-card.grow, .arcade-planet.grow, .action-banner.show { animation: none; }
 }
 
-/* Jeux d'action (canvas) */
+/* Action games (canvas) */
 .action { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .action > * { width: 100%; }
 .action-count, .action-instr { margin: 0; }
@@ -1349,7 +1349,7 @@ body.spacing-on .arcade-heard { letter-spacing: .12em; }
 .action-prompt { min-height: 64px; }
 .action-screen { position: relative; border-radius: var(--radius); overflow: hidden; background: #2d3047; box-shadow: 0 6px 0 #d6d8e4; }
 .action-canvas { display: block; width: 100%; height: 360px; touch-action: none; outline: none; cursor: crosshair; }
-/* La Route en 3D : le canvas WebGL est dessous, celui du jeu (étincelles, contour du focus) reste dessus. */
+/* The Road in 3D: the WebGL canvas is underneath, the game's own (sparks, focus outline) stays on top. */
 .action-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .action-canvas.action-over { position: relative; }
 .action-canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--yellow); }
@@ -1371,7 +1371,7 @@ body.spacing-on .arcade-heard { letter-spacing: .12em; }
 .action-bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
 .action-speeds { display: inline-flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
 .action-speed[aria-pressed="true"], .action-tilt[aria-pressed="true"] { background: var(--purple); color: #fff; border-color: var(--purple); }
-/* Les réponses en boutons : pour le clavier et les lecteurs d'écran, visibles quand on y arrive au clavier. */
+/* The answers as buttons: for the keyboard and screen readers, visible when reached with the keyboard. */
 .action-answers { display: flex; gap: 8px; justify-content: center; }
 .action-answer.sr-only:focus { position: static !important; width: auto; height: auto; clip: auto; clip-path: none; margin: 0; overflow: visible; padding: 8px 14px; font-size: 20px; border-radius: 12px; border: 3px solid var(--purple); background: #fff; font-family: var(--font-letters); }
 @media (max-width: 420px) {
@@ -1379,7 +1379,7 @@ body.spacing-on .arcade-heard { letter-spacing: .12em; }
   .action-instr { font-size: calc(15px * var(--ui-scale) * var(--ui-fit, 1)); }
 }
 
-/* Les puzzles de La Récré (Le Puzzle des mots, Le Puzzle des calculs) */
+/* The Playtime puzzles (The Word Puzzle, The Sum Puzzle) */
 .puzzle { display: flex; flex-direction: column; gap: 10px; align-items: stretch; text-align: center; }
 .puzzle-screen { position: relative; border-radius: var(--radius); overflow: hidden; background: #f3e9da; box-shadow: 0 6px 0 #e2d4bf; }
 .puzzle-canvas { display: block; width: 100%; height: 420px; touch-action: none; cursor: grab; }
@@ -1406,7 +1406,7 @@ body.spacing-on .arcade-heard { letter-spacing: .12em; }
   .puzzle-album-item.grow { animation: none; }
 }
 
-/* La Récré dans la fiche de l'enfant (guide) */
+/* Playtime in the child's page (guide) */
 .recre-guide { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .recre-guide li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; background: #f7f6ff; }
 .recre-guide li.off { opacity: .75; background: #f1f1f4; }
@@ -1420,7 +1420,7 @@ body.spacing-on .arcade-heard { letter-spacing: .12em; }
 .recre-info-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
 .recre-studies a { font-weight: 700; }
 
-/* ---------- Sons en blocs : un arc sous les lettres qui font un seul son ---------- */
+/* ---------- Sound blocks: an arc under the letters that make one sound ---------- */
 .gph { position: relative; display: inline-flex; align-items: center; gap: inherit; }
 .choice-answer .gph, .word-tile .gph, .gap-word .gph { gap: 0; }
 .gph.gph-show::after, .tile.gph-tile::after {
@@ -1431,7 +1431,7 @@ body.spacing-on .arcade-heard { letter-spacing: .12em; }
 .tile.gph-tile { position: relative; }
 .tile.gph-tile::after { bottom: -16px; }
 .slot .tile.gph-tile::after { bottom: -13px; }
-/* Le son travaillé dans la mission : un arc plus épais, en orange. */
+/* The sound practised in the mission: a thicker arc, in orange. */
 .gph.gph-target.gph-show::after, .tile.gph-tile.gph-target::after { border-color: #f08c00; border-width: 5px; height: 9px; }
 body.theme-contrast .gph.gph-show::after, body.theme-contrast .tile.gph-tile::after { border-color: #000; }
 body.theme-contrast .gph.gph-target.gph-show::after, body.theme-contrast .tile.gph-tile.gph-target::after { border-color: #b35900; }
@@ -1439,7 +1439,7 @@ body.theme-contrast .gph.gph-target.gph-show::after, body.theme-contrast .tile.g
 .slot.gph-slot { width: auto; min-width: calc(var(--tile-size) * 1.5); padding: 0; }
 .slot.gph-slot.filled { min-width: 0; }
 .result-word { row-gap: 14px; }
-/* Fiche du mot : corriger la découpe en sons */
+/* A word's card: correcting the split into sounds */
 .gph-edit { display: grid; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: #f7f6ff; }
 .gph-preview { padding-bottom: 10px; }
 .gph-links { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-family: var(--font-letters); font-size: 22px; font-weight: 700; }
@@ -1452,7 +1452,7 @@ body.theme-contrast .gph.gph-target.gph-show::after, body.theme-contrast .tile.g
 .gph-link.on { border-style: solid; border-color: #475569; color: #fff; background: #475569; }
 .btn-gph.active { background: #475569; color: #fff; }
 
-/* ===== Assistants (nouvel enfant, nouvelle mission) : une question par page ===== */
+/* ===== Wizards (new child, new mission): one question per page ===== */
 .wizard-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 10px 0 4px; counter-reset: none; }
 .wizard-step { flex: 1 1 0; min-width: 0; }
 .wizard-step-btn {
@@ -1484,7 +1484,7 @@ span.wizard-step-btn { cursor: default; }
 .child-wizard h3 { margin: 12px 0 0; }
 .child-wizard .access-box h3 { margin-top: 0; }
 
-/* Enfants en cartes, dans l'assistant de mission */
+/* Children as cards, in the mission wizard */
 .child-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 45%), 1fr)); gap: 12px; }
 .child-card {
   display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 10px; border-radius: var(--radius);
@@ -1499,7 +1499,7 @@ span.wizard-step-btn { cursor: default; }
 .child-card-name { font-size: 18px; overflow-wrap: anywhere; }
 .child-card-meta { color: var(--muted); }
 
-/* ---------- Lecture d'un texte adapté ---------- */
+/* ---------- Reading an adapted text ---------- */
 .read-text { position: relative; isolation: isolate; text-align: left; color: var(--ink); font-weight: 400; font-family: "Andika", sans-serif; font-size: 26px; line-height: 2; word-spacing: .3em; }
 .read-text.rf-opendyslexic { font-family: "OpenDyslexic", "Andika", sans-serif; }
 .read-text.rf-lexend { font-family: "Lexend", "Andika", sans-serif; }
@@ -1538,7 +1538,7 @@ body.theme-contrast .read-band { background: #e6e6e6; }
 .read-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .read-nav .btn { min-width: 9em; }
 
-/* Adulte : le texte de la mission et son aperçu */
+/* Adult: the mission's text and its preview */
 .read-input { width: 100%; min-height: 220px; font-size: 16px; line-height: 1.5; padding: 10px 12px; border-radius: 12px; border: 2px solid #d9d6f0; resize: vertical; font-family: inherit; }
 .read-input-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
 .read-input-tools input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -1548,12 +1548,12 @@ body.theme-contrast .read-band { background: #e6e6e6; }
 .read-format-choices { display: flex; flex-wrap: wrap; gap: 6px; }
 .read-preview { max-height: 340px; overflow: auto; padding: 14px 16px; border-radius: 14px; border: 2px dashed #d9d6f0; background: #fffdf7; }
 
-/* Hors connexion : bandeau en haut des écrans de l'enfant, sans alarme. */
+/* Offline: a banner at the top of the child's screens, without alarm. */
 .offline-banner { position: sticky; top: 0; z-index: 50; margin: 0; padding: 8px 14px; background: #fff3d6; color: var(--ink);
   border-bottom: 2px solid var(--orange); font-size: 17px; line-height: 1.4; justify-content: center; text-align: center; }
 .offline-banner.hidden { display: none; }
 
-/* Pendant une mission sur téléphone : 🔊 et consigne plus petits, espaces serrés, pour que Valider se voie sans défiler. */
+/* During a mission on a phone: smaller 🔊 and instruction, tight spacing, so that Check is visible without scrolling. */
 @media (max-width: 600px) {
   #screen-game { gap: 10px; padding-top: 10px; }
   #screen-game .game-area { gap: 10px; }
@@ -1577,7 +1577,7 @@ body.theme-contrast .read-band { background: #e6e6e6; }
   #screen-game.writing .write-line { min-height: calc(58px * var(--tile-scale, 1)); padding: 2px 10px; }
   #screen-game.writing .write-key { min-height: 44px; }
 }
-/* Écrire sur un petit téléphone : le nom et les points de progression laissent la place au clavier. */
+/* Writing on a small phone: the name and the progress dots make room for the keyboard. */
 @media (max-width: 600px) and (max-height: 760px) {
   #screen-game.writing .list-name, #screen-game.writing .progress-dots { display: none; }
   #screen-game.sums .list-name, #screen-game.sums .progress-dots { display: none; }
@@ -1595,7 +1595,7 @@ body.theme-contrast .read-band { background: #e6e6e6; }
   #screen-game.sums .num-key { min-height: 44px; line-height: 1.1; }
   #screen-game.sums .num-entry { height: 50px; line-height: 42px; font-size: 38px; }
 }
-/* Petit téléphone : « Commencer » reste visible sans faire défiler. */
+/* Small phone: "Start" stays visible without scrolling. */
 @media (max-width: 600px) and (max-height: 680px) {
   #screen-play-intro { gap: 10px; padding-top: 10px; }
   #play-intro-avatar { font-size: 64px; }
@@ -1603,5 +1603,5 @@ body.theme-contrast .read-band { background: #e6e6e6; }
   #screen-play-intro .intro-step-icon { font-size: 32px; }
   #screen-play-intro .btn-giant { padding: 16px 24px; }
 }
-/* Un peu d'air au-dessus du calcul quand la page défile jusqu'à lui (téléphone couché). */
+/* A little room above the sum when the page scrolls down to it (phone on its side). */
 #prompt { scroll-margin-top: 6px; }

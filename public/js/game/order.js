@@ -1,4 +1,4 @@
-/* Activité « remettre la phrase en ordre » : une tuile par mot, une case par place dans la phrase. */
+/* "Put the sentence in order" activity: one tile per word, one slot per place in the sentence. */
 import { sfx } from "../audio.js";
 import { t, tn } from "../i18n.js";
 import { sentenceParts } from "../sentence.js";
@@ -29,13 +29,13 @@ export function startOrderRound(word) {
   layoutSize();
   renderOrderRound();
   setHintReady(true);
-  // La phrase entendue donne l'ordre : elle est lue d'office avec aide seulement, sinon l'enfant touche 🔊 s'il en a besoin.
+  // Hearing the sentence gives the order away: it is read by itself with help only, otherwise the child taps 🔊 if they need it.
   const help = play.level === "help";
   setTimeout(() => sayFirst(help), 350);
   setTimeout(showDemo, 900);
 }
 
-/** Hauteur des tuiles selon la taille choisie. Un mot très long s'écrit plus petit (--len, dans style.css), pas les autres. */
+/** Height of the tiles for the chosen size. A very long word is written smaller (--len, in style.css), not the others. */
 export function orderLayoutSize() {
   const scale = { large: 1.15, xlarge: 1.3 }[play.settings.size] || 1;
   document.documentElement.style.setProperty("--tile-size", Math.round(50 * scale) + "px");
@@ -94,7 +94,7 @@ export function validateOrder() {
     const tile = slot.querySelector(".tile");
     tile.setAttribute("aria-label", tile.getAttribute("aria-label") + t(", à changer"));
   });
-  // D'abord ce qui est juste, ensuite ce qu'il reste à changer (jamais un seul : deux mots au moins sont échangés).
+  // First what is right, then what is left to change (never just one: at least two words are swapped).
   const right = ok.filter(Boolean).length;
   const msg = (right ? tn(right, "{n} mot bien placé ✓.", "{n} mots bien placés ✓.") : t("Presque !"))
     + " " + t("Change l'ordre des {n} mots marqués ✗.", { n: ok.length - right })
@@ -104,7 +104,7 @@ export function validateOrder() {
   readFeedback(msg);
 }
 
-/** Phrase passée : on la montre en entier et on la lit, sauf en mode continu (tout est montré à la fin). */
+/** Skipped sentence: we show it in full and read it, except in non-stop mode (everything is shown at the end). */
 export function skipOrder() {
   result(false, { skipped: true });
   $("validate-btn").disabled = true;

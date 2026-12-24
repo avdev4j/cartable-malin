@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "AGPL-3.0-only",
-  "description": "Application ludique d'aide aux devoirs pour enfants dys (dyslexie, dysgraphie) ou avec des troubles de l'attention",
+  "description": "Playful homework helper for children with dyslexia, dysgraphia or attention difficulties",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",

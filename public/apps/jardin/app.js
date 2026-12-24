@@ -1,6 +1,6 @@
-/* Le Jardin des mots : on écoute un mot, on plante les graines-lettres dans l'ordre, et une fleur pousse.
-   Reprend l'exercice « Recomposer le mot ». Pas de score ni de chrono : une graine mal placée revient dans le sachet.
-   Le jardin reste d'une partie à l'autre (les 60 dernières fleurs). */
+/* The Word Garden: the child hears a word, plants the letter seeds in order, and a flower grows.
+   Based on the "Build the word" exercise. No score or timer: a misplaced seed goes back to the bag.
+   The garden stays from one game to the next (the last 60 flowers). */
 
 export const manifest = {
   id: "jardin",
@@ -15,7 +15,7 @@ export const manifest = {
   ages: "5-10",
 };
 
-/* Textes de l'appli en anglais (la clé est le texte français). */
+/* The app's texts in English (the key is the French text). */
 export const en = {
   "Mon jardin": "My garden",
   "Ton jardin est encore vide. Plante ton premier mot !": "Your garden is still empty. Plant your first word!",
@@ -71,7 +71,7 @@ export async function start(ctx) {
   let index = 0;
   let planted = 0;
 
-  // Une partie : 10 mots au plus, tirés parmi ceux de l'enfant.
+  // One game: 10 words at most, drawn from the child's own.
   const round = async () => {
     let data;
     try { data = await ctx.words(); } catch (_) { data = { words: [] }; }
@@ -89,7 +89,7 @@ export async function start(ctx) {
   const playWord = () => {
     const word = words[index];
     const letters = ctx.letters(word);
-    // Une case par lettre à trouver ; les graines sont mélangées dans le sachet.
+    // One slot per letter to find; the seeds are mixed up in the bag.
     const slots = letters.map((l, ci) => ({ ...l, ci })).filter((l) => !l.fixed).map((l) => ({ ...l, seed: null }));
     let seeds = ctx.shuffle(slots.map((s, i) => ({ id: i, ch: s.ch, silent: s.silent, mirror: s.mirror })));
     let done = false;
@@ -106,7 +106,7 @@ export async function start(ctx) {
       const bySlotCi = new Map(slots.map((s) => [s.ci, s]));
       const furrow = el("div", { className: "jardin-furrow", role: "group", "aria-label": t("Le sillon") },
         ...letters.map((l, ci) => {
-          // Les lettres toutes faites qui se suivent (« La », l'espace) forment un seul bloc.
+          // Consecutive ready-made letters (« La », the space) form a single block.
           if (l.fixed) {
             if (ci > 0 && letters[ci - 1].fixed) return null;
             let end = ci;
@@ -156,7 +156,7 @@ export async function start(ctx) {
       draw();
     }
     function hint() {
-      // La prochaine case pas encore juste reçoit la bonne graine (prise dans le sachet, ou déplacée).
+      // The next slot that is not right yet gets the right seed (taken from the bag, or moved).
       const sl = slots.find((s) => !s.ok && !(s.seed && s.seed.ch === s.ch && s.seed.silent === s.silent));
       if (!sl) return;
       const good = (s) => s.ch === sl.ch && s.silent === sl.silent;
@@ -171,7 +171,7 @@ export async function start(ctx) {
     function check() {
       const right = (s) => s.seed && s.seed.ch === s.ch && s.seed.silent === s.silent;
       if (slots.every(right)) return grow();
-      // Les graines mal placées reviennent dans le sachet ; les bonnes restent.
+      // Misplaced seeds go back to the bag; the right ones stay.
       slots.forEach((s) => { if (right(s)) s.ok = true; else s.seed = null; });
       message = t("Quelques graines n'ont pas germé. Elles sont revenues dans le sachet.");
       messageKind = "";
@@ -194,7 +194,7 @@ export async function start(ctx) {
       planted++;
       ctx.sfx.good();
       const flowers = garden().concat([{ w: shown, f: Math.floor(Math.random() * FLOWERS.length) }]).slice(-KEEP);
-      // save met ctx.progress à jour tout de suite : le jardin peut être redessiné sans attendre le serveur.
+      // save updates ctx.progress at once: the garden can be redrawn without waiting for the server.
       ctx.save({ ...ctx.progress, flowers }, { items: 1 });
       drawGarden(1);
       draw();

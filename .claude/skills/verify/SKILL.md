@@ -22,25 +22,25 @@ One file: `npx playwright test --project=chromium tests/mission.spec.mjs`. One t
 
 | What changes | Tests to run (`tests/….spec.mjs`) |
 | --- | --- |
-| Layout, `public/style.css`, new or changed screen | `visuel`, `accessibilite`, `confort`, plus the tests of that screen |
-| Displayed text, translation | `langue`, plus the tests of that screen |
-| Build the word, missing letters, right word out of 3 | `mission`, `activites`, `apprendre`, `confort` |
-| Write the word | `ecrire` |
-| Syllables, sound blocks | `syllabes`, `sons-en-blocs` |
-| Sentences, homophones | `phrases` |
-| Sums and times tables | `calculs`, `activites`, `corrections` |
-| Text to read, photo | `lecture`, `voix-lecture` |
-| Recorded voices | `voix-lecture`, `confort`, `place`, `securite`, `securite-acces` |
-| Getting started, child home and access, end of a set | `parcours`, `mission`, `confort` |
-| Step-by-step path, today's mission | `parcours-etapes`, `date-mission`, `apprendre` |
-| Mission form, drafts, several children | `mission`, `assistants`, `brouillons`, `plusieurs-enfants` |
-| Starter words, Words tab | `catalogue`, `mots-anglais`, `parcours` |
-| Stats, history, reviews | `apprendre`, `corrections` |
-| Playtime | `recre`, `recre-arcade`, `recre-puzzle` |
-| Offline, `public/sw.js`, JS file added or removed | `hors-connexion`, `performance`, `corrections` |
-| Sign-in, codes, account, API route | `securite`, `securite-acces`, `passkey`, `admin` |
+| Layout, `public/style.css`, new or changed screen | `visual`, `accessibility`, `comfort`, plus the tests of that screen |
+| Displayed text, translation | `language`, plus the tests of that screen |
+| Build the word, missing letters, right word out of 3 | `mission`, `activities`, `learning`, `comfort` |
+| Write the word | `write-word` |
+| Syllables, sound blocks | `syllables`, `sound-blocks` |
+| Sentences, homophones | `sentences` |
+| Sums and times tables | `sums`, `activities`, `corrections` |
+| Text to read, photo | `reading`, `recorded-voices` |
+| Recorded voices | `recorded-voices`, `comfort`, `storage`, `security`, `security-access` |
+| Getting started, child home and access, end of a set | `getting-started`, `mission`, `comfort` |
+| Step-by-step path, today's mission | `step-path`, `mission-date`, `learning` |
+| Mission form, drafts, several children | `mission`, `wizards`, `drafts`, `several-children` |
+| Starter words, Words tab | `catalog`, `english-words`, `getting-started` |
+| Stats, history, reviews | `learning`, `corrections` |
+| Playtime | `playtime`, `playtime-arcade`, `playtime-puzzle` |
+| Offline, `public/sw.js`, JS file added or removed | `offline`, `performance`, `corrections` |
+| Sign-in, codes, account, API route | `security`, `security-access`, `passkey`, `admin` |
 | AI assistant (`src/mcp.js`, `src/oauth.js`) | `mcp`, `mcp-oauth` |
-| SQL query, index, `src/schema.js`, `bench/` | `quotas`, `performance`, `hors-connexion` |
+| SQL query, index, `src/schema.js`, `bench/` | `quotas`, `performance`, `offline` |
 
 When a change touches several rows, run the whole `npm test`. After a failure, only re-run the tests that failed. Never disable a test or raise a target to make it pass.
 
@@ -48,9 +48,9 @@ CI runs everything again in Chromium and in WebKit, Safari's engine, on every pu
 
 ## 3. Look at the screenshots
 
-For any visible change, run `visuel` and open the images in `captures/` that show the changed screen, on a phone (360 px) and on a computer (1366 px). The test spots blocks that overlap or overflow. It can't tell whether a child will understand the screen: check that by eye, with `docs/DESIGN.md`.
+For any visible change, run `visual` and open the images in `screenshots/` that show the changed screen, on a phone (360 px) and on a computer (1366 px). The test spots blocks that overlap or overflow. It can't tell whether a child will understand the screen: check that by eye, with `docs/DESIGN.md`.
 
-If the changed screen is not in `visuel.spec.mjs`, add it. Also look at the screen with the OpenDyslexic font, the A++ size and the high-contrast background.
+If the changed screen is not in `visual.spec.mjs`, add it. Also look at the screen with the OpenDyslexic font, the A++ size and the high-contrast background.
 
 ## 4. Say what is left to try
 

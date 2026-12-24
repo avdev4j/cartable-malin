@@ -1,4 +1,4 @@
-// Révisions des calculs, stats séparées, album gardé, lecture reprise, export complet, écran de jeu sur téléphone.
+// Reviews of sums, separate stats, album kept, reading resumed, full export, game screen on a phone.
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
 import { signup, trackErrors, acceptDialogs, openFolds } from "./helpers.mjs";
@@ -20,7 +20,7 @@ const send = async (page, id, words, playId = "p1") => {
 };
 const stats = async (page, id) => (await page.request.get(`/api/children/${id}/stats`)).json();
 
-test("calculs ratés : ils reviennent dans « Calculs du jour », à part des mots", async ({ page, browser }, testInfo) => {
+test("missed sums: they come back in « Calculs du jour », separate from the words", async ({ page, browser }, testInfo) => {
   const errors = trackErrors(page);
   const { child, ids } = await family(page, ["le chat"]);
   const words = await create(page, { child_id: child.id, word_ids: ids, name: "Mots" });
@@ -29,10 +29,10 @@ test("calculs ratés : ils reviennent dans « Calculs du jour », à part des mo
   await send(page, mult.id, [
     { word_id: "mult:7x8", success: false, attempts: 2, answer: "54" },
     { word_id: "mult:7x2", success: true, attempts: 1, answer: "14" },
-    // Le même calcul deux fois : la moins bonne réponse décide de la boîte.
+    // The same sum twice: the worst answer decides the box.
     { word_id: "mult:7x3", success: false, attempts: 2, answer: "20" },
     { word_id: "mult:7x3", success: true, attempts: 1, answer: "21" },
-    // Hors des tables de l'app : gardé dans l'historique, jamais dans les boîtes.
+    // Outside the app's tables: kept in the history, never in the boxes.
     { word_id: "mult:99x99", success: false, attempts: 1 },
   ], "p2");
 
@@ -48,7 +48,7 @@ test("calculs ratés : ils reviennent dans « Calculs du jour », à part des mo
   st = await stats(page, child.id);
   expect(st.mult_due_today).toBe(2);
 
-  // L'enfant voit deux missions séparées, et le paquet hors connexion contient les deux.
+  // The child sees two separate missions, and the offline bundle holds both.
   const { access_code, family_code } = await (await page.request.post(`/api/children/${child.id}/access`, { data: {} })).json();
   const kid = await browser.newPage({ baseURL: testInfo.project.use.baseURL, extraHTTPHeaders: { "CF-Connecting-IP": "10.0.9.1" } });
   expect((await kid.request.post("/api/kid/login", { data: { family: family_code, code: access_code } })).ok()).toBeTruthy();
@@ -62,7 +62,7 @@ test("calculs ratés : ils reviennent dans « Calculs du jour », à part des mo
   await expect(kid.locator(".kid-session.daily").nth(1)).toContainText("2 calculs à revoir aujourd'hui");
   await kid.close();
 
-  // Le guide les joue depuis la fiche, avec la façon de jouer de la dernière mission de tables (écrire le résultat).
+  // The guide plays them from the child's page, with the way to play of the last tables mission (write the result).
   await page.click("text=Jouer les calculs du jour (2 calculs)");
   await expect(page.locator("#play-intro-text")).toContainText("2 calculs");
   await page.click("#play-intro-start");
@@ -77,11 +77,11 @@ test("calculs ratés : ils reviennent dans « Calculs du jour », à part des mo
   await expect.poll(async () => (await stats(page, child.id)).mult_boxes.map((b) => b.n)).toEqual([0, 3, 0, 0, 0]);
   st = await stats(page, child.id);
   expect(st.mult_due_today).toBe(0);
-  expect(st.due_today).toBe(1); // les mots n'ont pas bougé
+  expect(st.due_today).toBe(1); // the words have not moved
   expect(errors).toEqual([]);
 });
 
-test("stats : mots et calculs séparés, mots avec aide à part, lettre oubliée reconnue", async ({ page }) => {
+test("stats: words and sums separate, helped words apart, forgotten letter recognised", async ({ page }) => {
   const { child, ids } = await family(page, ["le chat", "la girafe", "le bonbon", "la tomate"]);
   const words = await create(page, { child_id: child.id, word_ids: ids, name: "Mots" });
   const mult = await create(page, { child_id: child.id, name: "Tables", kind: "mult", config: { tables: [2], count: 3 } });
@@ -109,7 +109,7 @@ test("stats : mots et calculs séparés, mots avec aide à part, lettre oubliée
   await expect(page.locator("#stats-body")).toContainText("Calculs, semaine par semaine");
 });
 
-test("remise à zéro : l'album d'autocollants reste", async ({ page }) => {
+test("reset: the sticker album stays", async ({ page }) => {
   const { child, ids } = await family(page, ["le chat"]);
   const s = await create(page, { child_id: child.id, word_ids: ids, name: "Mots" });
   await send(page, s.id, [{ word_id: ids[0], success: true, attempts: 1 }]);
@@ -119,12 +119,12 @@ test("remise à zéro : l'album d'autocollants reste", async ({ page }) => {
   await page.click("text=🗑 Remettre les stats à zéro");
   await expect(page.locator(".stat-tiles")).toContainText("pas encore de mot joué");
   expect((await stats(page, child.id)).stickers).toEqual({ days: 1, today: true });
-  // Rejouer le même jour ne donne pas un deuxième autocollant.
+  // Playing again on the same day does not give a second sticker.
   await send(page, s.id, [{ word_id: ids[0], success: true, attempts: 1 }], "p2");
   expect((await stats(page, child.id)).stickers.days).toBe(1);
 });
 
-test("lecture : l'enfant qui s'arrête reprend à la même page", async ({ page }) => {
+test("reading: a child who stops resumes at the same page", async ({ page }) => {
   const { child } = await family(page);
   const text = ["Un.", "Deux chats.", "Trois.", "Quatre."].join("\n\n");
   const s = await create(page, { child_id: child.id, name: "Texte", kind: "read", config: { text } });
@@ -136,20 +136,20 @@ test("lecture : l'enfant qui s'arrête reprend à la même page", async ({ page 
   await page.locator('#read-text .rw[data-word="chats"]').click();
   await page.click("#read-next");
   await expect(page.locator("#progress-text")).toHaveText("3/4");
-  await page.reload(); // l'app fermée d'un coup, sans passer par la pause
+  await page.reload(); // the app closed all of a sudden, without going through the pause
   await expect(page.locator("#play-intro-paused")).toContainText("Tu étais à la partie 3 sur 4.");
   await page.click("#play-intro-resume");
   await expect(page.locator("#progress-text")).toHaveText("3/4");
   await page.click("#read-next");
   await page.click("#read-next");
   await expect(page.locator("#screen-end")).toBeVisible();
-  // Les mots écoutés avant la pause sont dans l'historique, et une lecture finie recommence au début.
+  // The words listened to before the pause are in the history, and a finished reading starts again from the beginning.
   await expect.poll(async () => JSON.stringify(await (await page.request.get(`/api/children/${child.id}/history`)).json())).toContain("chats");
   await open();
   await expect(page.locator("#play-intro-resume")).toBeHidden();
 });
 
-test("export : missions entières, révisions, Récré, et les voix en ZIP", async ({ page }) => {
+test("export: whole missions, reviews, Playtime, and the voices as a ZIP", async ({ page }) => {
   const { child, ids } = await family(page, ["le chat"]);
   await create(page, { child_id: child.id, name: "Texte", kind: "read", config: { text: "Bonjour le monde." } });
   const s = await create(page, { child_id: child.id, name: "Tables", kind: "mult", config: { tables: [3], count: 3 } });
@@ -176,9 +176,9 @@ test("export : missions entières, révisions, Récré, et les voix en ZIP", asy
   expect(zip.includes(Buffer.from(data.voices[0].file))).toBe(true);
 });
 
-test("sans internet : tous les fichiers de La Récré sont gardés sur l'appareil", async ({ page }) => {
+test("without internet: all the Playtime files are kept on the device", async ({ page }) => {
   const sw = fs.readFileSync("public/sw.js", "utf8");
-  const files = fs.readdirSync("public/apps", { recursive: true }).map(String).filter((f) => f.endsWith(".js") && !f.startsWith("modele"));
+  const files = fs.readdirSync("public/apps", { recursive: true }).map(String).filter((f) => f.endsWith(".js") && !f.startsWith("sample"));
   expect(files.length).toBeGreaterThan(10);
   for (const f of files) {
     expect(sw, f).toContain(`"/apps/${f}"`);
@@ -187,7 +187,7 @@ test("sans internet : tous les fichiers de La Récré sont gardés sur l'apparei
 });
 
 for (const [width, height] of [[412, 839], [360, 740], [375, 667]]) {
-  test(`téléphone ${width}×${height} : Valider se voit sans défiler`, async ({ page }) => {
+  test(`phone ${width}×${height}: Check is visible without scrolling`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const { child, ids } = await family(page, ["la girafe"]);
     const s = await create(page, { child_id: child.id, word_ids: ids, name: "Mots", level: "advanced" });

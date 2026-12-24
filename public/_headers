@@ -8,8 +8,8 @@
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
 
-# Lecture de photos (Tesseract.js) : le moteur est du WebAssembly, lancé dans un worker.
-# Seuls ces fichiers ont le droit de lancer du WebAssembly ('wasm-unsafe-eval'), pas le reste de l'app.
+# Reading photos (Tesseract.js): the engine is WebAssembly, started in a worker.
+# Only these files may run WebAssembly ('wasm-unsafe-eval'), not the rest of the app.
 /vendor/*
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'
@@ -18,8 +18,8 @@
 /icons/*
   Cache-Control: public, max-age=604800
 
-# Fichiers de l'app : le navigateur redemande toujours s'ils ont changé (réponse 304 rapide s'ils sont identiques).
-# Sans ça, Safari peut garder d'anciens modules JS après une mise en ligne et mélanger deux versions de l'app.
+# App files: the browser always asks whether they have changed (quick 304 answer if they are the same).
+# Without this, Safari can keep old JS modules after a release and mix two versions of the app.
 /
   Cache-Control: no-cache
 

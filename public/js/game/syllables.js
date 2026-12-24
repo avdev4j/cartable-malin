@@ -1,4 +1,4 @@
-/* Activité « assembler les syllabes » : plusieurs mots par écran, leurs syllabes mélangées. */
+/* "Put the syllables together" activity: several words per screen, their syllables mixed up. */
 import { sfx, speech } from "../audio.js";
 import { t, tn } from "../i18n.js";
 import { $, articleLength, displayText, el, isLetter, mirrorClass, shuffle, syllableIndexes, wordDistractors } from "../util.js";
@@ -10,10 +10,10 @@ import { checkRound, renderRound } from "./spell.js";
 import { audioUrl, calm, play, round, run, setRound, wordLang } from "./state.js";
 import { isRight, layoutSize, setHintReady, showDemo, tileEl } from "./tiles.js";
 
-// --- Assembler les syllabes : plusieurs mots par écran, leurs syllabes mélangées -------------
+// --- Put the syllables together: several words per screen, their syllables mixed up -------------
 /**
- * Début de chaque écran dans la série : syl_max mots au plus, répartis au plus juste
- * (5 mots et 3 au plus : 3 puis 2 ; 7 mots : 2, 3, 2 ; 4 mots : 2 et 2, jamais un mot tout seul à la fin).
+ * Start of each screen in the set: syl_max words at most, split as evenly as possible
+ * (5 words and 3 at most: 3 then 2; 7 words: 2, 3, 2; 4 words: 2 and 2, never a word alone at the end).
  */
 function sylScreens(n) {
   const k = Math.ceil(n / (play.syl_max || 3));
@@ -21,8 +21,8 @@ function sylScreens(n) {
 }
 
 /**
- * Un mot en morceaux : { fixed } pour ce qui est affiché tout fait (article, espace, tiret),
- * { chunk: { text, mask } } pour une syllabe à ranger (mask : « 1 » pour chaque lettre muette).
+ * A word in pieces: { fixed } for what is displayed ready-made (article, space, hyphen),
+ * { chunk: { text, mask } } for a syllable to place (mask: "1" for each silent letter).
  */
 function sylParts(text, silent, fixedUpTo, lang = "fr") {
   const chars = displayText(text);
@@ -38,7 +38,7 @@ function sylParts(text, silent, fixedUpTo, lang = "fr") {
       return;
     }
     const mute = letter && silent.includes(ci) ? "1" : "0";
-    // L'apostrophe reste avec sa lettre (« l' ») ; une nouvelle syllabe ouvre une nouvelle tuile.
+    // The apostrophe stays with its letter (« l' »); a new syllable starts a new tile.
     if (cur && (!letter || cur.syl === syl[ci])) { cur.text += ch; cur.mask += mute; return; }
     cur = { text: ch, mask: mute, syl: syl[ci] };
     parts.push({ chunk: cur });
@@ -51,7 +51,7 @@ export function startSylRound() {
   const starts = sylScreens(n);
   const at = starts.indexOf(run.index);
   const end = at >= 0 ? (starts[at + 1] ?? n) : Math.min(n, run.index + (play.syl_max || 3));
-  const fixed = (w) => (play.article ? 0 : articleLength(w.text, wordLang(w))); // « la girafe » : l'article est affiché tout fait (sauf option)
+  const fixed = (w) => (play.article ? 0 : articleLength(w.text, wordLang(w))); // « la girafe »: the article is displayed ready-made (unless the option is on)
   const words = run.words.slice(run.index, end).map((word) => ({
     word, parts: sylParts(word.text, word.silent || [], fixed(word), wordLang(word)), attempts: 0, hints: 0, firstAnswer: null, firstOk: null,
   }));
@@ -66,7 +66,7 @@ export function startSylRound() {
       tiles.push({ id: tiles.length, ch: p.chunk.text, silent: p.chunk.mask, syl: true });
     });
   });
-  // Niveau avancé : quelques syllabes en trop, prises dans des erreurs plausibles (son proche, lettre doublée…).
+  // Advanced level: a few extra syllables, taken from plausible mistakes (similar sound, doubled letter…).
   if (play.level === "advanced") {
     const have = new Set(tiles.map((t) => t.ch.toLocaleLowerCase("fr-FR")));
     const extra = [];
@@ -103,7 +103,7 @@ export function startSylRound() {
   else { setTimeout(sayFirst, 350); setTimeout(showDemo, 900); }
 }
 
-/** Progression : un point par écran (pas par mot), l'écran en cours mis en avant. */
+/** Progress: one dot per screen (not per word), the current screen highlighted. */
 export function renderSylProgress() {
   const starts = sylScreens(run.words.length);
   const n = starts.length;
@@ -117,7 +117,7 @@ export function renderSylProgress() {
   $("progress-dots").replaceChildren(...Array.from({ length: n }, (_, i) => el("span", { className: i < at ? "done" : i === at ? "current" : "" })));
 }
 
-/** Les mots de l'écran, l'un après l'autre (le gros 🔊). */
+/** The words on the screen, one after the other (the big 🔊). */
 export function sayWords() {
   const btn = $("speak-btn");
   const current = round;
@@ -131,16 +131,16 @@ export function sayWords() {
   setTimeout(() => btn.classList.remove("speaking"), 4000 * current.words.length);
 }
 
-/** Un seul mot (le petit 🔊 devant sa ligne). */
+/** A single word (the small 🔊 in front of its line). */
 function sayOne(w, btn) {
   btn.classList.add("speaking");
   speech.say(w.say || w.text, { audioUrl: audioUrl(w), lang: wordLang(w), onEnd: () => btn.classList.remove("speaking") });
   setTimeout(() => btn.classList.remove("speaking"), 4000);
 }
 
-/** Taille des tuiles : la ligne la plus longue (en lettres et en syllabes) doit tenir dans la largeur de l'écran. */
+/** Size of the tiles: the longest line (in letters and syllables) must fit the width of the screen. */
 export function sylLayoutSize() {
-  const avail = Math.min(window.innerWidth, 980) - 40 - 64; // 64 : le petit 🔊 devant chaque mot
+  const avail = Math.min(window.innerWidth, 980) - 40 - 64; // 64: the small 🔊 in front of each word
   const rows = round.words.map((w) => {
     const chunks = w.parts.filter((p) => p.chunk);
     return { letters: chunks.reduce((a, p) => a + Array.from(p.chunk.text).length, 0), chunks: chunks.length };
@@ -160,7 +160,7 @@ export function renderSylRound() {
     let group = el("div", { className: "slot-word" });
     w.parts.forEach((p) => {
       if (p.fixed != null) {
-        // Article, espace ou tiret : affichés tels quels ; une espace sépare deux blocs.
+        // Article, space or hyphen: displayed as is; a space separates two blocks.
         for (const ch of Array.from(p.fixed)) {
           if (ch === " ") { if (group.childNodes.length) row.append(group); group = el("div", { className: "slot-word" }); continue; }
           const last = group.lastElementChild;
@@ -172,7 +172,7 @@ export function renderSylRound() {
       const idx = p.slot;
       const slot = document.createElement("div");
       slot.className = "slot syl-slot";
-      // Niveau « avec aide » et syllabes en couleur : une couleur sur deux, comme dans les autres exercices.
+      // "With help" level and coloured syllables: alternating colours, as in the other exercises.
       if (play.level === "help" && play.settings.syllables) slot.classList.add(round.slots[idx].k % 2 ? "syl-b" : "syl-a");
       slot.dataset.slot = idx;
       const tid = round.placement[idx];
@@ -194,7 +194,7 @@ export function renderSylRound() {
   $("validate-btn").disabled = round.done || round.placement.some((x) => x == null);
 }
 
-/** Ce que l'enfant a mis pour un mot : les syllabes posées, l'article tout fait compris. */
+/** What the child put for a word: the placed syllables, including the ready-made article. */
 function sylAnswer(w) {
   return w.parts.map((p) => {
     if (p.fixed != null) return { text: p.fixed, fixed: true };
@@ -246,7 +246,7 @@ export function validateSyl() {
     nextWord(1600);
     return;
   }
-  // Les bonnes syllabes restent en place, les fausses sont signalées.
+  // The right syllables stay in place, the wrong ones are marked.
   ok.forEach((good, i) => { if (good) round.locked[i] = true; });
   renderRound();
   ok.forEach((good, i) => {
@@ -267,7 +267,7 @@ export function validateSyl() {
   $("validate-btn").disabled = false;
 }
 
-/** « Passer » : les mots déjà justes gardent leur résultat, les autres sont comptés à revoir. */
+/** "Skip": the words already right keep their result, the others are counted as to review. */
 export function skipSyl() {
   round.words.forEach((w, wi) => {
     if (w.done) return;
@@ -285,7 +285,7 @@ export function skipSyl() {
   $("validate-btn").disabled = true;
   $("skip-btn").disabled = true;
   if (play.mode === "immediate") {
-    // On montre les bons mots avant de passer à la suite.
+    // We show the right words before moving on.
     $("slots").replaceChildren(...round.words.map((w) => wordRow(displayText(w.word.text), w.word, null, null, null)));
     $("tray").replaceChildren();
     setFeedback(t("Pas grave ! Voici les mots. 👀"), "good");
@@ -297,7 +297,7 @@ export function skipSyl() {
   }
 }
 
-/** Réponse donnée en continu : les syllabes posées, les fausses marquées ✗. */
+/** Answer given in non-stop mode: the placed syllables, the wrong ones marked ✗. */
 export function sylAnswerRow(parts) {
   return el("div", { className: "result-syl" },
     el("span", { className: "result-label", textContent: t("Ta réponse") }),

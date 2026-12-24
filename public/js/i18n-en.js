@@ -1,9 +1,9 @@
-/* Traductions anglaises de l'interface. La clé est le texte français tel qu'il est écrit dans le code
- * (index.html, t("…"), messages du serveur) ; {nom} est remplacé au moment de l'affichage.
- * Un texte absent d'ici reste en français. Les tests vérifient que chaque texte de l'app a sa traduction. */
+/* English translations of the interface. The key is the French text as written in the code
+ * (index.html, t("…"), server messages); {nom} is replaced when the text is displayed.
+ * A text missing from here stays in French. The tests check that every text of the app has its translation. */
 
 export const EN = {
-  // --- Connexion, compte -------------------------------------------------------------------
+  // --- Sign-in, account --------------------------------------------------------------------
   "Cartable Malin": "Cartable Malin",
   "Les devoirs, en s'amusant": "Your clever school bag: homework, made fun",
   "Espace guide : parent, orthophoniste, enseignant… Tu prépares ici les missions des enfants que tu accompagnes.":
@@ -106,7 +106,7 @@ export const EN = {
   "Cet appareil a déjà une passkey pour ce compte.": "This device already has a passkey for this account.",
   "La passkey n'a pas fonctionné.": "The passkey didn't work.",
 
-  // --- Assistant IA (serveur MCP) ----------------------------------------------------------
+  // --- AI assistant (MCP server) -----------------------------------------------------------
   "🤖 Assistant IA": "🤖 AI assistant",
   "Un assistant IA (Claude ou un autre client MCP) peut préparer les missions, gérer les mots et les enfants, et te résumer les progrès. Il n'a pas accès à ton mot de passe, à tes passkeys ni aux voix enregistrées.":
     "An AI assistant (Claude or another MCP client) can prepare missions, manage words and children, and sum up progress for you. It has no access to your password, your passkeys or the recorded voices.",
@@ -145,7 +145,7 @@ export const EN = {
   "Adresse de retour refusée pour cet assistant": "Return address refused for this assistant",
   "Demande d'autorisation invalide": "Invalid authorization request",
 
-  // --- Ma voix pour les consignes -----------------------------------------------------------
+  // --- My voice for the instructions --------------------------------------------------------
   "🎙 Ma voix pour les consignes": "🎙 My voice for instructions",
   "Les consignes et les encouragements sont lus à l'enfant si « Lire les consignes » est activé. Sur iPhone en mode silencieux, la voix de l'appareil est coupée : enregistre ces phrases avec ta voix, elles seront entendues même en silencieux, et l'enfant reconnaîtra ta voix.":
     "Instructions and encouragement are read to the child when \"Read instructions aloud\" is on. On an iPhone in silent mode, the device's voice is muted: record these sentences with your voice and they'll be heard even in silent mode, and the child will recognise your voice.",
@@ -157,7 +157,7 @@ export const EN = {
   "Mot": "Word",
   "Chargement…": "Loading…",
 
-  // --- Enregistrer sa voix ------------------------------------------------------------------
+  // --- Recording one's voice ----------------------------------------------------------------
   "Le micro n'est pas disponible sur cet appareil.": "The microphone isn't available on this device.",
   "Enregistrer ma voix": "Record my voice",
   "🎙 Enregistrer ma voix": "🎙 Record my voice",
@@ -182,7 +182,7 @@ export const EN = {
   "Erreur": "Error",
   "Erreur {n}": "Error {n}",
   "Pas de connexion internet": "No internet connection",
-  // --- Hors connexion -------------------------------------------------------------------------
+  // --- Offline --------------------------------------------------------------------------------
   "📴 Pas d'internet. Tu peux jouer aux missions qui sont déjà là.": "📴 No internet. You can play the missions that are already here.",
   "Pas d'internet. La première fois sur cet appareil, il faut internet.": "No internet. The first time on this device, you need internet.",
   "Pas d'internet, et aucune mission n'est encore gardée sur cet appareil. Reviens quand internet marche.":
@@ -199,7 +199,7 @@ export const EN = {
   "Sans internet": "Offline",
   "Jouée sans internet et envoyée plus tard": "Played offline and sent later",
 
-  // --- Accès enfant -------------------------------------------------------------------------
+  // --- Child access -------------------------------------------------------------------------
   "Coucou !": "Hello!",
   "Touche tes 5 images, dans l'ordre.": "Tap your 5 pictures, in order.",
   "Images choisies": "Chosen pictures",
@@ -246,11 +246,11 @@ export const EN = {
   "{n} mots que tu connais maintenant": "{n} words you know now",
   "Tu les as bien écrits plusieurs fois, plusieurs jours de suite.": "You spelled them right several times, on several days in a row.",
   "Rien à revoir aujourd'hui 🎉": "Nothing to review today 🎉",
-  // Images du code enfant (lues à voix haute)
+  // Pictures of the child's code (read aloud)
   "chien": "dog", "chat": "cat", "lapin": "rabbit", "renard": "fox", "ours": "bear", "panda": "panda", "grenouille": "frog", "singe": "monkey",
   "lion": "lion", "cochon": "pig", "vache": "cow", "poule": "hen", "poisson": "fish", "papillon": "butterfly", "tortue": "tortoise", "éléphant": "elephant",
 
-  // --- QG : en-tête et onglets --------------------------------------------------------------
+  // --- HQ: header and tabs ------------------------------------------------------------------
   "QG": "HQ",
   "Nouveautés": "What's new",
   "🆕 Nouveautés": "🆕 What's new",
@@ -423,7 +423,7 @@ export const EN = {
   "« {word} » ajouté à tes mots 👍": "\"{word}\" added to your words 👍",
   "« {word} » ajouté à la mission": "\"{word}\" added to the mission",
 
-  // Démarrage guidé, mission prête
+  // Guided start, mission ready
   "🚀 Pour bien démarrer": "🚀 Getting started",
   "Masquer": "Hide",
   "En trois étapes, l'enfant peut jouer. Plus de 400 mots sont déjà prêts à l'emploi.": "Three steps and the child can play. More than 400 words are ready to use.",
@@ -444,7 +444,7 @@ export const EN = {
   "▶ La jouer maintenant": "▶ Play it now",
   "🔑 Créer l'accès de {name}": "🔑 Create {name}'s access",
 
-  // --- Mots et familles ---------------------------------------------------------------------
+  // --- Words and word groups ----------------------------------------------------------------
   "🏷 Mes familles de mots": "🏷 My word groups",
   "Les familles de mots rangent tes mots (niveau, son, thème, dictée de la semaine…). Ouvre une famille pour la renommer, la supprimer, ou y ajouter et retirer des mots.":
     "Word groups sort your words (level, sound, theme, this week's spelling test…). Open a group to rename it, delete it, or add and remove words.",
@@ -512,7 +512,7 @@ export const EN = {
   "Écouter {word}": "Listen to {word}",
   "Le mot « {word} » existe déjà": "The word \"{word}\" already exists",
 
-  // --- Enfants ------------------------------------------------------------------------------
+  // --- Children -----------------------------------------------------------------------------
   "Enfants": "Children",
   "Prénom": "First name",
   "Prénom de l'enfant": "Child's first name",
@@ -556,7 +556,7 @@ export const EN = {
   "📷 Ou scanne ce QR code avec l'appareil photo de la tablette de {name}.": "📷 Or scan this QR code with the camera on {name}'s tablet.",
   "QR code du lien d'accès de {name}": "QR code for {name}'s access link",
 
-  // Réglages de l'enfant
+  // The child's settings
   "⚙️ Réglages de l'enfant": "⚙️ Child's settings",
   "Ce sont ses réglages de départ pour toutes ses missions. Pendant une mission, l'enfant peut les changer avec le bouton ⚙️.":
     "These are the starting settings for all their missions. During a mission, the child can change them with the ⚙️ button.",
@@ -590,7 +590,7 @@ export const EN = {
   "Séries courtes : 5 mots, puis une pause (au lieu de 10)": "Short sets: 5 words, then a break (instead of 10)",
   "L'enfant passe lui-même au mot suivant (et le mot modèle reste affiché)": "The child moves on to the next word themselves (and the model word stays on screen)",
 
-  // --- Statistiques -------------------------------------------------------------------------
+  // --- Statistics ---------------------------------------------------------------------------
   "← Enfants": "← Children",
   "Statistiques": "Stats",
   "Mots réussis sans aide": "Words right with no help",
@@ -640,7 +640,7 @@ export const EN = {
   "Mission supprimée": "Deleted mission",
   "série {k}/{n}": "set {k}/{n}",
   "étape {k}/{n}": "step {k}/{n}",
-  // Ressentis (l'enfant ne voit que les visages)
+  // Feelings (the child only sees the faces)
   "Très difficile": "Very hard",
   "Difficile": "Hard",
   "Moyen": "OK",
@@ -651,7 +651,7 @@ export const EN = {
   "Ça allait": "It was OK",
   "C'était facile": "It was easy",
   "C'était super facile": "It was super easy",
-  // Révisions, progrès
+  // Reviews, progress
   "🌟 Révisions": "🌟 Review",
   "Chaque mot ou calcul joué va dans une boîte. Réussi du premier coup sans aide, il monte d'une boîte et revient plus tard (1, 2, 4, 8 puis 16 jours). Raté, il retourne dans la boîte 1 et revient dès le lendemain. Les mots à revoir forment la « Mission du jour » de l'enfant, et les calculs une mission à part, « Calculs du jour » : 10 au plus dans chacune, les plus fragiles d'abord.":
     "Every word or sum played goes into a box. Right first time with no help, it moves up a box and comes back later (after 1, 2, 4, 8 then 16 days). Missed, it goes back to box 1 and returns the next day. Words due for review make up the child's \"Today's mission\", and sums have a mission of their own, \"Today's sums\": 10 at most in each, weakest first.",
@@ -695,7 +695,7 @@ export const EN = {
   "🏷 Réussite par famille de mots": "🏷 Success by word group",
   "Les familles les plus difficiles en premier (au moins 3 mots joués). Un mot trouvé avec l'ampoule ne compte pas comme réussi.": "The hardest groups first (at least 3 words played). A word found with the light bulb doesn't count as right.",
 
-  // --- Mission (enfant) ---------------------------------------------------------------------
+  // --- Mission (child) ----------------------------------------------------------------------
   "C'est parti !": "Let's go!",
   "Les étapes": "The steps",
   "Ce que tu vas faire": "What you're going to do",
@@ -782,7 +782,7 @@ export const EN = {
   "👀 Revoir le mot": "👀 See the word again",
   "⏭ Passer ce mot": "⏭ Skip this word",
   "⏭ Passer ce calcul": "⏭ Skip this sum",
-  // Consignes
+  // Instructions
   "Écoute le mot, puis range les lettres dans les cases.": "Listen to the word, then put the letters in the boxes.",
   "Écoute le mot, puis mets les lettres qui manquent.": "Listen to the word, then add the missing letters.",
   "Écoute le mot, puis touche celui qui est bien écrit.": "Listen to the word, then tap the one that's spelled correctly.",
@@ -790,7 +790,7 @@ export const EN = {
   "Écris le résultat du calcul avec les chiffres.": "Write the answer to the sum with the numbers.",
   "Remplis le premier groupe, puis copie-le autant de fois qu'il faut.": "Fill the first group, then copy it as many times as you need.",
   "Touche une lettre, ou fais-la glisser dans une case.": "Tap a letter, or drag it into a box.",
-  // Réponses et encouragements
+  // Answers and encouragement
   "Bravo !": "Well done!",
   "Bravo {name} !": "Well done, {name}!",
   "Super !": "Super!",
@@ -828,7 +828,7 @@ export const EN = {
   "Change la lettre marquée ✗.": "Change the marked letter ✗.",
   "Change les {n} lettres marquées ✗.": "Change the {n} marked letters ✗.",
   "L'ampoule peut t'aider 💡": "The light bulb can help you 💡",
-  // Résultats et fin
+  // Results and ending
   "Nouvel autocollant pour ton album !": "New sticker for your album!",
   "Tout est juste !": "All correct!",
   "Tu as reconstruit tous les mots. 🌟": "You built all the words. 🌟",
@@ -860,7 +860,7 @@ export const EN = {
   "La suite : {step}": "Next up: {step}",
   "Parcours fini, tu as fait toutes les étapes ! 🌟": "Path complete, you did every step! 🌟",
 
-  // --- Additions, soustractions, tables à trou ------------------------------------------------
+  // --- Additions, subtractions, tables with a gap ---------------------------------------------
   "Additions et soustractions": "Additions and subtractions",
   "➕ Additions et soustractions": "➕ Additions and subtractions",
   "Additions": "Additions",
@@ -1041,7 +1041,7 @@ export const EN = {
   "{a} points, {b} barrés": "{a} dots, {b} crossed out",
   "Part de calculs réussis du premier coup.": "Share of sums right on the first try.",
 
-  // --- « À faire pour » ---------------------------------------------------------------------
+  // --- Due date -----------------------------------------------------------------------------
   "📅 À faire pour (facultatif)": "📅 Due date (optional)",
   "Enlever la date": "Remove the date",
   "L'enfant voit la date sur sa mission, et la plus urgente passe en premier.": "The child sees the date on the mission, and the most urgent one comes first.",
@@ -1052,7 +1052,7 @@ export const EN = {
   "La date « à faire pour » n'est pas complète.": "The due date isn't complete.",
   "Date invalide": "Invalid date",
 
-  // --- Écrire le mot au clavier --------------------------------------------------------------
+  // --- Writing the word with the keyboard ----------------------------------------------------
   "Écrire le mot": "Write the word",
   "Écoute le mot, puis écris-le avec le clavier.": "Listen to the word, then write it with the keyboard.",
   "{n} mot à écrire.": "{n} word to write.",
@@ -1084,7 +1084,7 @@ export const EN = {
   "Juste le clavier, sans traits ni ampoule.": "Just the keyboard, with no dashes and no light bulb.",
   "Écrire aussi l'article (« la », « le », « l' »…), pas seulement le nom": "Also write the article (\"la\", \"le\", \"l'\"…), not just the noun",
 
-  // --- Assembler les syllabes ---------------------------------------------------------------
+  // --- Putting the syllables together -------------------------------------------------------
   "Assembler les syllabes": "Put the syllables together",
   "🧱 Syllabes : mots sur un même écran": "🧱 Syllables: words on one screen",
   "2 au plus": "Up to 2", "3 au plus": "Up to 3", "4 au plus": "Up to 4", "5 au plus": "Up to 5",
@@ -1126,7 +1126,7 @@ export const EN = {
   "(avec une lettre muette)": "(with a silent letter)",
   "Tu as assemblé tous les mots. 🌟": "You put all the words together. 🌟",
 
-  // --- Langue des mots ----------------------------------------------------------------------
+  // --- Language of the words ----------------------------------------------------------------
   "Langue des mots": "Word language",
   "🌍 Mots en": "🌍 Words in",
   "Nouveau mot (ex. {example})…": "New word (e.g. {example})…",
@@ -1135,7 +1135,7 @@ export const EN = {
   "Changer de langue": "Change language",
   "Une mission ne mélange pas les mots français et anglais": "A mission can't mix French and English words",
 
-  // --- Messages du serveur ------------------------------------------------------------------
+  // --- Server messages ----------------------------------------------------------------------
   "Requête refusée": "Request refused",
   "Base de données non configurée": "Database not set up",
   "Pas d'enregistrement": "No recording",
@@ -1204,7 +1204,7 @@ export const EN = {
   "Tu as déjà 2 000 missions : supprime les anciennes pour en créer": "You already have 2,000 missions: delete old ones to create more",
   "Ce compte est désactivé. Contacte l'administrateur de Cartable Malin.": "This account is disabled. Contact the Cartable Malin administrator.",
   "Erreur serveur": "Server error",
-  // --- La Récré : jeux en accès libre ---------------------------------------------------------
+  // --- Playtime: games the child can open freely ----------------------------------------------
   "Mes espaces": "My spaces",
   "Mes missions": "My missions",
   "La Récré": "Playtime",
@@ -1265,7 +1265,7 @@ export const EN = {
   "Cette appli n'est pas installée": "This app isn't installed",
   "Trop de données pour cette appli": "Too much data for this app",
 
-  // --- Assistants : nouvel enfant, nouvelle mission ---------------------------------------
+  // --- Wizards: new child, new mission -------------------------------------------------
   "+ Ajouter un enfant": "+ Add a child",
   "Nouvel enfant": "New child",
   "Enfant": "Child",
@@ -1312,7 +1312,7 @@ export const EN = {
   "Terminer": "Finish",
   "🎯 Préparer une mission pour {name}": "🎯 Prepare a mission for {name}",
 
-  // --- Lire un texte ------------------------------------------------------------------------
+  // --- Reading a text -----------------------------------------------------------------------
   "Lire un texte": "Read a text",
   "Taille des lettres": "Letter size",
   "b d p q en couleur": "b d p q in colour",
@@ -1385,7 +1385,7 @@ export const EN = {
   "Le texte est trop long (6 000 caractères au plus)": "The text is too long (6,000 characters at most)",
 };
 
-/** Messages du serveur qui contiennent un mot ou un nombre : [motif, remplacement]. */
+/** Server messages that contain a word or a number: [pattern, replacement]. */
 export const EN_PATTERNS = [
   [/^Tu as atteint la limite de ([\d ]+) mots\. Supprime ceux qui ne servent plus pour en ajouter d'autres\.$/, (m, n) => `You've reached the limit of ${n.replace(/ /g, ",")} words. Delete the ones you no longer use to add more.`],
   [/^Le mot « (.+) » existe déjà$/, "The word \"$1\" already exists"],

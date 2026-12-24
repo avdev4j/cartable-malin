@@ -1,4 +1,4 @@
-/* Activités « recomposer le mot » et « lettres manquantes » : des cases et des tuiles de lettres. */
+/* "Build the word" and "Missing letters" activities: slots and letter tiles. */
 import { sfx } from "../audio.js";
 import { t, tn } from "../i18n.js";
 import { $, articleLength, decoyLetters, displayText, isLetter, shuffle, syllableIndexes } from "../util.js";
@@ -11,14 +11,14 @@ import { calm, listName, play, round, run, setRound, wordLang } from "./state.js
 import { renderSylRound, validateSyl } from "./syllables.js";
 import { layoutSize, setHintReady, showDemo, tileEl } from "./tiles.js";
 
-/** Recomposer le mot, ou compléter les lettres qui manquent : des cases et des tuiles de lettres. */
+/** Build the word, or fill in the missing letters: slots and letter tiles. */
 export function startSpellRound(word) {
   const chars = displayText(word.text);
-  const fixedUpTo = play.article ? 0 : articleLength(word.text, wordLang(word)); // « la girafe » : l'article est affiché tout fait (sauf option)
+  const fixedUpTo = play.article ? 0 : articleLength(word.text, wordLang(word)); // « la girafe »: the article is displayed ready-made (unless the option is on)
   const marks = gphMarks(word.text, wordLang(word), word.silent, word.graphemes);
-  // Sons en blocs, niveau « avec aide » : « ou », « ch », « eau » se posent d'un seul bloc.
+  // Sound blocks, "with help" level: « ou », « ch », « eau » are placed as a single block.
   const unitTiles = gphOn() && play.level === "help" && play.kind === "spell";
-  const slots = []; // { ci, expected, silent } (+ end : dernière lettre d'un bloc de sons)
+  const slots = []; // { ci, expected, silent } (+ end: last letter of a sound block)
   if (unitTiles) {
     marks.units.forEach((u) => {
       if (u.start < fixedUpTo) return;
@@ -34,9 +34,9 @@ export function startSpellRound(word) {
       if (isLetter(ch) && ci >= fixedUpTo) slots.push({ ci, expected: ch, silent: word.silent.includes(ci) });
     });
   }
-  // On évite de proposer les lettres déjà dans le bon ordre (si possible).
+  // We avoid offering the letters already in the right order (if possible).
   let tiles = slots.map((s, i) => ({ id: i, ch: s.expected, silent: s.silent, ...(s.multi ? { syl: true, gph: true } : {}), target: s.target }));
-  // Niveau avancé : quelques lettres en plus, choisies au hasard (souvent des lettres qu'on confond).
+  // Advanced level: a few extra letters, picked at random (often letters that get mixed up).
   if (play.level === "advanced") {
     const extra = Math.max(2, Math.min(4, Math.round(slots.length * 0.4)));
     decoyLetters(word.text.slice(fixedUpTo), extra, wordLang(word)).forEach((ch, k) => tiles.push({ id: slots.length + k, ch, silent: false, decoy: true }));
@@ -44,7 +44,7 @@ export function startSpellRound(word) {
   const same = (a) => slots.every((s, i) => a[i].ch === s.expected && a[i].silent === s.silent);
   let tries = 0;
   do { tiles = shuffle(tiles); } while (tiles.length > 1 && same(tiles) && ++tries < 20);
-  // Lettres manquantes : une partie des lettres est déjà posée, l'enfant place les autres.
+  // Missing letters: some of the letters are already placed, the child places the others.
   const placement = new Array(slots.length).fill(null);
   const locked = new Array(slots.length).fill(false);
   const given = new Set();
@@ -93,7 +93,7 @@ export function startSpellRound(word) {
   else { setTimeout(sayFirst, 350); setTimeout(showDemo, 900); }
 }
 
-/** Lettres à faire trouver : environ 40 %, en priorité les lettres muettes (au moins une, jamais toutes). */
+/** Letters to find: about 40%, silent letters first (at least one, never all of them). */
 function missingSlots(slots) {
   const n = Math.max(1, Math.min(slots.length - 1, Math.round(slots.length * 0.4)));
   const order = shuffle(slots.map((_, i) => i)).sort((a, b) => Number(slots[b].silent) - Number(slots[a].silent));
@@ -105,10 +105,10 @@ export function renderRound() {
   if (round.isOrder) return renderOrderRound();
   const slotsBox = $("slots");
   slotsBox.innerHTML = "";
-  // Sons en blocs : les cases d'un même son sont regroupées ; l'arc se montre en niveau « avec aide », ou une fois le mot trouvé.
+  // Sound blocks: the slots of one sound are grouped; the arc shows at the "with help" level, or once the word is found.
   const wrap = gphOn() && !round.unitTiles && round.marks;
   const arcs = play.level === "help" || round.done;
-  let items = []; // [position du caractère, élément] du mot en cours
+  let items = []; // [character position, element] of the current word
   const flush = () => {
     const group = document.createElement("div");
     group.className = "slot-word";
@@ -120,7 +120,7 @@ export function renderRound() {
   round.chars.forEach((ch, ci) => {
     if (ch === " ") return flush();
     if (!isLetter(ch) || ci < round.fixedUpTo) {
-      // L'article (« La », « L' ») forme un seul bloc, tout fait.
+      // The article (« La », « L' ») forms a single, ready-made block.
       const last = items.length ? items[items.length - 1][1] : null;
       if (ci < round.fixedUpTo && last && last.classList.contains("article")) { last.textContent += ch; return; }
       const fx = document.createElement("span");
@@ -129,11 +129,11 @@ export function renderRound() {
       items.push([null, fx]);
       return;
     }
-    if (!starts.has(ci)) return; // lettre d'un bloc de sons, déjà dans sa case
+    if (!starts.has(ci)) return; // letter of a sound block, already in its slot
     const idx = starts.get(ci);
     const slot = document.createElement("div");
     slot.className = "slot" + (round.slots[idx].end != null ? " gph-slot" : "");
-    // Niveau « avec aide » : les cases d'une même syllabe ont la même couleur de fond.
+    // "With help" level: the slots of one syllable have the same background colour.
     if (play.level === "help" && play.settings.syllables) slot.classList.add(round.slots[idx].syl % 2 ? "syl-b" : "syl-a");
     slot.dataset.slot = idx;
     const tid = round.placement[idx];
@@ -166,13 +166,13 @@ export function validate() {
   if (round.isSyl) return validateSyl();
   if (round.isOrder) return validateOrder();
   round.attempts++;
-  // Première réponse proposée, gardée pour l'historique (le parent peut revoir les erreurs).
+  // First answer given, kept for the history (the guide can look at the mistakes).
   if (round.firstAnswer == null) {
     const out = round.chars.slice();
     round.slots.forEach((s, i) => {
       const tl = round.tiles.find((x) => x.id === round.placement[i]);
       out[s.ci] = tl ? tl.ch : "?";
-      for (let k = s.ci + 1; k <= (s.end ?? s.ci); k++) out[k] = ""; // bloc de sons : une case pour plusieurs lettres
+      for (let k = s.ci + 1; k <= (s.end ?? s.ci); k++) out[k] = ""; // sound block: one slot for several letters
     });
     round.firstAnswer = out.join("");
   }
@@ -195,7 +195,7 @@ export function validate() {
     return;
   }
 
-  // Mode correction immédiate
+  // Instant feedback mode
   if (allGood) {
     round.done = true;
     round.locked.fill(true);
@@ -211,7 +211,7 @@ export function validate() {
     readFeedback(c, "bravo");
     nextWord(1600);
   } else {
-    // Les bonnes lettres restent en place (verrouillées), les fausses sont signalées.
+    // The right letters stay in place (locked), the wrong ones are marked.
     ok.forEach((good, i) => { if (good) round.locked[i] = true; });
     renderRound();
     ok.forEach((good, i) => {
@@ -221,7 +221,7 @@ export function validate() {
       const tl = slot.querySelector(".tile");
       if (tl) tl.setAttribute("aria-label", tl.getAttribute("aria-label") + t(", à changer"));
     });
-    // D'abord ce qui est juste, ensuite ce qu'il reste à changer.
+    // First what is right, then what is left to change.
     const n = ok.filter((g) => !g).length;
     const right = ok.filter((g, i) => g && !round.given.has(i)).length;
     const well = right ? tn(right, "{n} lettre bien placée ✓.", "{n} lettres bien placées ✓.") : t("Presque !");

@@ -1,25 +1,25 @@
-/* Lecture d'un texte adapté : découpe en pages, mise en forme (police, espaces, syllabes, b d p q, sons en blocs)
- * et lignes repérées. Sert à l'enfant pendant la mission et à l'adulte pour l'aperçu. */
+/* Reading an adapted text: splitting into pages, layout (font, spacing, syllables, b d p q, sound blocks)
+ * and marked lines. Used by the child during the mission and by the adult for the preview. */
 import { el, syllableIndexes, mirrorClass } from "./util.js";
 import { graphemes } from "./graphemes.js";
 export { readPages } from "./sentence.js";
 
-/** Mise en forme par défaut d'un texte à lire. */
+/** Default layout of a text to read. */
 export const READ_DEFAULTS = {
   font: "andika", size: "large", line: "large", words: "large", letters: false,
   syllables: true, mirror: false, sounds: false, alt_lines: false, chunk: "para",
 };
 
-/** Mots : lettres et chiffres, avec l'apostrophe et le trait d'union qui les relient (« l'école », « peut-être »). */
+/** Words: letters and digits, with the apostrophe and the hyphen that join them (« l'école », « peut-être »). */
 const WORD = /[\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*/gu;
 
-/** Classes du bloc de texte : elles portent toute la mise en forme (pas les réglages du corps de page). */
+/** Classes of the text block: they carry the whole layout (not the settings of the page's body). */
 export function readClasses(f) {
   return ["read-text", `rf-${f.font}`, `rs-${f.size}`, `rl-${f.line}`, `rw-${f.words}`,
     f.letters ? "r-letters" : "", f.syllables ? "r-syl" : "", f.mirror ? "r-mir" : "", f.sounds ? "r-gph" : ""].filter(Boolean).join(" ");
 }
 
-/** Un mot, lettre par lettre quand une aide colore les lettres. */
+/** A word, letter by letter when an aid colours the letters. */
 function wordEl(word, f, lang) {
   const span = el("span", { className: "rw", "data-word": word });
   if (!f.syllables && !f.mirror && !f.sounds) { span.textContent = word; return span; }
@@ -35,17 +35,17 @@ function wordEl(word, f, lang) {
     const ui = g ? g.unit[i] : -1;
     const u = ui >= 0 ? g.units[ui] : null;
     if (!u || u.end <= u.start) { box = null; boxUnit = -1; span.append(letter); return; }
-    // Sons en blocs : les lettres qui font un seul son (« ou », « ch ») sont reliées par un arc.
+    // Sound blocks: the letters that make one sound (« ou », « ch ») are joined by an arc.
     if (!box || boxUnit !== ui) { box = el("span", { className: "gph gph-show" }); boxUnit = ui; span.append(box); }
     box.append(letter);
   });
   return span;
 }
 
-/** Une phrase : ses mots (touchables) et ce qu'il y a entre eux (espaces, ponctuation). */
+/** A sentence: its words (tappable) and what is between them (spaces, punctuation). */
 function sentenceEl(text, f, lang, index) {
   const span = el("span", { className: "rsent", "data-s": String(index) });
-  // Entre deux mots : un retour à la ligne du texte devient un vrai passage à la ligne.
+  // Between two words: a line break in the text becomes a real line break.
   const gap = (s) => s.split("\n").flatMap((part, i) => (i ? [el("br"), part] : [part])).filter((x) => x !== "");
   let last = 0;
   for (const m of text.matchAll(WORD)) {
@@ -58,8 +58,8 @@ function sentenceEl(text, f, lang, index) {
 }
 
 /**
- * Dessine une page dans box. Renvoie la liste des phrases, dans l'ordre (pour la lecture à voix haute).
- * Les lignes paires sont repérées par une bande de couleur (alt_lines), posée derrière le texte.
+ * Draws a page in box. Returns the list of sentences, in order (for reading aloud).
+ * Even lines are marked by a coloured band (alt_lines), placed behind the text.
  */
 export function renderPage(box, page, f, lang = "fr") {
   const said = [];
@@ -75,7 +75,7 @@ export function renderPage(box, page, f, lang = "fr") {
   return said;
 }
 
-/** Lignes du texte : leur haut et leur hauteur, d'après la position des mots. */
+/** Lines of the text: their top and height, from the position of the words. */
 export function textLines(box) {
   const lines = [];
   const top0 = box.getBoundingClientRect().top - box.scrollTop;
@@ -90,7 +90,7 @@ export function textLines(box) {
   return lines.sort((a, b) => a.top - b.top);
 }
 
-/** Bandes derrière une ligne sur deux (et derrière la ligne touchée). */
+/** Bands behind every other line (and behind the tapped line). */
 export function drawBands(box, focus = null) {
   const bands = box.querySelector(".read-bands");
   if (!bands) return;

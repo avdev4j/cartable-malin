@@ -1,4 +1,4 @@
-/* Schéma de la base D1 : créé et mis à jour au premier appel. */
+/* Schema of the D1 database: created and updated on the first call. */
 import { BACKFILL, TABLES } from "./daystats.js";
 import { SESSION_DAYS } from "./auth.js";
 import { newFamilyCode, newPictureCode } from "./children.js";
@@ -6,17 +6,17 @@ import { fail, log } from "./http.js";
 import { wordKey } from "./words.js";
 
 // ---------------------------------------------------------------------------
-// Schéma
+// Schema
 // ---------------------------------------------------------------------------
 let schemaReady = false;
-/** Version du schéma : les migrations ne tournent qu'une fois (au lieu de chaque démarrage du Worker). */
+/** Version of the schema: migrations only run once (instead of at each start of the Worker). */
 const SCHEMA_VERSION = 27;
 
 export async function ensureSchema(env) {
   if (schemaReady) return;
   if (!env.DB) fail(503, "Base de données non configurée");
   const db = env.DB;
-  // Une seule lecture au démarrage du Worker ; la table meta n'est créée que sur une base neuve.
+  // A single read when the Worker starts; the meta table is only created on a new database.
   let row;
   try {
     row = await db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").first();
@@ -36,9 +36,9 @@ export async function ensureSchema(env) {
 }
 
 /**
- * Codes en images : 5 images au lieu de 4 (16^5 combinaisons au lieu de 16^4). Les anciens codes gardent leurs 4 images
- * et en reçoivent une 5e à la fin ; les appareils déjà connectés le restent. Suivi à part (clé picture_codes de meta),
- * pour ne pas se mélanger aux versions du schéma.
+ * Picture codes: 5 pictures instead of 4 (16^5 combinations instead of 16^4). Old codes keep their 4 pictures
+ * and get a 5th one at the end; devices already signed in stay so. Tracked separately (picture_codes key of meta),
+ * so as not to mix with the versions of the schema.
  */
 async function upgradePictureCodes(db) {
   const done = await db.prepare("SELECT value FROM meta WHERE key = 'picture_codes'").first();
@@ -57,9 +57,9 @@ async function upgradePictureCodes(db) {
 }
 
 async function migrate(db, version) {
-  const tryRun = async (sql) => { try { await db.prepare(sql).run(); } catch (_) { /* déjà fait */ } };
+  const tryRun = async (sql) => { try { await db.prepare(sql).run(); } catch (_) { /* already done */ } };
   if (version < 1) {
-    // Tables de base (base neuve), puis colonnes ajoutées au fil des versions (bases existantes).
+    // Basic tables (new database), then columns added over the versions (existing databases).
     await db.batch([
       `CREATE TABLE IF NOT EXISTS parents (
         id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, pass_hash TEXT NOT NULL, salt TEXT NOT NULL, created_at INTEGER NOT NULL)`,
@@ -101,7 +101,7 @@ async function migrate(db, version) {
       "ALTER TABLE parents ADD COLUMN catalog_v INTEGER NOT NULL DEFAULT 0",
       "CREATE INDEX IF NOT EXISTS words_key ON words(parent_id, text_key)",
     ]) await tryRun(sql);
-    // Clé d'unicité des mots (minuscules avec accents, comme JavaScript : SQLite ne sait pas mettre « É » en minuscule).
+    // Uniqueness key of the words (lowercase with accents, like JavaScript: SQLite can't turn « É » into lowercase).
     for (;;) {
       const { results } = await db.prepare("SELECT id, text FROM words WHERE text_key IS NULL LIMIT 500").all();
       if (!results.length) break;
@@ -113,7 +113,7 @@ async function migrate(db, version) {
       "ALTER TABLE parents ADD COLUMN recovery_hash TEXT",
       "CREATE TABLE IF NOT EXISTS attempts (key TEXT PRIMARY KEY, count INTEGER NOT NULL, reset_at INTEGER NOT NULL)",
       "ALTER TABLE sessions ADD COLUMN article INTEGER NOT NULL DEFAULT 0",
-      // Boîtes de révision (Leitner) : un mot réussi monte d'une boîte et revient plus tard, un mot raté retourne en boîte 1.
+      // Review boxes (Leitner): a word done right moves up a box and comes back later, a missed word goes back to box 1.
       `CREATE TABLE IF NOT EXISTS word_boxes (
         child_id TEXT NOT NULL, word_id TEXT NOT NULL, box INTEGER NOT NULL, due_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
         PRIMARY KEY (child_id, word_id))`,
@@ -121,11 +121,11 @@ async function migrate(db, version) {
   }
   if (version < 3) {
     for (const sql of [
-      // Types de mission (recomposer, lettres manquantes, bon mot parmi 3, tables de multiplication).
+      // Mission types (build, missing letters, right word out of 3, times tables).
       "ALTER TABLE sessions ADD COLUMN kind TEXT NOT NULL DEFAULT 'spell'",
       "ALTER TABLE sessions ADD COLUMN config TEXT NOT NULL DEFAULT '{}'",
-      "ALTER TABLE word_results ADD COLUMN item TEXT", // énoncé d'un exercice qui n'est pas un mot (« 3 × 4 »)
-      // Nettoyage : anciens groupes de mots et anciens résultats par groupe (remplacés par word_results).
+      "ALTER TABLE word_results ADD COLUMN item TEXT", // question of an exercise that is not a word (« 3 × 4 »)
+      // Cleaning: old groups of words and old results per group (replaced by word_results).
       "DROP TABLE IF EXISTS list_words",
       "DROP TABLE IF EXISTS lists",
       "DROP TABLE IF EXISTS results",
@@ -135,7 +135,7 @@ async function migrate(db, version) {
   }
   if (version < 4) {
     for (const sql of [
-      // Passkeys du guide, et défis WebAuthn en attente (5 minutes).
+      // The guide's passkeys, and pending WebAuthn challenges (5 minutes).
       `CREATE TABLE IF NOT EXISTS passkeys (
         id TEXT PRIMARY KEY, parent_id TEXT NOT NULL, public_key TEXT NOT NULL, counter INTEGER NOT NULL DEFAULT 0,
         transports TEXT NOT NULL DEFAULT '[]', name TEXT NOT NULL, created_at INTEGER NOT NULL, last_used_at INTEGER)`,
@@ -145,13 +145,13 @@ async function migrate(db, version) {
     ]) await tryRun(sql);
   }
   if (version < 5) {
-    // Consignes enregistrées par le guide (jouées comme des fichiers audio : marchent aussi en mode silencieux sur iPhone).
+    // Instructions recorded by the guide (played as audio files: they also work in silent mode on iPhone).
     await tryRun(`CREATE TABLE IF NOT EXISTS phrases (
       parent_id TEXT NOT NULL, key TEXT NOT NULL, audio BLOB NOT NULL, audio_type TEXT NOT NULL, v INTEGER NOT NULL DEFAULT 1,
       PRIMARY KEY (parent_id, key))`);
   }
   if (version < 6) {
-    // Index : sans eux, D1 parcourt toute la table (tous les guides) et compte chaque ligne lue dans le quota gratuit.
+    // Indexes: without them, D1 goes through the whole table (all the guides) and counts each row read in the free quota.
     for (const sql of [
       "CREATE INDEX IF NOT EXISTS children_parent ON children(parent_id)",
       "CREATE INDEX IF NOT EXISTS children_code ON children(access_code)",
@@ -162,65 +162,65 @@ async function migrate(db, version) {
       "CREATE INDEX IF NOT EXISTS auth_sessions_expires ON auth_sessions(expires_at)",
       "CREATE INDEX IF NOT EXISTS kid_sessions_child ON kid_sessions(child_id)",
       "CREATE INDEX IF NOT EXISTS kid_sessions_expires ON kid_sessions(expires_at)",
-      // Résultats d'un enfant du plus récent au plus ancien (stats, historique) : remplace l'index sur child_id seul.
+      // A child's results from newest to oldest (stats, history): replaces the index on child_id alone.
       "CREATE INDEX IF NOT EXISTS word_results_child_time ON word_results(child_id, created_at)",
       "DROP INDEX IF EXISTS word_results_child",
     ]) await tryRun(sql);
   }
   if (version < 7) {
     for (const sql of [
-      // Mots de départ partagés : un compte créé après cette version ne reçoit plus sa copie des ~400 mots.
+      // Shared starter words: an account created after this version no longer gets its own copy of the ~400 words.
       "ALTER TABLE parents ADD COLUMN shared_catalog INTEGER NOT NULL DEFAULT 0",
-      // Mots de départ que le guide a supprimés (ou renommés) : ils ne lui sont plus montrés.
+      // Starter words the guide has deleted (or renamed): they are no longer shown to them.
       "CREATE TABLE IF NOT EXISTS catalog_hidden (parent_id TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (parent_id, key))",
     ]) await tryRun(sql);
   }
   if (version < 8) {
     for (const sql of [
-      // Compte désactivé par le superadmin : plus de connexion, ni pour le guide ni pour ses enfants (rien n'est effacé).
+      // Account deactivated by the superadmin: no more sign-in, for the guide or their children (nothing is deleted).
       "ALTER TABLE parents ADD COLUMN disabled_at INTEGER",
-      // Compte créé par le superadmin avec un mot de passe provisoire : le guide en choisit un autre à la première connexion.
+      // Account created by the superadmin with a temporary password: the guide picks another one at the first sign-in.
       "ALTER TABLE parents ADD COLUMN must_reset INTEGER NOT NULL DEFAULT 0",
       "ALTER TABLE parents ADD COLUMN last_login_at INTEGER",
-      // Stats globales du superadmin par période, sans parcourir toute la table pour chaque semaine.
+      // The superadmin's global stats per period, without going through the whole table for each week.
       "CREATE INDEX IF NOT EXISTS word_results_time ON word_results(created_at)",
     ]) await tryRun(sql);
   }
   if (version < 9) {
-    // Dernière visite des guides déjà connectés avant la v8 : leur session la plus récente
-    // (ouverte SESSION_DAYS jours avant son expiration), ou à défaut le dernier jeu d'un de leurs enfants.
+    // Last visit of guides already signed in before v8: their most recent session
+    // (opened SESSION_DAYS days before it expires), or failing that the last game of one of their children.
     await tryRun(`UPDATE parents SET last_login_at = COALESCE(
         (SELECT MAX(s.expires_at) - ${SESSION_DAYS * 86400000} FROM auth_sessions s WHERE s.parent_id = parents.id),
         (SELECT MAX(r.created_at) FROM word_results r JOIN children c ON c.id = r.child_id WHERE c.parent_id = parents.id))
       WHERE last_login_at IS NULL`);
   }
   if (version < 10) {
-    // Parcours : numéro de l'étape jouée (vide pour une mission simple).
+    // Path: number of the step played (empty for a simple mission).
     await tryRun("ALTER TABLE word_results ADD COLUMN step INTEGER");
   }
   if (version < 11) {
-    // Langue de chaque mot (fr ou en). Une mission ne mélange pas les langues.
+    // Language of each word (fr or en). A mission does not mix languages.
     await tryRun("ALTER TABLE words ADD COLUMN lang TEXT NOT NULL DEFAULT 'fr'");
   }
   if (version < 12) {
-    // La Récré : applis de jeu en accès libre. Une ligne par enfant et par appli : désinstallée ou non (choix du guide),
-    // ce que l'enfant y a fait pousser (data, JSON court), et deux compteurs pour les stats du guide.
+    // Playtime: game apps to open freely. One row per child and per app: uninstalled or not (the guide's choice),
+    // what the child has grown in it (data, short JSON), and two counters for the guide's stats.
     await tryRun(`CREATE TABLE IF NOT EXISTS child_apps (
       child_id TEXT NOT NULL, app_id TEXT NOT NULL, off INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL DEFAULT '{}',
       opens INTEGER NOT NULL DEFAULT 0, items INTEGER NOT NULL DEFAULT 0, updated_at INTEGER,
       PRIMARY KEY (child_id, app_id))`);
   }
   if (version < 13) {
-    // Sons en blocs : découpe en graphèmes corrigée par le guide (liste JSON des lettres reliées à la suivante).
-    // Vide (NULL) : découpe automatique.
+    // Sound blocks: split into graphemes corrected by the guide (JSON list of the letters joined to the next one).
+    // Empty (NULL): automatic split.
     await tryRun("ALTER TABLE words ADD COLUMN graphemes TEXT");
   }
   if (version < 14) {
-    // La Récré d'enfants dont le compte a été supprimé avant que la suppression n'efface aussi cette table.
+    // Playtime rows of children whose account was deleted before the deletion also cleared this table.
     await tryRun("DELETE FROM child_apps WHERE child_id NOT IN (SELECT id FROM children)");
   }
   if (version < 15) {
-    // Code de famille : un par guide, porté par le lien et le QR code de ses enfants. Un code enfant ne vaut que dans sa famille.
+    // Family code: one per guide, carried by the link and QR code of their children. A child's code is only valid within its family.
     await tryRun("ALTER TABLE parents ADD COLUMN family_code TEXT");
     for (;;) {
       const { results } = await db.prepare("SELECT id FROM parents WHERE family_code IS NULL LIMIT 200").all();
@@ -231,36 +231,36 @@ async function migrate(db, version) {
     await tryRun("CREATE INDEX IF NOT EXISTS children_parent_code ON children(parent_id, access_code)");
   }
   if (version < 16) {
-    // Appareils connus : un appareil où le guide s'est déjà connecté n'est pas bloqué par la limite d'essais par e-mail.
+    // Known devices: a device where the guide has already signed in is not blocked by the attempt limit per email.
     await tryRun(`CREATE TABLE IF NOT EXISTS known_devices (token_hash TEXT NOT NULL, parent_id TEXT NOT NULL, expires_at INTEGER NOT NULL,
       PRIMARY KEY (token_hash, parent_id))`);
     await tryRun("CREATE INDEX IF NOT EXISTS known_devices_parent ON known_devices(parent_id)");
   }
   if (version < 17) {
-    // Hors connexion : une partie jouée sans internet est envoyée plus tard. On le note (offline), on garde
-    // la dernière fois que l'appareil de l'enfant a pris ses missions (synced_at), et chaque envoi porte
-    // un identifiant (kid_sends) : renvoyé après une coupure, il n'est pas compté deux fois.
+    // Offline: a game played without internet is sent later. We note it (offline), we keep
+    // the last time the child's device fetched its missions (synced_at), and each item carries
+    // an id (kid_sends): sent again after a cut, it is not counted twice.
     await tryRun("ALTER TABLE word_results ADD COLUMN offline INTEGER NOT NULL DEFAULT 0");
     await tryRun("ALTER TABLE children ADD COLUMN synced_at INTEGER");
     await tryRun(`CREATE TABLE IF NOT EXISTS kid_sends (child_id TEXT NOT NULL, send_id TEXT NOT NULL, created_at INTEGER NOT NULL,
       PRIMARY KEY (child_id, send_id))`);
   }
   if (version < 18) {
-    // Jetons d'accès pour un assistant IA (serveur MCP, /api/mcp). Seule l'empreinte du jeton est gardée.
+    // Access tokens for an AI assistant (MCP server, /api/mcp). Only the token's fingerprint is kept.
     await tryRun(`CREATE TABLE IF NOT EXISTS api_tokens (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, parent_id TEXT NOT NULL,
       name TEXT NOT NULL, created_at INTEGER NOT NULL, last_used_at INTEGER)`);
     await tryRun("CREATE INDEX IF NOT EXISTS api_tokens_parent ON api_tokens(parent_id)");
   }
   if (version < 19) {
-    // OAuth pour le serveur MCP : un assistant autorisé est une ligne d'api_tokens (kind « oauth ») dont le jeton
-    // d'accès expire et se renouvelle. Les clients s'inscrivent eux-mêmes (oauth_clients) ; les codes ne servent qu'une fois.
+    // OAuth for the MCP server: an authorised assistant is a row of api_tokens (kind "oauth") whose access
+    // token expires and gets renewed. Clients register themselves (oauth_clients); codes only work once.
     for (const sql of [
       "ALTER TABLE api_tokens ADD COLUMN kind TEXT NOT NULL DEFAULT 'token'",
       "ALTER TABLE api_tokens ADD COLUMN client_id TEXT",
       "ALTER TABLE api_tokens ADD COLUMN expires_at INTEGER",
       "ALTER TABLE api_tokens ADD COLUMN refresh_hash TEXT",
       "ALTER TABLE api_tokens ADD COLUMN refresh_expires_at INTEGER",
-      // Le jeton de renouvellement d'avant : s'il revient, c'est qu'il a été copié, et l'accès est coupé.
+      // The previous refresh token: if it comes back, it was copied, and the access is cut.
       "ALTER TABLE api_tokens ADD COLUMN prev_refresh_hash TEXT",
       "CREATE UNIQUE INDEX IF NOT EXISTS api_tokens_refresh ON api_tokens(refresh_hash)",
       `CREATE TABLE IF NOT EXISTS oauth_clients (client_id TEXT PRIMARY KEY, name TEXT NOT NULL, redirect_uris TEXT NOT NULL, created_at INTEGER NOT NULL)`,
@@ -269,38 +269,38 @@ async function migrate(db, version) {
     ]) await tryRun(sql);
   }
   if (version < 20) {
-    // Jours joués gardés quand le guide remet les stats à zéro : l'album d'autocollants de l'enfant ne se vide pas.
+    // Days played, kept when the guide resets the stats: the child's sticker album is not emptied.
     await tryRun("CREATE TABLE IF NOT EXISTS play_days (child_id TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (child_id, day))");
   }
   if (version < 21) {
-    // « À faire pour » : la date d'une mission (AAAA-MM-JJ), ou rien.
+    // Due date: a mission's date (YYYY-MM-DD), or nothing.
     await tryRun("ALTER TABLE sessions ADD COLUMN due_on TEXT");
   }
   if (version < 22) {
-    // Voix du guide pour les textes à lire, une par page (key : empreinte du texte de la page).
+    // The guide's voice for texts to read, one per page (key: fingerprint of the page's text).
     await tryRun(`CREATE TABLE IF NOT EXISTS read_voices (
       parent_id TEXT NOT NULL, key TEXT NOT NULL, audio BLOB NOT NULL, audio_type TEXT NOT NULL, v INTEGER NOT NULL,
       PRIMARY KEY (parent_id, key))`);
   }
   if (version < 23) {
-    // Le nettoyage des essais passés ne parcourt plus toute la table.
+    // Cleaning past attempts no longer goes through the whole table.
     await tryRun("CREATE INDEX IF NOT EXISTS attempts_reset ON attempts(reset_at)");
   }
   if (version < 24) {
-    // 0 : un code de secours a été donné, et le guide n'a pas encore dit qu'il l'a noté. Les comptes d'avant ne sont pas dérangés.
+    // 0: a recovery code was given, and the guide has not yet said they wrote it down. Earlier accounts are not disturbed.
     await tryRun("ALTER TABLE parents ADD COLUMN recovery_noted INTEGER NOT NULL DEFAULT 1");
   }
   if (version < 25) {
-    // Mission créée pour plusieurs enfants : une ligne par enfant, avec le même group_id. Chacun a sa progression.
+    // Mission created for several children: one row per child, with the same group_id. Each has their own progress.
     await tryRun("ALTER TABLE sessions ADD COLUMN group_id TEXT");
     await tryRun("CREATE INDEX IF NOT EXISTS sessions_group ON sessions(group_id) WHERE group_id IS NOT NULL");
   }
   if (version < 26) {
-    // Résumés par jour et par partie. Sans tryRun : si la reprise échoue, la version n'avance pas et elle est refaite.
+    // Summaries per day and per game. Without tryRun: if the backfill fails, the version does not move and it is done again.
     await db.batch([...TABLES, ...BACKFILL].map((sql) => db.prepare(sql)));
   }
   if (version < 27) {
-    // Le nettoyage des appareils oubliés, à chaque connexion d'un guide, ne parcourt plus ceux de tous les guides.
+    // Cleaning forgotten devices, at each sign-in of a guide, no longer goes through those of all the guides.
     await tryRun("CREATE INDEX IF NOT EXISTS known_devices_expires ON known_devices(expires_at)");
   }
 }

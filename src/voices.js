@@ -1,13 +1,13 @@
-/* Voix du guide pour les textes à lire : un enregistrement par page.
- * Il est rangé sous l'empreinte du texte de la page. Si le guide change la page, l'ancienne voix ne correspond plus et n'est pas jouée ;
- * une mission copiée pour un autre enfant garde les voix sans les prendre deux fois. */
+/* The guide's voice for texts to read: one recording per page.
+ * It is stored under the fingerprint of the page's text. If the guide changes the page, the old voice no longer matches and is not played;
+ * a mission copied for another child keeps the voices without taking the space twice. */
 import { CHUNKS, pageKey, readPages } from "../public/js/sentence.js";
 import { audioHeaders, readAudio, withRange } from "./audio.js";
 import { fail, json } from "./http.js";
 
 const isKey = (key) => /^[0-9a-f]{8}-\d{1,5}$/.test(String(key || ""));
 
-/** Versions des voix d'un guide, par page : toutes, ou celles d'un texte. */
+/** Versions of a guide's voices, per page: all of them, or those of one text. */
 export async function pageVoices(db, pid, pages = null) {
   const { results } = await db.prepare("SELECT key, v FROM read_voices WHERE parent_id = ?1 AND (?2 IS NULL OR key IN (SELECT value FROM json_each(?2)))")
     .bind(pid, pages && JSON.stringify(pages.map(pageKey))).all();
@@ -27,7 +27,7 @@ export async function voicesRoute(request, seg, m, env, parent) {
   if (m === "GET") return pageAudio(request, db, pid, key);
   if (m === "PUT") {
     const { buf, type } = await readAudio(request, db, pid, { page: key });
-    // La version est l'heure : une voix effacée puis refaite n'a jamais l'adresse de l'ancienne, gardée par les appareils.
+    // The version is the time: a voice deleted then recorded again never has the address of the old one, kept by the devices.
     const v = Date.now();
     await db.prepare(`INSERT INTO read_voices (parent_id, key, audio, audio_type, v) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(parent_id, key) DO UPDATE SET audio = excluded.audio, audio_type = excluded.audio_type, v = excluded.v`)
@@ -41,7 +41,7 @@ export async function voicesRoute(request, seg, m, env, parent) {
   fail(404, "Route inconnue");
 }
 
-/** Après un texte changé ou supprimé : efface les voix des pages qui ne sont plus dans aucune mission (quelle que soit la découpe). */
+/** After a text is changed or deleted: deletes the voices of the pages that are no longer in any mission (however the text is split). */
 export async function dropUnusedVoices(db, pid) {
   const kept = await db.prepare("SELECT key FROM read_voices WHERE parent_id = ?").bind(pid).all();
   if (!kept.results.length) return;
