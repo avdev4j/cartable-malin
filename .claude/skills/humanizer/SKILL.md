@@ -5,7 +5,9 @@ description: "Rewrite AI-sounding text so it reads like the writer without chang
 
 # Humanizer: remove AI writing patterns
 
-Source: https://github.com/blader/humanizer (v4.0.0, MIT). Rewrite AI-sounding text so it reads like the writer, not a chatbot. Keep what it says.
+Modified copy of https://github.com/blader/humanizer (v4.0.0). Copyright (c) 2025 Siqi Chen, MIT license: see the `LICENSE` file in this folder.
+
+Rewrite AI-sounding text so it reads like the writer, not a chatbot. Keep what it says.
 
 ## Why AI text sounds the way it does
 

@@ -24,7 +24,7 @@ Each piece of information has one home. Anywhere else, link to it.
 | How to use the app, for guides (French and English, with screenshots) | `public/docs/`, online at [/docs/](https://cartable-malin.anth-viard.workers.dev/docs/) |
 | What the app tells families about their data | `public/privacy.html` |
 | Which tests to run for a change | `.claude/skills/verify/SKILL.md` |
-| How to rewrite texts that sound AI-made | `.claude/skills/humanizer/SKILL.md` (a copy of [blader/humanizer](https://github.com/blader/humanizer), MIT) |
+| How to rewrite texts that sound AI-made | `.claude/skills/humanizer/SKILL.md` (a modified copy of [blader/humanizer](https://github.com/blader/humanizer), MIT; keep its `LICENSE` file next to it) |
 | Working and commit rules | this file |
 
 The repository is public: no personal information about Anthony, their family or the users, in files, commits or pull requests.

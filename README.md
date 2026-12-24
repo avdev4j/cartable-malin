@@ -158,3 +158,9 @@ Documentation, commit messages and code comments are written in English. Pull re
 ## License
 
 Cartable Malin is free software under the [GNU AGPL v3](LICENSE) license (AGPL-3.0-only). You can use, modify and share it. If you put a modified version online, you must publish its source code under the same license.
+
+Some files come from other projects and keep their own license, which the AGPL does not replace. The license text is next to each of them:
+
+- the fonts, in `public/fonts/`;
+- three.js, in `public/apps/shared/vendor/`, and Tesseract.js, in `public/vendor/`;
+- the humanizer skill, in `.claude/skills/humanizer/`: a modified copy of [blader/humanizer](https://github.com/blader/humanizer) 4.0.0, MIT, Copyright (c) 2025 Siqi Chen.
