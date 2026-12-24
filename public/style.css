@@ -422,7 +422,6 @@ h2 { margin: 0 0 12px; font-size: calc(22px * var(--ui-scale) * var(--ui-fit, 1)
 
 /* Éditeur : sur petit écran, les boutons passent sous le mot */
 .word-item { flex-wrap: wrap; }
-.word-chips { flex: 1 1 220px; }
 .word-actions { margin-left: auto; }
 
 /* ---------- Mots réutilisables ---------- */
