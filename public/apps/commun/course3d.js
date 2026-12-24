@@ -258,7 +258,6 @@ export function createView3D({ canvas2d, track, lands, api, onLost }) {
   const farGroup = new Group();
   scene.add(farGroup);
   const backs = {};
-  const farMat = (color) => new MeshLambertMaterial({ color, flatShading: true, fog: false });
   const hazy = (color, sky, k) => new Color(color).lerp(new Color(sky), k);
   const ringOf = (n, radius, make) => {
     const pieces = [];

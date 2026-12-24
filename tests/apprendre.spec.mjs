@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signup, trackErrors, acceptDialogs, openFolds } from "./helpers.mjs";
+import { signup, trackErrors, acceptDialogs } from "./helpers.mjs";
 
 async function setup(page, texts, extra = {}) {
   await signup(page);
