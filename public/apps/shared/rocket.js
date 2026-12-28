@@ -24,7 +24,7 @@ export const levelName = (t) => (level) => t("Secteur {n} : {name}", { n: level 
 const hash = (i) => { const x = Math.sin(i * 91.7) * 43758.5453; return x - Math.floor(x); };
 
 export function createRocket(api) {
-  let W = 360, H = 400, time = 0;
+  let W = 360, time = 0;
   let ship = { x: 180, y: 340, vx: 0 };
   let bullets = [];
   let rocks = [];
@@ -79,7 +79,7 @@ export function createRocket(api) {
   function onSkip() { for (const o of rocks) { o.leaving = true; } }
 
   function resize(w, h) {
-    W = w; H = h;
+    W = w;
     ship.x = Math.min(Math.max(ship.x, 30), w - 30);
     ship.y = h - 70;
   }
@@ -90,7 +90,7 @@ export function createRocket(api) {
   }
 
   function update(dt, w, h) {
-    W = w; H = h; time += dt;
+    W = w; time += dt;
     const sp = api.speed;
     scroll += dt * 60 * sp;
 
@@ -271,7 +271,7 @@ export function createRocket(api) {
   }
 
   function draw(g, w, h) {
-    W = w; H = h;
+    W = w;
     background(g, w, h);
     if (boss) drawBoss(g);
     for (const b of bloups) bloup(g, b);
