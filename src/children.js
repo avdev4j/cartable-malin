@@ -129,7 +129,6 @@ export async function childrenRoute(request, seg, m, env, parent) {
       return json({ ok: true });
     }
     if (m === "DELETE") {
-      const sessions = await db.prepare("SELECT id FROM sessions WHERE child_id = ?").bind(seg[1]).all();
       const ops = [db.prepare("DELETE FROM word_boxes WHERE child_id = ?").bind(seg[1])];
       ops.push(db.prepare("DELETE FROM sessions WHERE child_id = ?").bind(seg[1]));
       ops.push(db.prepare("DELETE FROM word_results WHERE child_id = ?").bind(seg[1]));
