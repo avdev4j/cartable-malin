@@ -35,10 +35,10 @@ No Cloudflare account is needed to run the app locally.
 1. Fork the repository and create a branch from `main`.
 2. Keep each pull request focused on one change.
 3. Add or update Playwright tests in `tests/` when behaviour changes. `npm test` must pass; GitHub Actions runs it on every pull request.
-4. App texts are the one exception to English: they are written in French in the code. Add the English version in `public/js/i18n-en.js`.
+4. What people read on the site is in French and in English. App texts are written in French in the code, with their English version in `public/js/i18n-en.js`. The public documentation (`public/docs/`) and the privacy page hold both languages.
    A new game for Playtime is an app in `public/apps/`: see "Making an app for Playtime" in the README.
-5. Update the documentation in the same pull request as the code: README, `docs/`, privacy page.
-6. Write commit messages, documentation, code comments and file names in English.
+5. Update the documentation in the same pull request as the code: README, `docs/`, public documentation (`public/docs/`), privacy page.
+6. Write commit messages, the rest of the documentation, code comments and file names in English.
 
 Pull requests are merged with squash. The maintainer adds the line `Co-authored-by: Anthony <37835668+avdev4j@users.noreply.github.com>` to the squash commit, so you don't need to add it to your own commits.
 
