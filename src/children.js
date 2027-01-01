@@ -42,7 +42,7 @@ export async function childrenRoute(request, seg, m, env, parent) {
     if (m === "POST") {
       const b = await body(request).catch(() => ({}));
       if (b && b.pictures) {
-        // Picture code: 4 pictures out of 16, easier than a code to copy for a dys child.
+        // Picture code: 5 pictures out of 16, easier than a code to copy for a dys child.
         for (let i = 0; i < 20 && !code; i++) {
           const c = newPictureCode();
           if (!(await db.prepare("SELECT id FROM children WHERE parent_id = ? AND access_code = ?").bind(pid, c).first())) code = c;

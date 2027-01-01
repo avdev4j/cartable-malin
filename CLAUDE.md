@@ -7,7 +7,8 @@ Everything in the repository is written in English: documentation, Markdown file
 The exceptions are what people read on the site, always in French and in English:
 
 - the app: texts are written in French in the code, with their English version in `public/js/i18n-en.js`, and the word lists exist in both languages;
-- the public documentation: `public/docs/fr.html` and `public/docs/en.html`.
+- the public documentation: `public/docs/fr.html` and `public/docs/en.html`;
+- the privacy page: `public/privacy.html` holds both languages.
 
 Some names stay in French because they are stored in the database or already used in links: the Playtime app folders (`course-mots`, `jardin`…), which are the apps' ids, and page addresses such as `#/enfant`. Don't rename them.
 
@@ -50,6 +51,7 @@ The product principles are in [CONTRIBUTING.md](CONTRIBUTING.md) ("Principles to
 
 1. Follow the `verify` skill (`.claude/skills/verify/SKILL.md`): it says which tests to run for each change and what to look at.
 2. Before merging a pull request that changes code, run `/code-review medium` in the session, then fix the confirmed problems or explain in the pull request why they stay. This review counts towards Claude usage. Don't set up an automatic review in CI: it needs a paid plan or a paid API key.
+3. Merge a pull request only with Anthony's agreement.
 
 ## Commits
 
